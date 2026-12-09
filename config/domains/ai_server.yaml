@@ -1,0 +1,84 @@
+domain:
+  id: ai_server
+  name: AI服务器
+  description: AI训练与推理服务器整机及GPU加速计算、存储、互联、供电、散热产品与产业环节；不将云服务商或数据中心运营等同于服务器产品
+  icon: 🖥️
+data_sources:
+  commodity_prices: []
+  macro_indicators: []
+international_signals: []
+research_preferences:
+  investment_horizon: mixed
+  horizon_days:
+  - 5
+  - 10
+  - 20
+  tracking_mode: mixed
+  market_scope: a_share
+  focus_factors:
+  - policy
+  - supply_demand
+  - capital
+  research_purpose: chain_analysis
+  chain_scope: full_chain
+  mapping_preference: a_share_first
+origin:
+  type: direct_creation
+scoring_overrides_v2:
+  bottleneck_v2:
+    supply_gap: 0.25
+    expansion_cycle: 0.2
+    price_signal: 0.2
+    substitution_gap: 0.2
+    concentration: 0.1
+    sanctions_risk: 0.05
+  industrial_logic_v1:
+    supply_gap: 0.2
+    expansion_cycle: 0.15
+    localization_gap: 0.15
+    supplier_concentration: 0.15
+    sanctions_risk: 0.1
+    supplier_visibility: 0.15
+    mapping_breadth: 0.1
+  market_confirmation_v2:
+    stock_score_quality: 0.352941
+    stock_momentum_breadth: 0.294118
+    capital_flow_confirmation: 0.235294
+    fact_quality: 0.117647
+  mainline_components_v3:
+    industrial_logic: 0.45
+    market_confirmation: 0.55
+  chain_opportunity_v2:
+    bottleneck_strength: 0.277778
+    profit_transmission: 0.222222
+    price_elasticity: 0.166667
+    substitution_space: 0.166667
+    a_share_mapping: 0.166666
+keywords:
+  high:
+  - AI服务器
+  - GPU加速
+  - HBM
+  - CoWoS
+  - NVLink
+  - PCIe5.0
+  - AI算力
+  - 液冷
+  - 供电模块
+  - 高速连接器
+  medium:
+  - 服务器整机
+  - 存储模块
+  - 散热系统
+  - 电源管理
+  - PCB板
+  - ASIC
+  - FPGA
+  - 光模块
+catalyst_calendar: []
+chains:
+- chains/ai_server.json
+history:
+  effective_from: '2026-10-25'
+  config_version: domain_config_20261104_identity_v2
+  chain_version: chain_config_20261104_identity_v2

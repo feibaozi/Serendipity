@@ -1,0 +1,25 @@
+from pathlib import Path
+import sys,os,sqlite3
+PROJECT=Path(__file__).resolve().parents[2]
+sys.path[:0]=[str(PROJECT/'v2/backend'),str(PROJECT)]
+os.environ['SERENDIPITY_PERSONAL_VAULT_ROOT']=str(PROJECT/'v2/docs/audits/2026-11-29-obsidian-reference-zone/product-demo')
+os.environ['SERENDIPITY_PERSONAL_VAULT_SYNTHETIC']='1'
+from app.db import connection
+connection.get_v2_db_path=lambda:PROJECT/'_tmp/reference-zone-build/product-ui.db'
+from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
+from app.api.news_policy import router
+app=FastAPI()
+app.include_router(router,prefix='/api/v2')
+@app.get('/api/v2/health')
+def health():
+ return {'ok':True,'service':'isolated-product-demo','version':'synthetic','timestamp':'2026-11-29T00:00:00+08:00'}
+@app.get('/api/v2/domains')
+def domains():
+ return {'ok':True,'data':[]}
+app.mount('/',StaticFiles(directory=PROJECT/'v2/frontend/dist',html=True),name='frontend')
+if __name__=='__main__':
+ import uvicorn
+ uvicorn.run(app,host='127.0.0.1',port=8873)
+
+

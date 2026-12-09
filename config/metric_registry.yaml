@@ -1,0 +1,211 @@
+# 指标注册表 — 每个指标的数据源优先级和获取方式
+# DataGateway 读取此文件确定从哪获取数据
+
+metrics:
+  # ── A股市场数据 ──
+  stock_daily:
+    description: "A股日K线"
+    sources:
+      - { type: "auto_api", fetcher: "akshare", priority: 1 }
+      - { type: "auto_api", fetcher: "tushare", priority: 2 }
+      - { type: "auto_api", fetcher: "eastmoney", priority: 3 }
+      - { type: "auto_api", fetcher: "baostock", priority: 4 }
+      - { type: "auto_api", fetcher: "sina", priority: 5 }
+    update_frequency: "daily"
+    freshness_ttl_hours: 30
+
+  stock_spot:
+    description: "A股实时行情快照"
+    sources:
+      - { type: "auto_api", fetcher: "akshare", priority: 1 }
+      - { type: "auto_api", fetcher: "eastmoney", priority: 2 }
+    update_frequency: "realtime"
+    freshness_ttl_hours: 0
+
+  market_snapshot:
+    description: "全市场快照（成交额、涨停数、北向资金）"
+    sources:
+      - { type: "auto_api", fetcher: "akshare", priority: 1 }
+    update_frequency: "realtime"
+    freshness_ttl_hours: 0
+
+  sector_snapshot:
+    description: "板块快照"
+    sources:
+      - { type: "auto_api", fetcher: "akshare", priority: 1 }
+      - { type: "auto_api", fetcher: "eastmoney", priority: 2 }
+    update_frequency: "daily"
+    freshness_ttl_hours: 30
+
+  lhb_detail:
+    description: "龙虎榜"
+    sources:
+      - { type: "auto_api", fetcher: "akshare", priority: 1 }
+      - { type: "auto_api", fetcher: "eastmoney", priority: 2 }
+    update_frequency: "daily"
+    freshness_ttl_hours: 24
+
+  north_bound_flow:
+    description: "北向/沪深港通资金流向"
+    sources:
+      - { type: "auto_api", fetcher: "akshare", priority: 1 }
+      - { type: "auto_api", fetcher: "tushare", priority: 2 }
+      - { type: "auto_api", fetcher: "eastmoney", priority: 3 }
+    update_frequency: "daily"
+    freshness_ttl_hours: 24
+
+  institution_visit:
+    description: "机构调研数据"
+    sources:
+      - { type: "auto_api", fetcher: "akshare", priority: 1 }
+      - { type: "auto_api", fetcher: "tushare", priority: 2 }
+    update_frequency: "daily"
+    freshness_ttl_hours: 48
+
+  capital_flow:
+    description: "个股资金流向（大/中/小单）"
+    sources:
+      - { type: "auto_api", fetcher: "eastmoney", priority: 1 }
+    update_frequency: "daily"
+    freshness_ttl_hours: 24
+
+  top10_holders:
+    description: "前十大流通股东"
+    sources:
+      - { type: "auto_api", fetcher: "tushare", priority: 1 }
+    update_frequency: "quarterly"
+    freshness_ttl_hours: 2200
+
+  shareholder_count:
+    description: "股东户数变化"
+    sources:
+      - { type: "auto_api", fetcher: "akshare", priority: 1 }
+    update_frequency: "daily"
+    freshness_ttl_hours: 168
+
+  block_trade:
+    description: "大宗交易"
+    sources:
+      - { type: "auto_api", fetcher: "blocktrade", priority: 1 }
+    update_frequency: "daily"
+    freshness_ttl_hours: 24
+
+  commodity_price:
+    description: "商品价格（有色金属+能源+化工）"
+    sources:
+      - { type: "auto_scrape", fetcher: "commodity", priority: 1 }
+      - { type: "auto_scrape", fetcher: "smm", priority: 2 }
+    update_frequency: "daily"
+    freshness_ttl_hours: 30
+
+  us_stock_daily:
+    description: "美股日K"
+    sources:
+      - { type: "auto_api", fetcher: "yfinance", priority: 1 }
+    update_frequency: "daily"
+    freshness_ttl_hours: 30
+
+  us_stock_info:
+    description: "美股公司基本面信息"
+    sources:
+      - { type: "auto_api", fetcher: "yfinance", priority: 1 }
+    update_frequency: "weekly"
+    freshness_ttl_hours: 168
+
+  global_etf_daily:
+    description: "全球ETF日K"
+    sources:
+      - { type: "auto_api", fetcher: "yfinance", priority: 1 }
+    update_frequency: "daily"
+    freshness_ttl_hours: 30
+
+  global_etf_flow:
+    description: "ETF资金流/规模信息"
+    sources:
+      - { type: "auto_api", fetcher: "yfinance", priority: 1 }
+    update_frequency: "daily"
+    freshness_ttl_hours: 24
+
+  forex_daily:
+    description: "外汇日K（美元指数、主要货币对）"
+    sources:
+      - { type: "auto_api", fetcher: "yfinance", priority: 1 }
+    update_frequency: "daily"
+    freshness_ttl_hours: 30
+
+  interest_rate:
+    description: "美国利率（联邦基金利率、国债收益率等）"
+    sources:
+      - { type: "auto_api", fetcher: "fred", priority: 1 }
+    update_frequency: "daily"
+    freshness_ttl_hours: 30
+
+  interest_rate_batch:
+    description: "批量获取多个美国利率指标"
+    sources:
+      - { type: "auto_api", fetcher: "fred", priority: 1 }
+    update_frequency: "daily"
+    freshness_ttl_hours: 30
+
+  financial_data:
+    description: "财务数据（ROE、毛利率、负债率等）"
+    sources:
+      - { type: "auto_api", fetcher: "tushare", priority: 1 }
+    update_frequency: "quarterly"
+    freshness_ttl_hours: 2200
+
+  news_flash:
+    description: "财联社电报快讯"
+    sources:
+      - { type: "auto_scrape", fetcher: "news", priority: 1 }
+    update_frequency: "realtime"
+    freshness_ttl_hours: 0
+
+  news_keywords:
+    description: "按关键词过滤新闻"
+    sources:
+      - { type: "auto_scrape", fetcher: "news", priority: 1 }
+    update_frequency: "realtime"
+    freshness_ttl_hours: 0
+
+  market_sentiment:
+    description: "市场情绪指标（基于新闻重要性分布）"
+    sources:
+      - { type: "auto_scrape", fetcher: "news", priority: 1 }
+    update_frequency: "realtime"
+    freshness_ttl_hours: 0
+
+  nl_query:
+    description: "问财自然语言金融数据查询"
+    sources:
+      - { type: "auto_api", fetcher: "iwencai", priority: 1 }
+    update_frequency: "ondemand"
+    freshness_ttl_hours: 0
+
+  limit_up_list:
+    description: "今日涨停列表"
+    sources:
+      - { type: "auto_api", fetcher: "iwencai", priority: 1 }
+    update_frequency: "realtime"
+    freshness_ttl_hours: 0
+
+  research_report:
+    description: "券商研报摘要"
+    sources:
+      - { type: "auto_api", fetcher: "eastmoney", priority: 1 }
+    update_frequency: "daily"
+    freshness_ttl_hours: 48
+
+  stock_basic:
+    description: "全市场A股股票基本信息"
+    sources:
+      - { type: "auto_api", fetcher: "baostock", priority: 1 }
+    update_frequency: "weekly"
+    freshness_ttl_hours: 168
+
+  stock_industry:
+    description: "行业分类信息"
+    sources:
+      - { type: "auto_api", fetcher: "baostock", priority: 1 }
+    update_frequency: "monthly"
+    freshness_ttl_hours: 720

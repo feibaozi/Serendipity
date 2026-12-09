@@ -1,0 +1,396 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="12" skipped="0" tests="12" time="12.445" timestamp="2026-11-17T13:12:23.740349+08:00" hostname="LAPTOP-FFK54JBT"><testcase classname="v2.backend.tests.test_research_lab_live_result" name="test_live_result_is_bound_readonly_and_returns_original_report" time="0.459"><failure message="AssertionError: {&quot;detail&quot;:&quot;Not Found&quot;}&#10;assert 404 == 200&#10; +  where 404 = &lt;Response [404 Not Found]&gt;.status_code">published = namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121C42D40&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]})
+
+    def test_live_result_is_bound_readonly_and_returns_original_report(published):
+        e=published;before={str(p):execution.digest(p) for p in e.ws.root.rglob('*') if p.is_file()};calls=len(e.calls)
+&gt;       r=e.client.get(url(e)+'/result');assert r.status_code==200,r.text
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: {"detail":"Not Found"}
+E       assert 404 == 200
+E        +  where 404 = &lt;Response [404 Not Found]&gt;.status_code
+
+tests\test_research_lab_live_result.py:51: AssertionError</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_live_result" name="test_live_result_remains_readable_after_current_plan_or_code_changes" time="0.385"><failure message="AssertionError: {&quot;detail&quot;:&quot;Not Found&quot;}&#10;assert 404 == 200&#10; +  where 404 = &lt;Response [404 Not Found]&gt;.status_code">published = namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121D984A0&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]})
+
+    def test_live_result_remains_readable_after_current_plan_or_code_changes(published):
+        e=published;e.f.answer(e.project,'A different scope',expected_epoch=0,targets=['signal'])
+        e.monkeypatch.setattr('app.research_lab.dialogue.execution_code_ref',lambda:'changed')
+&gt;       r=e.client.get(url(e)+'/result');assert r.status_code==200,r.text
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: {"detail":"Not Found"}
+E       assert 404 == 200
+E        +  where 404 = &lt;Response [404 Not Found]&gt;.status_code
+
+tests\test_research_lab_live_result.py:68: AssertionError</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_live_result" name="test_live_result_rejects_tampering[report]" time="0.349"><failure message="AssertionError: assert 404 == 409&#10; +  where 404 = &lt;Response [404 Not Found]&gt;.status_code&#10; +    where &lt;Response [404 Not Found]&gt; = &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121D9BF60&gt;(('/projects/4a18c84cd15d4d6b9932de39de5c0f9d/runs/13d6563ee9964f1890d0d247557ddf61' + '/result'))&#10; +      where &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121D9BF60&gt; = namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121D9BF60&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121DC8040&gt;).get&#10; +        where namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121D9BF60&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121DC8040&gt;) = namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121D9BF60&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}).client&#10; +      and   '/projects/4a18c84cd15d4d6b9932de39de5c0f9d/runs/13d6563ee9964f1890d0d247557ddf61' = url(namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121D9BF60&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}))">published = namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121D9BF60&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]})
+target = 'report'
+
+    @pytest.mark.parametrize('target',['report','snapshot','manifest','plan','approval','binding','fingerprint','spec','bundle'])
+    def test_live_result_rejects_tampering(published,target):
+        e=published
+        if target in ['report','snapshot']:
+            path=e.directory/('published/report.html' if target=='report' else 'snapshot.parquet');path.write_bytes(b'changed')
+        elif target=='manifest':
+            a=deepcopy(e.attempt);a['attempt_id']='b'*32;execution.write_json(e.directory/'attempt.json',a)
+        elif target in ['fingerprint','spec','bundle']:
+            a=deepcopy(e.attempt)
+            if target=='fingerprint':a['fingerprint']='0'*64
+            elif target=='spec':
+                v=json.loads((e.directory/'resolved.json').read_text(encoding='utf-8'));v['spec']['threshold']=9
+                execution.write_json(e.directory/'resolved.json',v);a['inputs']['resolved.json']=execution.digest(e.directory/'resolved.json')
+            else:
+                b=deepcopy(e.bundle);b['sample_count']=100;execution.write_json(e.directory/'published/bundle.json',b)
+                a['artifacts']['bundle.json']=execution.digest(e.directory/'published/bundle.json')
+            execution.write_json(e.directory/'attempt.json',a)
+            with e.ws.connection() as c:
+                rec=json.loads(c.execute('SELECT document FROM flow_v2_starts WHERE approval_id=?',(e.aid,)).fetchone()[0])
+                rec['run_receipt']=a;c.execute('UPDATE flow_v2_starts SET document=? WHERE approval_id=?',(json.dumps(rec),e.aid))
+        else:
+            with e.ws.connection() as c:
+                table='flow_v2_plans' if target=='plan' else 'flow_v2_approvals' if target=='approval' else 'flow_v2_starts'
+                key='project_id' if target=='plan' else 'approval_id';value=e.project if target=='plan' else e.aid
+                v=json.loads(c.execute(f'SELECT document FROM {table} WHERE {key}=?',(value,)).fetchone()[0])
+                if target=='plan':v['execution_spec']['threshold']=9
+                if target=='approval':v['budget_hash']='0'*64
+                if target=='binding':v['plan_hash']='0'*64
+                c.execute(f'UPDATE {table} SET document=? WHERE {key}=?',(json.dumps(v),value))
+&gt;       assert e.client.get(url(e)+'/result').status_code==409
+E       AssertionError: assert 404 == 409
+E        +  where 404 = &lt;Response [404 Not Found]&gt;.status_code
+E        +    where &lt;Response [404 Not Found]&gt; = &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121D9BF60&gt;(('/projects/4a18c84cd15d4d6b9932de39de5c0f9d/runs/13d6563ee9964f1890d0d247557ddf61' + '/result'))
+E        +      where &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121D9BF60&gt; = namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121D9BF60&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121DC8040&gt;).get
+E        +        where namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121D9BF60&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121DC8040&gt;) = namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121D9BF60&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}).client
+E        +      and   '/projects/4a18c84cd15d4d6b9932de39de5c0f9d/runs/13d6563ee9964f1890d0d247557ddf61' = url(namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121D9BF60&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}))
+
+tests\test_research_lab_live_result.py:101: AssertionError</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_live_result" name="test_live_result_rejects_tampering[snapshot]" time="0.337"><failure message="AssertionError: assert 404 == 409&#10; +  where 404 = &lt;Response [404 Not Found]&gt;.status_code&#10; +    where &lt;Response [404 Not Found]&gt; = &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121DC8720&gt;(('/projects/0376ca15e9e44401bbd00db584270440/runs/d244330a86ad447ea66eb54e0c2b123d' + '/result'))&#10; +      where &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121DC8720&gt; = namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121DC8720&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121DC8680&gt;).get&#10; +        where namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121DC8720&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121DC8680&gt;) = namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121DC8720&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}).client&#10; +      and   '/projects/0376ca15e9e44401bbd00db584270440/runs/d244330a86ad447ea66eb54e0c2b123d' = url(namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121DC8720&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}))">published = namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121DC8720&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]})
+target = 'snapshot'
+
+    @pytest.mark.parametrize('target',['report','snapshot','manifest','plan','approval','binding','fingerprint','spec','bundle'])
+    def test_live_result_rejects_tampering(published,target):
+        e=published
+        if target in ['report','snapshot']:
+            path=e.directory/('published/report.html' if target=='report' else 'snapshot.parquet');path.write_bytes(b'changed')
+        elif target=='manifest':
+            a=deepcopy(e.attempt);a['attempt_id']='b'*32;execution.write_json(e.directory/'attempt.json',a)
+        elif target in ['fingerprint','spec','bundle']:
+            a=deepcopy(e.attempt)
+            if target=='fingerprint':a['fingerprint']='0'*64
+            elif target=='spec':
+                v=json.loads((e.directory/'resolved.json').read_text(encoding='utf-8'));v['spec']['threshold']=9
+                execution.write_json(e.directory/'resolved.json',v);a['inputs']['resolved.json']=execution.digest(e.directory/'resolved.json')
+            else:
+                b=deepcopy(e.bundle);b['sample_count']=100;execution.write_json(e.directory/'published/bundle.json',b)
+                a['artifacts']['bundle.json']=execution.digest(e.directory/'published/bundle.json')
+            execution.write_json(e.directory/'attempt.json',a)
+            with e.ws.connection() as c:
+                rec=json.loads(c.execute('SELECT document FROM flow_v2_starts WHERE approval_id=?',(e.aid,)).fetchone()[0])
+                rec['run_receipt']=a;c.execute('UPDATE flow_v2_starts SET document=? WHERE approval_id=?',(json.dumps(rec),e.aid))
+        else:
+            with e.ws.connection() as c:
+                table='flow_v2_plans' if target=='plan' else 'flow_v2_approvals' if target=='approval' else 'flow_v2_starts'
+                key='project_id' if target=='plan' else 'approval_id';value=e.project if target=='plan' else e.aid
+                v=json.loads(c.execute(f'SELECT document FROM {table} WHERE {key}=?',(value,)).fetchone()[0])
+                if target=='plan':v['execution_spec']['threshold']=9
+                if target=='approval':v['budget_hash']='0'*64
+                if target=='binding':v['plan_hash']='0'*64
+                c.execute(f'UPDATE {table} SET document=? WHERE {key}=?',(json.dumps(v),value))
+&gt;       assert e.client.get(url(e)+'/result').status_code==409
+E       AssertionError: assert 404 == 409
+E        +  where 404 = &lt;Response [404 Not Found]&gt;.status_code
+E        +    where &lt;Response [404 Not Found]&gt; = &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121DC8720&gt;(('/projects/0376ca15e9e44401bbd00db584270440/runs/d244330a86ad447ea66eb54e0c2b123d' + '/result'))
+E        +      where &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121DC8720&gt; = namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121DC8720&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121DC8680&gt;).get
+E        +        where namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121DC8720&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121DC8680&gt;) = namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121DC8720&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}).client
+E        +      and   '/projects/0376ca15e9e44401bbd00db584270440/runs/d244330a86ad447ea66eb54e0c2b123d' = url(namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121DC8720&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}))
+
+tests\test_research_lab_live_result.py:101: AssertionError</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_live_result" name="test_live_result_rejects_tampering[manifest]" time="0.360"><failure message="AssertionError: assert 404 == 409&#10; +  where 404 = &lt;Response [404 Not Found]&gt;.status_code&#10; +    where &lt;Response [404 Not Found]&gt; = &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E10FE0&gt;(('/projects/9e642d7992db4e77923d27b57fcfda39/runs/af6874010d0e4293a6f848756fecf756' + '/result'))&#10; +      where &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E10FE0&gt; = namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E10FE0&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E11080&gt;).get&#10; +        where namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E10FE0&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E11080&gt;) = namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E10FE0&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}).client&#10; +      and   '/projects/9e642d7992db4e77923d27b57fcfda39/runs/af6874010d0e4293a6f848756fecf756' = url(namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E10FE0&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}))">published = namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E10FE0&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]})
+target = 'manifest'
+
+    @pytest.mark.parametrize('target',['report','snapshot','manifest','plan','approval','binding','fingerprint','spec','bundle'])
+    def test_live_result_rejects_tampering(published,target):
+        e=published
+        if target in ['report','snapshot']:
+            path=e.directory/('published/report.html' if target=='report' else 'snapshot.parquet');path.write_bytes(b'changed')
+        elif target=='manifest':
+            a=deepcopy(e.attempt);a['attempt_id']='b'*32;execution.write_json(e.directory/'attempt.json',a)
+        elif target in ['fingerprint','spec','bundle']:
+            a=deepcopy(e.attempt)
+            if target=='fingerprint':a['fingerprint']='0'*64
+            elif target=='spec':
+                v=json.loads((e.directory/'resolved.json').read_text(encoding='utf-8'));v['spec']['threshold']=9
+                execution.write_json(e.directory/'resolved.json',v);a['inputs']['resolved.json']=execution.digest(e.directory/'resolved.json')
+            else:
+                b=deepcopy(e.bundle);b['sample_count']=100;execution.write_json(e.directory/'published/bundle.json',b)
+                a['artifacts']['bundle.json']=execution.digest(e.directory/'published/bundle.json')
+            execution.write_json(e.directory/'attempt.json',a)
+            with e.ws.connection() as c:
+                rec=json.loads(c.execute('SELECT document FROM flow_v2_starts WHERE approval_id=?',(e.aid,)).fetchone()[0])
+                rec['run_receipt']=a;c.execute('UPDATE flow_v2_starts SET document=? WHERE approval_id=?',(json.dumps(rec),e.aid))
+        else:
+            with e.ws.connection() as c:
+                table='flow_v2_plans' if target=='plan' else 'flow_v2_approvals' if target=='approval' else 'flow_v2_starts'
+                key='project_id' if target=='plan' else 'approval_id';value=e.project if target=='plan' else e.aid
+                v=json.loads(c.execute(f'SELECT document FROM {table} WHERE {key}=?',(value,)).fetchone()[0])
+                if target=='plan':v['execution_spec']['threshold']=9
+                if target=='approval':v['budget_hash']='0'*64
+                if target=='binding':v['plan_hash']='0'*64
+                c.execute(f'UPDATE {table} SET document=? WHERE {key}=?',(json.dumps(v),value))
+&gt;       assert e.client.get(url(e)+'/result').status_code==409
+E       AssertionError: assert 404 == 409
+E        +  where 404 = &lt;Response [404 Not Found]&gt;.status_code
+E        +    where &lt;Response [404 Not Found]&gt; = &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E10FE0&gt;(('/projects/9e642d7992db4e77923d27b57fcfda39/runs/af6874010d0e4293a6f848756fecf756' + '/result'))
+E        +      where &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E10FE0&gt; = namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E10FE0&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E11080&gt;).get
+E        +        where namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E10FE0&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E11080&gt;) = namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E10FE0&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}).client
+E        +      and   '/projects/9e642d7992db4e77923d27b57fcfda39/runs/af6874010d0e4293a6f848756fecf756' = url(namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E10FE0&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}))
+
+tests\test_research_lab_live_result.py:101: AssertionError</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_live_result" name="test_live_result_rejects_tampering[plan]" time="0.366"><failure message="AssertionError: assert 404 == 409&#10; +  where 404 = &lt;Response [404 Not Found]&gt;.status_code&#10; +    where &lt;Response [404 Not Found]&gt; = &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E3CFE0&gt;(('/projects/8ff048e9b1604a3f999a0b392c17df70/runs/090c7d6c706c43fd8b4994cbb71fb31c' + '/result'))&#10; +      where &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E3CFE0&gt; = namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E3CFE0&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E3D080&gt;).get&#10; +        where namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E3CFE0&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E3D080&gt;) = namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E3CFE0&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}).client&#10; +      and   '/projects/8ff048e9b1604a3f999a0b392c17df70/runs/090c7d6c706c43fd8b4994cbb71fb31c' = url(namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E3CFE0&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}))">published = namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E3CFE0&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]})
+target = 'plan'
+
+    @pytest.mark.parametrize('target',['report','snapshot','manifest','plan','approval','binding','fingerprint','spec','bundle'])
+    def test_live_result_rejects_tampering(published,target):
+        e=published
+        if target in ['report','snapshot']:
+            path=e.directory/('published/report.html' if target=='report' else 'snapshot.parquet');path.write_bytes(b'changed')
+        elif target=='manifest':
+            a=deepcopy(e.attempt);a['attempt_id']='b'*32;execution.write_json(e.directory/'attempt.json',a)
+        elif target in ['fingerprint','spec','bundle']:
+            a=deepcopy(e.attempt)
+            if target=='fingerprint':a['fingerprint']='0'*64
+            elif target=='spec':
+                v=json.loads((e.directory/'resolved.json').read_text(encoding='utf-8'));v['spec']['threshold']=9
+                execution.write_json(e.directory/'resolved.json',v);a['inputs']['resolved.json']=execution.digest(e.directory/'resolved.json')
+            else:
+                b=deepcopy(e.bundle);b['sample_count']=100;execution.write_json(e.directory/'published/bundle.json',b)
+                a['artifacts']['bundle.json']=execution.digest(e.directory/'published/bundle.json')
+            execution.write_json(e.directory/'attempt.json',a)
+            with e.ws.connection() as c:
+                rec=json.loads(c.execute('SELECT document FROM flow_v2_starts WHERE approval_id=?',(e.aid,)).fetchone()[0])
+                rec['run_receipt']=a;c.execute('UPDATE flow_v2_starts SET document=? WHERE approval_id=?',(json.dumps(rec),e.aid))
+        else:
+            with e.ws.connection() as c:
+                table='flow_v2_plans' if target=='plan' else 'flow_v2_approvals' if target=='approval' else 'flow_v2_starts'
+                key='project_id' if target=='plan' else 'approval_id';value=e.project if target=='plan' else e.aid
+                v=json.loads(c.execute(f'SELECT document FROM {table} WHERE {key}=?',(value,)).fetchone()[0])
+                if target=='plan':v['execution_spec']['threshold']=9
+                if target=='approval':v['budget_hash']='0'*64
+                if target=='binding':v['plan_hash']='0'*64
+                c.execute(f'UPDATE {table} SET document=? WHERE {key}=?',(json.dumps(v),value))
+&gt;       assert e.client.get(url(e)+'/result').status_code==409
+E       AssertionError: assert 404 == 409
+E        +  where 404 = &lt;Response [404 Not Found]&gt;.status_code
+E        +    where &lt;Response [404 Not Found]&gt; = &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E3CFE0&gt;(('/projects/8ff048e9b1604a3f999a0b392c17df70/runs/090c7d6c706c43fd8b4994cbb71fb31c' + '/result'))
+E        +      where &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E3CFE0&gt; = namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E3CFE0&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E3D080&gt;).get
+E        +        where namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E3CFE0&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E3D080&gt;) = namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E3CFE0&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}).client
+E        +      and   '/projects/8ff048e9b1604a3f999a0b392c17df70/runs/090c7d6c706c43fd8b4994cbb71fb31c' = url(namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E3CFE0&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}))
+
+tests\test_research_lab_live_result.py:101: AssertionError</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_live_result" name="test_live_result_rejects_tampering[approval]" time="0.362"><failure message="AssertionError: assert 404 == 409&#10; +  where 404 = &lt;Response [404 Not Found]&gt;.status_code&#10; +    where &lt;Response [404 Not Found]&gt; = &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E6D080&gt;(('/projects/eafcc00399ac4dd685655688e9ed2d63/runs/95a62d4b056443a1a4cb69477102f02b' + '/result'))&#10; +      where &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E6D080&gt; = namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E6D080&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E6D120&gt;).get&#10; +        where namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E6D080&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E6D120&gt;) = namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E6D080&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}).client&#10; +      and   '/projects/eafcc00399ac4dd685655688e9ed2d63/runs/95a62d4b056443a1a4cb69477102f02b' = url(namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E6D080&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}))">published = namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E6D080&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]})
+target = 'approval'
+
+    @pytest.mark.parametrize('target',['report','snapshot','manifest','plan','approval','binding','fingerprint','spec','bundle'])
+    def test_live_result_rejects_tampering(published,target):
+        e=published
+        if target in ['report','snapshot']:
+            path=e.directory/('published/report.html' if target=='report' else 'snapshot.parquet');path.write_bytes(b'changed')
+        elif target=='manifest':
+            a=deepcopy(e.attempt);a['attempt_id']='b'*32;execution.write_json(e.directory/'attempt.json',a)
+        elif target in ['fingerprint','spec','bundle']:
+            a=deepcopy(e.attempt)
+            if target=='fingerprint':a['fingerprint']='0'*64
+            elif target=='spec':
+                v=json.loads((e.directory/'resolved.json').read_text(encoding='utf-8'));v['spec']['threshold']=9
+                execution.write_json(e.directory/'resolved.json',v);a['inputs']['resolved.json']=execution.digest(e.directory/'resolved.json')
+            else:
+                b=deepcopy(e.bundle);b['sample_count']=100;execution.write_json(e.directory/'published/bundle.json',b)
+                a['artifacts']['bundle.json']=execution.digest(e.directory/'published/bundle.json')
+            execution.write_json(e.directory/'attempt.json',a)
+            with e.ws.connection() as c:
+                rec=json.loads(c.execute('SELECT document FROM flow_v2_starts WHERE approval_id=?',(e.aid,)).fetchone()[0])
+                rec['run_receipt']=a;c.execute('UPDATE flow_v2_starts SET document=? WHERE approval_id=?',(json.dumps(rec),e.aid))
+        else:
+            with e.ws.connection() as c:
+                table='flow_v2_plans' if target=='plan' else 'flow_v2_approvals' if target=='approval' else 'flow_v2_starts'
+                key='project_id' if target=='plan' else 'approval_id';value=e.project if target=='plan' else e.aid
+                v=json.loads(c.execute(f'SELECT document FROM {table} WHERE {key}=?',(value,)).fetchone()[0])
+                if target=='plan':v['execution_spec']['threshold']=9
+                if target=='approval':v['budget_hash']='0'*64
+                if target=='binding':v['plan_hash']='0'*64
+                c.execute(f'UPDATE {table} SET document=? WHERE {key}=?',(json.dumps(v),value))
+&gt;       assert e.client.get(url(e)+'/result').status_code==409
+E       AssertionError: assert 404 == 409
+E        +  where 404 = &lt;Response [404 Not Found]&gt;.status_code
+E        +    where &lt;Response [404 Not Found]&gt; = &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E6D080&gt;(('/projects/eafcc00399ac4dd685655688e9ed2d63/runs/95a62d4b056443a1a4cb69477102f02b' + '/result'))
+E        +      where &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E6D080&gt; = namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E6D080&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E6D120&gt;).get
+E        +        where namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E6D080&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E6D120&gt;) = namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E6D080&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}).client
+E        +      and   '/projects/eafcc00399ac4dd685655688e9ed2d63/runs/95a62d4b056443a1a4cb69477102f02b' = url(namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E6D080&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}))
+
+tests\test_research_lab_live_result.py:101: AssertionError</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_live_result" name="test_live_result_rejects_tampering[binding]" time="0.379"><failure message="AssertionError: assert 404 == 409&#10; +  where 404 = &lt;Response [404 Not Found]&gt;.status_code&#10; +    where &lt;Response [404 Not Found]&gt; = &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161EA0F40&gt;(('/projects/6bf997f0bd6845ce818416318d727bf1/runs/134cb73da3d24c3d975605b43f005759' + '/result'))&#10; +      where &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161EA0F40&gt; = namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161EA0F40&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161EA0FE0&gt;).get&#10; +        where namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161EA0F40&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161EA0FE0&gt;) = namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161EA0F40&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}).client&#10; +      and   '/projects/6bf997f0bd6845ce818416318d727bf1/runs/134cb73da3d24c3d975605b43f005759' = url(namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161EA0F40&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}))">published = namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161EA0F40&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]})
+target = 'binding'
+
+    @pytest.mark.parametrize('target',['report','snapshot','manifest','plan','approval','binding','fingerprint','spec','bundle'])
+    def test_live_result_rejects_tampering(published,target):
+        e=published
+        if target in ['report','snapshot']:
+            path=e.directory/('published/report.html' if target=='report' else 'snapshot.parquet');path.write_bytes(b'changed')
+        elif target=='manifest':
+            a=deepcopy(e.attempt);a['attempt_id']='b'*32;execution.write_json(e.directory/'attempt.json',a)
+        elif target in ['fingerprint','spec','bundle']:
+            a=deepcopy(e.attempt)
+            if target=='fingerprint':a['fingerprint']='0'*64
+            elif target=='spec':
+                v=json.loads((e.directory/'resolved.json').read_text(encoding='utf-8'));v['spec']['threshold']=9
+                execution.write_json(e.directory/'resolved.json',v);a['inputs']['resolved.json']=execution.digest(e.directory/'resolved.json')
+            else:
+                b=deepcopy(e.bundle);b['sample_count']=100;execution.write_json(e.directory/'published/bundle.json',b)
+                a['artifacts']['bundle.json']=execution.digest(e.directory/'published/bundle.json')
+            execution.write_json(e.directory/'attempt.json',a)
+            with e.ws.connection() as c:
+                rec=json.loads(c.execute('SELECT document FROM flow_v2_starts WHERE approval_id=?',(e.aid,)).fetchone()[0])
+                rec['run_receipt']=a;c.execute('UPDATE flow_v2_starts SET document=? WHERE approval_id=?',(json.dumps(rec),e.aid))
+        else:
+            with e.ws.connection() as c:
+                table='flow_v2_plans' if target=='plan' else 'flow_v2_approvals' if target=='approval' else 'flow_v2_starts'
+                key='project_id' if target=='plan' else 'approval_id';value=e.project if target=='plan' else e.aid
+                v=json.loads(c.execute(f'SELECT document FROM {table} WHERE {key}=?',(value,)).fetchone()[0])
+                if target=='plan':v['execution_spec']['threshold']=9
+                if target=='approval':v['budget_hash']='0'*64
+                if target=='binding':v['plan_hash']='0'*64
+                c.execute(f'UPDATE {table} SET document=? WHERE {key}=?',(json.dumps(v),value))
+&gt;       assert e.client.get(url(e)+'/result').status_code==409
+E       AssertionError: assert 404 == 409
+E        +  where 404 = &lt;Response [404 Not Found]&gt;.status_code
+E        +    where &lt;Response [404 Not Found]&gt; = &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161EA0F40&gt;(('/projects/6bf997f0bd6845ce818416318d727bf1/runs/134cb73da3d24c3d975605b43f005759' + '/result'))
+E        +      where &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161EA0F40&gt; = namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161EA0F40&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161EA0FE0&gt;).get
+E        +        where namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161EA0F40&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161EA0FE0&gt;) = namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161EA0F40&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}).client
+E        +      and   '/projects/6bf997f0bd6845ce818416318d727bf1/runs/134cb73da3d24c3d975605b43f005759' = url(namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161EA0F40&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}))
+
+tests\test_research_lab_live_result.py:101: AssertionError</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_live_result" name="test_live_result_rejects_tampering[fingerprint]" time="0.374"><failure message="AssertionError: assert 404 == 409&#10; +  where 404 = &lt;Response [404 Not Found]&gt;.status_code&#10; +    where &lt;Response [404 Not Found]&gt; = &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161ED4EA0&gt;(('/projects/475129144b0943f7afb111558ce9724b/runs/b1c88308602d4530a09c3452152c6ab8' + '/result'))&#10; +      where &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161ED4EA0&gt; = namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161ED4EA0&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161ED4F40&gt;).get&#10; +        where namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161ED4EA0&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161ED4F40&gt;) = namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161ED4EA0&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}).client&#10; +      and   '/projects/475129144b0943f7afb111558ce9724b/runs/b1c88308602d4530a09c3452152c6ab8' = url(namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161ED4EA0&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}))">published = namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161ED4EA0&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]})
+target = 'fingerprint'
+
+    @pytest.mark.parametrize('target',['report','snapshot','manifest','plan','approval','binding','fingerprint','spec','bundle'])
+    def test_live_result_rejects_tampering(published,target):
+        e=published
+        if target in ['report','snapshot']:
+            path=e.directory/('published/report.html' if target=='report' else 'snapshot.parquet');path.write_bytes(b'changed')
+        elif target=='manifest':
+            a=deepcopy(e.attempt);a['attempt_id']='b'*32;execution.write_json(e.directory/'attempt.json',a)
+        elif target in ['fingerprint','spec','bundle']:
+            a=deepcopy(e.attempt)
+            if target=='fingerprint':a['fingerprint']='0'*64
+            elif target=='spec':
+                v=json.loads((e.directory/'resolved.json').read_text(encoding='utf-8'));v['spec']['threshold']=9
+                execution.write_json(e.directory/'resolved.json',v);a['inputs']['resolved.json']=execution.digest(e.directory/'resolved.json')
+            else:
+                b=deepcopy(e.bundle);b['sample_count']=100;execution.write_json(e.directory/'published/bundle.json',b)
+                a['artifacts']['bundle.json']=execution.digest(e.directory/'published/bundle.json')
+            execution.write_json(e.directory/'attempt.json',a)
+            with e.ws.connection() as c:
+                rec=json.loads(c.execute('SELECT document FROM flow_v2_starts WHERE approval_id=?',(e.aid,)).fetchone()[0])
+                rec['run_receipt']=a;c.execute('UPDATE flow_v2_starts SET document=? WHERE approval_id=?',(json.dumps(rec),e.aid))
+        else:
+            with e.ws.connection() as c:
+                table='flow_v2_plans' if target=='plan' else 'flow_v2_approvals' if target=='approval' else 'flow_v2_starts'
+                key='project_id' if target=='plan' else 'approval_id';value=e.project if target=='plan' else e.aid
+                v=json.loads(c.execute(f'SELECT document FROM {table} WHERE {key}=?',(value,)).fetchone()[0])
+                if target=='plan':v['execution_spec']['threshold']=9
+                if target=='approval':v['budget_hash']='0'*64
+                if target=='binding':v['plan_hash']='0'*64
+                c.execute(f'UPDATE {table} SET document=? WHERE {key}=?',(json.dumps(v),value))
+&gt;       assert e.client.get(url(e)+'/result').status_code==409
+E       AssertionError: assert 404 == 409
+E        +  where 404 = &lt;Response [404 Not Found]&gt;.status_code
+E        +    where &lt;Response [404 Not Found]&gt; = &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161ED4EA0&gt;(('/projects/475129144b0943f7afb111558ce9724b/runs/b1c88308602d4530a09c3452152c6ab8' + '/result'))
+E        +      where &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161ED4EA0&gt; = namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161ED4EA0&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161ED4F40&gt;).get
+E        +        where namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161ED4EA0&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161ED4F40&gt;) = namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161ED4EA0&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}).client
+E        +      and   '/projects/475129144b0943f7afb111558ce9724b/runs/b1c88308602d4530a09c3452152c6ab8' = url(namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161ED4EA0&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}))
+
+tests\test_research_lab_live_result.py:101: AssertionError</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_live_result" name="test_live_result_rejects_tampering[spec]" time="0.385"><failure message="AssertionError: assert 404 == 409&#10; +  where 404 = &lt;Response [404 Not Found]&gt;.status_code&#10; +    where &lt;Response [404 Not Found]&gt; = &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E3CCC0&gt;(('/projects/03e79a6820de42b4a23eafa29ad372f0/runs/455003544d744687b6c573f399d37fab' + '/result'))&#10; +      where &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E3CCC0&gt; = namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E3CCC0&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E3CD60&gt;).get&#10; +        where namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E3CCC0&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E3CD60&gt;) = namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E3CCC0&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}).client&#10; +      and   '/projects/03e79a6820de42b4a23eafa29ad372f0/runs/455003544d744687b6c573f399d37fab' = url(namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E3CCC0&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}))">published = namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E3CCC0&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]})
+target = 'spec'
+
+    @pytest.mark.parametrize('target',['report','snapshot','manifest','plan','approval','binding','fingerprint','spec','bundle'])
+    def test_live_result_rejects_tampering(published,target):
+        e=published
+        if target in ['report','snapshot']:
+            path=e.directory/('published/report.html' if target=='report' else 'snapshot.parquet');path.write_bytes(b'changed')
+        elif target=='manifest':
+            a=deepcopy(e.attempt);a['attempt_id']='b'*32;execution.write_json(e.directory/'attempt.json',a)
+        elif target in ['fingerprint','spec','bundle']:
+            a=deepcopy(e.attempt)
+            if target=='fingerprint':a['fingerprint']='0'*64
+            elif target=='spec':
+                v=json.loads((e.directory/'resolved.json').read_text(encoding='utf-8'));v['spec']['threshold']=9
+                execution.write_json(e.directory/'resolved.json',v);a['inputs']['resolved.json']=execution.digest(e.directory/'resolved.json')
+            else:
+                b=deepcopy(e.bundle);b['sample_count']=100;execution.write_json(e.directory/'published/bundle.json',b)
+                a['artifacts']['bundle.json']=execution.digest(e.directory/'published/bundle.json')
+            execution.write_json(e.directory/'attempt.json',a)
+            with e.ws.connection() as c:
+                rec=json.loads(c.execute('SELECT document FROM flow_v2_starts WHERE approval_id=?',(e.aid,)).fetchone()[0])
+                rec['run_receipt']=a;c.execute('UPDATE flow_v2_starts SET document=? WHERE approval_id=?',(json.dumps(rec),e.aid))
+        else:
+            with e.ws.connection() as c:
+                table='flow_v2_plans' if target=='plan' else 'flow_v2_approvals' if target=='approval' else 'flow_v2_starts'
+                key='project_id' if target=='plan' else 'approval_id';value=e.project if target=='plan' else e.aid
+                v=json.loads(c.execute(f'SELECT document FROM {table} WHERE {key}=?',(value,)).fetchone()[0])
+                if target=='plan':v['execution_spec']['threshold']=9
+                if target=='approval':v['budget_hash']='0'*64
+                if target=='binding':v['plan_hash']='0'*64
+                c.execute(f'UPDATE {table} SET document=? WHERE {key}=?',(json.dumps(v),value))
+&gt;       assert e.client.get(url(e)+'/result').status_code==409
+E       AssertionError: assert 404 == 409
+E        +  where 404 = &lt;Response [404 Not Found]&gt;.status_code
+E        +    where &lt;Response [404 Not Found]&gt; = &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E3CCC0&gt;(('/projects/03e79a6820de42b4a23eafa29ad372f0/runs/455003544d744687b6c573f399d37fab' + '/result'))
+E        +      where &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E3CCC0&gt; = namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E3CCC0&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E3CD60&gt;).get
+E        +        where namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E3CCC0&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E3CD60&gt;) = namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E3CCC0&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}).client
+E        +      and   '/projects/03e79a6820de42b4a23eafa29ad372f0/runs/455003544d744687b6c573f399d37fab' = url(namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161E3CCC0&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}))
+
+tests\test_research_lab_live_result.py:101: AssertionError</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_live_result" name="test_live_result_rejects_tampering[bundle]" time="0.373"><failure message="AssertionError: assert 404 == 409&#10; +  where 404 = &lt;Response [404 Not Found]&gt;.status_code&#10; +    where &lt;Response [404 Not Found]&gt; = &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121DCBA60&gt;(('/projects/d28aa7b941844917af46a9b4d60b3b1a/runs/3991adaee8a54dc1b2109a91f43edf83' + '/result'))&#10; +      where &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121DCBA60&gt; = namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121DCBA60&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121DCBC40&gt;).get&#10; +        where namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121DCBA60&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121DCBC40&gt;) = namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121DCBA60&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}).client&#10; +      and   '/projects/d28aa7b941844917af46a9b4d60b3b1a/runs/3991adaee8a54dc1b2109a91f43edf83' = url(namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121DCBA60&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}))">published = namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121DCBA60&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]})
+target = 'bundle'
+
+    @pytest.mark.parametrize('target',['report','snapshot','manifest','plan','approval','binding','fingerprint','spec','bundle'])
+    def test_live_result_rejects_tampering(published,target):
+        e=published
+        if target in ['report','snapshot']:
+            path=e.directory/('published/report.html' if target=='report' else 'snapshot.parquet');path.write_bytes(b'changed')
+        elif target=='manifest':
+            a=deepcopy(e.attempt);a['attempt_id']='b'*32;execution.write_json(e.directory/'attempt.json',a)
+        elif target in ['fingerprint','spec','bundle']:
+            a=deepcopy(e.attempt)
+            if target=='fingerprint':a['fingerprint']='0'*64
+            elif target=='spec':
+                v=json.loads((e.directory/'resolved.json').read_text(encoding='utf-8'));v['spec']['threshold']=9
+                execution.write_json(e.directory/'resolved.json',v);a['inputs']['resolved.json']=execution.digest(e.directory/'resolved.json')
+            else:
+                b=deepcopy(e.bundle);b['sample_count']=100;execution.write_json(e.directory/'published/bundle.json',b)
+                a['artifacts']['bundle.json']=execution.digest(e.directory/'published/bundle.json')
+            execution.write_json(e.directory/'attempt.json',a)
+            with e.ws.connection() as c:
+                rec=json.loads(c.execute('SELECT document FROM flow_v2_starts WHERE approval_id=?',(e.aid,)).fetchone()[0])
+                rec['run_receipt']=a;c.execute('UPDATE flow_v2_starts SET document=? WHERE approval_id=?',(json.dumps(rec),e.aid))
+        else:
+            with e.ws.connection() as c:
+                table='flow_v2_plans' if target=='plan' else 'flow_v2_approvals' if target=='approval' else 'flow_v2_starts'
+                key='project_id' if target=='plan' else 'approval_id';value=e.project if target=='plan' else e.aid
+                v=json.loads(c.execute(f'SELECT document FROM {table} WHERE {key}=?',(value,)).fetchone()[0])
+                if target=='plan':v['execution_spec']['threshold']=9
+                if target=='approval':v['budget_hash']='0'*64
+                if target=='binding':v['plan_hash']='0'*64
+                c.execute(f'UPDATE {table} SET document=? WHERE {key}=?',(json.dumps(v),value))
+&gt;       assert e.client.get(url(e)+'/result').status_code==409
+E       AssertionError: assert 404 == 409
+E        +  where 404 = &lt;Response [404 Not Found]&gt;.status_code
+E        +    where &lt;Response [404 Not Found]&gt; = &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121DCBA60&gt;(('/projects/d28aa7b941844917af46a9b4d60b3b1a/runs/3991adaee8a54dc1b2109a91f43edf83' + '/result'))
+E        +      where &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121DCBA60&gt; = namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121DCBA60&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121DCBC40&gt;).get
+E        +        where namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121DCBA60&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121DCBC40&gt;) = namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121DCBA60&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}).client
+E        +      and   '/projects/d28aa7b941844917af46a9b4d60b3b1a/runs/3991adaee8a54dc1b2109a91f43edf83' = url(namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028121DCBA60&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}))
+
+tests\test_research_lab_live_result.py:101: AssertionError</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_live_result" name="test_live_result_scope_whitelist_failure_and_no_bootstrap" time="0.366"><failure message="AssertionError: assert 404 == 400&#10; +  where 404 = &lt;Response [404 Not Found]&gt;.status_code&#10; +    where &lt;Response [404 Not Found]&gt; = &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161ED5300&gt;((('/projects/135bca95da454c79843d2a24f3d96bc7/runs/e9ffa45e18d549368a2202f8885981e9' + '/artifacts/') + 'snapshot.parquet'))&#10; +      where &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161ED5300&gt; = namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161ED5300&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161ED53A0&gt;).get&#10; +        where namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161ED5300&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161ED53A0&gt;) = namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161ED5300&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}).client&#10; +      and   '/projects/135bca95da454c79843d2a24f3d96bc7/runs/e9ffa45e18d549368a2202f8885981e9' = url(namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161ED5300&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}))">published = namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161ED5300&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]})
+tmp_path = WindowsPath('C:/Users/hexi/Desktop/VScode/Serendipity/_tmp/research-lab/live-result-red/test_live_result_scope_whiteli0')
+
+    def test_live_result_scope_whitelist_failure_and_no_bootstrap(published,tmp_path):
+        e=published
+        for name in ['snapshot.parquet','resolved.json','worker.log','attempt.json']:
+&gt;           assert e.client.get(url(e)+'/artifacts/'+name).status_code==400
+E           AssertionError: assert 404 == 400
+E            +  where 404 = &lt;Response [404 Not Found]&gt;.status_code
+E            +    where &lt;Response [404 Not Found]&gt; = &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161ED5300&gt;((('/projects/135bca95da454c79843d2a24f3d96bc7/runs/e9ffa45e18d549368a2202f8885981e9' + '/artifacts/') + 'snapshot.parquet'))
+E            +      where &lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161ED5300&gt; = namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161ED5300&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161ED53A0&gt;).get
+E            +        where namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161ED5300&gt;, post=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161ED53A0&gt;) = namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161ED5300&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}).client
+E            +      and   '/projects/135bca95da454c79843d2a24f3d96bc7/runs/e9ffa45e18d549368a2202f8885981e9' = url(namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x0000028161ED5300&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..._distribution', 'data_ref': 'samples.parquet'}, {'kind': 'effect_interval', 'data_ref': 'result.json#/interval_pct'}]}))
+
+tests\test_research_lab_live_result.py:108: AssertionError</failure></testcase></testsuite></testsuites>

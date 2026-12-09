@@ -1,0 +1,28 @@
+import sys,json,os
+from pathlib import Path
+from datetime import datetime,timezone
+PROJECT=Path(__file__).resolve().parents[2]
+sys.path[:0]=[str(PROJECT/'v2/backend'),str(PROJECT/'v2/backend/tests')]
+from conftest import isolated_v2_database
+from test_standard_news_daily import configured,executors
+from test_matching_network import world,subject,Encoder
+from app.news_policy.daily import run_daily_news
+from app.data_history.news import upsert_news_records
+from app.news_policy.research import ask
+
+def test_research_product(configured,tmp_path,monkeypatch):
+ conn,_=configured
+ conn.execute('DELETE FROM news_policy_raw_v2');conn.commit()
+ upsert_news_records([{'title':'合成投递失败重试件','content':'An event occurred.','summary':'An event occurred.','published_at':'2026-09-01T09:00:00+08:00'}],source_id='fixture')
+ result=run_daily_news(conn,source_cutoff=datetime.now(timezone.utc),archive_root=tmp_path/'archive',executors=executors(),tagger=lambda _:[],encoder=Encoder())
+ assert result['status']=='complete',result
+ scope=dict(conn.execute('SELECT news_id,object_id FROM news_navigation_pair_v2 LIMIT 1').fetchone())
+ root=PROJECT/'v2/docs/audits/2026-11-29-obsidian-reference-zone/product-demo'
+ monkeypatch.setenv('SERENDIPITY_PERSONAL_VAULT_ROOT',str(root));monkeypatch.setenv('SERENDIPITY_PERSONAL_VAULT_SYNTHETIC','1')
+ replies=[]
+ for i in (1,2):
+  def transport(task):return {'raw':json.dumps({'answer':'合成研究意见：仅给定事件不足以确认主体订单、收入或市场整体趋势。研究'+str(i)}),'model':'fixed-synthetic'}
+  saved=ask(conn,**scope,question='合成独立问题'+str(i),as_of=datetime.now(timezone.utc),transport=transport)
+  assert saved['status']=='succeeded' and saved['personal_delivery']['status']=='delivered',saved
+  replies.append(saved)
+ (root.parent/'product-research-save-events.json').write_text(json.dumps(replies,ensure_ascii=False,indent=2),encoding='utf8')

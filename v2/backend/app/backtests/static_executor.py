@@ -1,0 +1,1538 @@
+"""Strict, static equal-weight basket backtest executor."""
+
+from __future__ import annotations
+
+import json
+import hashlib
+import uuid
+from datetime import datetime, timezone
+from typing import Any
+
+from app.backtests.readiness import get_backtest_readiness
+from app.backtests.benchmark import (
+    DEFAULT_BENCHMARK_CODE,
+    default_benchmark_code,
+    get_benchmark_coverage,
+    list_benchmark_daily_records,
+)
+from app.backtests.analytics import ANALYTICS_VERSION, analyze_backtest
+from app.backtests.execution_rules import (
+    evaluate_hard_block_readiness,
+    evaluate_limit_event_rules,
+    evaluate_order_fill_facts,
+    evaluate_order_execution_replay,
+    evaluate_order_observations,
+)
+from app.data_history.trade_calendar import get_open_trade_dates
+from app.data_history.stock_limit_events import SOURCE_ID as LIMIT_EVENT_SOURCE_ID, get_limit_fact_coverage
+from app.backtests.order_facts import list_order_facts
+from app.backtests.order_source_probe import run_order_source_probe
+from app.db.connection import get_conn, get_market_db_path, init_db
+from app.market_universe.scope import resolve_universe_scope
+
+
+STRATEGY_ID = "equal_weight_buy_hold_v1"
+VALUATION_POLICY = "carry_forward_last_close"
+ENTRY_POLICY = "first_valid_open"
+WEIGHT_POLICY = "equal_weight_fixed_target"
+RESUME_EXECUTION_POLICY = "resume_open"
+END_DATE_POLICY = "mark_unrealized_if_unavailable"
+SETTLEMENT_POLICY = "none"
+MAX_SETTLEMENT_DAYS = 20
+PRICING_MODE = "raw"
+SUPPORTED_PRICING_MODES = {"hfq", "raw"}
+COST_MODEL = "zero"
+SIMPLE_BPS_COST_MODEL = "simple_bps_v1"
+SUPPORTED_COST_MODELS = {COST_MODEL, SIMPLE_BPS_COST_MODEL}
+MAX_COST_PARAMETER_BPS = 1000.0
+EXECUTION_CONSTRAINT_MODEL = "valuation_only"
+A_SHARE_FACT_CHECK_CONSTRAINT_MODEL = "a_share_fact_check_v1"
+A_SHARE_FACT_CHECK_V2_CONSTRAINT_MODEL = "a_share_fact_check_v2"
+SUPPORTED_EXECUTION_CONSTRAINT_MODELS = {
+    EXECUTION_CONSTRAINT_MODEL,
+    A_SHARE_FACT_CHECK_CONSTRAINT_MODEL,
+    A_SHARE_FACT_CHECK_V2_CONSTRAINT_MODEL,
+}
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _load_prices(snapshot_id: str, start_date: str, end_date: str) -> tuple[list[str], dict[tuple[str, str], dict[str, Any]]]:
+    conn = get_conn()
+    try:
+        open_dates = [
+            str(row["trade_date"])
+            for row in conn.execute(
+                "SELECT DISTINCT trade_date FROM trade_calendar_v2 "
+                "WHERE market='CN_A_SHARE' AND is_open=1 AND trade_date>=? AND trade_date<=? "
+                "ORDER BY trade_date",
+                (start_date, end_date),
+            ).fetchall()
+        ]
+        rows = conn.execute(
+            """
+            WITH included AS (
+                SELECT stock_code
+                FROM market_universe_member_v2
+                WHERE snapshot_id=? AND is_included=1 AND is_tradable=1
+            ), ranked AS (
+            SELECT d.stock_code, d.trade_date, d.open, d.high, d.low, d.close,
+                   d.pre_close, d.pct_change, d.quality_status, d.source_id,
+                       ROW_NUMBER() OVER (
+                           PARTITION BY d.stock_code, d.trade_date
+                           ORDER BY CASE LOWER(COALESCE(d.quality_status, 'unknown'))
+                               WHEN 'verified' THEN 0 WHEN 'passed' THEN 1 WHEN 'ok' THEN 2
+                               WHEN 'warning' THEN 3 WHEN 'degraded' THEN 4 ELSE 5 END,
+                               d.fetched_at DESC, d.source_id ASC
+                       ) AS row_rank
+                FROM stock_daily_v2 d
+                JOIN included i ON i.stock_code=d.stock_code
+                WHERE d.trade_date>=? AND d.trade_date<=?
+            )
+            SELECT stock_code, trade_date, open, high, low, close, pre_close,
+                   pct_change, quality_status, source_id
+            FROM ranked
+            WHERE row_rank=1
+              AND (open IS NOT NULL OR close IS NOT NULL)
+              AND LOWER(COALESCE(quality_status, 'unknown')) IN ('verified', 'passed')
+            """,
+            (snapshot_id, start_date, end_date),
+        ).fetchall()
+    finally:
+        conn.close()
+    return open_dates, {(str(row["stock_code"]), str(row["trade_date"])): dict(row) for row in rows}
+
+
+def _load_limit_events(start_date: str, end_date: str) -> list[dict[str, Any]]:
+    """Load dated limit facts once so rule and order audits share evidence."""
+
+    init_db()
+    conn = get_conn()
+    try:
+        return [
+            dict(row)
+            for row in conn.execute(
+                """
+            SELECT trade_date, stock_code, limit_type, pct_change, first_time,
+                       open_times, last_time, source_id, quality_status
+                FROM stock_limit_event_v2
+                WHERE trade_date>=? AND trade_date<=?
+                ORDER BY trade_date, stock_code
+                """,
+                (start_date, end_date),
+            ).fetchall()
+        ]
+    finally:
+        conn.close()
+
+
+def _load_limit_rule_audit(start_date: str, end_date: str) -> dict[str, Any]:
+    """Load only dated limit facts and master facts available by each event date."""
+
+    events = _load_limit_events(start_date, end_date)
+    conn = get_conn()
+    try:
+        codes = sorted({str(event["stock_code"]) for event in events})
+        master_rows: list[dict[str, Any]] = []
+        if codes:
+            placeholders = ",".join("?" for _ in codes)
+            master_rows = [
+                dict(row)
+                for row in conn.execute(
+                    f"""
+                    SELECT stock_code, board, is_st, list_date, updated_at
+                    FROM stock_master_v2
+                    WHERE stock_code IN ({placeholders})
+                    """,
+                    codes,
+                ).fetchall()
+            ]
+    finally:
+        conn.close()
+
+    master_facts = {
+        str(row["stock_code"]): {
+            "board": row.get("board"),
+            "is_st": row.get("is_st"),
+            "list_date": row.get("list_date"),
+            "available_as_of": row.get("updated_at"),
+        }
+        for row in master_rows
+    }
+    listing_dates = [
+        str(fact.get("list_date"))[:10]
+        for fact in master_facts.values()
+        if fact.get("list_date")
+    ]
+    calendar_start = min([start_date, *listing_dates]) if listing_dates else start_date
+    calendar_dates = get_open_trade_dates(calendar_start, end_date)
+    return evaluate_limit_event_rules(
+        events,
+        master_facts=master_facts,
+        calendar_dates=calendar_dates,
+    )
+
+
+def _apply_execution_constraints_v2(
+    positions: list[dict[str, Any]],
+    curve: list[dict[str, Any]],
+    open_dates: list[str],
+    *,
+    limit_status: dict[tuple[str, str], dict[str, Any]],
+    suspensions: dict[tuple[str, str], bool],
+    st_flags: dict[tuple[str, str], bool],
+    publication_ids: dict[str, int] | None = None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
+    """QDC real-fact A-share constraint audit (a_share_fact_check_v2).
+
+    Consumes stock_limit_status (close_limit_up/down, touched_up/down),
+    stock_suspend, and stock_st directly from qdc_market.sqlite without any
+    9.8% return-proxy heuristics or future data leakage.
+    """
+    if not open_dates:
+        return positions, curve, {
+            "model": A_SHARE_FACT_CHECK_V2_CONSTRAINT_MODEL,
+            "status": "blocked",
+            "execution_policy": "mark_unrealized_on_constraint",
+            "reason": "no_open_trading_date",
+            "proxy_threshold_used": False,
+            "future_data_used": False,
+        }
+
+    final_date = open_dates[-1]
+    updated_positions: list[dict[str, Any]] = []
+    audit_events: list[dict[str, Any]] = []
+    t_plus_one_blocked = 0
+    real_limit_up_days = 0
+    real_limit_down_days = 0
+    broken_board_days = 0
+    suspended_days = 0
+    st_position_count = 0
+    entry_constrained_count = 0
+    exit_constrained_count = 0
+    stale_position_count = 0
+
+    for position in positions:
+        item = dict(position)
+        code = str(item.get("stock_code") or "")
+        entered_date = str(item.get("actual_entry_date") or "")
+        exited_date = str(item.get("actual_exit_date") or final_date)
+        reasons: list[str] = []
+
+        if entered_date == final_date:
+            item["is_realizable"] = 0
+            item["exit_valuation_method"] = "mark_to_market_t_plus_one"
+            reasons.append("t_plus_one_exit_blocked")
+            t_plus_one_blocked += 1
+            audit_events.append({
+                "trade_date": final_date,
+                "stock_code": code,
+                "side": "exit",
+                "constraint_type": "t_plus_one_exit_blocked",
+                "detail": "T+1 rule prevents selling on entry trade date",
+            })
+
+        if int(item.get("is_stale_mark") or 0):
+            stale_position_count += 1
+
+        # Entry day real constraints
+        entry_lim = limit_status.get((code, entered_date)) or {}
+        entry_susp = bool(suspensions.get((code, entered_date))) or (
+            str(entry_lim.get("trading_state") or "").lower() in {"suspended", "halted"}
+        )
+        entry_lim_up = bool(entry_lim.get("close_limit_up"))
+        if entry_susp:
+            reasons.append("entry_suspended")
+            entry_constrained_count += 1
+            audit_events.append({
+                "trade_date": entered_date,
+                "stock_code": code,
+                "side": "entry",
+                "constraint_type": "entry_suspended",
+                "detail": "QDC stock_suspend / trading_state indicates suspension on entry day",
+            })
+        elif entry_lim_up:
+            reasons.append("entry_limit_up_observed")
+            entry_constrained_count += 1
+            audit_events.append({
+                "trade_date": entered_date,
+                "stock_code": code,
+                "side": "entry",
+                "constraint_type": "entry_limit_up_observed",
+                "detail": f"QDC stock_limit_status close_limit_up=1 (pct_chg={entry_lim.get('pct_chg')})",
+            })
+
+        # Exit day real constraints
+        exit_lim = limit_status.get((code, final_date)) or {}
+        exit_susp = bool(suspensions.get((code, final_date))) or (
+            str(exit_lim.get("trading_state") or "").lower() in {"suspended", "halted"}
+        )
+        exit_lim_dn = bool(exit_lim.get("close_limit_down"))
+        if exit_susp:
+            item["is_realizable"] = 0
+            reasons.append("exit_suspended")
+            exit_constrained_count += 1
+            audit_events.append({
+                "trade_date": final_date,
+                "stock_code": code,
+                "side": "exit",
+                "constraint_type": "exit_suspended",
+                "detail": "QDC stock_suspend / trading_state indicates suspension on exit day",
+            })
+        elif exit_lim_dn:
+            item["is_realizable"] = 0
+            reasons.append("exit_limit_down_observed")
+            exit_constrained_count += 1
+            audit_events.append({
+                "trade_date": final_date,
+                "stock_code": code,
+                "side": "exit",
+                "constraint_type": "exit_limit_down_observed",
+                "detail": f"QDC stock_limit_status close_limit_down=1 (pct_chg={exit_lim.get('pct_chg')})",
+            })
+
+        # Holding window real ST / suspension / limit observations
+        saw_st = False
+        for td in open_dates:
+            if td < entered_date:
+                continue
+            if st_flags.get((code, td)):
+                saw_st = True
+            lim = limit_status.get((code, td)) or {}
+            is_susp_day = bool(suspensions.get((code, td))) or (
+                str(lim.get("trading_state") or "").lower() in {"suspended", "halted"}
+            )
+            if is_susp_day:
+                suspended_days += 1
+                if td != entered_date and td != final_date:
+                    audit_events.append({
+                        "trade_date": td,
+                        "stock_code": code,
+                        "side": "hold",
+                        "constraint_type": "holding_suspended",
+                        "detail": "Suspended during holding window; mark carried forward",
+                    })
+            if lim.get("close_limit_up"):
+                real_limit_up_days += 1
+            if lim.get("close_limit_down"):
+                real_limit_down_days += 1
+            if lim.get("touched_up") and not lim.get("close_limit_up"):
+                broken_board_days += 1
+
+        if saw_st:
+            st_position_count += 1
+            reasons.append("st_interval_active")
+            audit_events.append({
+                "trade_date": entered_date,
+                "stock_code": code,
+                "side": "hold",
+                "constraint_type": "st_interval_active",
+                "detail": "QDC stock_st interval active during holding window",
+            })
+
+        item["execution_constraint_reasons"] = sorted(set(reasons))
+        if any(r in {"t_plus_one_exit_blocked", "exit_suspended", "exit_limit_down_observed", "entry_suspended"} for r in reasons):
+            item["execution_constraint_status"] = "blocked"
+        elif reasons:
+            item["execution_constraint_status"] = "warning"
+        else:
+            item["execution_constraint_status"] = "passed"
+        updated_positions.append(item)
+
+    stale_mark_count = sum(int(point.get("stale_mark_count") or 0) for point in curve)
+    has_constraints = bool(
+        t_plus_one_blocked
+        or entry_constrained_count
+        or exit_constrained_count
+        or suspended_days
+        or stale_mark_count
+    )
+    overall_status = "partial" if has_constraints else "passed"
+    return updated_positions, curve, {
+        "model": A_SHARE_FACT_CHECK_V2_CONSTRAINT_MODEL,
+        "status": overall_status,
+        "execution_policy": "qdc_real_fact_constraint_audit",
+        "source": "qdc/qdc_market.sqlite",
+        "publication_ids": publication_ids or {},
+        "proxy_threshold_used": False,
+        "future_data_used": False,
+        "t_plus_one": {
+            "status": "blocked" if t_plus_one_blocked else "passed",
+            "blocked_position_count": t_plus_one_blocked,
+            "rule": "entry_date must be earlier than the requested exit date for a realizable sell",
+        },
+        "suspension": {
+            "status": "partial" if (suspended_days or stale_mark_count) else "passed",
+            "suspended_day_count": suspended_days,
+            "stale_mark_count": stale_mark_count,
+            "stale_position_count": stale_position_count,
+            "source": "qdc_market.stock_suspend + stock_limit_status",
+        },
+        "st_risk": {
+            "status": "warning" if st_position_count else "passed",
+            "st_position_count": st_position_count,
+            "source": "qdc_market.stock_st",
+        },
+        "limit_events": {
+            "status": "passed",
+            "real_limit_up_days": real_limit_up_days,
+            "real_limit_down_days": real_limit_down_days,
+            "broken_board_days": broken_board_days,
+            "possible_up_count": real_limit_up_days,
+            "possible_down_count": real_limit_down_days,
+            "entry_constrained_count": entry_constrained_count,
+            "exit_constrained_count": exit_constrained_count,
+            "source": "qdc_market.stock_limit_status",
+        },
+        "audit_event_count": len(audit_events),
+        "audit_events": audit_events[:200],
+        "missing_authoritative_facts": [],
+    }
+
+
+def _apply_execution_constraints(
+    positions: list[dict[str, Any]],
+    curve: list[dict[str, Any]],
+    open_dates: list[str],
+    prices: dict[tuple[str, str], dict[str, Any]],
+    *,
+    execution_constraint_model: str,
+    qdc_limit_status: dict[tuple[str, str], dict[str, Any]] | None = None,
+    qdc_suspensions: dict[tuple[str, str], bool] | None = None,
+    qdc_st_flags: dict[tuple[str, str], bool] | None = None,
+    qdc_publication_ids: dict[str, int] | None = None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
+    """Add auditable execution facts without changing mark-to-market values."""
+
+    if execution_constraint_model == A_SHARE_FACT_CHECK_V2_CONSTRAINT_MODEL:
+        return _apply_execution_constraints_v2(
+            positions,
+            curve,
+            open_dates,
+            limit_status=qdc_limit_status or {},
+            suspensions=qdc_suspensions or {},
+            st_flags=qdc_st_flags or {},
+            publication_ids=qdc_publication_ids,
+        )
+    if execution_constraint_model == EXECUTION_CONSTRAINT_MODEL:
+        return positions, curve, {
+            "model": EXECUTION_CONSTRAINT_MODEL,
+            "status": "not_checked",
+            "execution_policy": "valuation_only",
+            "t_plus_one": {"status": "not_checked", "blocked_position_count": 0},
+            "suspension": {"status": "not_checked", "stale_mark_count": 0},
+            "limit_events": {"status": "not_checked", "possible_up_count": 0, "possible_down_count": 0},
+            "missing_authoritative_facts": [],
+            "future_data_used": False,
+        }
+    if execution_constraint_model != A_SHARE_FACT_CHECK_CONSTRAINT_MODEL:
+        raise ValueError(f"Unsupported execution_constraint_model: {execution_constraint_model}")
+
+    if not open_dates:
+        return positions, curve, {
+            "model": A_SHARE_FACT_CHECK_CONSTRAINT_MODEL,
+            "status": "blocked",
+            "execution_policy": "mark_unrealized_on_constraint",
+            "reason": "no_open_trading_date",
+            "future_data_used": False,
+        }
+
+    final_date = open_dates[-1]
+    updated_positions: list[dict[str, Any]] = []
+    t_plus_one_blocked = 0
+    possible_limit_up = 0
+    possible_limit_down = 0
+    stale_position_count = 0
+    for position in positions:
+        item = dict(position)
+        code = str(item.get("stock_code") or "")
+        entered_date = str(item.get("actual_entry_date") or "")
+        reasons: list[str] = []
+        if entered_date == final_date:
+            item["is_realizable"] = 0
+            item["execution_constraint_status"] = "blocked"
+            item["execution_constraint_reasons"] = ["t_plus_one_exit_blocked"]
+            item["exit_valuation_method"] = "mark_to_market_t_plus_one"
+            reasons.append("t_plus_one_exit_blocked")
+            t_plus_one_blocked += 1
+        else:
+            item["execution_constraint_status"] = "passed"
+            item["execution_constraint_reasons"] = []
+        if int(item.get("is_stale_mark") or 0):
+            stale_position_count += 1
+        for trade_date in open_dates:
+            row = prices.get((code, trade_date)) or {}
+            pct_change = row.get("pct_change")
+            try:
+                pct_change_value = float(pct_change) if pct_change is not None else None
+            except (TypeError, ValueError):
+                pct_change_value = None
+            if pct_change_value is not None and pct_change_value >= 9.8:
+                possible_limit_up += 1
+            if pct_change_value is not None and pct_change_value <= -9.8:
+                possible_limit_down += 1
+        updated_positions.append(item)
+
+    stale_mark_count = sum(int(point.get("stale_mark_count") or 0) for point in curve)
+    limit_fact_status = "partial"
+    t_plus_one_status = "blocked" if t_plus_one_blocked else "passed"
+    overall_status = "partial" if t_plus_one_blocked or stale_mark_count or limit_fact_status == "partial" else "passed"
+    return updated_positions, curve, {
+        "model": A_SHARE_FACT_CHECK_CONSTRAINT_MODEL,
+        "status": overall_status,
+        "execution_policy": "mark_unrealized_on_constraint",
+        "t_plus_one": {
+            "status": t_plus_one_status,
+            "blocked_position_count": t_plus_one_blocked,
+            "rule": "entry_date must be earlier than the requested exit date for a realizable sell",
+        },
+        "suspension": {
+            "status": "partial" if stale_mark_count else "passed",
+            "stale_mark_count": stale_mark_count,
+            "stale_position_count": stale_position_count,
+            "rule": "missing close is marked with the last valid close and is not treated as an executable exit",
+        },
+        "limit_events": {
+            "status": limit_fact_status,
+            "possible_up_count": possible_limit_up,
+            "possible_down_count": possible_limit_down,
+            "source": "stock_daily_v2.pct_change",
+            "rule": "9.8% threshold is a warning proxy only; board/ST-specific limit facts are not available in this slice",
+        },
+        "missing_authoritative_facts": ["board_specific_limit_rule", "st_specific_limit_rule"],
+        "future_data_used": False,
+    }
+
+
+def _build_zero_valuation(
+    members: list[dict[str, Any]],
+    open_dates: list[str],
+    prices: dict[tuple[str, str], dict[str, Any]],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
+    """Build V1 delayed-entry positions and a daily carry-forward curve."""
+
+    if not members or not open_dates:
+        return [], [], {"initial_capital": 1.0, "final_portfolio_value": 1.0}
+    target_weight = 1.0 / len(members)
+    state: dict[str, dict[str, Any]] = {
+        str(member["stock_code"]): {
+            "member": member,
+            "target_weight": target_weight,
+            "actual_entry_date": None,
+            "entry_close": None,
+            "entry_source_id": None,
+            "entry_quality_status": None,
+            "last_close": None,
+            "last_close_date": None,
+        }
+        for member in members
+    }
+    curve: list[dict[str, Any]] = []
+    previous_value = 1.0
+    for trade_date in open_dates:
+        portfolio_value = 0.0
+        cash_value = 0.0
+        invested_value = 0.0
+        actual_price_count = 0
+        stale_mark_count = 0
+        delayed_entry_count = 0
+        for code, item in state.items():
+            row = prices.get((code, trade_date))
+            if item["actual_entry_date"] is None:
+                open_value = row.get("open") if row else None
+                if open_value is None:
+                    cash_value += item["target_weight"]
+                    delayed_entry_count += 1
+                    portfolio_value += item["target_weight"]
+                    continue
+                item["actual_entry_date"] = trade_date
+                item["entry_close"] = float(open_value)
+                item["entry_source_id"] = str(row.get("source_id") or "")
+                item["entry_quality_status"] = str(row.get("quality_status") or "unknown")
+                if row.get("close") is not None:
+                    item["last_close"] = float(row["close"])
+                    item["last_close_date"] = trade_date
+                    actual_price_count += 1
+                else:
+                    item["last_close"] = float(open_value)
+                    item["last_close_date"] = trade_date
+                    stale_mark_count += 1
+                position_value = item["target_weight"] * float(item["last_close"]) / float(item["entry_close"])
+                invested_value += position_value
+                portfolio_value += position_value
+                continue
+
+            close_value = row.get("close") if row else None
+            if close_value is not None:
+                item["last_close"] = float(close_value)
+                item["last_close_date"] = trade_date
+                actual_price_count += 1
+            elif item["last_close"] is not None:
+                stale_mark_count += 1
+            current_value = float(item["last_close"] or item["entry_close"])
+            position_value = item["target_weight"] * current_value / float(item["entry_close"])
+            invested_value += position_value
+            portfolio_value += position_value
+
+        daily_return_pct = (portfolio_value / previous_value - 1.0) * 100.0
+        curve.append(
+            {
+                "trade_date": trade_date,
+                "portfolio_value": portfolio_value,
+                "cash_value": cash_value,
+                "invested_value": invested_value,
+                "daily_return_pct": daily_return_pct,
+                "actual_price_count": actual_price_count,
+                "stale_mark_count": stale_mark_count,
+                "delayed_entry_count": delayed_entry_count,
+                "unrealized_position_count": stale_mark_count,
+                "quality_status": "partial" if stale_mark_count else "passed",
+            }
+        )
+        previous_value = portfolio_value
+
+    final_date = open_dates[-1]
+    positions: list[dict[str, Any]] = []
+    for code, item in state.items():
+        if item["actual_entry_date"] is None:
+            continue
+        final_row = prices.get((code, final_date))
+        final_close = final_row.get("close") if final_row else None
+        is_stale = final_close is None
+        exit_close = float(final_close) if final_close is not None else float(item["last_close"])
+        exit_date = final_date if not is_stale else item["last_close_date"]
+        return_pct = (exit_close / float(item["entry_close"]) - 1.0) * 100.0
+        source_ids = {str(item["entry_source_id"] or "")}
+        if final_row and final_row.get("source_id"):
+            source_ids.add(str(final_row["source_id"]))
+        positions.append(
+            {
+                "stock_code": code,
+                "canonical_name": item["member"].get("canonical_name"),
+                "weight": item["target_weight"],
+                "entry_price": float(item["entry_close"]),
+                "exit_price": exit_close,
+                "entry_close": float(item["entry_close"]),
+                "exit_close": exit_close,
+                "return_pct": return_pct,
+                "entry_quality_status": item["entry_quality_status"],
+                "exit_quality_status": str(final_row.get("quality_status") if final_row else "stale_mark"),
+                "source_ids": sorted(source_ids - {""}),
+                "actual_entry_date": item["actual_entry_date"],
+                "actual_exit_date": exit_date,
+                "entry_valuation_method": "actual_open",
+                "exit_valuation_method": "actual_close" if not is_stale else "carry_forward_last_close",
+                "is_stale_mark": int(is_stale),
+                "is_realizable": int(not is_stale),
+            }
+        )
+    summary = {
+        "initial_capital": 1.0,
+        "final_portfolio_value": curve[-1]["portfolio_value"] if curve else 1.0,
+        "final_cash_value": curve[-1]["cash_value"] if curve else 1.0,
+        "final_invested_value": curve[-1]["invested_value"] if curve else 0.0,
+        "gross_return_pct": ((curve[-1]["portfolio_value"] if curve else 1.0) - 1.0) * 100.0,
+        "mean_stock_return_pct": (
+            sum(item["return_pct"] for item in positions) / len(positions) if positions else 0.0
+        ),
+        "winner_count": sum(item["return_pct"] > 0 for item in positions),
+        "loser_count": sum(item["return_pct"] < 0 for item in positions),
+        "flat_count": sum(item["return_pct"] == 0 for item in positions),
+        "stale_mark_position_count": sum(item["is_stale_mark"] for item in positions),
+        "delayed_entry_count": sum(item["actual_entry_date"] != open_dates[0] for item in positions),
+        "unentered_member_count": len(members) - len(positions),
+        "weighting": "equal_weight_fixed_target",
+        "cost_model": "zero",
+        "net_return_pct": ((curve[-1]["portfolio_value"] if curve else 1.0) - 1.0) * 100.0,
+        "cost_summary": {
+            "cost_model": "zero",
+            "buy_cost_bps": 0.0,
+            "sell_cost_bps": 0.0,
+            "slippage_bps": 0.0,
+            "total_cost_value": 0.0,
+            "gross_return_pct": ((curve[-1]["portfolio_value"] if curve else 1.0) - 1.0) * 100.0,
+            "net_return_pct": ((curve[-1]["portfolio_value"] if curve else 1.0) - 1.0) * 100.0,
+            "cost_impact_pct": 0.0,
+            "calculation_note": "零成本模型不扣除交易费用或滑点。",
+        },
+    }
+    return positions, curve, summary
+
+
+def _build_simple_bps_valuation(
+    members: list[dict[str, Any]],
+    open_dates: list[str],
+    prices: dict[tuple[str, str], dict[str, Any]],
+    *,
+    buy_cost_bps: float,
+    sell_cost_bps: float,
+    slippage_bps: float,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
+    """Build a transparent normalized basket with configurable BPS frictions.
+
+    This is an assumption model, not a claim about statutory A-share rates. Buy
+    fees are deducted from each target allocation, slippage changes the
+    execution price, and sell fees/slippage are charged only when the final
+    close is an executable observation. Missing final closes remain unrealized.
+    """
+
+    if not members or not open_dates:
+        return [], [], {
+            "initial_capital": 1.0,
+            "final_portfolio_value": 1.0,
+            "gross_return_pct": 0.0,
+            "net_return_pct": 0.0,
+            "cost_model": SIMPLE_BPS_COST_MODEL,
+        }
+
+    buy_rate = float(buy_cost_bps) / 10000.0
+    sell_rate = float(sell_cost_bps) / 10000.0
+    slippage_rate = float(slippage_bps) / 10000.0
+    target_weight = 1.0 / len(members)
+    state: dict[str, dict[str, Any]] = {
+        str(member["stock_code"]): {
+            "member": member,
+            "target_weight": target_weight,
+            "actual_entry_date": None,
+            "raw_entry_price": None,
+            "execution_entry_price": None,
+            "units": 0.0,
+            "entry_fee_value": 0.0,
+            "entry_slippage_value": 0.0,
+            "entry_source_id": None,
+            "entry_quality_status": None,
+            "last_close": None,
+            "last_close_date": None,
+        }
+        for member in members
+    }
+    curve: list[dict[str, Any]] = []
+    previous_value = 1.0
+
+    for trade_date in open_dates:
+        portfolio_value = 0.0
+        cash_value = 0.0
+        invested_value = 0.0
+        actual_price_count = 0
+        stale_mark_count = 0
+        delayed_entry_count = 0
+        for code, item in state.items():
+            row = prices.get((code, trade_date))
+            if item["actual_entry_date"] is None:
+                open_value = row.get("open") if row else None
+                if open_value is None:
+                    cash_value += item["target_weight"]
+                    delayed_entry_count += 1
+                    portfolio_value += item["target_weight"]
+                    continue
+
+                raw_entry_price = float(open_value)
+                execution_entry_price = raw_entry_price * (1.0 + slippage_rate)
+                entry_fee_value = item["target_weight"] * buy_rate
+                investable_value = item["target_weight"] - entry_fee_value
+                units = investable_value / execution_entry_price
+                item["actual_entry_date"] = trade_date
+                item["raw_entry_price"] = raw_entry_price
+                item["execution_entry_price"] = execution_entry_price
+                item["units"] = units
+                item["entry_fee_value"] = entry_fee_value
+                item["entry_slippage_value"] = investable_value - units * raw_entry_price
+                item["entry_source_id"] = str(row.get("source_id") or "")
+                item["entry_quality_status"] = str(row.get("quality_status") or "unknown")
+                if row.get("close") is not None:
+                    item["last_close"] = float(row["close"])
+                    item["last_close_date"] = trade_date
+                    actual_price_count += 1
+                else:
+                    item["last_close"] = raw_entry_price
+                    item["last_close_date"] = trade_date
+                    stale_mark_count += 1
+                position_value = units * float(item["last_close"])
+                invested_value += position_value
+                portfolio_value += position_value
+                continue
+
+            close_value = row.get("close") if row else None
+            if close_value is not None:
+                item["last_close"] = float(close_value)
+                item["last_close_date"] = trade_date
+                actual_price_count += 1
+            elif item["last_close"] is not None:
+                stale_mark_count += 1
+            position_value = item["units"] * float(item["last_close"] or item["raw_entry_price"])
+            invested_value += position_value
+            portfolio_value += position_value
+
+        curve.append(
+            {
+                "trade_date": trade_date,
+                "portfolio_value": portfolio_value,
+                "cash_value": cash_value,
+                "invested_value": invested_value,
+                "daily_return_pct": (portfolio_value / previous_value - 1.0) * 100.0,
+                "actual_price_count": actual_price_count,
+                "stale_mark_count": stale_mark_count,
+                "delayed_entry_count": delayed_entry_count,
+                "unrealized_position_count": stale_mark_count,
+                "quality_status": "partial" if stale_mark_count else "passed",
+            }
+        )
+        previous_value = portfolio_value
+
+    final_date = open_dates[-1]
+    positions: list[dict[str, Any]] = []
+    gross_final_value = 0.0
+    net_final_value = 0.0
+    exit_fee_total = 0.0
+    exit_slippage_total = 0.0
+    for code, item in state.items():
+        if item["actual_entry_date"] is None:
+            gross_final_value += item["target_weight"]
+            net_final_value += item["target_weight"]
+            continue
+        final_row = prices.get((code, final_date))
+        final_close = final_row.get("close") if final_row else None
+        is_stale = final_close is None
+        raw_exit_price = float(final_close) if final_close is not None else float(item["last_close"])
+        exit_date = final_date if not is_stale else item["last_close_date"]
+        gross_exit_value = item["units"] * raw_exit_price
+        if is_stale:
+            net_exit_value = gross_exit_value
+            exit_fee_value = 0.0
+            exit_slippage_value = 0.0
+            execution_exit_price = raw_exit_price
+        else:
+            execution_exit_price = raw_exit_price * (1.0 - slippage_rate)
+            exit_slippage_value = gross_exit_value - item["units"] * execution_exit_price
+            exit_fee_value = item["units"] * execution_exit_price * sell_rate
+            net_exit_value = gross_exit_value - exit_slippage_value - exit_fee_value
+        raw_entry_price = float(item["raw_entry_price"])
+        gross_return_pct = (raw_exit_price / raw_entry_price - 1.0) * 100.0
+        net_return_pct = (net_exit_value / item["target_weight"] - 1.0) * 100.0
+        gross_final_value += item["target_weight"] * raw_exit_price / raw_entry_price
+        net_final_value += net_exit_value
+        exit_fee_total += exit_fee_value
+        exit_slippage_total += exit_slippage_value
+        source_ids = {str(item["entry_source_id"] or "")}
+        if final_row and final_row.get("source_id"):
+            source_ids.add(str(final_row["source_id"]))
+        positions.append(
+            {
+                "stock_code": code,
+                "canonical_name": item["member"].get("canonical_name"),
+                "weight": item["target_weight"],
+                "entry_price": raw_entry_price,
+                "exit_price": raw_exit_price,
+                "entry_close": raw_entry_price,
+                "exit_close": raw_exit_price,
+                "execution_entry_price": item["execution_entry_price"],
+                "execution_exit_price": execution_exit_price,
+                "return_pct": net_return_pct,
+                "gross_return_pct": gross_return_pct,
+                "net_return_pct": net_return_pct,
+                "entry_cost_value": item["entry_fee_value"] + item["entry_slippage_value"],
+                "exit_cost_value": exit_fee_value + exit_slippage_value,
+                "entry_quality_status": item["entry_quality_status"],
+                "exit_quality_status": str(final_row.get("quality_status") if final_row else "stale_mark"),
+                "source_ids": sorted(source_ids - {""}),
+                "actual_entry_date": item["actual_entry_date"],
+                "actual_exit_date": exit_date,
+                "entry_valuation_method": "actual_open_with_bps_cost",
+                "exit_valuation_method": "actual_close_with_bps_cost" if not is_stale else "carry_forward_last_close",
+                "is_stale_mark": int(is_stale),
+                "is_realizable": int(not is_stale),
+            }
+        )
+
+    if curve:
+        curve[-1]["invested_value"] = net_final_value - curve[-1]["cash_value"]
+        curve[-1]["portfolio_value"] = net_final_value
+        curve[-1]["daily_return_pct"] = (net_final_value / (curve[-2]["portfolio_value"] if len(curve) > 1 else 1.0) - 1.0) * 100.0
+
+    entry_fee_total = sum(item["entry_fee_value"] for item in state.values() if item["actual_entry_date"] is not None)
+    entry_slippage_total = sum(item["entry_slippage_value"] for item in state.values() if item["actual_entry_date"] is not None)
+    cost_summary = {
+        "cost_model": SIMPLE_BPS_COST_MODEL,
+        "buy_cost_bps": float(buy_cost_bps),
+        "sell_cost_bps": float(sell_cost_bps),
+        "slippage_bps": float(slippage_bps),
+        "entry_fee_value": entry_fee_total,
+        "entry_slippage_value": entry_slippage_total,
+        "exit_fee_value": exit_fee_total,
+        "exit_slippage_value": exit_slippage_total,
+        "total_cost_value": entry_fee_total + entry_slippage_total + exit_fee_total + exit_slippage_total,
+        "gross_return_pct": (gross_final_value - 1.0) * 100.0,
+        "net_return_pct": (net_final_value - 1.0) * 100.0,
+        "cost_impact_pct": (gross_final_value - net_final_value) * 100.0,
+        "calculation_note": "BPS 参数仅作为可调假设；买卖成本按成交名义价值计，滑点按执行价格偏离原始开盘/收盘价计。",
+    }
+    summary = {
+        "initial_capital": 1.0,
+        "final_portfolio_value": net_final_value,
+        "final_cash_value": curve[-1]["cash_value"] if curve else 1.0,
+        "final_invested_value": curve[-1]["invested_value"] if curve else 0.0,
+        "gross_return_pct": cost_summary["gross_return_pct"],
+        "net_return_pct": cost_summary["net_return_pct"],
+        "mean_stock_return_pct": sum(item["return_pct"] for item in positions) / len(positions) if positions else 0.0,
+        "winner_count": sum(item["return_pct"] > 0 for item in positions),
+        "loser_count": sum(item["return_pct"] < 0 for item in positions),
+        "flat_count": sum(item["return_pct"] == 0 for item in positions),
+        "stale_mark_position_count": sum(item["is_stale_mark"] for item in positions),
+        "delayed_entry_count": sum(item["actual_entry_date"] != open_dates[0] for item in positions),
+        "unentered_member_count": len(members) - len(positions),
+        "weighting": "equal_weight_fixed_target",
+        "cost_model": SIMPLE_BPS_COST_MODEL,
+        "cost_summary": cost_summary,
+    }
+    return positions, curve, summary
+
+
+def _build_v1_valuation(
+    members: list[dict[str, Any]],
+    open_dates: list[str],
+    prices: dict[tuple[str, str], dict[str, Any]],
+    *,
+    cost_model: str = COST_MODEL,
+    buy_cost_bps: float = 0.0,
+    sell_cost_bps: float = 0.0,
+    slippage_bps: float = 0.0,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
+    if cost_model == COST_MODEL:
+        if any(float(value) != 0.0 for value in (buy_cost_bps, sell_cost_bps, slippage_bps)):
+            raise ValueError("zero cost model requires all BPS parameters to be 0")
+        return _build_zero_valuation(members, open_dates, prices)
+    if cost_model == SIMPLE_BPS_COST_MODEL:
+        return _build_simple_bps_valuation(
+            members,
+            open_dates,
+            prices,
+            buy_cost_bps=buy_cost_bps,
+            sell_cost_bps=sell_cost_bps,
+            slippage_bps=slippage_bps,
+        )
+    raise ValueError(f"Unsupported cost_model: {cost_model}")
+
+
+def execute_static_backtest(
+    *,
+    universe_snapshot_id: str | None = None,
+    entry_date: str | None = None,
+    end_date: str | None = None,
+    strategy_id: str = STRATEGY_ID,
+    valuation_policy: str = VALUATION_POLICY,
+    cost_model: str = COST_MODEL,
+    buy_cost_bps: float = 0.0,
+    sell_cost_bps: float = 0.0,
+    slippage_bps: float = 0.0,
+    execution_constraint_model: str | None = None,
+    pricing_mode: str | None = None,
+    benchmark_code: str | None = None,
+    symbols: list[str] | None = None,
+) -> dict[str, Any]:
+    """Run one V1 static basket and persist an auditable result.
+
+    The function creates no run when readiness fails. It uses only the explicit
+    V2 snapshot or QDC point-in-time market store; no provider fallback is
+    allowed here. Suspension gaps are carried in the valuation layer only. The
+    optional BPS model is an explicit assumption layer and does not change the
+    raw source prices.
+    """
+
+    use_qdc = get_market_db_path(configured_only=True) is not None and (
+        not universe_snapshot_id or str(universe_snapshot_id).startswith("qdc_universe:")
+    )
+    effective_pricing_mode = (pricing_mode or ("hfq" if use_qdc else PRICING_MODE)).strip().lower()
+    if effective_pricing_mode not in SUPPORTED_PRICING_MODES:
+        return {"ok": False, "data": None, "error": f"Unsupported pricing_mode: {effective_pricing_mode}"}
+    effective_constraint_model = execution_constraint_model or (
+        A_SHARE_FACT_CHECK_V2_CONSTRAINT_MODEL if use_qdc else EXECUTION_CONSTRAINT_MODEL
+    )
+    effective_benchmark = benchmark_code or default_benchmark_code()
+
+    if strategy_id != STRATEGY_ID:
+        return {"ok": False, "data": None, "error": f"Unsupported strategy_id: {strategy_id}"}
+    if valuation_policy != VALUATION_POLICY:
+        return {"ok": False, "data": None, "error": f"Unsupported valuation_policy: {valuation_policy}"}
+    if cost_model not in SUPPORTED_COST_MODELS:
+        return {"ok": False, "data": None, "error": f"Unsupported cost_model: {cost_model}"}
+    for name, value in {
+        "buy_cost_bps": buy_cost_bps,
+        "sell_cost_bps": sell_cost_bps,
+        "slippage_bps": slippage_bps,
+    }.items():
+        if float(value) < 0 or float(value) > MAX_COST_PARAMETER_BPS:
+            return {
+                "ok": False,
+                "data": None,
+                "error": f"{name} must be between 0 and {MAX_COST_PARAMETER_BPS:g} bps",
+            }
+    if cost_model == COST_MODEL and any(float(value) != 0.0 for value in (buy_cost_bps, sell_cost_bps, slippage_bps)):
+        return {"ok": False, "data": None, "error": "zero cost model requires all BPS parameters to be 0"}
+    if effective_constraint_model not in SUPPORTED_EXECUTION_CONSTRAINT_MODELS:
+        return {
+            "ok": False,
+            "data": None,
+            "error": f"Unsupported execution_constraint_model: {effective_constraint_model}",
+        }
+    readiness = get_backtest_readiness(
+        universe_snapshot_id,
+        entry_date=entry_date,
+        end_date=end_date,
+        valuation_policy=valuation_policy,
+        symbols=symbols,
+    )
+    readiness_data = readiness.get("data") or {}
+    if not readiness.get("ok") or not readiness_data.get("strict_ready"):
+        return {
+            "ok": False,
+            "data": {"readiness": readiness_data, "execution_policy": "no_run_created"},
+            "error": "Backtest readiness gate is blocked",
+        }
+
+    start = str(readiness_data["entry_date"])
+    requested_end = str(readiness_data["end_date"])
+    snapshot_id = str(
+        (readiness_data.get("universe_scope") or {}).get("universe_snapshot_id")
+        or universe_snapshot_id
+        or f"qdc_universe:{start}"
+    )
+
+    qdc_limit_status: dict[tuple[str, str], dict[str, Any]] = {}
+    qdc_suspensions: dict[tuple[str, str], bool] = {}
+    qdc_st_flags: dict[tuple[str, str], bool] = {}
+    qdc_pub_ids: dict[str, int] = {}
+
+    if use_qdc:
+        from app.platform_data.query_facade import get_backtest_price_grid
+
+        grid = get_backtest_price_grid(
+            symbols,
+            start,
+            requested_end,
+            pricing_mode=effective_pricing_mode,
+        )
+        open_dates = grid["open_dates"]
+        prices = grid["prices"]
+        members = grid["members"]
+        qdc_limit_status = grid["limit_status"]
+        qdc_suspensions = grid["suspensions"]
+        qdc_st_flags = grid["st_flags"]
+        qdc_pub_ids = grid["publication_ids"]
+        snapshot = (readiness_data.get("universe_scope") or {}).get("snapshot") or {}
+    else:
+        open_dates, prices = _load_prices(snapshot_id, start, requested_end)
+        scope = resolve_universe_scope(snapshot_id)
+        snapshot = scope.get("snapshot") or {}
+        conn = get_conn()
+        try:
+            members = [
+                dict(row)
+                for row in conn.execute(
+                    "SELECT stock_code, canonical_name FROM market_universe_member_v2 "
+                    "WHERE snapshot_id=? AND is_included=1 AND is_tradable=1 ORDER BY stock_code",
+                    (snapshot_id,),
+                ).fetchall()
+            ]
+        finally:
+            conn.close()
+
+    if not open_dates:
+        return {"ok": False, "data": None, "error": "No open trading date is available in the requested range"}
+    if not members:
+        return {"ok": False, "data": None, "error": "Executable basket is empty"}
+
+    positions, curve, summary = _build_v1_valuation(
+        members,
+        open_dates,
+        prices,
+        cost_model=cost_model,
+        buy_cost_bps=buy_cost_bps,
+        sell_cost_bps=sell_cost_bps,
+        slippage_bps=slippage_bps,
+    )
+    positions, curve, constraint_summary = _apply_execution_constraints(
+        positions,
+        curve,
+        open_dates,
+        prices,
+        execution_constraint_model=effective_constraint_model,
+        qdc_limit_status=qdc_limit_status,
+        qdc_suspensions=qdc_suspensions,
+        qdc_st_flags=qdc_st_flags,
+        qdc_publication_ids=qdc_pub_ids,
+    )
+    exit_date = open_dates[-1]
+    if effective_constraint_model == A_SHARE_FACT_CHECK_CONSTRAINT_MODEL:
+        limit_coverage = get_limit_fact_coverage(start, exit_date)
+        limit_events = _load_limit_events(start, exit_date)
+        constraint_summary["limit_events"]["observed_fact_coverage"] = limit_coverage
+        constraint_summary["limit_events"]["observed_event_count"] = int(
+            limit_coverage.get("event_count") or 0
+        )
+        constraint_summary["limit_events"]["observed_fact_source"] = f"stock_limit_event_v2:{LIMIT_EVENT_SOURCE_ID}"
+        constraint_summary["limit_events"]["limit_rule_audit"] = _load_limit_rule_audit(
+            start,
+            exit_date,
+        )
+        order_observations = evaluate_order_observations(
+            positions,
+            limit_events,
+            coverage=limit_coverage.get("rows") or [],
+        )
+        constraint_summary["limit_events"]["order_observations"] = order_observations
+        order_execution_replay = evaluate_order_execution_replay(order_observations)
+        constraint_summary["limit_events"]["order_execution_replay"] = order_execution_replay
+        order_source_probe = run_order_source_probe()
+        constraint_summary["limit_events"]["order_source_probe"] = order_source_probe
+        constraint_summary["limit_events"]["hard_block_gate"] = evaluate_hard_block_readiness(
+            order_execution_replay,
+            order_source_status=order_source_probe.get("status"),
+        )
+        if limit_coverage.get("status") != "passed":
+            constraint_summary["missing_authoritative_facts"].append(
+                "daily_limit_event_fact_coverage"
+            )
+    summary["execution_constraint_summary"] = constraint_summary
+    summary["pricing_mode"] = effective_pricing_mode
+    summary["benchmark_code"] = effective_benchmark
+    benchmark_coverage = get_benchmark_coverage(
+        effective_benchmark,
+        start_date=start,
+        end_date=exit_date,
+    )
+    benchmark_records = (
+        list_benchmark_daily_records(effective_benchmark, start_date=start, end_date=exit_date)
+        if benchmark_coverage.get("strict_ready")
+        else []
+    )
+    analytics = analyze_backtest(
+        curve,
+        positions,
+        benchmark_curve=benchmark_records,
+        benchmark_metadata=benchmark_coverage,
+    )
+    equity_hash = hashlib.sha256(
+        json.dumps(curve, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+
+    run_id = f"btv2-{uuid.uuid4().hex}"
+    provenance = {
+        "universe_snapshot_id": snapshot_id,
+        "rule_id": snapshot.get("rule_id"),
+        "rule_version": snapshot.get("rule_version"),
+        "market": snapshot.get("market"),
+        "price_source_policy": "qdc_market_sqlite_point_in_time" if use_qdc else "local_v2_passed_or_verified_only",
+        "qdc_publication_ids": qdc_pub_ids if use_qdc else {},
+        "benchmark_code": benchmark_coverage.get("benchmark_code") or effective_benchmark,
+        "symbols": list(symbols) if symbols else None,
+        "entry_policy": ENTRY_POLICY,
+        "weight_policy": WEIGHT_POLICY,
+        "valuation_policy": valuation_policy,
+        "resume_execution_policy": RESUME_EXECUTION_POLICY,
+        "end_date_policy": END_DATE_POLICY,
+        "settlement_policy": SETTLEMENT_POLICY,
+        "max_settlement_days": MAX_SETTLEMENT_DAYS,
+        "pricing_mode": effective_pricing_mode,
+        "cost_model": cost_model,
+        "cost_parameters": {
+            "buy_cost_bps": float(buy_cost_bps),
+            "sell_cost_bps": float(sell_cost_bps),
+            "slippage_bps": float(slippage_bps),
+        },
+        "execution_constraint_model": effective_constraint_model,
+        "execution_constraint_facts": (
+            constraint_summary.get("limit_events", {})
+            if effective_constraint_model in {A_SHARE_FACT_CHECK_CONSTRAINT_MODEL, A_SHARE_FACT_CHECK_V2_CONSTRAINT_MODEL}
+            else {"status": "not_checked"}
+        ),
+        "execution_rule_audit": (
+            constraint_summary.get("limit_events", {}).get("limit_rule_audit", {})
+            if effective_constraint_model == A_SHARE_FACT_CHECK_CONSTRAINT_MODEL
+            else {"status": "qdc_native" if effective_constraint_model == A_SHARE_FACT_CHECK_V2_CONSTRAINT_MODEL else "not_checked"}
+        ),
+        "execution_order_observation": (
+            constraint_summary.get("limit_events", {}).get("order_observations", {})
+            if effective_constraint_model == A_SHARE_FACT_CHECK_CONSTRAINT_MODEL
+            else {"status": "qdc_native" if effective_constraint_model == A_SHARE_FACT_CHECK_V2_CONSTRAINT_MODEL else "not_checked"}
+        ),
+        "execution_order_replay": (
+            constraint_summary.get("limit_events", {}).get("order_execution_replay", {})
+            if effective_constraint_model == A_SHARE_FACT_CHECK_CONSTRAINT_MODEL
+            else {"status": "not_checked"}
+        ),
+        "hard_block_gate": (
+            constraint_summary.get("limit_events", {}).get("hard_block_gate", {})
+            if effective_constraint_model == A_SHARE_FACT_CHECK_CONSTRAINT_MODEL
+            else {"status": "not_checked"}
+        ),
+        "execution_order_source_probe": (
+            constraint_summary.get("limit_events", {}).get("order_source_probe", {})
+            if effective_constraint_model == A_SHARE_FACT_CHECK_CONSTRAINT_MODEL
+            else {"status": "not_checked"}
+        ),
+        "readiness_checks": readiness_data.get("checks", []),
+    }
+    created_at = _now()
+    init_db()
+    conn = get_conn()
+    try:
+        conn.execute(
+            """
+            INSERT INTO backtest_run_v2
+            (run_id, universe_snapshot_id, strategy_id, entry_date, requested_end_date,
+             exit_date, status, position_count, input_json, summary_json,
+             provenance_json, entry_policy, weight_policy, valuation_policy,
+             resume_execution_policy, end_date_policy, settlement_policy,
+             max_settlement_days, pricing_mode, cost_model,
+             execution_constraint_model, created_at, finished_at)
+            VALUES (?, ?, ?, ?, ?, ?, 'succeeded', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                run_id, snapshot_id, strategy_id, start, requested_end, exit_date,
+                len(positions), json.dumps({
+                    "entry_date": start,
+                    "end_date": requested_end,
+                    "pricing_mode": effective_pricing_mode,
+                    "benchmark_code": benchmark_coverage.get("benchmark_code") or effective_benchmark,
+                    "symbols": list(symbols) if symbols else None,
+                    "cost_model": cost_model,
+                    "cost_parameters": provenance["cost_parameters"],
+                    "execution_constraint_model": effective_constraint_model,
+                }, ensure_ascii=False),
+                json.dumps(summary, ensure_ascii=False), json.dumps(provenance, ensure_ascii=False),
+                ENTRY_POLICY, WEIGHT_POLICY, VALUATION_POLICY, RESUME_EXECUTION_POLICY,
+                END_DATE_POLICY, SETTLEMENT_POLICY, MAX_SETTLEMENT_DAYS, effective_pricing_mode,
+                cost_model, effective_constraint_model, created_at, _now(),
+            ),
+        )
+        conn.executemany(
+            """
+            INSERT INTO backtest_position_v2
+            (run_id, stock_code, canonical_name, weight, entry_close, exit_close,
+             entry_price, exit_price, return_pct, entry_quality_status, exit_quality_status, source_ids_json,
+             actual_entry_date, actual_exit_date, entry_valuation_method,
+             exit_valuation_method, is_stale_mark, is_realizable)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            [
+                (
+                    run_id, item["stock_code"], item["canonical_name"], item["weight"],
+                    item["entry_close"], item["exit_close"], item["entry_price"], item["exit_price"],
+                    item["return_pct"],
+                    item["entry_quality_status"], item["exit_quality_status"],
+                    json.dumps(item["source_ids"]),
+                    item["actual_entry_date"], item["actual_exit_date"],
+                    item["entry_valuation_method"], item["exit_valuation_method"],
+                    item["is_stale_mark"], item["is_realizable"],
+                )
+                for item in positions
+            ],
+        )
+        conn.executemany(
+            """
+            INSERT INTO backtest_equity_curve_v2
+            (run_id, trade_date, portfolio_value, cash_value, invested_value,
+             daily_return_pct, actual_price_count, stale_mark_count,
+             delayed_entry_count, unrealized_position_count, quality_status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            [
+                (
+                    run_id, item["trade_date"], item["portfolio_value"], item["cash_value"],
+                    item["invested_value"], item["daily_return_pct"], item["actual_price_count"],
+                    item["stale_mark_count"], item["delayed_entry_count"],
+                    item["unrealized_position_count"], item["quality_status"],
+                )
+                for item in curve
+            ],
+        )
+        conn.execute(
+            """
+            INSERT INTO backtest_analytics_v2
+            (analytics_id, run_id, analytics_version, summary_json, risk_json,
+             exposure_json, attribution_json, benchmark_json, quality_json,
+             series_json, input_equity_hash, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                f"bta-{uuid.uuid4().hex}",
+                run_id,
+                ANALYTICS_VERSION,
+                json.dumps(
+                    {
+                        "returns": analytics["metrics"]["returns"],
+                        "positions": analytics["metrics"]["positions"],
+                        "benchmark": analytics["metrics"]["benchmark"],
+                    },
+                    ensure_ascii=False,
+                ),
+                json.dumps(analytics["metrics"]["risk"], ensure_ascii=False),
+                json.dumps(analytics["metrics"]["exposure"], ensure_ascii=False),
+                json.dumps(
+                    {
+                        "contributions": analytics["series"]["contributions"],
+                        "position_metrics": analytics["metrics"]["positions"],
+                    },
+                    ensure_ascii=False,
+                ),
+                json.dumps(
+                    {
+                        "status": analytics["provenance"]["benchmark_status"],
+                        "provenance": analytics["provenance"].get("benchmark", {}),
+                        "metrics": analytics["metrics"]["benchmark"],
+                    },
+                    ensure_ascii=False,
+                ),
+                json.dumps(analytics["quality"], ensure_ascii=False),
+                json.dumps(analytics["series"], ensure_ascii=False),
+                equity_hash,
+                created_at,
+            ),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return {
+        "ok": True,
+        "data": {
+            "run_id": run_id,
+            "status": "succeeded",
+            "strategy_id": strategy_id,
+            "universe_snapshot_id": snapshot_id,
+            "entry_date": start,
+            "requested_end_date": requested_end,
+            "exit_date": exit_date,
+            "position_count": len(positions),
+            "valuation_policy": VALUATION_POLICY,
+            "pricing_mode": effective_pricing_mode,
+            "benchmark_code": benchmark_coverage.get("benchmark_code") or effective_benchmark,
+            "cost_model": cost_model,
+            "execution_constraint_model": effective_constraint_model,
+            "summary": summary,
+            "provenance": provenance,
+            "positions": positions,
+            "equity_curve": curve,
+        },
+        "error": None,
+    }
+
+
+def get_static_backtest(run_id: str) -> dict[str, Any] | None:
+    init_db()
+    conn = get_conn()
+    try:
+        run = conn.execute("SELECT * FROM backtest_run_v2 WHERE run_id=?", (run_id,)).fetchone()
+        if run is None:
+            return None
+        positions = conn.execute(
+            "SELECT * FROM backtest_position_v2 WHERE run_id=? ORDER BY return_pct DESC, stock_code",
+            (run_id,),
+        ).fetchall()
+        curve = conn.execute(
+            "SELECT * FROM backtest_equity_curve_v2 WHERE run_id=? ORDER BY trade_date",
+            (run_id,),
+        ).fetchall()
+    finally:
+        conn.close()
+    result = dict(run)
+    for field, target in (("input_json", "input"), ("summary_json", "summary"), ("provenance_json", "provenance")):
+        result[target] = json.loads(result.pop(field) or "{}")
+    result["positions"] = [
+        {
+            **dict(row),
+            "source_ids": json.loads(row["source_ids_json"] or "[]"),
+        }
+        for row in positions
+    ]
+    result["equity_curve"] = [dict(row) for row in curve]
+    return result
+
+
+def evaluate_persisted_order_facts(run_id: str) -> dict[str, Any] | None:
+    """Explicitly evaluate stored order facts and update only audit JSON."""
+
+    run = get_static_backtest(run_id)
+    if run is None:
+        return None
+    fact_data = list_order_facts(run_id)
+    fill_evaluation = evaluate_order_fill_facts(
+        run.get("positions") or [],
+        fact_data.get("facts") or [],
+        fact_data.get("coverage") or [],
+    )
+    summary = dict(run.get("summary") or {})
+    constraint_summary = dict(summary.get("execution_constraint_summary") or {})
+    limit_events = dict(constraint_summary.get("limit_events") or {})
+    limit_events["order_fill_facts"] = fill_evaluation
+    replay = dict(limit_events.get("order_execution_replay") or {})
+    if not replay:
+        replay = {
+            "status": "not_observed",
+            "queue_model": "queue_not_modeled",
+            "partial_fill_model": "partial_fill_not_modeled",
+        }
+    order_source_probe = run_order_source_probe()
+    limit_events["order_source_probe"] = order_source_probe
+    hard_block_gate = evaluate_hard_block_readiness(
+        replay,
+        available_fact_fields=set(fill_evaluation.get("available_fact_fields") or []),
+        order_source_status=order_source_probe.get("status"),
+    )
+    limit_events["hard_block_gate"] = hard_block_gate
+    constraint_summary["limit_events"] = limit_events
+    summary["execution_constraint_summary"] = constraint_summary
+
+    provenance = dict(run.get("provenance") or {})
+    provenance["execution_order_facts"] = {
+        "version": fill_evaluation.get("version"),
+        "status": fill_evaluation.get("status"),
+        "coverage_status": fill_evaluation.get("coverage_status"),
+        "fact_count": fill_evaluation.get("fact_count", 0),
+        "position_count": fill_evaluation.get("position_count", 0),
+        "available_fact_fields": fill_evaluation.get("available_fact_fields", []),
+        "missing_fact_fields": fill_evaluation.get("missing_fact_fields", []),
+        "writes_performed": False,
+        "future_data_used": False,
+    }
+    provenance["hard_block_gate"] = hard_block_gate
+    provenance["execution_order_source_probe"] = order_source_probe
+    conn = get_conn()
+    try:
+        conn.execute(
+            "UPDATE backtest_run_v2 SET summary_json=?, provenance_json=? WHERE run_id=?",
+            (
+                json.dumps(summary, ensure_ascii=False),
+                json.dumps(provenance, ensure_ascii=False),
+                run_id,
+            ),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return get_static_backtest(run_id)
+
+
+def list_static_backtests(
+    *,
+    limit: int = 20,
+    status: str | None = "succeeded",
+    universe_snapshot_id: str | None = None,
+) -> dict[str, Any]:
+    """List persisted static backtests without loading positions or curves.
+
+    The history selector needs lightweight run metadata. Keeping this separate
+    from ``get_static_backtest`` avoids transferring thousands of positions just
+    to populate a dropdown.
+    """
+
+    init_db()
+    bounded_limit = max(1, min(int(limit), 100))
+    clauses: list[str] = []
+    params: list[str] = []
+    if status:
+        clauses.append("status=?")
+        params.append(status)
+    if universe_snapshot_id:
+        clauses.append("universe_snapshot_id=?")
+        params.append(universe_snapshot_id)
+    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    conn = get_conn()
+    try:
+        rows = conn.execute(
+            f"""
+            SELECT run_id, universe_snapshot_id, strategy_id, entry_date,
+                   requested_end_date, exit_date, status, position_count,
+                   summary_json, created_at, finished_at, error_message
+            FROM backtest_run_v2
+            {where}
+            ORDER BY created_at DESC
+            LIMIT ?
+            """,
+            (*params, bounded_limit),
+        ).fetchall()
+    finally:
+        conn.close()
+
+    runs: list[dict[str, Any]] = []
+    for row in rows:
+        item = dict(row)
+        item["summary"] = json.loads(item.pop("summary_json") or "{}")
+        runs.append(item)
+    return {"runs": runs, "count": len(runs)}
+
+
+def _load_persisted_analytics(run_id: str) -> dict[str, Any] | None:
+    conn = get_conn()
+    try:
+        row = conn.execute(
+            "SELECT * FROM backtest_analytics_v2 WHERE run_id=?",
+            (run_id,),
+        ).fetchone()
+    finally:
+        conn.close()
+    if row is None:
+        return None
+    summary = json.loads(row["summary_json"] or "{}")
+    benchmark_payload = json.loads(row["benchmark_json"] or "{}")
+    return {
+        "analytics_id": row["analytics_id"],
+        "run_id": row["run_id"],
+        "analytics_version": row["analytics_version"],
+        "metrics": {
+            **{"returns": summary.get("returns", {})},
+            "risk": json.loads(row["risk_json"] or "{}"),
+            "exposure": json.loads(row["exposure_json"] or "{}"),
+            "positions": summary.get("positions", {}),
+            "benchmark": benchmark_payload.get("metrics", summary.get("benchmark", {})),
+        },
+        "series": json.loads(row["series_json"] or "{}"),
+        "provenance": {
+            "benchmark_status": benchmark_payload.get("status", "not_configured"),
+            "benchmark": benchmark_payload.get("provenance", {}),
+        },
+        "quality": json.loads(row["quality_json"] or "{}"),
+        "input_equity_hash": row["input_equity_hash"],
+        "created_at": row["created_at"],
+    }
+
+
+def get_static_backtest_analytics(run_id: str) -> dict[str, Any] | None:
+    """Read persisted analytics, or calculate a compatible result for old runs."""
+
+    init_db()
+    persisted = _load_persisted_analytics(run_id)
+    if persisted is not None and "rolling_risk" in (persisted.get("series") or {}) and "benchmark" in (persisted.get("metrics") or {}):
+        return persisted
+    run = get_static_backtest(run_id)
+    if run is None:
+        return None
+    start_date = str(run.get("entry_date") or "")
+    end_date = str(run.get("exit_date") or run.get("requested_end_date") or start_date)
+    benchmark_coverage = get_benchmark_coverage(
+        DEFAULT_BENCHMARK_CODE,
+        start_date=start_date,
+        end_date=end_date,
+    ) if start_date and end_date else {"status": "not_configured", "reason": "run_dates_missing"}
+    benchmark_records = (
+        list_benchmark_daily_records(DEFAULT_BENCHMARK_CODE, start_date=start_date, end_date=end_date)
+        if benchmark_coverage.get("strict_ready")
+        else []
+    )
+    recalculated = analyze_backtest(
+        run.get("equity_curve", []),
+        run.get("positions", []),
+        benchmark_curve=benchmark_records,
+        benchmark_metadata=benchmark_coverage,
+    )
+    if persisted is not None:
+        recalculated.update(
+            {
+                "analytics_id": persisted.get("analytics_id"),
+                "run_id": persisted.get("run_id", run_id),
+                "input_equity_hash": persisted.get("input_equity_hash"),
+                "created_at": persisted.get("created_at"),
+            }
+        )
+    return recalculated

@@ -1,0 +1,172 @@
+{
+  "date": "2026-12-01",
+  "status": "installed_hash_verified_and_Obsidian_history_passed",
+  "stage": "S4",
+  "target_root": "D:/个人知识库",
+  "target_archive": "分区/Serendipity/来源/动态图版本",
+  "files": [
+    {
+      "target": "分区/Serendipity/来源/动态图版本/058eb92216797da725687de9bf00397de6a2c38a197b09a558c6371e4f2b50a2.json",
+      "sha256": "4645e8c9d3703727fd02f487ea09785a1c8d2b5689e1f0c9b65cf0cf61d12992"
+    },
+    {
+      "target": "分区/Serendipity/来源/动态图版本/058eb92216797da725687de9bf00397de6a2c38a197b09a558c6371e4f2b50a2.md",
+      "sha256": "469f0f34f0004ff0f9791b7d68b3f5f5ada3261fa3a8f2dc3857a4ced455477b"
+    },
+    {
+      "target": "分区/Serendipity/来源/动态图版本/0c0fc6a5695a16a449f04d947502f41734a3448f0584c104a41f1392a9bfe459.json",
+      "sha256": "bbe200ff7244d7cacf36219db0340947a38eec6789be129549924e788fb49034"
+    },
+    {
+      "target": "分区/Serendipity/来源/动态图版本/0c0fc6a5695a16a449f04d947502f41734a3448f0584c104a41f1392a9bfe459.md",
+      "sha256": "9939237e1052f54c0530998a720d63a428d74d85c879316901679e8fec20423a"
+    },
+    {
+      "target": "分区/Serendipity/来源/动态图版本/1a55adfe9e15fab9fe483ed9fba0fec588a693dcee7b6a70171c03b7bd50fd62.json",
+      "sha256": "f728eeeac145a77a89c1d9b2915b05f014a922cd0ef13281f0fd2dc3d8cbb0e2"
+    },
+    {
+      "target": "分区/Serendipity/来源/动态图版本/1a55adfe9e15fab9fe483ed9fba0fec588a693dcee7b6a70171c03b7bd50fd62.md",
+      "sha256": "40c0ad1d61e23a138b9a4f7889f6bfdad24dd99088d8317998f1d6d393e11546"
+    },
+    {
+      "target": "分区/Serendipity/来源/动态图版本/1d83762d5b58760e154311f039cc00b0f500142f6479bc9c51fdd0f4abda8e19.json",
+      "sha256": "ca92d2649e5965f63785b1e0f32a5d3bbb9cfc9e512573d70f2d760aac7a7f59"
+    },
+    {
+      "target": "分区/Serendipity/来源/动态图版本/1d83762d5b58760e154311f039cc00b0f500142f6479bc9c51fdd0f4abda8e19.md",
+      "sha256": "289f501b06521fa9855dfc0f52a62409df957af3d0b41c8619228d16328251a4"
+    },
+    {
+      "target": "分区/Serendipity/来源/动态图版本/2755c0208c04f348857144c00ec4a492038423666777d0de719a3843cb6ed7a8.json",
+      "sha256": "1a61e0188d7218909080113b4c18acd7694eef1b8b8c7c42cef2f044470b16e6"
+    },
+    {
+      "target": "分区/Serendipity/来源/动态图版本/2755c0208c04f348857144c00ec4a492038423666777d0de719a3843cb6ed7a8.md",
+      "sha256": "1c0dd164dd4b7ba84eb644d6b9e1c4a697fefb85eb70ed8dece2e236e6710fde"
+    },
+    {
+      "target": "分区/Serendipity/来源/动态图版本/35cd3767197a40de6255b29a3da8f69236967027e5de195a7237bdb2a7b264c1.json",
+      "sha256": "e85b4e739062410c1ab99a49fd9afef6ed846541aad0b7ffffbce9a83533db3f"
+    },
+    {
+      "target": "分区/Serendipity/来源/动态图版本/35cd3767197a40de6255b29a3da8f69236967027e5de195a7237bdb2a7b264c1.md",
+      "sha256": "3556bf9ab2d768996a209faa5e3bc6b401c3edaa2b5c871c22d3c602cae072b4"
+    },
+    {
+      "target": "分区/Serendipity/来源/动态图版本/372a6a22078217765d806d05202b7fdb11480599ac674d02c2590d7347db2e26.json",
+      "sha256": "89767ccfebfc8c3aa75c856211517c85d9baf3e6fb7500cd3dd3299a4d170f3f"
+    },
+    {
+      "target": "分区/Serendipity/来源/动态图版本/372a6a22078217765d806d05202b7fdb11480599ac674d02c2590d7347db2e26.md",
+      "sha256": "a0fe9578ec5d63b42c5d4ecf0573123fa9f351f5444114ab6eca38c2fc73f0d9"
+    },
+    {
+      "target": "分区/Serendipity/来源/动态图版本/3c06988f9ccf2179896a7f423ec27927b8d110417ccf7e24616f62caddef06ea.json",
+      "sha256": "3f2b68f8d3eeffcaea7a4653dfabb974ccba56a568019bee78f58ad8d537173c"
+    },
+    {
+      "target": "分区/Serendipity/来源/动态图版本/3c06988f9ccf2179896a7f423ec27927b8d110417ccf7e24616f62caddef06ea.md",
+      "sha256": "82ce865dc17ffe340a13d4c562e5d0d32987d18bcad652809c980f405385d13d"
+    },
+    {
+      "target": "分区/Serendipity/来源/动态图版本/465008ec629d17e18ee27539682ca19c9106885491d9cf7fa7881c4da25caf0d.json",
+      "sha256": "d92b2ac8db2c38ee70f2482811df809765303b44cd1d7198eff25ab84156b0ec"
+    },
+    {
+      "target": "分区/Serendipity/来源/动态图版本/465008ec629d17e18ee27539682ca19c9106885491d9cf7fa7881c4da25caf0d.md",
+      "sha256": "86bf066bba60d13e501af68651bfcacdb360f90c90e9d6571ac3cb8b6cd5ae12"
+    },
+    {
+      "target": "分区/Serendipity/来源/动态图版本/5d429c11297c51ce04d079587acd483b708cae825dc5f3298f9c67e56e0440eb.json",
+      "sha256": "830811fda623b6733dd9134beed77cccbd9f49820489f485d742fc8a2764fd7d"
+    },
+    {
+      "target": "分区/Serendipity/来源/动态图版本/5d429c11297c51ce04d079587acd483b708cae825dc5f3298f9c67e56e0440eb.md",
+      "sha256": "64ea5a58213d0a784c4cc68a626813ef71145f3e92f85613375376df34222674"
+    },
+    {
+      "target": "分区/Serendipity/来源/动态图版本/6668d87d3fd64280f9adfb03bb443f70fb8580200ce17a7aee2181ce60b9e48e.json",
+      "sha256": "22102fde1cf55110876629df2f437860e143f0ebefaf063071321ebe449fc16e"
+    },
+    {
+      "target": "分区/Serendipity/来源/动态图版本/6668d87d3fd64280f9adfb03bb443f70fb8580200ce17a7aee2181ce60b9e48e.md",
+      "sha256": "bcb76c72431a4d54af576861c34d16a4ef78b42ad751f458ce194805d3c2f308"
+    },
+    {
+      "target": "分区/Serendipity/来源/动态图版本/8d4e5cc98b3a1c048484303ec758420e4d2bfdfbfdade33eb7340a1f8b6b8e6c.json",
+      "sha256": "5f55c7feffb80990020ce22e1048670f824b6e1f644c527556855a5a14d46a43"
+    },
+    {
+      "target": "分区/Serendipity/来源/动态图版本/8d4e5cc98b3a1c048484303ec758420e4d2bfdfbfdade33eb7340a1f8b6b8e6c.md",
+      "sha256": "fb7312900afc8fdaa9c2cffbfad32f1429f7812a3d19e3003c6f3ae04a5fe056"
+    },
+    {
+      "target": "分区/Serendipity/来源/动态图版本/aff7b95eecdfc16c93da32dbcd9c9b41b0819e9c338b6adaa35f5c1e9f78ccc0.json",
+      "sha256": "d58dcf12413490880940ce2444ea71002eef0c9fc0e388e34eb994d23806ddd4"
+    },
+    {
+      "target": "分区/Serendipity/来源/动态图版本/aff7b95eecdfc16c93da32dbcd9c9b41b0819e9c338b6adaa35f5c1e9f78ccc0.md",
+      "sha256": "f4d2055fd5d9364f1e18812f07afefd10eeba6dec634b97f92502a1671c0ae57"
+    },
+    {
+      "target": "分区/Serendipity/来源/动态图版本/be16befaf04530d7005b5b5c03726520f851689a4b5b686492643f306971085c.json",
+      "sha256": "7564a73307200201a28387b36de604b45b29e9c431bafc6563d1fa3609d22484"
+    },
+    {
+      "target": "分区/Serendipity/来源/动态图版本/be16befaf04530d7005b5b5c03726520f851689a4b5b686492643f306971085c.md",
+      "sha256": "7bbb8f47469372cc51f07ad17349b58b4ba0bd90b41127e842a5aa81fc1119b0"
+    },
+    {
+      "target": "分区/Serendipity/来源/动态图版本/c36f918d5e145a87b4491f77997be08a78e6dcbb6ca9abd405b68e5c51b22834.json",
+      "sha256": "3dc53c6d4796733cc96204f37f78397f678affe57a08ca130a0c046fe3894356"
+    },
+    {
+      "target": "分区/Serendipity/来源/动态图版本/c36f918d5e145a87b4491f77997be08a78e6dcbb6ca9abd405b68e5c51b22834.md",
+      "sha256": "3cbca5d59d4adaebfea6a2154be3cd6007afcf195cf5b6bbaa81e049113b6221"
+    },
+    {
+      "target": "分区/Serendipity/来源/动态图版本/dynamic-chart-index.json",
+      "sha256": "9519d98a2c26f02af4574c934effe4291549529c33f558543507cbe6b5c011c7"
+    },
+    {
+      "target": "分区/Serendipity/来源/动态图版本/fd743336fc2218f1ab157e28750cac31dd755f012c44992fbe8cd5b27ad2db29.json",
+      "sha256": "8281e8d6be290c5e59175b1c318f098c5ea625f909bef9071ad660575aadd174"
+    },
+    {
+      "target": "分区/Serendipity/来源/动态图版本/fd743336fc2218f1ab157e28750cac31dd755f012c44992fbe8cd5b27ad2db29.md",
+      "sha256": "e30d95f627914b856248d6c147a1f0f5e750cce7b6527621a9770a60ab15e21f"
+    },
+    {
+      "target": "分区/Serendipity/来源/动态图版本/动态图数据索引.md",
+      "sha256": "b3a0eaaadf6edb030d3b45093d1ab4352dc8aac7d9f3fd966f74affaf87a6d88"
+    }
+  ],
+  "index_links_verified": 16,
+  "snapshot_pairs_verified": 16,
+  "four_public_pages_unchanged": true,
+  "desktop": {
+    "application": "Obsidian 1.15.1",
+    "path": "market page -> dynamic history index -> 372a6a220782 fixed breadth Markdown",
+    "observed": "source binding, formula, 1y window, Asia/Shanghai, revision, 231 valid / 236 slots / 5 filtered, dated values and data versions displayed",
+    "service_off_during_history_check": true,
+    "layout": "Wide index and snapshot tables require horizontal scrolling; fixed version column reached by horizontal scroll",
+    "evidence": "v2/docs/audits/2026-11-30-serendipity-db-charts/history-desktop-2026-12-01.txt"
+  },
+  "authorization": {
+    "manual_launch_only": true,
+    "new_immutable_versions_only": true,
+    "mutable_indexes": [
+      "动态图数据索引.md",
+      "dynamic-chart-index.json"
+    ]
+  },
+  "private_content_read": false,
+  "private_enumerated": false,
+  "sidebar_private_name_visible": true,
+  "service_started_this_round": false,
+  "news_delivery_started": false,
+  "scheduler_started": false,
+  "s5_entered": false,
+  "remaining": "New actual database ingestion -> curve change still untested; no database mutation in this round."
+}

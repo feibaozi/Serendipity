@@ -1,0 +1,9 @@
+test_automatic_delivery_crash_restart_pending_and_quiet_ticks (__main__.PatrolHostTests.test_automatic_delivery_crash_restart_pending_and_quiet_ticks) ... ok
+test_snapshot_retries_transient_windows_reader_sharing (__main__.PatrolHostTests.test_snapshot_retries_transient_windows_reader_sharing) ... ok
+test_stop_signal_write_failure_still_reaps_worker (__main__.PatrolHostTests.test_stop_signal_write_failure_still_reaps_worker) ... ok
+test_timeout_reaps_worker_and_never_delivers_next_item (__main__.PatrolHostTests.test_timeout_reaps_worker_and_never_delivers_next_item) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 4.685s
+
+OK

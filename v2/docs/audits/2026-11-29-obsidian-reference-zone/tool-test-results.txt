@@ -1,0 +1,43 @@
+Command: python -m unittest tests.test_obsidian_vault -v
+Actual exec output (successful run, not rerun for capture):
+test_direct_write_review_and_retry (tests.test_obsidian_vault.VaultTests.test_direct_write_review_and_retry) ... ok
+test_handwriting_conflict_and_reject (tests.test_obsidian_vault.VaultTests.test_handwriting_conflict_and_reject) ... ok
+test_publish_frozen_inventory_stable_sources_and_ignore_unregistered (tests.test_obsidian_vault.VaultTests.test_publish_frozen_inventory_stable_sources_and_ignore_unregistered) ... ok
+test_reject_and_interrupted_result_recovery (tests.test_obsidian_vault.VaultTests.test_reject_and_interrupted_result_recovery) ... ok
+test_version_and_path_rejected (tests.test_obsidian_vault.VaultTests.test_version_and_path_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 4.529s
+
+OK
+
+Targeted integrity refinement (previous five cases not rerun):
+Command: python -m unittest tests.test_obsidian_vault.VaultTests.test_frozen_source_change_blocks_decision_and_approval -v
+test_frozen_source_change_blocks_decision_and_approval (tests.test_obsidian_vault.VaultTests.test_frozen_source_change_blocks_decision_and_approval) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.710s
+
+OK
+
+Additional targeted paths (previous six successful cases not rerun):
+Command: python -m unittest tests.test_obsidian_vault.VaultTests.test_conflicted_refresh_requires_new_approval tests.test_obsidian_vault.VaultTests.test_long_path_publication -v
+test_conflicted_refresh_requires_new_approval ... ok
+Initial long-path fixture failed before exercising API because the fixture directory itself exceeded normal Windows mkdir limits. Reduced directory length so the target filename, rather than fixture creation, crosses 260 characters. The next assertion used relative rather than absolute length; corrected the fixture assertion and cleanup. The successful refresh case was not rerun.
+
+Command: python -m unittest tests.test_obsidian_vault.VaultTests.test_long_path_publication -v
+test_long_path_publication (tests.test_obsidian_vault.VaultTests.test_long_path_publication) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.164s
+
+OK
+
+Targeted CRLF/mixed handwriting byte protection (previous successful tests not rerun):
+Command: python -m unittest tests.test_obsidian_vault.VaultTests.test_crlf_and_mixed_handwriting_bytes_preserved -v
+test_crlf_and_mixed_handwriting_bytes_preserved (tests.test_obsidian_vault.VaultTests.test_crlf_and_mixed_handwriting_bytes_preserved) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.519s
+
+OK

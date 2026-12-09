@@ -1,0 +1,43 @@
+"""Operator review of an actual independently generated proposal."""
+from pathlib import Path
+import json
+import shutil
+import hashlib
+from scripts.obsidian_market.vault import review
+
+PROJECT = Path(__file__).resolve().parents[3]
+AUDIT = PROJECT / 'v2/docs/audits/2026-11-29-obsidian-reference-zone'
+ROOT = AUDIT / 'demo'
+PROPOSAL = '分区/Serendipity/审核/32891bd52e8c0d3dee7609c21bea795eba8575d58547561b72401292fadee376.json'
+PAGE = '分区/Serendipity/长期页/产业链/先进封装.md'
+
+
+def main():
+    reject_root, conflict_root = AUDIT/'review-reject', AUDIT/'review-conflict'
+    shutil.copytree(ROOT, reject_root, ignore=shutil.ignore_patterns('.obsidian'))
+    shutil.copytree(ROOT, conflict_root, ignore=shutil.ignore_patterns('.obsidian'))
+    before = (ROOT/PAGE).read_bytes()
+    rejected = review(reject_root, PROPOSAL, 'reject')
+    assert rejected['status'] == 'rejected'
+    assert (reject_root/PAGE).read_bytes() == before
+    handwriting = '\n审核前追加手写：保留这句原话。\n'
+    with (conflict_root/PAGE).open('a',encoding='utf-8') as stream:
+        stream.write(handwriting)
+    changed = (conflict_root/PAGE).read_bytes()
+    conflicted = review(conflict_root, PROPOSAL, 'accept')
+    assert conflicted['status'] == 'conflicted'
+    assert (conflict_root/PAGE).read_bytes() == changed
+    accepted = review(ROOT, PROPOSAL, 'accept')
+    assert accepted['status'] == 'completed'
+    assert (ROOT/PAGE).read_bytes() != before
+    assert (ROOT/PAGE).read_text(encoding='utf8').split('<!-- maintained:end -->')[1] == before.decode('utf8').split('<!-- maintained:end -->')[1]
+    record={'source_proposal':PROPOSAL,'operator':'root isolated reviewer',
+            'reason':'核作者署属、原公告与条件，当前行业结论未夸大；主示例采纳，独立副本演练拒绝及手写基准冲突',
+            'accepted':accepted,'rejected':rejected,'conflicted':conflicted,
+            'conflict_handwriting':handwriting,'conflict_page_sha256':hashlib.sha256(changed).hexdigest()}
+    (AUDIT/'review-branches.json').write_text(json.dumps(record,ensure_ascii=False,indent=2),encoding='utf8')
+    print('accepted, rejected, handwritten baseline conflict verified')
+
+
+if __name__=='__main__':
+    main()

@@ -1,0 +1,509 @@
+{
+  "project_id": "053dabe8479f4347ac9a9cd101328a74",
+  "review_version": "057668ea8a5d8a1b9e77af4882503d3e7b5c995b1d8d3a81dc41f9dd93ac33e5",
+  "state": "summarized",
+  "phase": "primary_assigned",
+  "tasks": [
+    {
+      "task_id": "716661754f96aab6126dd3c1281cf5d05ea2c64774746a0d738789fab31f5751",
+      "role": "data",
+      "kind": "primary",
+      "parent_origin": null,
+      "parent_task_id": null,
+      "request_id": null,
+      "goal": "核目录支持的data边界。",
+      "predecessor_task_id": null,
+      "replaced_by": null,
+      "creator_application": null,
+      "approach": null,
+      "decision_use": null,
+      "completion_criteria": "提交实际依据及无法验证的部分。",
+      "assignment": "{\"boundary\":\"仅审所给材料和口径，不读取未授权数据行、不执行研究计算。\",\"completion_criteria\":\"提交实际依据及无法验证的部分。\",\"goal\":\"核目录支持的data边界。\",\"task_id\":\"716661754f96aab6126dd3c1281cf5d05ea2c64774746a0d738789fab31f5751\"}",
+      "depends_on": [],
+      "progress_binding": "e7961c2df6d0081792ef30d74c57a6f2bc8c575c232ed7a5356e776a0d67f22f",
+      "progress": {
+        "approach": "先提交现有材料能支持的限制，后续回信另按真实来源处理。",
+        "decision_use": "区分当前可交付内容与仍需等待的事实。",
+        "evidence_refs": [
+          "dataset"
+        ],
+        "next_action": "continue",
+        "summary": "已向观察职责核实目录解释边界，先保留本人可核的材料限制。",
+        "unresolved": "同事尚未返回，实际覆盖仍缺依据。",
+        "wait_for": null
+      },
+      "peer_messages": [
+        {
+          "request_id": "e52a10b374b943869a74309827f31820f1439571d8295b2613f4e30e1a850f4b",
+          "message_id": "e6791e0ec8cf24391472b157d11c729c68a578abb0eee2f359ea7605b675946f",
+          "kind": "peer_reply",
+          "text": "目录声明仅能支持口径说明，不能证明同窗比较已有实际观测。",
+          "repair_of_failure": null
+        }
+      ],
+      "needs_peer_review": false,
+      "status": "returned",
+      "reason": "",
+      "opinion": "已核实际回信；目录仍不能证明比较有实际观测。",
+      "prototypes": [],
+      "progress_repairs": [],
+      "repair": null
+    },
+    {
+      "task_id": "88d6e3eb1e2f7d991422a74b9cc3f1156ec62f1ccd5ea51468bcb9ac867587b5",
+      "role": "custodian",
+      "kind": "primary",
+      "parent_origin": null,
+      "parent_task_id": null,
+      "request_id": null,
+      "goal": "核目录支持的custodian边界。",
+      "predecessor_task_id": null,
+      "replaced_by": null,
+      "creator_application": null,
+      "approach": null,
+      "decision_use": null,
+      "completion_criteria": "提交实际依据及无法验证的部分。",
+      "assignment": "{\"boundary\":\"仅审所给材料和口径，不读取未授权数据行、不执行研究计算。\",\"completion_criteria\":\"提交实际依据及无法验证的部分。\",\"goal\":\"核目录支持的custodian边界。\",\"task_id\":\"88d6e3eb1e2f7d991422a74b9cc3f1156ec62f1ccd5ea51468bcb9ac867587b5\"}",
+      "depends_on": [],
+      "progress_binding": null,
+      "progress": null,
+      "peer_messages": [],
+      "needs_peer_review": false,
+      "status": "returned",
+      "reason": "",
+      "opinion": "资产建议（dataset）：retain；理由：Referenced material.",
+      "prototypes": [],
+      "progress_repairs": [],
+      "repair": null
+    },
+    {
+      "task_id": "9710812cec012cb5f39a51920e64dfab51f45f8fbb7fcb594654c68ed26b3f27",
+      "role": "observer",
+      "kind": "assistance",
+      "parent_origin": {
+        "kind": "task",
+        "parent_binding": "99430c22ac9b04fd7e8b69a993f70fa838b881457775ee2ed45426e0d0a986b1",
+        "task_id": "716661754f96aab6126dd3c1281cf5d05ea2c64774746a0d738789fab31f5751"
+      },
+      "parent_task_id": "716661754f96aab6126dd3c1281cf5d05ea2c64774746a0d738789fab31f5751",
+      "request_id": "e52a10b374b943869a74309827f31820f1439571d8295b2613f4e30e1a850f4b",
+      "goal": "目录能否证明同窗比较已有实际观测？",
+      "predecessor_task_id": null,
+      "replaced_by": null,
+      "creator_application": null,
+      "approach": null,
+      "decision_use": null,
+      "completion_criteria": "决定当前解释中必须保留的材料边界。",
+      "assignment": "{\"peer_request\":{\"continuation\":{\"approach\":\"先提交现有材料能支持的限制，后续回信另按真实来源处理。\",\"decision_use\":\"区分当前可交付内容与仍需等待的事实。\",\"evidence_refs\":[\"dataset\"],\"next_action\":\"continue\",\"summary\":\"已向观察职责核实目录解释边界，先保留本人可核的材料限制。\",\"unresolved\":\"同事尚未返回，实际覆盖仍缺依据。\",\"wait_for\":null},\"decision_use\":\"决定当前解释中必须保留的材料边界。\",\"question\":\"目录能否证明同窗比较已有实际观测？\",\"refs\":[\"dataset\"],\"role\":\"observer\"}}",
+      "depends_on": [],
+      "progress_binding": null,
+      "progress": null,
+      "peer_messages": [],
+      "needs_peer_review": false,
+      "status": "returned",
+      "reason": "",
+      "opinion": "目录声明仅能支持口径说明，不能证明同窗比较已有实际观测。",
+      "prototypes": [],
+      "progress_repairs": [],
+      "repair": null
+    },
+    {
+      "task_id": "0732e5012aeae6d3fa437aff16d9ac05d48ed3a27fa970e5836311440d9e5438",
+      "role": "challenge",
+      "kind": "assistance",
+      "parent_origin": {
+        "kind": "owner_stage",
+        "owner_work_id": "e0d8d8a68b0fd80c76fac1e82a0007c9dd7eff06bcf70850bbea89b7fb739fe3",
+        "stage_origin": {
+          "request_binding": "d1d3d5ee054120c160dd4b35729f1a724e1accd6cd753051635746fc3443e3db",
+          "stage": "peer_update_review"
+        },
+        "step_binding": "67b5742817f69a7bbacee87bc222e2c55eeac71bcc5ebe351c54488e13bafe5b"
+      },
+      "parent_task_id": null,
+      "request_id": "f096ab9911265ff42676b6cc29377e8b7c1ed284f963a4092868733e1d81ff01",
+      "goal": "晚到的目录回信是否足以改变原稿的实际观测缺口？",
+      "predecessor_task_id": null,
+      "replaced_by": null,
+      "creator_application": null,
+      "approach": null,
+      "decision_use": null,
+      "completion_criteria": "明确原作者局部复核的范围及不得扩大声称的部分。",
+      "assignment": "{\"peer_request\":{\"continuation\":null,\"decision_use\":\"明确原作者局部复核的范围及不得扩大声称的部分。\",\"question\":\"晚到的目录回信是否足以改变原稿的实际观测缺口？\",\"refs\":[\"_question\",\"dataset\",\"peer:e52a10b374b943869a74309827f31820f1439571d8295b2613f4e30e1a850f4b\"],\"role\":\"challenge\"}}",
+      "depends_on": [],
+      "progress_binding": null,
+      "progress": null,
+      "peer_messages": [],
+      "needs_peer_review": false,
+      "status": "returned",
+      "reason": "",
+      "opinion": "应由原作者核对新回信的解释影响；目录意见仍不能代替实际观测。",
+      "prototypes": [],
+      "progress_repairs": [],
+      "repair": null
+    }
+  ],
+  "primary_publication_binding": "b91e22e1e8a679c9df1b137c437ef1c12c1a59f0a00db41fc60d4af9ba00257f",
+  "initial_answer": "目录口径核查与独立材料留存并行。",
+  "minimum_delivery": "有据解释、缺项及未决条件。",
+  "can_start": false,
+  "reason": "",
+  "local_handoffs": [],
+  "owner_works": [
+    {
+      "owner_work_id": "e8b0ca55d20bea9228e67bf63fedec22876a3061eb66308296fceac4e7db61b1",
+      "stage_origin": {
+        "request_binding": "8d122d641bbdfb7fcc46c387d5353ab51a6b2a2dcc851eaf1cb671410bff26dd",
+        "stage": "lead"
+      },
+      "state": "completed",
+      "progress": null,
+      "peer_messages": [],
+      "steps": [
+        {
+          "step_binding": "d423c7a58da5999b5ced854afc927fb6f20f560da50b229de8105322dd427e84",
+          "status": "accepted",
+          "output_kind": "business_decision",
+          "value": {
+            "initial_answer": "目录口径核查与独立材料留存并行。",
+            "minimum_delivery": "有据解释、缺项及未决条件。",
+            "assignments": [
+              {
+                "task_ref": "data",
+                "role": "data",
+                "goal": "核目录支持的data边界。",
+                "completion_criteria": "提交实际依据及无法验证的部分。",
+                "refs": [
+                  "_question",
+                  "dataset"
+                ],
+                "depends_on": []
+              },
+              {
+                "task_ref": "custodian",
+                "role": "custodian",
+                "goal": "核目录支持的custodian边界。",
+                "completion_criteria": "提交实际依据及无法验证的部分。",
+                "refs": [
+                  "_question",
+                  "dataset"
+                ],
+                "depends_on": []
+              }
+            ]
+          },
+          "application": {
+            "binding": "b91e22e1e8a679c9df1b137c437ef1c12c1a59f0a00db41fc60d4af9ba00257f",
+            "kind": "business_decision"
+          },
+          "safe_errors": null
+        }
+      ],
+      "application": {
+        "binding": "b91e22e1e8a679c9df1b137c437ef1c12c1a59f0a00db41fc60d4af9ba00257f",
+        "kind": "business_decision"
+      }
+    },
+    {
+      "owner_work_id": "e0d8d8a68b0fd80c76fac1e82a0007c9dd7eff06bcf70850bbea89b7fb739fe3",
+      "stage_origin": {
+        "request_binding": "d1d3d5ee054120c160dd4b35729f1a724e1accd6cd753051635746fc3443e3db",
+        "stage": "peer_update_review"
+      },
+      "state": "completed",
+      "progress": {
+        "summary": "已接确切晚到回信，先核它对原稿限制的影响。",
+        "evidence_refs": [
+          "dataset"
+        ],
+        "unresolved": "需独立复查目录与实际观测的证据边界。",
+        "next_action": "continue",
+        "approach": "请闲置质疑职责核对解释，再集中决定原作者复核范围。",
+        "decision_use": "决定原稿哪些解释应维持、哪些应由原作者修订。",
+        "wait_for": null
+      },
+      "peer_messages": [
+        {
+          "request_id": "f096ab9911265ff42676b6cc29377e8b7c1ed284f963a4092868733e1d81ff01",
+          "message_id": "38e40d8322678d85c4512dc5939f6c05be03f1531ff79a1dc2e0e25279322dd7"
+        }
+      ],
+      "steps": [
+        {
+          "step_binding": "5e65729b7fbd060b25d958e60a5fdb99cbd810d9b87f86b1ef19a810bc0025d2",
+          "status": "accepted",
+          "output_kind": "task_progress",
+          "value": {
+            "summary": "已接确切晚到回信，先核它对原稿限制的影响。",
+            "evidence_refs": [
+              "dataset"
+            ],
+            "unresolved": "需独立复查目录与实际观测的证据边界。",
+            "next_action": "continue",
+            "approach": "请闲置质疑职责核对解释，再集中决定原作者复核范围。",
+            "decision_use": "决定原稿哪些解释应维持、哪些应由原作者修订。",
+            "wait_for": null
+          },
+          "application": {
+            "binding": "d495ce69247859da6df5a403159f93e54f6925df4ee54e99a02498c3467a81fc",
+            "kind": "task_progress"
+          },
+          "safe_errors": null
+        },
+        {
+          "step_binding": "67b5742817f69a7bbacee87bc222e2c55eeac71bcc5ebe351c54488e13bafe5b",
+          "status": "accepted",
+          "output_kind": "ask_role",
+          "value": {
+            "role": "challenge",
+            "question": "晚到的目录回信是否足以改变原稿的实际观测缺口？",
+            "decision_use": "明确原作者局部复核的范围及不得扩大声称的部分。",
+            "refs": [
+              "_question",
+              "dataset",
+              "peer:e52a10b374b943869a74309827f31820f1439571d8295b2613f4e30e1a850f4b"
+            ],
+            "continuation": null
+          },
+          "application": {
+            "binding": "7f47896c79f8b650f4db86dbfded90f2e1c60d471e60ae51109357cad0a56d4f",
+            "kind": "ask_role"
+          },
+          "safe_errors": null
+        },
+        {
+          "step_binding": "92bb4c9941343ed6db8951088386d61d5d2fcaaee48fd546ce1118c162d988ff",
+          "status": "accepted",
+          "output_kind": "business_decision",
+          "value": {
+            "action": "request_revision",
+            "reason": "有效回信晚于原交件，结合独立复查请原作者核其解释影响。",
+            "focus": "区分目录说明与实际观测缺口，核实两份同事意见是否改变原限制。",
+            "decision_use": "据此决定本题当前可交付内容及仍未决条件。",
+            "refs": [
+              "dataset",
+              "peer:e52a10b374b943869a74309827f31820f1439571d8295b2613f4e30e1a850f4b",
+              "peer:f096ab9911265ff42676b6cc29377e8b7c1ed284f963a4092868733e1d81ff01"
+            ]
+          },
+          "application": {
+            "binding": "322fa16db5224acc8abe5f8264dae8dd2cc86bce136078ec81c5ff8d6bb06006",
+            "kind": "business_decision"
+          },
+          "safe_errors": null
+        }
+      ],
+      "application": {
+        "binding": "322fa16db5224acc8abe5f8264dae8dd2cc86bce136078ec81c5ff8d6bb06006",
+        "kind": "business_decision"
+      }
+    },
+    {
+      "owner_work_id": "652d25a65ab4a5448b8595d5c8abbdfa757b65034a3e77d193db167482d5d6f8",
+      "stage_origin": {
+        "request_binding": "55ac496d3036f687151554143d1d7225baa4ea8b4aeb27830a2b493da4a6d1a0",
+        "stage": "peer_update_review"
+      },
+      "state": "completed",
+      "progress": null,
+      "peer_messages": [],
+      "steps": [
+        {
+          "step_binding": "1238883898001d72a4cba50ca8884a0f540aed69523e166c4dbd03ed037e010e",
+          "status": "accepted",
+          "output_kind": "business_decision",
+          "value": {
+            "action": "accept_revision",
+            "reason": "新稿已按真实回信核对解释边界，并保留实际观测缺口。"
+          },
+          "application": {
+            "binding": "7451fbf86b16997eec8a002422b31e158a0d5c55c214cff46dbb1ebf9352130b",
+            "kind": "business_decision"
+          },
+          "safe_errors": null
+        }
+      ],
+      "application": {
+        "binding": "7451fbf86b16997eec8a002422b31e158a0d5c55c214cff46dbb1ebf9352130b",
+        "kind": "business_decision"
+      }
+    },
+    {
+      "owner_work_id": "708f1efd654b929923c0aee874b3ea9508c9d3693255586eb2e3e5c83492c97d",
+      "stage_origin": {
+        "request_binding": "44baba978adef1be43213381fb0e039f16f7b8bbc36ff2c6fbc0b02969d4c2d0",
+        "stage": "summary"
+      },
+      "state": "completed",
+      "progress": null,
+      "peer_messages": [],
+      "steps": [
+        {
+          "step_binding": "267cea37e75b4fa4caac2e727ca3838cd103f2beaa76bf29667d037b6e3c8f25",
+          "status": "accepted",
+          "output_kind": "business_decision",
+          "value": {
+            "items": [
+              {
+                "task_id": "716661754f96aab6126dd3c1281cf5d05ea2c64774746a0d738789fab31f5751",
+                "work_id": "05e3be3a3c2d96ebf08949f89e1446caf16daf29387b24ad9647ad50bde8d116",
+                "role": "data",
+                "outcome": "adopt",
+                "reason": "Recorded as returned.",
+                "basis": "资料局限：已核实际回信；目录仍不能证明比较有实际观测。（依据：peer:e52a10b374b943869a74309827f31820f1439571d8295b2613f4e30e1a850f4b、peer:f096ab9911265ff42676b6cc29377e8b7c1ed284f963a4092868733e1d81ff01）；再审条件：Provide saved rows.",
+                "delivery": null,
+                "plan_readiness": null
+              },
+              {
+                "task_id": "88d6e3eb1e2f7d991422a74b9cc3f1156ec62f1ccd5ea51468bcb9ac867587b5",
+                "work_id": "5e4161d4c0b6d7e3fdebdbd4b4cf248a964814105d334f3b4821f34b564e36bd",
+                "role": "custodian",
+                "outcome": "adopt",
+                "reason": "Recorded as returned.",
+                "basis": "资产建议（dataset）：retain；理由：Referenced material.",
+                "delivery": null,
+                "plan_readiness": null
+              }
+            ],
+            "next_step": "wait_material",
+            "reason": "Lead recommendation only.",
+            "exit_request": null,
+            "intraday_recipe_ref": null,
+            "internal_check": null,
+            "plan_selection": null
+          },
+          "application": {
+            "binding": "066170466351bf97aafb1b87b28b01179256e1935b7e333525740c194d6c7f1c",
+            "kind": "business_decision"
+          },
+          "safe_errors": null
+        }
+      ],
+      "application": {
+        "binding": "066170466351bf97aafb1b87b28b01179256e1935b7e333525740c194d6c7f1c",
+        "kind": "business_decision"
+      }
+    }
+  ],
+  "pending_peer_updates": [],
+  "peer_update_reviews": [
+    {
+      "source": {
+        "old_work_id": "c645aa75e85e4f4b1df2b7be8edc44a64eac3368f28cd8d409207cc0e2849d54",
+        "request_binding": "ace017422a3c53b6ff4c6c0165c46f39d0842c520a7b1c69a695b6010f0404ec",
+        "task_id": "716661754f96aab6126dd3c1281cf5d05ea2c64774746a0d738789fab31f5751",
+        "updates": [
+          {
+            "message_id": "e6791e0ec8cf24391472b157d11c729c68a578abb0eee2f359ea7605b675946f",
+            "request_id": "e52a10b374b943869a74309827f31820f1439571d8295b2613f4e30e1a850f4b"
+          }
+        ]
+      },
+      "phase": "initial",
+      "binding": "7aa25e9f4c9f0c47ad8e53cd5d85eed4166f62eec19fdfb1e7fc5c8616a83be2",
+      "origin": {
+        "kind": "owner_work",
+        "source_binding": "7aa25e9f4c9f0c47ad8e53cd5d85eed4166f62eec19fdfb1e7fc5c8616a83be2",
+        "owner_result_binding": "322fa16db5224acc8abe5f8264dae8dd2cc86bce136078ec81c5ff8d6bb06006",
+        "owner_work_id": "e0d8d8a68b0fd80c76fac1e82a0007c9dd7eff06bcf70850bbea89b7fb739fe3"
+      },
+      "current": false,
+      "status": "accepted",
+      "reopen": null,
+      "revision_decision": null,
+      "continued_by": null,
+      "new_work_id": null,
+      "decision": {
+        "action": "request_revision",
+        "reason": "有效回信晚于原交件，结合独立复查请原作者核其解释影响。",
+        "focus": "区分目录说明与实际观测缺口，核实两份同事意见是否改变原限制。",
+        "decision_use": "据此决定本题当前可交付内容及仍未决条件。",
+        "refs": [
+          "dataset",
+          "peer:e52a10b374b943869a74309827f31820f1439571d8295b2613f4e30e1a850f4b",
+          "peer:f096ab9911265ff42676b6cc29377e8b7c1ed284f963a4092868733e1d81ff01"
+        ]
+      },
+      "application": {
+        "binding": "4c06f7f19a7a6ac22282061eb22f326de44f2a0dd3ae51428d86d86d36d7ba11",
+        "kind": "peer_revision_requested"
+      },
+      "repair": null
+    },
+    {
+      "source": {
+        "old_work_id": "c645aa75e85e4f4b1df2b7be8edc44a64eac3368f28cd8d409207cc0e2849d54",
+        "request_binding": "ace017422a3c53b6ff4c6c0165c46f39d0842c520a7b1c69a695b6010f0404ec",
+        "task_id": "716661754f96aab6126dd3c1281cf5d05ea2c64774746a0d738789fab31f5751",
+        "updates": [
+          {
+            "message_id": "e6791e0ec8cf24391472b157d11c729c68a578abb0eee2f359ea7605b675946f",
+            "request_id": "e52a10b374b943869a74309827f31820f1439571d8295b2613f4e30e1a850f4b"
+          }
+        ]
+      },
+      "phase": "targeted",
+      "binding": "27f4cb913faf58cefcd6dd5ef17e41cb400308dc73afceea1288aed1de63e509",
+      "origin": {
+        "kind": "owner_work",
+        "source_binding": "27f4cb913faf58cefcd6dd5ef17e41cb400308dc73afceea1288aed1de63e509",
+        "owner_result_binding": "7451fbf86b16997eec8a002422b31e158a0d5c55c214cff46dbb1ebf9352130b",
+        "owner_work_id": "652d25a65ab4a5448b8595d5c8abbdfa757b65034a3e77d193db167482d5d6f8"
+      },
+      "current": true,
+      "status": "accepted",
+      "reopen": null,
+      "revision_decision": {
+        "action": "request_revision",
+        "decision_use": "据此决定本题当前可交付内容及仍未决条件。",
+        "focus": "区分目录说明与实际观测缺口，核实两份同事意见是否改变原限制。",
+        "reason": "有效回信晚于原交件，结合独立复查请原作者核其解释影响。",
+        "refs": [
+          "dataset",
+          "peer:e52a10b374b943869a74309827f31820f1439571d8295b2613f4e30e1a850f4b",
+          "peer:f096ab9911265ff42676b6cc29377e8b7c1ed284f963a4092868733e1d81ff01"
+        ]
+      },
+      "continued_by": null,
+      "new_work_id": "05e3be3a3c2d96ebf08949f89e1446caf16daf29387b24ad9647ad50bde8d116",
+      "decision": {
+        "action": "accept_revision",
+        "reason": "新稿已按真实回信核对解释边界，并保留实际观测缺口。"
+      },
+      "application": {
+        "binding": "79db096593d44e3d9a048b91b83c448045e22db921000d3fb1ab4d4243248e5f",
+        "kind": "peer_revision_accepted"
+      },
+      "repair": null
+    }
+  ],
+  "stalled_reviews": [],
+  "coordinations": [],
+  "summary_version": "44baba978adef1be43213381fb0e039f16f7b8bbc36ff2c6fbc0b02969d4c2d0",
+  "can_summarize": false,
+  "summary": {
+    "items": [
+      {
+        "basis": "资料局限：已核实际回信；目录仍不能证明比较有实际观测。（依据：peer:e52a10b374b943869a74309827f31820f1439571d8295b2613f4e30e1a850f4b、peer:f096ab9911265ff42676b6cc29377e8b7c1ed284f963a4092868733e1d81ff01）；再审条件：Provide saved rows.",
+        "outcome": "adopt",
+        "reason": "Recorded as returned.",
+        "role": "data",
+        "task_id": "716661754f96aab6126dd3c1281cf5d05ea2c64774746a0d738789fab31f5751",
+        "work_id": "05e3be3a3c2d96ebf08949f89e1446caf16daf29387b24ad9647ad50bde8d116"
+      },
+      {
+        "basis": "资产建议（dataset）：retain；理由：Referenced material.",
+        "outcome": "adopt",
+        "reason": "Recorded as returned.",
+        "role": "custodian",
+        "task_id": "88d6e3eb1e2f7d991422a74b9cc3f1156ec62f1ccd5ea51468bcb9ac867587b5",
+        "work_id": "5e4161d4c0b6d7e3fdebdbd4b4cf248a964814105d334f3b4821f34b564e36bd"
+      }
+    ],
+    "next_step": "wait_material",
+    "reason": "Lead recommendation only."
+  },
+  "summary_repair": null,
+  "summary_receipt": "066170466351bf97aafb1b87b28b01179256e1935b7e333525740c194d6c7f1c",
+  "can_prepare_plan": false
+}

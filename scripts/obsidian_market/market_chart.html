@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><title>市场环境</title>
+<style>
+:root{color-scheme:only light;background:#fff;color:#202a35;font:14px "Microsoft YaHei",sans-serif}body{margin:8px 12px}
+header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}select{max-width:100%;font:inherit;padding:4px}
+#note,#detail{font-size:12px;line-height:1.55;margin:5px 0}.plot{height:150px}#plots.single .plot{height:305px}
+</style>
+<header><label>指标 <select id="metric"></select></label><label>窗口 <select id="window">
+<option value="20">最近 20 期</option><option value="60">最近 60 期</option><option value="ytd">年内</option><option value="all">完整历史</option></select></label></header>
+<div id="note" role="status"></div><div id="detail"></div><div id="plots"></div>
+<script src="/echarts.js"></script><script>
+const panels={...__PANELS__,csi300:'旧 V2 沪深300',market:'旧 V2 上涨家数占比',us10y:'旧 V2 美国10年期'};
+const metric=document.querySelector('#metric'), period=document.querySelector('#window'), plots=document.querySelector('#plots');
+for(const [key,name] of Object.entries(panels)) metric.add(new Option(name,key));
+const groups={
+ 'mkt-overview':[['区间首日 = 100','沪深300','中证500','中证1000'],['沪深 A 股 · %','上涨占比','5日均值'],['沪深北 A 股 · 亿元','成交额','相对前20日']],
+ 'mkt-bonds':[['到期收益率 · %','10年','1年'],['期限利差 · bp','10年减1年（bp）']],
+ 'mkt-economy':[['当月同比 · %','工业当月','社零当月'],['累计同比 · %','投资累计']],
+ 'mkt-margin':[['融资余额 · 亿元','沪深','北交所'],['较20个交易日前变化 · 亿元','沪深20日变化','北交所20日变化']]
+};
+const rightAxis={'相对前20日':'倍'};
+let charts=[], stamp='', generation=0;
+const fmt=v=>Number.isFinite(v)?v.toLocaleString('zh-CN',{maximumFractionDigits:2}):'缺失';
+function detail(key,p){
+ if(key==='mkt-overview')return p.trade_date+'　上涨 '+fmt(p.上涨家数)+' / 有效 '+fmt(p.有效分母)+' 家（沪 '+fmt(p.沪有效)+'、深 '+fmt(p.深有效)+'，含平盘 '+fmt(p.平盘)+'）';
+ if(key==='mkt-industry')return p.trade_date+'　上涨 '+fmt(p.上涨行业)+' / 有效 '+fmt(p.有效行业)+' 个一级行业';
+ if(key==='mkt-economy')return '公布于 '+p.trade_date+'　统计期 '+(p.工业当月统计期||p.社零当月统计期||p.投资累计统计期);
+ if(p.available_date)return '观察日 '+p.trade_date+'　国内可用日期 '+p.available_date;
+ return p.trade_date+'　'+fmt(p.value);
+}
+function clearPlots(){for(const chart of charts) chart.dispose();charts=[];plots.replaceChildren();stamp='';}
+function draw(key,data){
+ const view=key+data.revision+period.value;if(view===stamp)return;
+ clearPlots();stamp=view;
+ let points=data.points;
+ if(period.value==='ytd')points=points.filter(p=>p.trade_date.slice(0,4)===points.at(-1).trade_date.slice(0,4));
+ else if(period.value!=='all')points=points.slice(-Number(period.value));
+ document.querySelector('#note').textContent=(data.note||data.mode_label)+'　截止 '+(data.valid_latest_trade_date||'无')+' · 版本 '+data.revision.slice(0,12);
+ const details=document.querySelector('#detail');details.textContent=points.length?detail(key,points.at(-1)):'该窗口无数据';
+ const sections=groups[key]||[[data.unit,'value']];plots.className=sections.length===1?'single':'';
+ for(const [label,...fields] of sections){
+  const el=document.createElement('div');el.className='plot';plots.append(el);
+  const chart=echarts.init(el);charts.push(chart);chart.group='market-panels';
+  const secondary=fields.some(f=>rightAxis[f]);
+  chart.setOption({backgroundColor:'#fff',darkMode:false,animation:false,grid:{left:69,right:secondary?44:16,top:26,bottom:22},legend:{top:0,left:4,textStyle:{fontSize:10}},
+   tooltip:{trigger:'axis'},xAxis:{type:'category',boundaryGap:false,data:points.map(p=>p.trade_date)},
+   yAxis:[{type:'value',scale:true},...(secondary?[{type:'value',scale:true}]:[])],
+   series:fields.map(f=>({name:f==='value'?data.title+'（'+label+'）':f+'（'+(rightAxis[f]||label)+'）',type:'line',showSymbol:false,
+    yAxisIndex:rightAxis[f]?1:0,connectNulls:false,data:points.map(p=>label==='区间首日 = 100'?
+      (Number.isFinite(p[f])&&points[0][f]>0?100*(p[f]/points[0][f]):null):p[f])}))});
+  chart.on('updateAxisPointer',e=>{const i=e.axesInfo?.[0]?.value;if(points[i])details.textContent=detail(key,points[i]);});
+ }
+ echarts.connect('market-panels');
+}
+async function refresh(){
+ const token=++generation,key=metric.value;
+ try{const r=await fetch('/data/'+key+'?window=all',{cache:'no-store',signal:AbortSignal.timeout(30000)});
+  if(!r.ok)throw Error();const data=await r.json();if(token===generation)draw(key,data);
+ }catch{if(token===generation){clearPlots();document.querySelector('#note').textContent='数据暂不可用';document.querySelector('#detail').textContent='';}}
+}
+metric.onchange=period.onchange=refresh;window.addEventListener('resize',()=>charts.forEach(c=>c.resize()));
+async function poll(){await refresh();setTimeout(poll,5000);}poll();
+</script></html>

@@ -1,0 +1,230 @@
+{
+  "moved": [
+    {
+      "from": "v2/docs/2026-11-05-agent-research-lab-plan.md",
+      "to": "v2/docs/research-lab/2026-11-05-agent-research-lab-plan.md"
+    },
+    {
+      "from": "v2/docs/2026-11-25-research-decision-handbook-v1.md",
+      "to": "v2/docs/research-lab/2026-11-25-research-decision-handbook-v1.md"
+    },
+    {
+      "from": "v2/docs/2026-11-20-bank-tech-research-case.md",
+      "to": "v2/docs/research-lab/cases/2026-11-20-bank-tech-research-case.md"
+    },
+    {
+      "from": "v2/docs/2026-11-21-research-case-delivery-index.md",
+      "to": "v2/docs/research-lab/cases/2026-11-21-research-case-delivery-index.md"
+    },
+    {
+      "from": "v2/docs/2026-11-21-research-cases-bcdf.md",
+      "to": "v2/docs/research-lab/cases/2026-11-21-research-cases-bcdf.md"
+    },
+    {
+      "from": "v2/docs/2026-11-21-short-term-reversal-case.md",
+      "to": "v2/docs/research-lab/cases/2026-11-21-short-term-reversal-case.md"
+    },
+    {
+      "from": "v2/docs/2026-11-05-agent-research-lab-plan-history.md",
+      "to": "v2/docs/research-lab/history/2026-11-05-agent-research-lab-plan-history.md"
+    },
+    {
+      "from": "v2/docs/2026-11-21-research-lab-construction-sop.md",
+      "to": "v2/docs/research-lab/history/2026-11-21-research-lab-construction-sop.md"
+    },
+    {
+      "from": "v2/docs/2026-11-27-research-lab-collaboration-audit.md",
+      "to": "v2/docs/research-lab/history/2026-11-27-research-lab-collaboration-audit.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-27-research-lab-assistance-reassignment-cut.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-27-research-lab-assistance-reassignment-cut.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-27-research-lab-assistance-stalled-cut.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-27-research-lab-assistance-stalled-cut.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-27-research-lab-collaboration-sop.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-27-research-lab-collaboration-sop.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-27-research-lab-dynamic-coordination-cut.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-27-research-lab-dynamic-coordination-cut.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-27-research-lab-lead-owner-bootstrap-cut.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-27-research-lab-lead-owner-bootstrap-cut.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-27-research-lab-owner-proof-dag-cut.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-27-research-lab-owner-proof-dag-cut.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-27-research-lab-owner-stage-work-cut.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-27-research-lab-owner-stage-work-cut.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-27-research-lab-owner-step-rejection-cut.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-27-research-lab-owner-step-rejection-cut.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-27-research-lab-owner-work-resume-cut.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-27-research-lab-owner-work-resume-cut.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-27-research-lab-peer-hold-reopen-cut.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-27-research-lab-peer-hold-reopen-cut.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-27-research-lab-peer-scheduling-cut.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-27-research-lab-peer-scheduling-cut.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-27-research-lab-peer-update-review-cut.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-27-research-lab-peer-update-review-cut.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-27-research-lab-prototype-cut.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-27-research-lab-prototype-cut.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-27-research-lab-question-intent-assistance-cut.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-27-research-lab-question-intent-assistance-cut.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-27-research-lab-rejection-return-cut.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-27-research-lab-rejection-return-cut.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-27-research-lab-stalled-review-cut.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-27-research-lab-stalled-review-cut.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-27-research-lab-summary-owner-cut.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-27-research-lab-summary-owner-cut.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-27-research-lab-task-action-stalled-cut.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-27-research-lab-task-action-stalled-cut.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-27-research-lab-task-identity-cut.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-27-research-lab-task-identity-cut.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-27-research-lab-task-progress-cut.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-27-research-lab-task-progress-cut.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-27-research-lab-task-successor-cut.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-27-research-lab-task-successor-cut.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-28-research-lab-contract-continuation.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-28-research-lab-contract-continuation.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-28-research-lab-local-followup-handoff-cut.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-28-research-lab-local-followup-handoff-cut.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-28-research-lab-method-delivery-contract-cut.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-28-research-lab-method-delivery-contract-cut.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-28-research-lab-method-to-delivery-sop.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-28-research-lab-method-to-delivery-sop.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-28-research-lab-model-authorization-continuation-cut.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-28-research-lab-model-authorization-continuation-cut.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-28-research-lab-owner-helper-disposition-cut.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-28-research-lab-owner-helper-disposition-cut.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-28-research-lab-owner-helper-repair-cut.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-28-research-lab-owner-helper-repair-cut.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-28-research-lab-owner-stall-disposition-cut.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-28-research-lab-owner-stall-disposition-cut.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-28-research-lab-peer-owner-cut.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-28-research-lab-peer-owner-cut.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-28-research-lab-review-snapshot-cut.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-28-research-lab-review-snapshot-cut.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-28-research-lab-stalled-owner-cut.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-28-research-lab-stalled-owner-cut.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-28-research-lab-unsent-role-resume-cut.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-28-research-lab-unsent-role-resume-cut.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-29-research-lab-method-acceptance-sop.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-29-research-lab-method-acceptance-sop.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-29-research-lab-method-harness-sop.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-29-research-lab-method-harness-sop.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-29-research-lab-owner-local-transport-recovery.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-29-research-lab-owner-local-transport-recovery.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-29-research-lab-ready-handoff-sop.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-29-research-lab-ready-handoff-sop.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-29-research-lab-technical-job-retry-design.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-29-research-lab-technical-job-retry-design.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-29-research-lab-workflow-simplification-sop.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-29-research-lab-workflow-simplification-sop.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-30-research-lab-native-method-sop.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-30-research-lab-native-method-sop.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-30-research-lab-outer-lifecycle-acceptance.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-30-research-lab-outer-lifecycle-acceptance.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-30-research-lab-outer-lifecycle-map.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-30-research-lab-outer-lifecycle-map.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-30-research-lab-outer-lifecycle-report.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-30-research-lab-outer-lifecycle-report.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-30-research-lab-outer-lifecycle-sop.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-30-research-lab-outer-lifecycle-sop.md"
+    },
+    {
+      "from": "v2/docs/plans/2026-11-30-research-lab-scheduling-handoff-sop.md",
+      "to": "v2/docs/research-lab/history/plans/2026-11-30-research-lab-scheduling-handoff-sop.md"
+    }
+  ],
+  "deleted": [
+    {
+      "path": "v2/docs/plans/2026-11-30-research-lab-outer-lifecycle-goal.md",
+      "sha256": "448e7e554608ce8086a8b472c518defa26a5e04ca28cf5c03e334d90b1eb762f",
+      "bytes": 14411,
+      "reason": "L0–L7 已收口，重复启动提示词不再执行；阶段目标、边界、判据由归档 SOP、验收矩阵和报告保留。"
+    }
+  ],
+  "adjusted_markdown_links": 1537,
+  "validated_rewritten_links": 1703
+}

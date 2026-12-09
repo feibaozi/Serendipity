@@ -1,0 +1,12 @@
+{
+  "task_type": "text_signal_extract_v1",
+  "prompt_version": "text_signal_extract_v1",
+  "schema_version": "text_signal_extract_schema_v1",
+  "system_prompt": "从已确认关系和文本事实中提取可复算的文本特征候选，不直接输出最终评分或交易动作。",
+  "input_fields": ["confirmed_relations", "evidence", "as_of"],
+  "output_schema": {"type": "object", "required": ["features"], "properties": {"features": {"type": "array"}, "uncertainties": {"type": "array"}}},
+  "forbidden_output": ["final_investment_score", "buy", "sell", "position"],
+  "max_text_chars": 18000,
+  "model": {"temperature": 0, "max_tokens": 3000},
+  "failure_policy": "feature_candidate_only"
+}

@@ -1,0 +1,45 @@
+{
+  "date": "2026-11-30",
+  "status": "s4_public_document_increment_applied",
+  "target_root": "D:/个人知识库",
+  "preflight": {
+    "exact_public_targets_checked": 4,
+    "previous_candidate_hashes_matched": true,
+    "unlisted_files_touched": false,
+    "private_read": false,
+    "private_enumerated": false
+  },
+  "files": [
+    {
+      "payload": "vault/README.md",
+      "target": "README.md",
+      "sha256": "dad8e54937c1c7bb38280ded76d0cc45ada95b4c086511ad9d5c12e423dc3e69",
+      "matches_payload": true
+    },
+    {
+      "payload": "vault/维护规范/文档写入与审核.md",
+      "target": "维护规范/文档写入与审核.md",
+      "sha256": "787462324468c5052c589640bda1d8095ddcdf9decad4dda615c480617b65653",
+      "matches_payload": true
+    },
+    {
+      "payload": "vault/分区/Serendipity/README.md",
+      "target": "分区/Serendipity/README.md",
+      "sha256": "5457ed662c7a9f8e0c13a2f54f7793ac42c499d4ca0009d239b9bd623ab36ae9",
+      "matches_payload": true
+    },
+    {
+      "payload": "vault/分区/Serendipity/skills/select-serendipity/SKILL.md",
+      "target": "分区/Serendipity/skills/select-serendipity/SKILL.md",
+      "sha256": "42dfb7abd80f37df3cdcdf2d3988e426e49e117267c1967bd79a3715d10cef23",
+      "matches_payload": true
+    }
+  ],
+  "private_read": false,
+  "private_enumerated": false,
+  "formal_delivery_enabled": false,
+  "formal_charts_enabled": false,
+  "schedule_enabled": false,
+  "formal_s5_entered": false,
+  "note": "补充安装回执，不改写首轮安装回执；仅更新用户已授权的公开规则与skills。"
+}

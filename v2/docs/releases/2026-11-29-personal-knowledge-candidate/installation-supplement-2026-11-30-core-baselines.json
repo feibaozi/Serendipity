@@ -1,0 +1,60 @@
+{
+  "date": "2026-11-30",
+  "status": "s4_public_core_baseline_increment_applied",
+  "target_root": "D:/个人知识库",
+  "preflight": {
+    "exact_public_targets_read": 5,
+    "old_hashes_frozen": true,
+    "handwritten_or_historical_edits_found": false,
+    "private_read": false,
+    "private_enumerated": false,
+    "unlisted_paths_read_or_written": false,
+    "old_hashes_matched_before_write": true
+  },
+  "files": [
+    {
+      "target": "分区/Serendipity/长期页/市场/市场环境.md",
+      "payload": "vault/分区/Serendipity/长期页/市场/市场环境.md",
+      "sha256_before": "e7aea476818759a3937bf9933e83d13ca54c3d07897d999dfd3011f3329c792d",
+      "sha256_after": "6207f2fa6f387289b0699411b312c9757ce55f099a3048dfb4bf1e1085edb803",
+      "matches_payload": true
+    },
+    {
+      "target": "分区/Serendipity/长期页/资产/黄金.md",
+      "payload": "vault/分区/Serendipity/长期页/资产/黄金.md",
+      "sha256_before": "9eaa5784e4cb09a08a3569eb9a08bbfce6bbab86d9f1f4f1731ac6b0eed70424",
+      "sha256_after": "d2b15857a4f853e34f6b6d505f8292a5659921d1736e2660b2c7ece17ff4ef1d",
+      "matches_payload": true
+    },
+    {
+      "target": "分区/Serendipity/长期页/资产/国际原油.md",
+      "payload": "vault/分区/Serendipity/长期页/资产/国际原油.md",
+      "sha256_before": "52783fe3c9b4fcce5f0ecf07ee5271c5fc32ca58d932b9cfba5c7441543fa53d",
+      "sha256_after": "574dd26cd031a2a2446364995ef18384e3f043cb6920f102322d8e210f8448c5",
+      "matches_payload": true
+    },
+    {
+      "target": "分区/Serendipity/长期页/产业链/昇腾产业链.md",
+      "payload": "vault/分区/Serendipity/长期页/产业链/昇腾产业链.md",
+      "sha256_before": "1798079e1d01b0d40f843e6c9043ff8c4617a644d8b832f1fbe40a9bd45159cf",
+      "sha256_after": "f6844e0057793e18a1d7fc2f176fdddeb3b4e3fb6fc2cb6a36088b1822e9250c",
+      "matches_payload": true
+    },
+    {
+      "target": "维护规范/skills/create-core-material/SKILL.md",
+      "payload": "vault/维护规范/skills/create-core-material/SKILL.md",
+      "sha256_before": "0684c7e93c5853493b5a7d90ec878a6cbba1b47aaac8f81077d9d126b4548487",
+      "sha256_after": "7a187564758078c681a2cf253da88d75cf887d2dc1b9e5b8471e5a7a0ec740f3",
+      "matches_payload": true
+    }
+  ],
+  "delivery_enabled": false,
+  "charts_enabled": false,
+  "schedule_enabled": false,
+  "formal_s5_entered": false,
+  "note": "Only four core pages and the create-core-material skill were updated after exact hash preflight; no source copies, formal delivery, charts, or schedule were enabled.",
+  "written_file_count": 5,
+  "unlisted_paths_touched": false,
+  "private_read": false,
+  "private_enumerated": false
+}

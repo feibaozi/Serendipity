@@ -1,0 +1,182 @@
+{
+  "project_id": "902785f97fdf49178db8a465394748ab",
+  "review_version": "322feefd0a10818bb293a0e055bffec93160639f2b247c46352d1c139dd7715c",
+  "state": "repairing",
+  "phase": "preparing",
+  "tasks": [
+    {
+      "task_id": "b7b7b3eb2870bb35844ea780b73ce3e52bcd185fa05af236a39bcb2ef2a915b2",
+      "role": "observer",
+      "kind": "assistance",
+      "parent_origin": {
+        "kind": "owner_stage",
+        "owner_work_id": "50b4bbf63635b67ed3661fb953da599aec2171d46d1b85aff741117dafb85afe",
+        "stage_origin": {
+          "request_binding": "d9b0263ad2f4dcb5290bf0efb1d68c428a7d299804ed3d62e8cbd1b91a1dd4e1",
+          "stage": "lead"
+        },
+        "step_binding": "1f3434b1e59f3dd85287fcd881d3860c1c17dc431199c0537e45b34e11329f45"
+      },
+      "parent_task_id": null,
+      "request_id": "71b379fd6bf5ff3ebb0d83b312d4ce51b1458250c36a92e01b0e122b0fe4218b",
+      "goal": "复核合成目录的说明与未证部分。",
+      "predecessor_task_id": null,
+      "replaced_by": null,
+      "creator_application": null,
+      "approach": null,
+      "decision_use": null,
+      "completion_criteria": "帮助本人明确原题后续职责及局限。",
+      "assignment": "{\"peer_request\":{\"continuation\":null,\"decision_use\":\"帮助本人明确原题后续职责及局限。\",\"question\":\"复核合成目录的说明与未证部分。\",\"refs\":[\"_question\",\"dataset\"],\"role\":\"observer\"}}",
+      "depends_on": [],
+      "progress_binding": "e5891e6a20b22746941fb4854202440f2ef997faaca19d61d027391c1d8944ed",
+      "progress": {
+        "approach": "方法A：逐项核目录中的身份和已列限制。",
+        "decision_use": "决定原求助应保留哪些资料限制。",
+        "evidence_refs": [
+          "dataset"
+        ],
+        "next_action": "continue",
+        "summary": "已核合成目录的说明范围，实际覆盖仍未知。",
+        "unresolved": "资料描述不能替代实际覆盖观测。",
+        "wait_for": null
+      },
+      "peer_messages": [],
+      "needs_peer_review": false,
+      "status": "failed",
+      "reason": "repeated task progress without changed evidence or approach",
+      "opinion": "",
+      "prototypes": [],
+      "progress_repairs": [],
+      "repair": {
+        "status": "hold",
+        "attempts": 1,
+        "claim_binding": "3c84aab2dc0c4e00b1bfffbfd70af6d8b1c3e55b03fbf6eccaae2503922f5ccd",
+        "reason": "当前解释不能补足实际覆盖依据，原意见需保留边界。",
+        "reopen_when": "有可核不同办法或新同事意见时由本人再判断。"
+      }
+    }
+  ],
+  "primary_publication_binding": null,
+  "initial_answer": null,
+  "minimum_delivery": null,
+  "can_start": false,
+  "reason": "有失败或依赖受阻，供负责人审阅。",
+  "local_handoffs": [],
+  "owner_works": [
+    {
+      "owner_work_id": "50b4bbf63635b67ed3661fb953da599aec2171d46d1b85aff741117dafb85afe",
+      "stage_origin": {
+        "request_binding": "d9b0263ad2f4dcb5290bf0efb1d68c428a7d299804ed3d62e8cbd1b91a1dd4e1",
+        "stage": "lead"
+      },
+      "state": "ready",
+      "progress": {
+        "summary": "已核合成目录的说明范围，实际覆盖仍未知。",
+        "evidence_refs": [
+          "dataset"
+        ],
+        "unresolved": "资料描述不能替代实际覆盖观测。",
+        "next_action": "continue",
+        "approach": "本人已读真实暂留条件，继续判断独立工作及所需具体依据。",
+        "decision_use": "决定原求助应保留哪些资料限制。",
+        "wait_for": null
+      },
+      "peer_messages": [
+        {
+          "request_id": "71b379fd6bf5ff3ebb0d83b312d4ce51b1458250c36a92e01b0e122b0fe4218b",
+          "message_id": "8c69f9c8cb540729891ea3f588a0cc50893139a0752332fa31b1d82b14a862b0"
+        },
+        {
+          "request_id": "71b379fd6bf5ff3ebb0d83b312d4ce51b1458250c36a92e01b0e122b0fe4218b",
+          "message_id": "2303d09e59df50fa0b88c81d9ea8ddf4428002de6e8a0a4f5a0223d2c466da7f"
+        }
+      ],
+      "steps": [
+        {
+          "step_binding": "1f3434b1e59f3dd85287fcd881d3860c1c17dc431199c0537e45b34e11329f45",
+          "status": "accepted",
+          "output_kind": "ask_role",
+          "value": {
+            "role": "observer",
+            "question": "复核合成目录的说明与未证部分。",
+            "decision_use": "帮助本人明确原题后续职责及局限。",
+            "refs": [
+              "_question",
+              "dataset"
+            ],
+            "continuation": null
+          },
+          "application": {
+            "binding": "44071511e3c02321471ee262c60962be26e41d0ebad671c8f338544210b02024",
+            "kind": "ask_role"
+          },
+          "safe_errors": null
+        },
+        {
+          "step_binding": "51a59b19e6a357680ef5dd0dfb1b1b8ed27fc754b6ef3e8e4c84fc3f81558721",
+          "status": "accepted",
+          "output_kind": "task_progress",
+          "value": {
+            "summary": "已核合成目录的说明范围，实际覆盖仍未知。",
+            "evidence_refs": [
+              "dataset"
+            ],
+            "unresolved": "资料描述不能替代实际覆盖观测。",
+            "next_action": "continue",
+            "approach": "本人已读真实暂留条件，继续判断独立工作及所需具体依据。",
+            "decision_use": "决定原求助应保留哪些资料限制。",
+            "wait_for": null
+          },
+          "application": {
+            "binding": "9736fea4873e1e868872d0f45c376784da9488a3642bc5e0bd8772f1aafe4f4f",
+            "kind": "task_progress"
+          },
+          "safe_errors": null
+        }
+      ],
+      "application": {
+        "binding": "9736fea4873e1e868872d0f45c376784da9488a3642bc5e0bd8772f1aafe4f4f",
+        "kind": "task_progress"
+      }
+    }
+  ],
+  "owner_helper_terminals": [
+    {
+      "role": "observer",
+      "request_id": "71b379fd6bf5ff3ebb0d83b312d4ce51b1458250c36a92e01b0e122b0fe4218b",
+      "task_id": "b7b7b3eb2870bb35844ea780b73ce3e52bcd185fa05af236a39bcb2ef2a915b2",
+      "parent_origin": {
+        "kind": "owner_stage",
+        "owner_work_id": "50b4bbf63635b67ed3661fb953da599aec2171d46d1b85aff741117dafb85afe",
+        "stage_origin": {
+          "request_binding": "d9b0263ad2f4dcb5290bf0efb1d68c428a7d299804ed3d62e8cbd1b91a1dd4e1",
+          "stage": "lead"
+        },
+        "step_binding": "1f3434b1e59f3dd85287fcd881d3860c1c17dc431199c0537e45b34e11329f45"
+      },
+      "message_id": "2303d09e59df50fa0b88c81d9ea8ddf4428002de6e8a0a4f5a0223d2c466da7f",
+      "family": {
+        "request_binding": "52dff8862ea0508a742e56bc4a936ded08c4642a94a47e414800d58b9436a9db",
+        "stage": "task_action"
+      },
+      "claim_binding": "3c84aab2dc0c4e00b1bfffbfd70af6d8b1c3e55b03fbf6eccaae2503922f5ccd",
+      "result_binding": "235595b04294699c8e7a0c046a5af1a66295922ece7987fac77dd68b9cff2af3",
+      "status": "hold",
+      "hold_opinion": {
+        "reason": "当前解释不能补足实际覆盖依据，原意见需保留边界。",
+        "reopen_when": "有可核不同办法或新同事意见时由本人再判断。"
+      },
+      "safe_errors": null
+    }
+  ],
+  "pending_peer_updates": [],
+  "peer_update_reviews": [],
+  "stalled_reviews": [],
+  "coordinations": [],
+  "summary_version": null,
+  "can_summarize": false,
+  "summary": null,
+  "summary_repair": null,
+  "summary_receipt": null,
+  "can_prepare_plan": false
+}

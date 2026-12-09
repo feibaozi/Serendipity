@@ -1,0 +1,273 @@
+{
+  "project_id": "8d8a1f2e0db3444b833d33a7f70636b2",
+  "review_version": "0ad626ff5007d6dff254252774e4c69b2dca1096b596d8cf14e407f66080c4e9",
+  "state": "summarized",
+  "phase": "primary_assigned",
+  "tasks": [
+    {
+      "task_id": "a8f156b992d341e686602fa0f3bba1c1a906a25352673e4313168feb1834d553",
+      "role": "observer",
+      "kind": "assistance",
+      "parent_origin": {
+        "kind": "owner_stage",
+        "owner_work_id": "80e4aadc322fa23370244a8bad1763fe04c285fb8191d39bf2ab0429423732da",
+        "stage_origin": {
+          "request_binding": "65a27d37158efcc5fbf947deb2c7550ec43ae860e4953a51f0eb0b3943c22254",
+          "stage": "lead"
+        },
+        "step_binding": "b8788cea768a39e98e49ac160a10a013104699d09cd20b82f83fd041307c8bc7"
+      },
+      "parent_task_id": null,
+      "request_id": "68e2b1c2adf9546753a99c7067e74ed790397c4a1c6cdf6ba519157633f79f60",
+      "goal": "题意与目录是否足以证明实际同窗覆盖，应保留哪些解释限制？",
+      "predecessor_task_id": null,
+      "replaced_by": null,
+      "creator_application": null,
+      "approach": null,
+      "decision_use": null,
+      "completion_criteria": "用于本轮主任务及最低交付的证据边界。",
+      "assignment": "{\"peer_request\":{\"continuation\":null,\"decision_use\":\"用于本轮主任务及最低交付的证据边界。\",\"question\":\"题意与目录是否足以证明实际同窗覆盖，应保留哪些解释限制？\",\"refs\":[\"dataset\"],\"role\":\"observer\"}}",
+      "depends_on": [],
+      "progress_binding": "b611089aada2139441ed4131502b685fdea0688e1600647122043f96edd9b614",
+      "progress": {
+        "approach": "按目录声明与实际观测分别核对，只提交解释边界，不重复等待。",
+        "decision_use": "给负责人明确可用说明与未决条件，支持其自行确定主任务。",
+        "evidence_refs": [
+          "dataset"
+        ],
+        "next_action": "continue",
+        "summary": "原进度重复，改为逐项列明目录能支持与不能支持的说明后交件。",
+        "unresolved": "实际覆盖仍无直接观测，不改变该缺口。",
+        "wait_for": null
+      },
+      "peer_messages": [],
+      "needs_peer_review": false,
+      "status": "returned",
+      "reason": "",
+      "opinion": "题意与目录仅提供设计线索，不能证明实际覆盖；应保留该缺项并另核实际观测。",
+      "prototypes": [],
+      "progress_repairs": [
+        {
+          "repair_binding": "88ab6e4d834c974fa8ff65021168980e71d7aa167205fc697dc9e552b7f15d55",
+          "action_kind": "task_progress",
+          "progress_binding": "b611089aada2139441ed4131502b685fdea0688e1600647122043f96edd9b614",
+          "summary": "原进度重复，改为逐项列明目录能支持与不能支持的说明后交件。"
+        }
+      ],
+      "repair": null
+    },
+    {
+      "task_id": "737f9840fca67e389eb14b548a24a2d11aa887ddde52aae38fb4152bf6c86e1d",
+      "role": "data",
+      "kind": "primary",
+      "parent_origin": null,
+      "parent_task_id": null,
+      "request_id": null,
+      "goal": "核目录与同事意见支持的解释及实际观测缺项。",
+      "predecessor_task_id": null,
+      "replaced_by": null,
+      "creator_application": null,
+      "approach": null,
+      "decision_use": null,
+      "completion_criteria": "保留引用和不能验证的部分。",
+      "assignment": "{\"boundary\":\"仅审所给材料和口径，不读取未授权数据行、不执行研究计算。\",\"completion_criteria\":\"保留引用和不能验证的部分。\",\"goal\":\"核目录与同事意见支持的解释及实际观测缺项。\",\"task_id\":\"737f9840fca67e389eb14b548a24a2d11aa887ddde52aae38fb4152bf6c86e1d\"}",
+      "depends_on": [],
+      "progress_binding": null,
+      "progress": null,
+      "peer_messages": [],
+      "needs_peer_review": false,
+      "status": "returned",
+      "reason": "",
+      "opinion": "No observation rows.",
+      "prototypes": [],
+      "progress_repairs": [],
+      "repair": null
+    }
+  ],
+  "primary_publication_binding": "90f40c87fe9b57018b7b54d4efc09766df2a8acad0f8ba1d81cfdd846bea3766",
+  "initial_answer": "按同一协助请求的实际回信保留解释边界。",
+  "minimum_delivery": "目录依据与计算前未决材料。",
+  "can_start": false,
+  "reason": "",
+  "local_handoffs": [],
+  "owner_works": [
+    {
+      "owner_work_id": "80e4aadc322fa23370244a8bad1763fe04c285fb8191d39bf2ab0429423732da",
+      "stage_origin": {
+        "request_binding": "65a27d37158efcc5fbf947deb2c7550ec43ae860e4953a51f0eb0b3943c22254",
+        "stage": "lead"
+      },
+      "state": "completed",
+      "progress": {
+        "summary": "已收该协助步骤的已知失败，等待原协助者按原请求补正。",
+        "evidence_refs": [
+          "dataset"
+        ],
+        "unresolved": "同一请求尚无有效PeerAnswer，不能据此跳到业务决定。",
+        "next_action": "wait",
+        "approach": "接回原协助步骤的本人补正和实际答复，不改题、不换角色代答。",
+        "decision_use": "待同一请求有效回信后再确定主任务。",
+        "wait_for": {
+          "kind": "peer",
+          "request_id": "68e2b1c2adf9546753a99c7067e74ed790397c4a1c6cdf6ba519157633f79f60"
+        }
+      },
+      "peer_messages": [
+        {
+          "request_id": "68e2b1c2adf9546753a99c7067e74ed790397c4a1c6cdf6ba519157633f79f60",
+          "message_id": "5b8489336d0eac4e03992c0b115f6323a468cc1de0a3d08d2a6981a7215e3980"
+        },
+        {
+          "request_id": "68e2b1c2adf9546753a99c7067e74ed790397c4a1c6cdf6ba519157633f79f60",
+          "message_id": "ad062d6544dea5374763eef1fe1f7887363dfe4632574b8db3eb60abc1ec590c"
+        }
+      ],
+      "steps": [
+        {
+          "step_binding": "b8788cea768a39e98e49ac160a10a013104699d09cd20b82f83fd041307c8bc7",
+          "status": "accepted",
+          "output_kind": "ask_role",
+          "value": {
+            "role": "observer",
+            "question": "题意与目录是否足以证明实际同窗覆盖，应保留哪些解释限制？",
+            "decision_use": "用于本轮主任务及最低交付的证据边界。",
+            "refs": [
+              "dataset"
+            ],
+            "continuation": null
+          },
+          "application": {
+            "binding": "554669caa4c6c2ce7bf3953cd0c694e0ab9f14f4754da4d0c05811ebb2f4bac1",
+            "kind": "ask_role"
+          },
+          "safe_errors": null
+        },
+        {
+          "step_binding": "e038f2763ba5b921dc1049f1ba75499c49a986dec93f96126897eec163018bfa",
+          "status": "accepted",
+          "output_kind": "task_progress",
+          "value": {
+            "summary": "已收该协助步骤的已知失败，等待原协助者按原请求补正。",
+            "evidence_refs": [
+              "dataset"
+            ],
+            "unresolved": "同一请求尚无有效PeerAnswer，不能据此跳到业务决定。",
+            "next_action": "wait",
+            "approach": "接回原协助步骤的本人补正和实际答复，不改题、不换角色代答。",
+            "decision_use": "待同一请求有效回信后再确定主任务。",
+            "wait_for": {
+              "kind": "peer",
+              "request_id": "68e2b1c2adf9546753a99c7067e74ed790397c4a1c6cdf6ba519157633f79f60"
+            }
+          },
+          "application": {
+            "binding": "d28b588b53915cd03c05c70333bb082bba7221995b1f7e7f63158dfe04ec3c38",
+            "kind": "task_progress"
+          },
+          "safe_errors": null
+        },
+        {
+          "step_binding": "41d51528c1fbf4139ef26552080fdb7513652d6b7439aef1956ff4ed0b42ce9e",
+          "status": "accepted",
+          "output_kind": "business_decision",
+          "value": {
+            "initial_answer": "按同一协助请求的实际回信保留解释边界。",
+            "minimum_delivery": "目录依据与计算前未决材料。",
+            "assignments": [
+              {
+                "task_ref": "scope",
+                "role": "data",
+                "goal": "核目录与同事意见支持的解释及实际观测缺项。",
+                "completion_criteria": "保留引用和不能验证的部分。",
+                "refs": [
+                  "_question",
+                  "dataset",
+                  "peer:68e2b1c2adf9546753a99c7067e74ed790397c4a1c6cdf6ba519157633f79f60"
+                ],
+                "depends_on": []
+              }
+            ]
+          },
+          "application": {
+            "binding": "90f40c87fe9b57018b7b54d4efc09766df2a8acad0f8ba1d81cfdd846bea3766",
+            "kind": "business_decision"
+          },
+          "safe_errors": null
+        }
+      ],
+      "application": {
+        "binding": "90f40c87fe9b57018b7b54d4efc09766df2a8acad0f8ba1d81cfdd846bea3766",
+        "kind": "business_decision"
+      }
+    },
+    {
+      "owner_work_id": "37f9ce4d02ba31187215ad4632de6764e86bf4d033b10be2cbae757727a28265",
+      "stage_origin": {
+        "request_binding": "63e64adc8748f1d0f7143b924e29f034f5c027d8fd18f62ee8de76190b5a6b54",
+        "stage": "summary"
+      },
+      "state": "completed",
+      "progress": null,
+      "peer_messages": [],
+      "steps": [
+        {
+          "step_binding": "d040ffd78032d8d2b8f3d489e17040ea3a04377f86e183f554c4a2739ea78d3f",
+          "status": "accepted",
+          "output_kind": "business_decision",
+          "value": {
+            "items": [
+              {
+                "task_id": "737f9840fca67e389eb14b548a24a2d11aa887ddde52aae38fb4152bf6c86e1d",
+                "work_id": "37c026c15518e96f6649ef0cb08e2d15045cc7d1834f969625151c1b62f08f79",
+                "role": "data",
+                "outcome": "adopt",
+                "reason": "Recorded as returned.",
+                "basis": "资料局限：No observation rows.（依据：dataset）；再审条件：Provide saved rows.",
+                "delivery": null,
+                "plan_readiness": null
+              }
+            ],
+            "next_step": "wait_material",
+            "reason": "Lead recommendation only.",
+            "exit_request": null,
+            "intraday_recipe_ref": null,
+            "internal_check": null,
+            "plan_selection": null
+          },
+          "application": {
+            "binding": "e7cdb04785f5a122036e74d2ad3dbcff0ebd101e0240b9709c32fdc45192f5af",
+            "kind": "business_decision"
+          },
+          "safe_errors": null
+        }
+      ],
+      "application": {
+        "binding": "e7cdb04785f5a122036e74d2ad3dbcff0ebd101e0240b9709c32fdc45192f5af",
+        "kind": "business_decision"
+      }
+    }
+  ],
+  "pending_peer_updates": [],
+  "peer_update_reviews": [],
+  "stalled_reviews": [],
+  "coordinations": [],
+  "summary_version": "63e64adc8748f1d0f7143b924e29f034f5c027d8fd18f62ee8de76190b5a6b54",
+  "can_summarize": false,
+  "summary": {
+    "items": [
+      {
+        "basis": "资料局限：No observation rows.（依据：dataset）；再审条件：Provide saved rows.",
+        "outcome": "adopt",
+        "reason": "Recorded as returned.",
+        "role": "data",
+        "task_id": "737f9840fca67e389eb14b548a24a2d11aa887ddde52aae38fb4152bf6c86e1d",
+        "work_id": "37c026c15518e96f6649ef0cb08e2d15045cc7d1834f969625151c1b62f08f79"
+      }
+    ],
+    "next_step": "wait_material",
+    "reason": "Lead recommendation only."
+  },
+  "summary_repair": null,
+  "summary_receipt": "e7cdb04785f5a122036e74d2ad3dbcff0ebd101e0240b9709c32fdc45192f5af",
+  "can_prepare_plan": false
+}

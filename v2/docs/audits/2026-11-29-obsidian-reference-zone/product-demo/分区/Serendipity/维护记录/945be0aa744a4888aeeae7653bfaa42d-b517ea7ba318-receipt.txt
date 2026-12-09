@@ -1,0 +1,8 @@
+{
+  "item_id": "b517ea7ba31826a30757bb11660a5944bba2169c14c2aa518ac6e219d76899be",
+  "proposal": "分区/Serendipity/审核/c18e226d6a44f88e33c9252207dc2bd9f88ef94030cb2d1ae2ec46d9f75e6250.json",
+  "outcome": "insufficient",
+  "status": "completed",
+  "reason": "只留来源；更正版正文仅为 An event occurred. Corrected synthetic edition.，没有主体、项目、投产条件、规模、订单、收入或市场统计，不能仅凭标题改变长期页。与同身份旧版7efc5511ed8996def27a8354d0c2550c2013e370e8ea3ec600dd19997ee61fa4关联，保留两版；未交代具体更正字段，不推断撤回范围。原始时间2026-09-01，获知并关联于2026-11-29，不倒写观察期。",
+  "operations": {}
+}

@@ -1,0 +1,24 @@
+"""Publish reader navigation for stable sources, review receipts and batch records."""
+from pathlib import Path
+
+AUDIT = Path(__file__).resolve().parents[3] / 'v2/docs/audits/2026-11-29-obsidian-reference-zone'
+
+
+def refresh(root):
+    zone = root / '分区/Serendipity'
+    for directory, title in [('来源', '版本原件'), ('审核', '维护差异'), ('维护记录', '本轮回执')]:
+        folder = zone / directory
+        paths = sorted(p for p in folder.glob('*.md') if p.name != '索引.md')
+        body = '# ' + title + '\n\n' + '\n'.join(f'- [{p.stem}]({p.name})' for p in paths) + '\n'
+        (folder / '索引.md').write_text(body, encoding='utf8')
+    page = zone / '首页.md'
+    text = page.read_text(encoding='utf8')
+    for directory in ['来源', '审核', '维护记录']:
+        text = text.replace('](' + directory + '/)', '](' + directory + '/索引.md)')
+    page.write_text(text, encoding='utf8')
+
+
+if __name__ == '__main__':
+    for name in ['demo', 'product-demo', 'review-conflict', 'review-reject']:
+        if (AUDIT / name).exists():
+            refresh(AUDIT / name)

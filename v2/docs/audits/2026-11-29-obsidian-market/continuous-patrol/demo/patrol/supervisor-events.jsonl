@@ -1,0 +1,4 @@
+{"time": "2026-11-28T18:30:50.543524+00:00", "event": "worker_started", "pid": 19552, "generation": 1}
+{"time": "2026-11-28T18:32:34.650112+00:00", "event": "worker_exited", "pid": 19552, "generation": 1, "exitcode": 86}
+{"time": "2026-11-28T18:32:34.674624+00:00", "event": "worker_started", "pid": 67164, "generation": 2}
+{"time": "2026-11-28T18:34:13.802657+00:00", "event": "worker_reaped", "pid": 67164, "generation": 2, "exitcode": 0}

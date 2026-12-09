@@ -1,0 +1,8 @@
+{
+  "item_id": "d30db271fe920371d5ce9ea177280a916fb164afbcbfa4b04e7bbae18f6762ef",
+  "proposal": "分区/Serendipity/审核/a8750c4659506ea4750a93c60cb11b341bbff11643eb48b6dfe4322b07561e4d.json",
+  "outcome": "insufficient",
+  "status": "completed",
+  "reason": "只留来源；收藏原文长期保留。已读正文仅 An event occurred.，缺主体身份、具体项目与阶段、行业供给范围、同口径市场统计，不能凭标题确认商业投产或推翻现有长期页。 同批存在9e0bb0ebbb9c32720170794a662a918c7a3964c6f812722896795a51422de878更正版，旧版仍独立保留，关联与更正范围缺口记入批次回执。",
+  "operations": {}
+}

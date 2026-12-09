@@ -1,0 +1,85 @@
+# 模块 02 · 领域配置、全局标准对象与产业链研究图谱
+
+> **前端入口**：`领域研究`（`/?view=domain`：领域监控 / 题材详情 / 领域配置）；只读图谱浏览见 `/?tool=visual-workbench`  
+> **核对日期**：2026-12-09（源码静态审计 + 权威文档核验）  
+> **动态进度参考**：[../05-status-and-gaps.md](../05-status-and-gaps.md)
+
+---
+
+## 一、模块定位与设计初衷
+
+本模块是 Serendipity V2 的**核心领域知识骨架**，解决“如何把一个投资方向（如 AI 服务器、数据中心基础设施）结构化为既能驱动量化题材/瓶颈分析、又能精准承接新闻事件传导的标准化图谱”。
+
+早期 V1/旧方案中，每个领域各自独立解析新闻，导致同一核心环节（如“高速铜缆”“AI 服务器整机”）跨领域重复调用大模型、定义漂移且无法复用。本模块在 V2 中引入**“领域独立研究视角 + 全局标准对象复用 + 显式节点绑定”**三层分离设计：
+- 领域配置决定“用户想研究什么产业链、哪些节点与映射股”；
+- 全局标准对象图谱负责“对象的唯一本质身份、版本化母画像、对象专属简卡与对象间有向业务关系”；
+- 显式绑定将两者解耦：多个领域节点可共享同一母对象的新闻判断并自动去重，结构分组不强造对象，个股末端严格锚定交易所证券身份。
+
+---
+
+## 二、基本功能详细介绍与预期效果
+
+### 2.1 正向/反向统一领域创建与严格配置闸门
+- **核心源码**：`v2/backend/app/domains/{creation,configuration,wizard,securities,catalog,initialization}.py`
+- **双路径共用契约**：
+  - 正向创建（`origin_type="direct_creation"`）：通过 `POST /api/v2/domains/config/chat`（LLM 向导，复用 `core/llm/prompts/domain_wizard.py`）交互生成草稿；
+  - 反向创建（`origin_type="reverse_discovery"`）：承接[模块 01](01-market-tracking.md) 经 `approved` 治理通过的异动候选（`source_candidate_id`）。
+- **配置闸门（`validate_domain_draft`）**：预览与保存共用同一套强校验——检查 `domain_id`、`history` 三字段、仅允许 `scoring_overrides_v2`（拒旧 `scoring_overrides`）、树形规模（1 根、≥5 一级子链、≥25 总节点、≥15 细分节点、≥15 去重六位代码、A 股细分映射 ≥60%、供给覆盖率 ≥70% 且代理数据必须标 `evidence_status="proxy"`）、唯一主定义（`proposal.definition`）防冲突、以及 `stock_profiles` 全覆盖且与本地 `stock_basic_v2` 代码/交易所/名称逐一核对。
+- **异步后处理解耦**：配置原子写盘（`config/domains/*.yaml`、`config/chains/*.json`）后，自动派发异步 `profile="domain_creation"` 构建任务，**保存配置不等于图谱已就绪**。
+
+### 2.2 全局标准对象图谱、母画像、简卡与 Revision 发布
+- **核心源码**：`v2/backend/app/object_graph/{models,identity,repository,creation,resolution,service,manual,stock_preparation,company_materials,profiles,building,views,cards,relations,market_drivers,network,workflow}.py`
+- **六类标准对象**：`industry_segment`、`product_technology`、`organization`、`commodity`、`financial_asset`、`economic_variable`（规范化身份哈希防重；有限宏观/市场权重节点独立注册在 `market_drivers.py`，禁止混入定向对象图）。
+- **完整构建流水**：
+  1. **身份解析与显式绑定**（`resolution.py`、`service.py`、`manual.py`）：解析节点本质身份，整域修订时对未变化节点安全复用原绑定并创建新版本；结构组节点标记 `is_structural_group` 保持空绑定；歧义节点进入人工澄清（`GET /identity-review` → `POST /identity-decisions`，仅选复用或新建，带 `config_hash` 与 `expected_binding_id` 乐观锁保护）。
+  2. **个股末端锚定与资料补齐**（`stock_preparation.py`、`company_materials.py`）：按 `6位代码+交易所` 锚定稳定证券身份，按需经 CNInfo 受控公开读取补齐主营业务/经营范围资料。
+  3. **版本化母画像与分面向量索引**（`profiles.py`、`building.py`、`views.py`）：提取带来源/观测时间/有效状态的不可变母画像（支持跨领域增量视角保留），检测冲突，并用本地 embedding 构建分面检索向量。
+  4. **对象专属简卡**（`cards.py`，`object_only_card_v3`）：绑定 `(object_id, profile_version, content_hash, contract_version, prompt)` 持久化至 `object_navigation_card_v2`；仅描述对象自身业务与边界，**不含传播推演**。
+  5. **对象对业务关系与图谱发布**（`relations.py`、`network.py`）：生成 `horizontal / vertical / company` 有向边（强制两端有效肯定声明双端支撑）；`publish_network` 校验画像、简卡、绑定、向量索引全部齐备后原子发布 `matching_network_snapshot_v2` 的新 revision。
+
+### 2.3 领域题材评分、阶段与产业链机会
+- **核心源码**：`v2/backend/app/themes/{service,stages,opportunities,snapshots,configuration,score_history}.py`
+- **题材主线动态分（`theme_mainline_dynamic_v3`）**：由**产业链逻辑分**（`theme_industrial_logic_v1`，慢变量 7 因子，默认 0.45）+ **市场验证分**（`theme_market_confirmation_v2`，个股事实分中位数/20日广度/资金流/覆盖质量 4 因子，默认 0.55）组成，**明确不计入新闻数值分**。
+- **题材阶段（`theme_stage_rule_v2`）**：严格按同一 `config_hash` 读取历史快照计算 5日/20日动量，映射至 `高潮 / 主线 / 启动 / 分歧 / 退潮 / 观察`（不足 5 日标 `warmup`/`partial`）。
+- **产业链机会（`chain_opportunity_rule_v2`）**：5 因子规范化加权（瓶颈强度 0.25、利润传导 0.20、价格弹性 0.15、国产替代空间 0.15、A股映射 0.15）。
+
+---
+
+## 三、当前真实实现程度
+
+| 能力项 | 证据等级 | 真实核实状态与源码依据 |
+|---|---|---|
+| 领域配置向导、统一创建契约与配置闸门 | `代码已实现` + `正式两域已运行` | `domains/` 与 `config/domains/{ai_server,data_center_infrastructure}.yaml` 已落地；A2/A3 契约与证券核验补强已完成 |
+| 全局标准对象图谱、母画像、简卡与 Revision 发布 | `代码已实现` + `正式启用（两域）` | 正式库已发布两域联合图 **revision 2**：**90 标准对象、35 股票末端、57 活跃绑定、196 条业务边、90 张简卡、363 分面向量**（`ai_server` 33 节点/25 绑定/8 结构组；`data_center_infrastructure` 33 节点/32 绑定/1 结构组） |
+| 人工身份澄清工作流（`manual.py`） | `代码已实现` + `隔离已验` | 后端与前端隔离夹具已验收通过；因正式两域 57 绑定均已解决，无正式待审实例 |
+| 反向发现候选举建正式领域 | `代码已实现` · **未实跑** | 代码与契约就绪，但正式库两域均为主动创建，尚无真实业务异动候选走完建域闭环 |
+| 题材评分 v3 / 阶段 v2 / 产业链机会 v2 | `代码已实现` + `历史隔离已验` | 与 `config_hash` 绑定完成；当前模块无独立进度页，近期实时运行状态`未核实` |
+
+---
+
+## 四、与其他模块的互动边界
+
+- **← 模块 01（市场发现）**：承接 `approved` 反向候选进入统一创建契约；向下游每日简报提供按 `config_hash` 过滤的题材/机会快照。
+- **→ 模块 03（新闻与事件分析）**：新闻流水线严格消费已发布的 `matching_network_snapshot_v2`（图 + 母画像 + 简卡 + 分面向量）；消费页通过 `domain_node_binding_v2` 只读投影母对象影响并自动去重。
+- **→ 模块 04（个股评价与研究跟踪）**：`domain_node_binding_v2` 决定个股是否具备显式研究上下文（触发 `compute_stock_alpha_score` / `research_fit`）；题材监控页可直接推送研究事件与固定篮子。
+- **→ 模块 07（可视化工作台）**：`api/workbench.py` 直接读取发布图谱与领域绑定，渲染全局 3D/2D 网络与各领域产业链分层视图。
+
+---
+
+## 五、与数据层的交互
+
+- **磁盘配置文件**：`config/domains/*.yaml`（当前含 `ai_server.yaml`、`data_center_infrastructure.yaml`、`_template.yaml`）与 `config/chains/*.json`。
+- **主库核心表**：`standard_object_v2`、`domain_node_binding_v2`、`object_identity_resolution_v2`、`object_profile_snapshot_v2`、`object_profile_build_v2`、`object_relation_build_v2`、`object_facet_embedding_v2`、`object_navigation_card_v2`、`matching_network_snapshot_v2`、`theme_score_snapshot_v2`、`theme_stage_snapshot_v2`、`chain_opportunity_snapshot_v2`，以及只读锚定 `stock_basic_v2`。
+- **LLM 路由依赖**：对象建图 3 任务（`object_identity_resolve_v1`、`object_profile_extract_v1`、`object_relation_proposal_v1`）在 `config/llm_routing.yaml` 中固定走 `ark_domain` 槽位且**禁用网关自动 fallback**。
+- **核心 API**：
+  - `/api/v2/domains/*`（17 个端点：配置对话/预览/保存、初始化检查、概览、题材、产业链机会、分数/阶段历史）；
+  - `/api/v2/object-graph/*`（22 个端点：身份审核与决策、对象/画像/简卡/分面/向量/绑定、图谱发布与就绪、只读影响投影）。
+
+---
+
+## 六、当前面临的真实缺口与建议动作
+
+1. **【P1】真实反向候选建域全链尚未实跑**：目前缺少一条真实业务板块异动经过候选协同治理 → 反向建域 → 增量图谱发布的实战验收；建议在包 7 收口且出现真实异动候选时顺带验收，不造假候选。
+2. **【P1】新领域从零全自动生成至 90+ 简卡/关系稳定性未大规模验证**：单定义契约实测仅覆盖 3 节点烟测；新增第三个正式领域时，需重点观测向导输出质量、歧义节点人工澄清交互与对象对关系增量成本。
+3. **【P2】残留旧标识与无独立模块进度页**：`themes/service.py:238` 仍保留 `bottleneck_rule_score_v0` 命名（虽不影响 A2 个股评分）；模块当前整体业务状态缺乏独立进度页，后续活跃施工时应在 [../05-status-and-gaps.md](../05-status-and-gaps.md) 记录具体域与 revision 变更。
+4. **【P2】QDC 新闻多领域共享消费未做同篇真实验收**：包 8 尚未用同一篇新 QDC 新闻验收跨 `ai_server` 与 `data_center_infrastructure` 两域的实时共享投影与报告贯通。

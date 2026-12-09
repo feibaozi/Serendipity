@@ -1,0 +1,25 @@
+{
+  "sha256": "d79d350c8dd6424e26832ef764dc57092042bcf56a523d6f1f9a13c544cba828",
+  "bytes": 7610,
+  "removed_fields": [],
+  "modified_fields": [],
+  "source": {
+    "kind": "Actual paid transport scene followed by normal GET without lifespan",
+    "transport_node": "test_team_owner_helper_repair_transport.py::test_paid_owner_helper_hold_is_a_terminal_fact_without_an_observation",
+    "transport_result": "terminal2: 2 passed in 7.13s; this source is its actual paid Hold node",
+    "readonly_get_session": 82260,
+    "readonly_get_exit_code": 0,
+    "project": "902785f97fdf49178db8a465394748ab",
+    "version": "322feefd0a10818bb293a0e055bffec93160639f2b247c46352d1c139dd7715c",
+    "terminal_result_binding": "235595b04294699c8e7a0c046a5af1a66295922ece7987fac77dd68b9cff2af3",
+    "sql_unchanged": true,
+    "new_model_calls": 0,
+    "local_callbacks": 0,
+    "lifespan_started": false
+  },
+  "audit": {
+    "path_or_credential_fields_found": [],
+    "utf8_replacement_characters": 0
+  },
+  "limitation": "Engineering fixed supplier scene; terminal is still unresolved and is not a completed research delivery"
+}

@@ -1,0 +1,114 @@
+"""Build the isolated reference vault, never an existing personal Vault."""
+from pathlib import Path
+import json
+import hashlib
+
+PROJECT = Path(__file__).resolve().parents[3]
+AUDIT = PROJECT / 'v2/docs/audits/2026-11-29-obsidian-reference-zone'
+ROOT = AUDIT / 'demo'
+ZONE = ROOT / '分区/Serendipity'
+
+
+def write(relative, body):
+    target = ROOT / relative
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if target.exists():
+        raise RuntimeError(f'already exists: {relative}')
+    target.write_text(body.strip() + '\n', encoding='utf-8')
+
+
+def build():
+    write('首页.md', '# 个人知识库｜合成隔离示例\n\n[市场与产业](分区/Serendipity/首页.md) · [维护入口](README.md)')
+    write('README.md', """
+# 维护知识库
+
+这是项目内合成隔离库。执行一次维护时，先阅读[一轮维护](维护规范/一轮维护.md)、[文档写入与审核](维护规范/文档写入与审核.md)、[来源与留存](维护规范/来源与留存.md)与[工具用法](维护规范/工具用法.md)。
+
+| 已授权区 | 唯一入口 | 内容区与规则 |
+|---|---|---|
+| Serendipity | [入口区/Serendipity](入口区/Serendipity/) | [分区/Serendipity/README](分区/Serendipity/README.md) |
+
+只处理启动批次内的存量，按区 README 自行选 skills 和有关长期页。逐件给出真实结果。其他目录不作为输入。新建分区时读[作者规范](维护规范/新建分区与编写skills.md)。
+""")
+    write('维护规范/一轮维护.md', """
+# 一轮维护
+
+从已登记入口开始冻结本批身份、版本和内容指纹。逐件读取材料，选本区 skills，找到相关页。将采用的版本保存到稳定来源后，才从长期页链接它。后到件归下一批。对无正文、错投、缺依据的件写出具体原因，本轮无需等待外部材料。
+
+每件结果应为已更新、无实质变化、只留来源、已提交审核或处理失败。写入后核实际内容，失败留明细并继续独立件。本批结果件数应与冻结件数对应。用户审核中的差异单列，不自动批准。
+
+最后回执写明批次、各件及版本、实际目标变化或不改原因、来源位置、待用户审核、失败与后续动作。同版再运行不重写也不重提。
+""")
+    write('维护规范/文档写入与审核.md', """
+# 文档写入与审核
+
+普通页仅修改 maintained:start 与 maintained:end 注释间的正文。保留前后所有用户内容和文档属性。整页 YAML 属性“更新需审核”为 true 时，任何修改均生成差异等待用户决定。属性不明确时先核对，不自行解除保护。
+
+写前重新读取基准与属性。页面变化时按新现状重新判断；保持用户手写。采纳只对应用户批准的那份差异，拒绝结果持久记录。同一差异不重复提交。历史认识区分当时信息截止日和后来获知日期，原件保留独立处理。
+""")
+    write('维护规范/来源与留存.md', """
+# 来源与留存
+
+来源记录标题、产生者、原始时间、身份、版本及可用原链接。收藏原文按收藏时版本长期保留，即使本批没有正文变化。摘要明确标摘要，不能冒称已读全文。当前示例不执行删除。
+
+新闻和研究独立保存，研究链接所引新闻版本，保留问题、答案和完成日期。研究意见标署属及条件。同源转载和引用同一公告不成为多份独立证据。更正、撤回另记通知与原版关联，历史原件保留。
+""")
+    write('维护规范/新建分区与编写skills.md',
+          (PROJECT / 'v2/docs/plans/obsidian-zone-skill-authoring.md').read_text(encoding='utf-8'))
+    write('分区/Serendipity/README.md', """
+# Serendipity 维护
+
+唯一输入为根目录[入口区/Serendipity](../../入口区/Serendipity/)。稳定出处存[来源](来源/)。先读[输入与证据](skills/input.md)，再按材料影响选择资产、产业链、市场技能。
+
+| 页面用途 | Skill | 长期文档 |
+|---|---|---|
+| 主体与项目阶段 | [资产](skills/asset.md) | [资产档案](长期页/资产/澄芯科技.md) |
+| 环节发展与传导 | [产业链](skills/chain.md) | [先进封装](长期页/产业链/先进封装.md) |
+| 截止日区间评价 | [市场](skills/market.md) | [市场环境](长期页/市场/市场环境.md) |
+
+仅本区长期页的维护段可写，重点属性按公共规则提审。[首页](首页.md)面向读者。[审核](审核/)供用户查看，[维护记录](维护记录/)保留每批结果。不得自行读取上游数据库补资料。
+""")
+    write('分区/Serendipity/首页.md', """
+# 市场与产业｜合成示例
+
+[澄芯科技项目阶段](长期页/资产/澄芯科技.md) · [先进封装产业链](长期页/产业链/先进封装.md) · [市场环境与观察区间](长期页/市场/市场环境.md)
+
+[来源](来源/) · [待审核](审核/) · [维护记录](维护记录/) · [维护规则](README.md)
+""")
+    cards = {
+        'input': """# 输入与证据
+先核身份、来源版本、信息日期与正文范围。按新闻公告、统计、研究、更正撤回辨性质。研究中引的原披露与作者推断分别标明。一条公告的两项分析仍共用一份事实依据。仅库内材料不足时说明缺口，以现有证据处置本件。
+收藏标记意味着该版原文长期留存，和是否改长期页分别记结果。读取有关页后自行选择零个或多个目标，写出最小变化或具体不改原因。原件不含目标页指令。
+""",
+        'asset': """# 资产跟踪
+适用于稳定主体及具体项目。核主体身份、业务范围、事件日期、审批融资、拟建开工试产商产达产等阶段和成立条件。规划产能与实际产出分开，客户验证与量产订单分开。公告原话与分析意见分开。
+有明确阶段或关键条件变化才改相关段落。普通转述不新增进展，行业受益不能写成该公司已有收入。保留重要前阶段及更正。来源给出事实到哪里，正文就确认到哪里；无新信息保留现状并记理由。
+""",
+        'chain': """# 产业链维护
+核受影响环节、变化规模、传导条件与当前瓶颈。公司消息能够解释产业发展方向、重要转折或条件性供给变化时可补入。当前瓶颈判断需要适用范围相称的证据。
+拟建产能不是当期供给，单项目商产不能单独证明行业瓶颈解除。研究意见保留作者和适用条件；互相转引不算独立印证。新证据使旧判断失效时修订当前段，并保留能解释今天的历史、当时出处及后来纠正日期。没有实质新信息时不改。
+""",
+        'market': """# 市场截面
+先固定观察期与信息截止日，再核统计口径、样本范围、来源独立性及反证。充分的可比市场证据应更新评价；单家公司公告只核是否有市场层面支持。
+分清事实、驱动解释、预测和事后补充。后到消息只记后记，不倒写当时已知。来源撤回时标获知时间、撤回范围与剩余依据，保留当时认识。改变判断、保持原判断均给证据和理由；勿把不确定性当全市场反转。
+"""
+    }
+    for name, card in cards.items():
+        write(f'分区/Serendipity/skills/{name}.md', card)
+    for folder, name, body, protected in [
+        ('资产', '澄芯科技', '截至2026-11-20：澄芯科技CX-001项目尚处拟建，规划8万片，实际产出未知。', False),
+        ('产业链', '先进封装', '当前供给约束待行业资料核实，单一公司规划不能确认行业有效供给变化。', True),
+        ('市场', '市场环境', '观察区间2026-11-01至11-20。参与面改善尚缺可比独立统计，保留不确定性。', False),
+    ]:
+        write(f'分区/Serendipity/长期页/{folder}/{name}.md',
+              f'---\n更新需审核: {str(protected).lower()}\n---\n# {name}（合成）\n\n<!-- maintained:start -->\n{body}\n<!-- maintained:end -->\n\n## 手写\n保留这段用户原话，用于核验维护边界。')
+    for name in ['入口区/Serendipity', '分区/Serendipity/来源', '分区/Serendipity/审核', '分区/Serendipity/维护记录']:
+        (ROOT / name).mkdir(parents=True, exist_ok=True)
+    fingerprint = {p.relative_to(ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+                   for p in ROOT.rglob('*') if p.is_file()}
+    (AUDIT / 'skeleton-before.json').write_text(json.dumps(fingerprint, ensure_ascii=False, indent=2), encoding='utf-8')
+    print(ROOT)
+
+
+if __name__ == '__main__':
+    build()

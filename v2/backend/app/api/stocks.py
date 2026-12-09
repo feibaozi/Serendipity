@@ -1,0 +1,96 @@
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel
+
+from app.data_history.stock_basic import search_stock_basic_records
+from app.db.connection import get_market_db_path
+from app.stock_research.profile import build_stock_profile
+from app.stock_research.evaluation import evaluate_stock
+from app.data_sources.router import get_stock_daily
+
+
+class StockProfileResponse(BaseModel):
+    ok: bool
+    data: dict | None = None
+    error: str | None = None
+
+
+class StockSearchResponse(BaseModel):
+    ok: bool
+    data: dict | None = None
+    error: str | None = None
+
+
+router = APIRouter(prefix="/stocks", tags=["stocks"])
+
+
+def evaluation_daily_reader():
+    return None
+
+
+@router.get("/{symbol}/evaluation", response_model=StockProfileResponse)
+def stock_evaluation(
+    symbol: str,
+    as_of: str | None = Query(default=None),
+    universe_snapshot_id: str | None = Query(default=None),
+    domain_id: str | None = Query(default=None),
+    chain_node_id: str | None = Query(default=None),
+    lookback_days: int = Query(default=180, ge=30, le=1000),
+    published_daily_reader=Depends(evaluation_daily_reader),
+) -> StockProfileResponse:
+    try:
+        result = evaluate_stock(
+            symbol,
+            as_of=as_of or datetime.now(timezone.utc).isoformat(),
+            universe_snapshot_id=universe_snapshot_id,
+            domain_id=domain_id,
+            chain_node_id=chain_node_id,
+            lookback_days=lookback_days,
+            published_daily_reader=published_daily_reader,
+        )
+    except (ValueError, FileNotFoundError) as exc:
+        return StockProfileResponse(ok=False, error=str(exc))
+    return StockProfileResponse(**result)
+
+
+@router.get("/search", response_model=StockSearchResponse)
+def search_stocks(
+    query: str = Query(..., min_length=1, max_length=50),
+    limit: int = Query(default=12, ge=1, le=50),
+) -> StockSearchResponse:
+    if get_market_db_path(configured_only=True) is not None:
+        from app.platform_data.query_facade import search_instruments
+
+        items = search_instruments(query, limit=limit)
+        return StockSearchResponse(ok=True, data={"items": items, "count": len(items)}, error=None)
+    items = search_stock_basic_records(query, limit=limit)
+    return StockSearchResponse(ok=True, data={"items": items, "count": len(items)}, error=None)
+
+
+def profile_daily_reader():
+    return get_stock_daily
+
+
+@router.get("/{symbol}/profile", response_model=StockProfileResponse)
+def stock_profile(
+    symbol: str,
+    lookback_days: int = Query(default=180, ge=30, le=1000),
+    daily_reader=Depends(profile_daily_reader),
+) -> StockProfileResponse:
+    if get_market_db_path(configured_only=True) is not None and daily_reader is get_stock_daily:
+        try:
+            evaluated = evaluate_stock(
+                symbol,
+                as_of=datetime.now(timezone.utc).isoformat(),
+                universe_snapshot_id=None,
+                lookback_days=lookback_days,
+            )
+            if not evaluated.get("ok"):
+                return StockProfileResponse(**evaluated)
+            return StockProfileResponse(ok=True, data=(evaluated.get("data") or {}).get("profile"), error=None)
+        except (ValueError, FileNotFoundError) as exc:
+            return StockProfileResponse(ok=False, error=str(exc))
+    result = build_stock_profile(symbol=symbol, lookback_days=lookback_days, daily_reader=daily_reader)
+    return StockProfileResponse(**result)

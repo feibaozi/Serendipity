@@ -1,0 +1,8 @@
+{
+  "deleted_video_objects": 14,
+  "deleted_restored_files": 2,
+  "freed_bytes": 12282601830,
+  "freed_GiB": 11.439,
+  "refs_unchanged": true,
+  "note": "Earlier audit CSV and summary files describe the pre-cleanup state."
+}

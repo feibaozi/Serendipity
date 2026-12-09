@@ -1,0 +1,28 @@
+.route-workspace { min-width: 0; padding: 16px; }
+.route-workspace h3, .route-workspace h4, .route-workspace h5 { margin: 0; letter-spacing: 0; }
+.route-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 12px 0; border-bottom: 1px solid var(--border, #d8e0e5); }
+.route-tabs button { padding: 8px 12px; background: none; border: 0; border-bottom: 2px solid transparent; color: inherit; }
+.route-tabs button[aria-pressed=true] { border-color: #287465; font-weight: 600; }
+.route-lane { padding: 12px 0; border-bottom: 1px solid var(--border, #d8e0e5); }
+.route-lane header, .route-lane header small { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.route-lane header small, .route-node small { color: var(--muted, #526675); }
+.route-flow { display: flex; align-items: stretch; gap: 20px; list-style: none; margin: 8px 0 0; padding: 0 2px 6px; overflow-x: auto; }
+.route-node { position: relative; flex: 1 0 132px; max-width: 210px; min-width: 0; min-height: 74px; display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--border, #d8e0e5); border-radius: 6px; overflow-wrap: anywhere; }
+.route-node-model { flex-basis: 152px; border-top: 2px solid #287465; }
+.route-node h5 { font-size: 14px; }
+.route-node label { display: grid; gap: 2px; font-size: 12px; }
+.route-node select { width: 100%; min-width: 0; min-height: 32px; }
+.route-node details { font-size: 12px; }
+.route-catalog-status { display: grid; gap: 4px; color: var(--muted, #526675); font-size: 12px; }
+.route-metadata { margin: 8px 0 0; font-size: 12px; }
+.route-metadata dt { color: var(--muted, #526675); margin-top: 6px; }
+.route-metadata dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.route-arrow { position: absolute; left: -18px; top: 20px; color: var(--muted, #526675); }
+.route-node .route-draft { color: #946006; }
+.route-actions { margin-top: 12px; }
+@media (max-width: 720px) {
+  .route-workspace { padding: 10px; }
+  .route-flow { flex-direction: column; overflow: visible; }
+  .route-node, .route-node-model { flex: none; width: 100%; max-width: none; }
+  .route-arrow { left: 14px; top: -18px; transform: rotate(90deg); }
+}

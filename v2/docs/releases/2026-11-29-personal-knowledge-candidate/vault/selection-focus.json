@@ -1,0 +1,29 @@
+{
+  "source_scope": {
+    "news": "enabled",
+    "research": "disabled_until_separately_decided"
+  },
+  "news_retention_days": 14,
+  "focus": [
+    {
+      "id": "market-environment",
+      "kind": "topic",
+      "scope": "市场整体环境：观察中国市场及与之有明确传导关系的全球宏观、利率、汇率和大宗商品变化；按截止日、比较区间、支持与反证形成市场判断。"
+    },
+    {
+      "id": "gold",
+      "kind": "asset",
+      "scope": "黄金：观察国际现货与人民币计价的定价驱动、供需、政策和结构变化；明确区分 XAU/USD、境内现货、COMEX、ETF 与矿股。"
+    },
+    {
+      "id": "international-crude-oil",
+      "kind": "asset",
+      "scope": "国际原油：观察 Brent、WTI 及境内 SC 的供需、库存、产量、运输、政策与价格传导；分清基准、合约和现货口径。"
+    },
+    {
+      "id": "ascend-industry-chain",
+      "kind": "chain",
+      "scope": "昇腾计算产业链：跟踪芯片、软件、整机、服务器、集群、应用与配套环节的阶段、瓶颈和传导条件；公司公告不自动代表产业链整体变化。"
+    }
+  ]
+}

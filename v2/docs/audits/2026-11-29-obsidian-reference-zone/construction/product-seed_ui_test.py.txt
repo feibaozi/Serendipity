@@ -1,0 +1,20 @@
+import sys,sqlite3,json
+from pathlib import Path
+from datetime import datetime,timezone
+PROJECT=Path(__file__).resolve().parents[2]
+sys.path[:0]=[str(PROJECT/'v2/backend'),str(PROJECT/'v2/backend/tests')]
+from conftest import isolated_v2_database
+from test_standard_news_daily import configured,executors
+from test_matching_network import world,subject,Encoder
+from app.news_policy.daily import run_daily_news
+
+def test_seed(configured,tmp_path):
+ conn,_=configured
+ conn.execute("UPDATE news_policy_raw_v2 SET title='合成示例：项目商业投产',content='An event occurred.',summary='合成项目进展' ")
+ conn.commit()
+ result=run_daily_news(conn,source_cutoff=datetime.now(timezone.utc),archive_root=tmp_path/'archive',executors=executors(),tagger=lambda _:[],encoder=Encoder())
+ assert result['status']=='complete',result
+ target=sqlite3.connect(PROJECT/'_tmp/reference-zone-build/product-ui.db')
+ conn.backup(target);target.close()
+ print('SEEDED',conn.execute('SELECT run_key FROM news_screening_run_v2').fetchone()[0])
+

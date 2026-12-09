@@ -1,0 +1,19 @@
+Command: python tests/test_obsidian_market_runtime_host.py
+test_approval_symlink_is_blocked_before_read_and_no_private_marker_logged (__main__.RuntimeHostTests.test_approval_symlink_is_blocked_before_read_and_no_private_marker_logged) ... ok
+test_boot_crash_after_one_registration_does_not_reuse_epoch_or_identity (__main__.RuntimeHostTests.test_boot_crash_after_one_registration_does_not_reuse_epoch_or_identity) ... ok
+test_hard_kill_restart_retires_old_cohort_preserves_pending_and_approval (__main__.RuntimeHostTests.test_hard_kill_restart_retires_old_cohort_preserves_pending_and_approval) ... ok
+test_normal_stop_closes_cohort_and_next_host_gets_new_lifetime (__main__.RuntimeHostTests.test_normal_stop_closes_cohort_and_next_host_gets_new_lifetime) ... ok
+test_second_host_cannot_reconcile_or_advance_epoch_while_first_holds_lease (__main__.RuntimeHostTests.test_second_host_cannot_reconcile_or_advance_epoch_while_first_holds_lease) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 6.275s
+
+OK
+
+Command: python tests/test_obsidian_market_runtime_host.py RuntimeHostTests.test_normal_stop_closes_cohort_and_next_host_gets_new_lifetime
+test_normal_stop_closes_cohort_and_next_host_gets_new_lifetime (__main__.RuntimeHostTests.test_normal_stop_closes_cohort_and_next_host_gets_new_lifetime) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 1.542s
+
+OK

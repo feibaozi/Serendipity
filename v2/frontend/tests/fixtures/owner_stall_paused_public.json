@@ -1,0 +1,272 @@
+{
+  "project_id": "66a74f84c0cb4c84944a4af4688dca92",
+  "review_version": "b6f424a41fd5f19e0f10d615fefa1d1cfb559407def5ba7a3876b8906a2aba64",
+  "state": "awaiting_lead",
+  "phase": "preparing",
+  "tasks": [
+    {
+      "task_id": "32c6e601c3881abe6c7b047d60061cf58a304d77b084e1b69fd4772c63e4f3c4",
+      "role": "observer",
+      "kind": "assistance",
+      "parent_origin": {
+        "kind": "owner_stage",
+        "owner_work_id": "be871a1f05c7c465b1aac646a3eb2d9614e24e28149a8c29ccb632b13517fa65",
+        "stage_origin": {
+          "request_binding": "877c9af42cf821e974494e5b279aa7f083caed90e941b9f55a812b83ed1f7e3b",
+          "stage": "lead"
+        },
+        "step_binding": "6540d639ccc680befc3e46676dfe610f33ec67e0b23c93b0776042ac0f706ff6"
+      },
+      "parent_task_id": null,
+      "request_id": "91a29fe20d0ed526d1ab0c7173fd868458dd4903684f77e835294b2a50b3e663",
+      "goal": "题意与目录能否证明实际同窗覆盖，应保留哪些解释限制？",
+      "predecessor_task_id": null,
+      "replaced_by": null,
+      "creator_application": null,
+      "approach": null,
+      "decision_use": null,
+      "completion_criteria": "据答复确定后续主任务及最低交付。",
+      "assignment": "{\"peer_request\":{\"continuation\":{\"approach\":\"等待实际观察意见，再确定应派发的主任务。\",\"decision_use\":\"据此确定最低交付及任务完成判据。\",\"evidence_refs\":[\"dataset\"],\"next_action\":\"continue\",\"summary\":\"已向观察职责核实目录边界，当前尚未取得实际观测。\",\"unresolved\":\"目录不能证明同窗覆盖，尚需核其解释限制。\",\"wait_for\":null},\"decision_use\":\"据答复确定后续主任务及最低交付。\",\"question\":\"题意与目录能否证明实际同窗覆盖，应保留哪些解释限制？\",\"refs\":[\"dataset\"],\"role\":\"observer\"}}",
+      "depends_on": [],
+      "progress_binding": null,
+      "progress": null,
+      "peer_messages": [],
+      "needs_peer_review": false,
+      "status": "dispatched",
+      "reason": "已派发，尚无回执；不会因刷新重发。",
+      "opinion": "",
+      "prototypes": [],
+      "progress_repairs": [],
+      "repair": null
+    }
+  ],
+  "primary_publication_binding": null,
+  "initial_answer": null,
+  "minimum_delivery": null,
+  "can_start": false,
+  "reason": "",
+  "local_handoffs": [],
+  "owner_works": [
+    {
+      "owner_work_id": "be871a1f05c7c465b1aac646a3eb2d9614e24e28149a8c29ccb632b13517fa65",
+      "stage_origin": {
+        "request_binding": "877c9af42cf821e974494e5b279aa7f083caed90e941b9f55a812b83ed1f7e3b",
+        "stage": "lead"
+      },
+      "state": "paused",
+      "progress": {
+        "summary": "原等待表述重复，改用逐项区分题意与目录证据的方式梳理最低交付。",
+        "evidence_refs": [
+          "dataset"
+        ],
+        "unresolved": "尚无实际覆盖记录，不能把设计线索当研究观测。",
+        "next_action": "continue",
+        "approach": "先列已知与缺口，明确后续主任务应验证的边界。",
+        "decision_use": "据该梳理判断现在能否完成派工，或应明确暂留。",
+        "wait_for": null
+      },
+      "peer_messages": [],
+      "steps": [
+        {
+          "step_binding": "6540d639ccc680befc3e46676dfe610f33ec67e0b23c93b0776042ac0f706ff6",
+          "status": "accepted",
+          "output_kind": "ask_role",
+          "value": {
+            "role": "observer",
+            "question": "题意与目录能否证明实际同窗覆盖，应保留哪些解释限制？",
+            "decision_use": "据答复确定后续主任务及最低交付。",
+            "refs": [
+              "dataset"
+            ],
+            "continuation": {
+              "summary": "已向观察职责核实目录边界，当前尚未取得实际观测。",
+              "evidence_refs": [
+                "dataset"
+              ],
+              "unresolved": "目录不能证明同窗覆盖，尚需核其解释限制。",
+              "next_action": "continue",
+              "approach": "等待实际观察意见，再确定应派发的主任务。",
+              "decision_use": "据此确定最低交付及任务完成判据。",
+              "wait_for": null
+            }
+          },
+          "application": {
+            "binding": "f1c4772e4c560b328f6b80b7d15ea23e6b2d63eecbd74afd714d2dbdccfbff4f",
+            "kind": "ask_role"
+          },
+          "safe_errors": null
+        },
+        {
+          "step_binding": "1d1b69decb7347c09ec9a1cd77bf6f93707aaa2f4a16232012e62cd7dc2fe8dd",
+          "status": "accepted",
+          "output_kind": "task_progress",
+          "value": {
+            "summary": "已向观察职责核实目录边界，当前尚未取得实际观测。",
+            "evidence_refs": [
+              "dataset"
+            ],
+            "unresolved": "目录不能证明同窗覆盖，尚需核其解释限制。",
+            "next_action": "continue",
+            "approach": "等待实际观察意见，再确定应派发的主任务。",
+            "decision_use": "据此确定最低交付及任务完成判据。",
+            "wait_for": null
+          },
+          "application": {
+            "binding": "207215b663f11369173d75f5a240257d8c991d3d9183a235ceff909df67b19f1",
+            "kind": "task_progress"
+          },
+          "safe_errors": null
+        },
+        {
+          "step_binding": "727e2455a8e5e9c5292abaa4289f2fba479f7b35b5c9e73860a0ce257c9a0f58",
+          "status": "no_progress",
+          "output_kind": null,
+          "value": null,
+          "application": null,
+          "safe_errors": {
+            "issues": [
+              {
+                "path": [],
+                "rule": "unchanged_owner_step"
+              }
+            ]
+          }
+        },
+        {
+          "step_binding": "a51c3cec6a412cc0ed6712b4815b7edc9480c4a13a308b2d52f6befb9e4991f8",
+          "status": "accepted",
+          "output_kind": "task_progress",
+          "value": {
+            "summary": "原等待表述重复，改用逐项区分题意与目录证据的方式梳理最低交付。",
+            "evidence_refs": [
+              "dataset"
+            ],
+            "unresolved": "尚无实际覆盖记录，不能把设计线索当研究观测。",
+            "next_action": "continue",
+            "approach": "先列已知与缺口，明确后续主任务应验证的边界。",
+            "decision_use": "据该梳理判断现在能否完成派工，或应明确暂留。",
+            "wait_for": null
+          },
+          "application": {
+            "binding": "cb66c387fcf6c406003e080dae3ce6d7872c628644f897e699e2f1b4f7e38178",
+            "kind": "task_progress"
+          },
+          "safe_errors": null
+        },
+        {
+          "step_binding": "a5dcb163c493e7712df4646611ae7373237285a34179ac3e6c445ed6c9cf3f32",
+          "status": "no_progress",
+          "output_kind": null,
+          "value": null,
+          "application": null,
+          "safe_errors": {
+            "issues": [
+              {
+                "path": [],
+                "rule": "unchanged_owner_step"
+              }
+            ]
+          }
+        },
+        {
+          "step_binding": "b494c6050fbf28550e1e279fcadc894f73e0151c350f17416fa18ba495c0dec9",
+          "status": "accepted",
+          "output_kind": "stall_disposition",
+          "value": {
+            "action": "pause",
+            "reason": "办法B的梳理仍不足以确定主任务，改为明确保存已知、缺口与等待条件。",
+            "known": [
+              {
+                "text": "现有题意和目录只能提供研究设计线索，尚无实际覆盖观测。",
+                "refs": [
+                  "dataset"
+                ]
+              }
+            ],
+            "gaps": [
+              "实际覆盖仍未知，最低交付与主任务尚未形成。"
+            ],
+            "attempted_steps": [
+              "6540d639ccc680befc3e46676dfe610f33ec67e0b23c93b0776042ac0f706ff6",
+              "1d1b69decb7347c09ec9a1cd77bf6f93707aaa2f4a16232012e62cd7dc2fe8dd",
+              "727e2455a8e5e9c5292abaa4289f2fba479f7b35b5c9e73860a0ce257c9a0f58",
+              "a51c3cec6a412cc0ed6712b4815b7edc9480c4a13a308b2d52f6befb9e4991f8",
+              "a5dcb163c493e7712df4646611ae7373237285a34179ac3e6c445ed6c9cf3f32"
+            ],
+            "reopen_when": "本人原观察协助请求的合法回信实际返回后，核对是否足以继续确定主任务。",
+            "wait_for": {
+              "kind": "peer",
+              "request_id": "91a29fe20d0ed526d1ab0c7173fd868458dd4903684f77e835294b2a50b3e663"
+            },
+            "user_need": null
+          },
+          "application": {
+            "binding": "e709d2d99f1d9f01cdcd1fab3c7ccf2f33b2c8a7ae1d79eaead17202be6c41ae",
+            "kind": "stall_disposition"
+          },
+          "safe_errors": null
+        }
+      ],
+      "application": {
+        "binding": "e709d2d99f1d9f01cdcd1fab3c7ccf2f33b2c8a7ae1d79eaead17202be6c41ae",
+        "kind": "stall_disposition"
+      },
+      "stall": {
+        "case_id": "5292b2f2548faccc2ae260e6ed76363c0e57f3d3d4726ef14a90d6a1e4ecf222",
+        "source": {
+          "owner_work_id": "be871a1f05c7c465b1aac646a3eb2d9614e24e28149a8c29ccb632b13517fa65",
+          "result_binding": "d04749b091eecac1d2700539e28e5d35b769a1a5a7f67f6ec6673af80cc8be43",
+          "step_binding": "727e2455a8e5e9c5292abaa4289f2fba479f7b35b5c9e73860a0ce257c9a0f58"
+        },
+        "minimum_delivery": null,
+        "state": "paused",
+        "reads": [
+          {
+            "binding": "64b68bd15f86348e4027c9a632c8c6b29225d431e66577f54a7499432faf809b",
+            "read_from": {
+              "result_binding": "d04749b091eecac1d2700539e28e5d35b769a1a5a7f67f6ec6673af80cc8be43",
+              "safe_errors": {
+                "issues": [
+                  {
+                    "path": [],
+                    "rule": "unchanged_owner_step"
+                  }
+                ]
+              },
+              "status": "no_progress",
+              "step_binding": "727e2455a8e5e9c5292abaa4289f2fba479f7b35b5c9e73860a0ce257c9a0f58"
+            },
+            "basis_binding": "85f4ea0cd6bab66652dffc8f530a3b7f880c33041b60397b62a28beb3d9ded09"
+          },
+          {
+            "binding": "bc849e926b59c2f8910e66064f666a68fe1ecb53d2e8997384bfe2e32815bbae",
+            "read_from": {
+              "result_binding": "cee142cd248f86a8acaa862c5a53230265548414d62176c42afd69ff2766b125",
+              "safe_errors": {
+                "issues": [
+                  {
+                    "path": [],
+                    "rule": "unchanged_owner_step"
+                  }
+                ]
+              },
+              "status": "no_progress",
+              "step_binding": "a5dcb163c493e7712df4646611ae7373237285a34179ac3e6c445ed6c9cf3f32"
+            },
+            "basis_binding": "487a9e9940026943abc1e1454ba92e0d19305ba5578ec9074ce02ac19758b9db"
+          }
+        ]
+      }
+    }
+  ],
+  "pending_peer_updates": [],
+  "peer_update_reviews": [],
+  "stalled_reviews": [],
+  "coordinations": [],
+  "summary_version": null,
+  "can_summarize": false,
+  "summary": null,
+  "summary_repair": null,
+  "summary_receipt": null,
+  "can_prepare_plan": false
+}

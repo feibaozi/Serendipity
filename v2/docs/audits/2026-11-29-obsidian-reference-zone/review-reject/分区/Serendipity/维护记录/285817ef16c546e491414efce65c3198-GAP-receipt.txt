@@ -1,0 +1,8 @@
+{
+  "item_id": "024739c85869de925104f0694779837ad76fdb7614d9a5c0ee7b38adc08079f5",
+  "proposal": "分区/Serendipity/审核/f3c4f788e1db46c5240539245ef93b54bb01b66c7d94eb6cca49ecaf1e0e6ed3.json",
+  "outcome": "insufficient",
+  "status": "completed",
+  "reason": "仅为待验证猜测，缺调查范围、数据、原始出处与验证日期，不能据此改写行业短缺判断；收藏原文长期留存。",
+  "operations": {}
+}

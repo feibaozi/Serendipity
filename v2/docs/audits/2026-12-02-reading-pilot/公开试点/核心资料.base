@@ -1,0 +1,7 @@
+filters:
+  and:
+    - file.inFolder("核心资料")
+views:
+  - type: table
+    name: 核心资料
+    order: [file.name, core_type]

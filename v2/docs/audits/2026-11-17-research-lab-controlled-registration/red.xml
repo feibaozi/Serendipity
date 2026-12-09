@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="8" skipped="0" tests="8" time="7.654" timestamp="2026-11-17T15:34:40.666881+08:00" hostname="LAPTOP-FFK54JBT"><testcase classname="v2.backend.tests.test_research_lab_controlled_registration" name="test_material_get_is_readonly_and_no_paths" time="0.138"><failure message="assert 404 == 200&#10; +  where 404 = &lt;Response [404 Not Found]&gt;.status_code">e = namespace(ws=&lt;app.research_lab.planning.ResearchWorkspace object at 0x0000022898E9AA50&gt;, f=&lt;app.research_lab.flow_v2.R...ndowsPath('C:/Users/hexi/Desktop/VScode/Serendipity/_tmp/research-lab/controlled-red/test_material_get_is_readonly_0'))
+c = &lt;function c.&lt;locals&gt;.req at 0x0000022899206C00&gt;
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x0000022898F67A80&gt;
+
+    def test_material_get_is_readonly_and_no_paths(e,c,monkeypatch):
+        doc,folder=material(e);before=hashes(e.ws.root)
+        monkeypatch.setattr('app.research_lab.data_registration.inspect_snapshot',lambda *a:pytest.fail('GET scanned'))
+&gt;       r=c('GET','registration-materials');assert r.status_code==200
+                                            ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       assert 404 == 200
+E        +  where 404 = &lt;Response [404 Not Found]&gt;.status_code
+
+tests\test_research_lab_controlled_registration.py:50: AssertionError</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_controlled_registration" name="test_preview_confirm_then_duplicate_and_new_version" time="0.074"><failure message="AssertionError: {&quot;detail&quot;:&quot;Not Found&quot;}&#10;assert 404 == 200&#10; +  where 404 = &lt;Response [404 Not Found]&gt;.status_code">e = namespace(ws=&lt;app.research_lab.planning.ResearchWorkspace object at 0x0000022899229450&gt;, f=&lt;app.research_lab.flow_v2.R...ndowsPath('C:/Users/hexi/Desktop/VScode/Serendipity/_tmp/research-lab/controlled-red/test_preview_confirm_then_dupl0'))
+c = &lt;function c.&lt;locals&gt;.req at 0x00000228992B3240&gt;
+
+    def test_preview_confirm_then_duplicate_and_new_version(e,c):
+        doc,folder=material(e);db=e.ws.db_path.read_bytes()
+&gt;       r=start(c,doc);assert r.status_code==200,r.text
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: {"detail":"Not Found"}
+E       assert 404 == 200
+E        +  where 404 = &lt;Response [404 Not Found]&gt;.status_code
+
+tests\test_research_lab_controlled_registration.py:58: AssertionError</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_controlled_registration" name="test_unready_source_cannot_confirm[change0]" time="0.074"><failure message="KeyError: 'can_confirm'">e = namespace(ws=&lt;app.research_lab.planning.ResearchWorkspace object at 0x000002289922BC50&gt;, f=&lt;app.research_lab.flow_v2.R...ndowsPath('C:/Users/hexi/Desktop/VScode/Serendipity/_tmp/research-lab/controlled-red/test_unready_source_cannot_con0'))
+c = &lt;function c.&lt;locals&gt;.req at 0x00000228D92FEAC0&gt;
+change = {'confirmed': False}
+
+    @pytest.mark.parametrize('change',[dict(confirmed=False),dict(volume_unit='unknown'),dict(adjustment='unknown'),dict(research_allowed=False)])
+    def test_unready_source_cannot_confirm(e,c,change):
+        doc,_=material(e);sem=dict(spec()['semantics'],**change)
+&gt;       p=start(c,doc,sem).json();assert not p['can_confirm']
+                                             ^^^^^^^^^^^^^^^^
+E       KeyError: 'can_confirm'
+
+tests\test_research_lab_controlled_registration.py:75: KeyError</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_controlled_registration" name="test_unready_source_cannot_confirm[change1]" time="0.064"><failure message="KeyError: 'can_confirm'">e = namespace(ws=&lt;app.research_lab.planning.ResearchWorkspace object at 0x00000228991E1A70&gt;, f=&lt;app.research_lab.flow_v2.R...ndowsPath('C:/Users/hexi/Desktop/VScode/Serendipity/_tmp/research-lab/controlled-red/test_unready_source_cannot_con1'))
+c = &lt;function c.&lt;locals&gt;.req at 0x00000228D932DF80&gt;
+change = {'volume_unit': 'unknown'}
+
+    @pytest.mark.parametrize('change',[dict(confirmed=False),dict(volume_unit='unknown'),dict(adjustment='unknown'),dict(research_allowed=False)])
+    def test_unready_source_cannot_confirm(e,c,change):
+        doc,_=material(e);sem=dict(spec()['semantics'],**change)
+&gt;       p=start(c,doc,sem).json();assert not p['can_confirm']
+                                             ^^^^^^^^^^^^^^^^
+E       KeyError: 'can_confirm'
+
+tests\test_research_lab_controlled_registration.py:75: KeyError</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_controlled_registration" name="test_unready_source_cannot_confirm[change2]" time="0.064"><failure message="KeyError: 'can_confirm'">e = namespace(ws=&lt;app.research_lab.planning.ResearchWorkspace object at 0x00000228991E2B10&gt;, f=&lt;app.research_lab.flow_v2.R...ndowsPath('C:/Users/hexi/Desktop/VScode/Serendipity/_tmp/research-lab/controlled-red/test_unready_source_cannot_con2'))
+c = &lt;function c.&lt;locals&gt;.req at 0x00000228D936D620&gt;
+change = {'adjustment': 'unknown'}
+
+    @pytest.mark.parametrize('change',[dict(confirmed=False),dict(volume_unit='unknown'),dict(adjustment='unknown'),dict(research_allowed=False)])
+    def test_unready_source_cannot_confirm(e,c,change):
+        doc,_=material(e);sem=dict(spec()['semantics'],**change)
+&gt;       p=start(c,doc,sem).json();assert not p['can_confirm']
+                                             ^^^^^^^^^^^^^^^^
+E       KeyError: 'can_confirm'
+
+tests\test_research_lab_controlled_registration.py:75: KeyError</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_controlled_registration" name="test_unready_source_cannot_confirm[change3]" time="0.070"><failure message="KeyError: 'can_confirm'">e = namespace(ws=&lt;app.research_lab.planning.ResearchWorkspace object at 0x00000228D939D7F0&gt;, f=&lt;app.research_lab.flow_v2.R...ndowsPath('C:/Users/hexi/Desktop/VScode/Serendipity/_tmp/research-lab/controlled-red/test_unready_source_cannot_con3'))
+c = &lt;function c.&lt;locals&gt;.req at 0x00000228D93D4FE0&gt;
+change = {'research_allowed': False}
+
+    @pytest.mark.parametrize('change',[dict(confirmed=False),dict(volume_unit='unknown'),dict(adjustment='unknown'),dict(research_allowed=False)])
+    def test_unready_source_cannot_confirm(e,c,change):
+        doc,_=material(e);sem=dict(spec()['semantics'],**change)
+&gt;       p=start(c,doc,sem).json();assert not p['can_confirm']
+                                             ^^^^^^^^^^^^^^^^
+E       KeyError: 'can_confirm'
+
+tests\test_research_lab_controlled_registration.py:75: KeyError</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_controlled_registration" name="test_tamper_file_preview_and_wrong_binding" time="0.066"><failure message="KeyError: 'preview_hash'">e = namespace(ws=&lt;app.research_lab.planning.ResearchWorkspace object at 0x0000022898FEB350&gt;, f=&lt;app.research_lab.flow_v2.R...ndowsPath('C:/Users/hexi/Desktop/VScode/Serendipity/_tmp/research-lab/controlled-red/test_tamper_file_preview_and_w0'))
+c = &lt;function c.&lt;locals&gt;.req at 0x00000228D932C2C0&gt;
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x00000228991CB950&gt;
+
+    def test_tamper_file_preview_and_wrong_binding(e,c,monkeypatch):
+        doc,folder=material(e);p=start(c,doc).json()
+&gt;       assert confirm(c,doc,p,preview_hash='0'*64).status_code==409
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_research_lab_controlled_registration.py:81: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+c = &lt;function c.&lt;locals&gt;.req at 0x00000228D932C2C0&gt;
+doc = {'bytes': 1791, 'calendar': ['2025-01-01', '2025-01-02', '2025-01-03', '2025-01-04', '2025-01-05', '2025-01-06', ...], 'calendar_basis': 'Synthetic calendar, not an exchange calendar', 'label': 'Synthetic material', ...}
+p = {'detail': 'Not Found'}
+changes = {'preview_hash': '0000000000000000000000000000000000000000000000000000000000000000'}
+
+    def confirm(c,doc,p,**changes):
+&gt;       body=dict(material_id=doc['material_id'],preview_hash=p['preview_hash'],confirm_registration=True);body.update(changes)
+                                                              ^^^^^^^^^^^^^^^^^
+E       KeyError: 'preview_hash'
+
+tests\test_research_lab_controlled_registration.py:42: KeyError</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_controlled_registration" name="test_no_workspace_init_foreign_origin_and_path_injection" time="0.079"><failure message="AssertionError: assert 404 == 422&#10; +  where 404 = &lt;Response [404 Not Found]&gt;.status_code&#10; +    where &lt;Response [404 Not Found]&gt; = start(&lt;function c.&lt;locals&gt;.req at 0x00000228D92FCAE0&gt;, {'material_id': '../outside'})&#10; +      where {'material_id': '../outside'} = dict(material_id='../outside')">e = namespace(ws=&lt;app.research_lab.planning.ResearchWorkspace object at 0x00000228D92D16A0&gt;, f=&lt;app.research_lab.flow_v2.R...ndowsPath('C:/Users/hexi/Desktop/VScode/Serendipity/_tmp/research-lab/controlled-red/test_no_workspace_init_foreign0'))
+c = &lt;function c.&lt;locals&gt;.req at 0x00000228D92FCAE0&gt;
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x00000228991D9220&gt;
+
+    def test_no_workspace_init_foreign_origin_and_path_injection(e,c,monkeypatch):
+        doc,_=material(e)
+&gt;       assert start(c,dict(material_id='../outside')).status_code==422
+E       AssertionError: assert 404 == 422
+E        +  where 404 = &lt;Response [404 Not Found]&gt;.status_code
+E        +    where &lt;Response [404 Not Found]&gt; = start(&lt;function c.&lt;locals&gt;.req at 0x00000228D92FCAE0&gt;, {'material_id': '../outside'})
+E        +      where {'material_id': '../outside'} = dict(material_id='../outside')
+
+tests\test_research_lab_controlled_registration.py:93: AssertionError</failure></testcase></testsuite></testsuites>

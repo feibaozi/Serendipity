@@ -1,0 +1,77 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+*.egg-info/
+dist/
+build/
+venv/
+.venv/
+
+# Node / frontend
+node_modules/
+v2/frontend/node_modules/
+v2/frontend/dist/
+v2/frontend/.npm-cache/
+*.tsbuildinfo
+
+# 环境变量与凭据（严禁入库）
+.env
+.env.*
+!.env.example
+
+# 本地数据库、运行态与大体积数据目录
+data/
+data_cache/
+archives/
+v2/output/
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.db
+*.db-*
+*.parquet
+
+# 日志、PID 与临时测试目录
+logs/
+*.log
+*.err
+*.pid
+_tmp/
+_tmp_*/
+.tmp/
+.tmp_*/
+.task-tmp-*/
+tmp/
+temp_pytest/
+.pytest_basetemp/
+.pytest_cache*/
+_deepagents_acceptance_deps/
+_lifespan_probe/
+.codex_tmp_encoding_test.txt
+v/
+v2/backend/.codex_tmp/
+v2/backend/UsershexiDesktopVScodeSerendipitytmppytest-*/
+
+# 历史审计原始载荷与大体积测试包（保留所有 Markdown 审计正文、合同与手册）
+v2/docs/audits/**/隔离库/
+v2/docs/audits/**/*.json
+v2/docs/audits/**/*.png
+v2/docs/audits/**/*.jpg
+v2/docs/audits/**/*.jpeg
+v2/docs/audits/**/*.pdf
+v2/docs/audits/**/*.csv
+v2/docs/audits/**/*.xlsx
+v2/docs/audits/**/*.zip
+v2/docs/audits/**/*.gz
+v2/docs/audits/**/*.js
+v2/docs/audits/**/*.py
+v2/docs/test-baselines/**/*.zip
+docs/git-storage-audit/*.csv
+
+# IDE & OS & Jupyter
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.ipynb_checkpoints/

@@ -1,0 +1,46 @@
+"""Start the shared chart server for the personal Obsidian vault."""
+import argparse
+from pathlib import Path
+
+from .live_chart import serve
+
+
+def main():
+    project = Path(__file__).resolve().parents[2]
+    database = project / "data/serendipity_v2.db"
+    library = project / "v2/frontend/node_modules/echarts/dist/echarts.min.js"
+    archive = Path("D:/个人知识库/分区/Serendipity/来源/动态图版本")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--isolation-root", type=Path, help="验收包目录（含 vault）")
+    parser.add_argument("--replay", action="store_true", help="读取隔离包内的 QDC 回放副本")
+    args = parser.parse_args()
+    qdc = Path("D:/数据/QDCData")
+    port = 8874
+    if args.isolation_root:
+        root = args.isolation_root.resolve()
+        if not root.is_relative_to(project / "v2/docs/audits") or not (root/"vault/vault.json").is_file():
+            parser.error("需要 audits 内已登记的隔离库")
+        archive = root / "vault/分区/Serendipity/来源/动态图版本"
+        port = 8896
+        if args.replay:
+            qdc = root / "replay-qdc"
+    elif args.replay:
+        parser.error("--replay 需要隔离库")
+    for path in (database, library):
+        if not path.is_file():
+            raise SystemExit(f"找不到文件：{path}")
+    if not archive.is_dir():
+        raise SystemExit(f"找不到归档目录：{archive}")
+    print("正在启动知识库图表。请保留本窗口，关闭窗口即可停止服务。", flush=True)
+    try:
+        serve(database, archive, library, port, "serendipity-v2", qdc)
+    except OSError as error:
+        if getattr(error, "winerror", None) == 10048:
+            raise SystemExit(f"图表端口 {port} 已被占用，请检查已打开的服务窗口。")
+        raise
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()

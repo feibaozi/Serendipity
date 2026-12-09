@@ -1,0 +1,239 @@
+[
+  {
+    "request_binding": "d9fbd523015d6dbeb5b820ba46baf0ab1c090d6dea11d9c8cc6c6a2871774aca",
+    "seq": 9,
+    "intent": {
+      "library_batch": {
+        "adoption": {
+          "max_duplicate_keys": 0,
+          "max_nulls": {},
+          "min_rows": 1,
+          "reason": "覆盖 depot_days 清单声明范围 2026-01-01..2026-08-08 的全部实际对象，按二进制升序分组读取键列与字段"
+        },
+        "generation": {
+          "end": "2026-08-08",
+          "group_size": 64,
+          "kind": "distinct_objects_in_window",
+          "order": "binary_ascending",
+          "start": "2026-01-01",
+          "windows": [
+            {
+              "end": "2026-08-08",
+              "start": "2026-01-01"
+            }
+          ]
+        },
+        "on_condition": "pause",
+        "on_empty": "stop",
+        "on_error": "continue",
+        "on_partial": "pause",
+        "op": "library_batch",
+        "parts": null,
+        "source": {
+          "candidate_id": "library_bc71233099df18b81fe8e2e8e349febc2ba49323d65476e02ab9434b35345507",
+          "date_field": "day_text",
+          "fields": [
+            "depot_key",
+            "day_text",
+            "units",
+            "load"
+          ],
+          "symbol_field": "depot_key",
+          "timestamp_transform": null
+        }
+      },
+      "op": "library_batch"
+    }
+  },
+  {
+    "request_binding": "d9fbd523015d6dbeb5b820ba46baf0ab1c090d6dea11d9c8cc6c6a2871774aca",
+    "seq": 11,
+    "intent": {
+      "op": "library_batch"
+    }
+  },
+  {
+    "request_binding": "89ffc146a671e4f32f760627ac8930da7e5e23e5386c8d064e94d5a9aed5bfce",
+    "seq": 1,
+    "intent": {
+      "adoption": {
+        "max_duplicate_keys": 0,
+        "max_nulls": {
+          "day_text": 0,
+          "depot_key": 0
+        },
+        "min_rows": 1,
+        "reason": "准备 depot_days 声明范围内全部实际对象的行数据；键列不得为空，键组合不得重复；空、部分、条件不满足或错误均暂停复核。"
+      },
+      "generation": {
+        "end": "2026-08-08",
+        "group_size": 64,
+        "kind": "distinct_objects_in_window",
+        "order": "binary_ascending",
+        "start": "2026-01-01",
+        "windows": [
+          {
+            "end": "2026-08-08",
+            "start": "2026-01-01"
+          }
+        ]
+      },
+      "on_condition": "pause",
+      "on_empty": "pause",
+      "on_error": "pause",
+      "on_partial": "pause",
+      "op": "library_batch",
+      "parts": null,
+      "source": {
+        "candidate_id": "library_bc71233099df18b81fe8e2e8e349febc2ba49323d65476e02ab9434b35345507",
+        "date_field": "day_text",
+        "fields": [
+          "depot_key",
+          "day_text",
+          "units",
+          "load"
+        ],
+        "symbol_field": "depot_key"
+      }
+    }
+  },
+  {
+    "request_binding": "89ffc146a671e4f32f760627ac8930da7e5e23e5386c8d064e94d5a9aed5bfce",
+    "seq": 3,
+    "intent": {
+      "op": "library_batch",
+      "prototype": {
+        "decision_use": "若返回非空行计数与对象清单，则据此构造 library_qualify 的 symbols 清单并推进 register/inspect/adopt 与三口径对账；若仍被拒绝或返回空片，则据回执说明未覆盖范围与重开条件，不宣称完成。",
+        "expectation": {
+          "comparison": {
+            "atol": 0,
+            "mode": "exact",
+            "rtol": 0
+          },
+          "keys": [
+            "depot_key",
+            "day_text"
+          ],
+          "order": "keys",
+          "table": {
+            "columns": [
+              {
+                "dtype": "label",
+                "meaning": "虚构仓站对象标识",
+                "name": "depot_key"
+              },
+              {
+                "dtype": "label",
+                "meaning": "记录日期 ISO 8601",
+                "name": "day_text"
+              },
+              {
+                "dtype": "number",
+                "meaning": "合成计数",
+                "name": "units"
+              },
+              {
+                "dtype": "number",
+                "meaning": "合成负载值",
+                "name": "load"
+              }
+            ],
+            "rows": []
+          }
+        },
+        "output": "read_all",
+        "parent_prototype": null,
+        "purpose": "以显式生成方式在候选 depot_days 声明窗口 2026-01-01～2026-08-08 内让服务自行枚举实际对象并实际读取 depot_key/day_text/units/load 行数据，补足此前 qualify 无法构造 symbols 清单与裸 batch 被拒的缺口。",
+        "revision_reason": "首次提交含完整 source/generation/adoption 与显式空片、部分、条件、异常策略的 library_batch 请求；此前两次仅为无参数的 capability 诊断，未形成可取数请求。",
+        "steps": [
+          {
+            "id": "read_all",
+            "inputs": [
+              "source_spec"
+            ],
+            "operation": "library_batch",
+            "operator_version": "1.0.0",
+            "parameters": {
+              "adoption": {
+                "max_duplicate_keys": 0,
+                "max_nulls": {},
+                "min_rows": 1,
+                "reason": "要求至少读到一行；对象键与日期键组合不重复；空值阈值本阶段不作断言"
+              },
+              "generation": {
+                "end": "2026-08-08",
+                "group_size": 64,
+                "kind": "distinct_objects_in_window",
+                "order": "binary_ascending",
+                "start": "2026-01-01",
+                "windows": [
+                  {
+                    "end": "2026-08-08",
+                    "start": "2026-01-01"
+                  }
+                ]
+              },
+              "on_condition": "stop",
+              "on_empty": "skip",
+              "on_error": "stop",
+              "on_partial": "skip",
+              "source": {
+                "candidate_id": "library_bc71233099df18b81fe8e2e8e349febc2ba49323d65476e02ab9434b35345507",
+                "date_field": "day_text",
+                "fields": [
+                  "depot_key",
+                  "day_text",
+                  "units",
+                  "load"
+                ],
+                "symbol_field": "depot_key"
+              }
+            }
+          }
+        ],
+        "tables": {
+          "source_spec": {
+            "columns": [
+              {
+                "dtype": "label",
+                "meaning": "待读取字段名",
+                "name": "field_name"
+              },
+              {
+                "dtype": "label",
+                "meaning": "字段在请求中的角色（对象键/日期键/取值）",
+                "name": "role"
+              }
+            ],
+            "rows": [
+              {
+                "field_name": "depot_key",
+                "role": "symbol_field"
+              },
+              {
+                "field_name": "day_text",
+                "role": "date_field"
+              },
+              {
+                "field_name": "units",
+                "role": "value"
+              },
+              {
+                "field_name": "load",
+                "role": "value"
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  {
+    "request_binding": "89ffc146a671e4f32f760627ac8930da7e5e23e5386c8d064e94d5a9aed5bfce",
+    "seq": 5,
+    "intent": {
+      "op": "library_batch",
+      "prototype": null
+    }
+  }
+]

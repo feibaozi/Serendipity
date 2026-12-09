@@ -1,0 +1,28 @@
+{
+  "read_mode": "explicit 20-file allowlist from bootstrap receipt; no directory recursion",
+  "files": {
+    "AGENTS.md": "cbfd2df8a817f242f96712307da3a266482afd4fc65d6dca2579f75b55b8a93e",
+    "README.md": "bb83258c0e5f6c37b14cf15d0047f2cf9205786940c87d248cb971ff9b7ea32b",
+    "首页.md": "acf416fd358ce8716d4593e1988158a387b98d029f6fc2eafb515dea8d17cf3d",
+    "分区/Serendipity/首页.md": "ad05889bb3551cce18831f0dd99958b96816e577ce305792784d0ac4b3674963",
+    "分区/Serendipity/README.md": "12660c5f0314b0d2db7c1680fd363d41ce8920d8bd830ae79ea866d6b7f98b86",
+    "维护规范/一轮维护.md": "52bbef340a311a8798903a68dbb84dba3acdabcb41d86c750c5134bd29beebfa",
+    "维护规范/文档写入与审核.md": "182580c2086a04f34b9e43aa10e452696255baf8450e50312cda993b581c1ac0",
+    "维护规范/来源与留存.md": "ce42a7f2b9e5501bb8062f2fb8dabe4a083d271559071cc992f3659465a3a383",
+    "维护规范/新建分区与编写skills.md": "b9d503b087eefd076e6527f60ca189b921e2c3a9ed32dc2049462670dda2c867",
+    "维护规范/工具用法.md": "3f4b91bc53707465e9ee6f45ab9946ae43682c18beddd483b105d48a404bbf19",
+    "维护规范/skills/create-core-material/SKILL.md": "02b6badea8b6ecd460224f9545272ea10426c3f4ed15d79f351d263617fd23e6",
+    "分区/Serendipity/skills/input.md": "ff4efc4b64f8c005a1260716a057bad844dbbf9a1f5ed1808271645cee9fd7fe",
+    "分区/Serendipity/skills/asset.md": "c65e8f26a58268b2277152a161bec21ad4ed30f5f667e7c54d8c6f9c345be6f0",
+    "分区/Serendipity/skills/chain.md": "7adff03aaac22f22c3ad8a0fed69be5c17b36ca8c0f1518f33ef28faba35613d",
+    "分区/Serendipity/skills/market.md": "1ca4ca1fa35d8bf1c6a57c853c200c201ee9c5e3b6aff1d10662435bb3670299",
+    "分区/Serendipity/来源/索引.md": "d2d6fc66c71e80c2a1f2e85d2ab180a036c5b7fc6878b560be1d01a286813be8",
+    "分区/Serendipity/审核/索引.md": "f98e875ad60373708ea42558a1f567c9ae2f94c6ca7e08fd17e9fff7b77251e7",
+    "分区/Serendipity/维护记录/索引.md": "3ad64beb5d64a907b315f623539670ee12cd377439023bb04aa62e72304811c4",
+    "vault.json": "cee6e9173ea59ad379633d708b44e06fb9b4c1f5477cc585bbb806cdbfea9fa4",
+    ".obsidian/app.json": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
+  },
+  "changed_since_bootstrap": [],
+  "private_contents_read": false,
+  "live_files_written": 0
+}

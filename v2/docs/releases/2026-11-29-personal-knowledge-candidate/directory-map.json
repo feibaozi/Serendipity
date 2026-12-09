@@ -1,0 +1,50 @@
+{
+  "target_root": "D:/个人知识库",
+  "project_root": "C:\\Users\\hexi\\Desktop\\VScode\\Serendipity",
+  "candidate_payload": "vault",
+  "mode": "manual",
+  "private_exclusion": {
+    "path": "分区/private",
+    "descendants": true,
+    "case_insensitive": true,
+    "follow_links": false,
+    "root_recursive_scan": false
+  },
+  "zones": [
+    {
+      "name": "Serendipity",
+      "input": "入口区/Serendipity",
+      "content": "分区/Serendipity",
+      "pages": [
+        "长期页/市场/市场环境.md",
+        "长期页/资产/黄金.md",
+        "长期页/资产/国际原油.md",
+        "长期页/产业链/昇腾产业链.md"
+      ],
+      "skills": [
+        "skills/input/SKILL.md",
+        "skills/asset/SKILL.md",
+        "skills/chain/SKILL.md",
+        "skills/market/SKILL.md",
+        "skills/select-serendipity/SKILL.md"
+      ]
+    }
+  ],
+  "review": {
+    "ordinary": "maintained span direct update",
+    "protected_property": "更新需审核",
+    "protected_value": true,
+    "protected_reviewer": "user",
+    "development_reviewer": "Agent in isolated copies only",
+    "initial_pages": "all four require user review"
+  },
+  "delivery_enabled": false,
+  "chart_enabled": false,
+  "schedule_enabled": false,
+  "current_scope": "limited S5 trial completed and closed; one formal original and one user-review proposal; no persistent delivery/scheduler",
+  "chart_mode": "manual_only; chart_enabled denotes current runtime, not installed capability",
+  "source_readiness": {
+    "akshare_news/news_cctv": "one approved 2026-11-30 trial completed and closed; future run needs separate authorization",
+    "tushare_relay": "endpoint_not_found; independent blocker"
+  }
+}

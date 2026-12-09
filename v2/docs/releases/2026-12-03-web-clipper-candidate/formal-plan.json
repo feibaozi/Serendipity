@@ -1,0 +1,82 @@
+{
+  "root": "D:/个人知识库",
+  "enabled": false,
+  "schedule": false,
+  "limit": {
+    "news": 1,
+    "pdf": 1
+  },
+  "project_input_sha256": {
+    "v2\\docs\\audits\\2026-12-03-clipper-manual\\最终公开输入\\PDF.json": "025c433be94b7f6097dbe67381a8148c6f3230969b92f462b9cee9f04f098ade",
+    "v2\\docs\\audits\\2026-12-03-pdf-clipper\\WebClipper导出.md": "b11b0ee3de32656dd97fc923009803966fe2aaf159dd18370732a11764a05f29",
+    "v2\\docs\\audits\\2026-12-03-pdf-clipper\\PDF剪藏试点\\分区\\Serendipity\\来源\\手动收藏\\415c291eb7e754b99349cd3a2b0c6561de8ef5258da9f037bbd0fc0564b22932\\原件.pdf": "415c291eb7e754b99349cd3a2b0c6561de8ef5258da9f037bbd0fc0564b22932"
+  },
+  "read_exact": [
+    "README.md",
+    "AGENTS.md",
+    "vault.json",
+    "分区/Serendipity/README.md",
+    "维护规范/一轮维护.md",
+    "维护规范/工具用法.md",
+    "分区/Serendipity/skills/input/SKILL.md",
+    "分区/Serendipity/skills/asset/SKILL.md",
+    "分区/Serendipity/skills/chain/SKILL.md",
+    "分区/Serendipity/skills/market/SKILL.md",
+    "分区/Serendipity/skills/select-serendipity/SKILL.md",
+    "分区/Serendipity/长期页/市场/市场环境.md",
+    "分区/Serendipity/长期页/资产/黄金.md",
+    "分区/Serendipity/长期页/资产/国际原油.md",
+    "分区/Serendipity/长期页/产业链/昇腾产业链.md"
+  ],
+  "deploy_once": [
+    "分区/Serendipity/README.md",
+    "分区/Serendipity/skills/input/SKILL.md",
+    "维护规范/网页和PDF收藏.md"
+  ],
+  "historical_baseline_sha256": {
+    "分区/Serendipity/README.md": "72de0dddff0890c83cee03f3b992f327ba1b21b7705b8aa9993c7d10df9a38cc",
+    "分区/Serendipity/skills/input/SKILL.md": "1bd09f1aba72934c06ad79facf9b373341158448a8fa76fd600711d1db35d9dc"
+  },
+  "immutable_new_or_reuse": {
+    "分区/Serendipity/来源/手动收藏/clip-013762f63e2b871e6e51bdf18dad2711e46c09bd8fd804f09e41d3ccc8c4e1a0/a4973060358168343812481ed11b189b8e7964f7aefe502d86ca2a13d38c10cc/原始剪藏.md": "b11b0ee3de32656dd97fc923009803966fe2aaf159dd18370732a11764a05f29",
+    "分区/Serendipity/来源/手动收藏/clip-013762f63e2b871e6e51bdf18dad2711e46c09bd8fd804f09e41d3ccc8c4e1a0/a4973060358168343812481ed11b189b8e7964f7aefe502d86ca2a13d38c10cc/原件.pdf": "415c291eb7e754b99349cd3a2b0c6561de8ef5258da9f037bbd0fc0564b22932",
+    "分区/Serendipity/来源/手动收藏/clip-013762f63e2b871e6e51bdf18dad2711e46c09bd8fd804f09e41d3ccc8c4e1a0/a4973060358168343812481ed11b189b8e7964f7aefe502d86ca2a13d38c10cc/PDF文字核对.md": "f88d3deae042fb73bcf7e4f6ee0795797720fef7c3f4a4349ab4e1e0dc7a21ec",
+    "分区/Serendipity/来源/手动收藏/clip-013762f63e2b871e6e51bdf18dad2711e46c09bd8fd804f09e41d3ccc8c4e1a0/a4973060358168343812481ed11b189b8e7964f7aefe502d86ca2a13d38c10cc/材料.json": "0151db78d4247cc66bedce5df37afa24d2026d9b98b9319a83a8683eb47825a0"
+  },
+  "entry": "入口区/Serendipity/clip-013762f63e2b871e6e51bdf18dad2711e46c09bd8fd804f09e41d3ccc8c4e1a0--a4973060358168343812481ed11b189b8e7964f7aefe502d86ca2a13d38c10cc.md",
+  "source_copy": "分区/Serendipity/来源/clip-013762f63e2b871e6e51bdf18dad2711e46c09bd8fd804f09e41d3ccc8c4e1a0--a4973060358168343812481ed11b189b8e7964f7aefe502d86ca2a13d38c10cc.md",
+  "source_and_entry_sha256": "85277893c8177043cbbda5d0332d02768086a7321d9718665d30fd8ff02804c8",
+  "state_write": [
+    "state/locks/zone.lock",
+    "state/clipper-imports/025c433be94b7f6097dbe67381a8148c6f3230969b92f462b9cee9f04f098ade.json",
+    "state/vault-active.json",
+    "state/vault-items/7fa7b574a6fd3c81996fa72e923657eae19990406ecf56dd55b573451d2832d3.json"
+  ],
+  "index_write": [
+    "分区/Serendipity/来源/索引.md",
+    "分区/Serendipity/审核/索引.md",
+    "分区/Serendipity/维护记录/索引.md",
+    "分区/Serendipity/审核/待审清单.md",
+    "维护规范/视图/待我审核.base"
+  ],
+  "bound_write": [
+    "state/vault-batches/{batch}.json",
+    "分区/Serendipity/维护记录/{batch}.json",
+    "分区/Serendipity/审核/{proposal}.json",
+    "分区/Serendipity/审核/{proposal}.md",
+    "state/vault-proposals/{proposal}.json"
+  ],
+  "bindings": {
+    "batch": "本次唯一32位小写十六进制批次号",
+    "proposal": "本次决定内容的64位SHA-256，生成后锁定；不预选资料或结论"
+  },
+  "read_dependencies": "仅只读预检列出的直属入口及对应item状态、既有活动批次、由现有审核JSON指向的item状态、已登记核心页引用的本区公开固定来源。逐条冻结实际文件路径。所有写目标允许读取以核基准与复投。",
+  "direct_inventory": [
+    "入口区/Serendipity",
+    "分区/Serendipity/来源",
+    "分区/Serendipity/审核",
+    "分区/Serendipity/维护记录"
+  ],
+  "atomic_temporary": "仅绑定本批目标父目录的唯一暂存名，登记后独占创建，提交后释放",
+  "denied": "非清单路径、private及后代、链接/重解析点、路径逃逸、删除已有资料；四核心正文及批准记录不授写"
+}

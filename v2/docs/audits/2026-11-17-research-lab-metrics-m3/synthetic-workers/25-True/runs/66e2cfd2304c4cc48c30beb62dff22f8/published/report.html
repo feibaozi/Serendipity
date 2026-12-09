@@ -1,0 +1,113 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><title>量比分布描述</title><style>body{font:16px system-ui;max-width:1000px;margin:24px auto;padding:16px;overflow-wrap:anywhere}table{border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #ddd}svg{width:100%;display:block;font-size:12px}.table-wrap{overflow:auto}pre{white-space:pre-wrap}</style><h1>日频量比分布：事后描述</h1><p>所选范围没有有效量比观测，统计量保留为空。</p><h2>问题、范围与定义</h2><p>研究问题：所选股票在冻结区间的量比分布如何？</p><p>A、B · 2025-01-01 — 2025-02-04 · 25日</p><p>当日成交量 / 此前20个交易日平均成交量（不含当日）。单位：倍数，2表示2倍，不是2%。仅在当日成交量最终形成后可观察。</p><h2>覆盖与排除</h2><p>绿：有效；灰：历史不足；红：成交量窗口无效。各项互斥，合计为候选日期数。</p><svg id="coverage-counts" role="img" aria-label="有效与排除数量" viewBox="0 0 760 136"><text x="8" y="41">A</text><rect x="140.000" y="28" width="0.000" height="18" fill="#277b72"/><rect x="140.000" y="28" width="344.000" height="18" fill="#a4adb5"/><rect x="484.000" y="28" width="86.000" height="18" fill="#b85c50"/><text x="585" y="41">有效 0 / 25</text><text x="8" y="79">B</text><rect x="140.000" y="66" width="0.000" height="18" fill="#277b72"/><rect x="140.000" y="66" width="344.000" height="18" fill="#a4adb5"/><rect x="484.000" y="66" width="86.000" height="18" fill="#b85c50"/><text x="585" y="79">有效 0 / 25</text></svg><div class="table-wrap"><table><tr><th>股票</th><th>候选</th><th>有效</th><th>历史不足</th><th>无效量窗口</th></tr><tr><td>A</td><td>25</td><td>0</td><td>20</td><td>5</td></tr><tr><td>B</td><td>25</td><td>0</td><td>20</td><td>5</td></tr></table></div><h2>逐股统计（倍数）</h2><div class="table-wrap"><table><tr><th>股票</th><th>n</th><th>均值</th><th>中位数</th><th>最小</th><th>Q25</th><th>Q75</th><th>最大</th></tr><tr><td>A</td><td>0</td><td>无有效观测</td><td>无有效观测</td><td>无有效观测</td><td>无有效观测</td><td>无有效观测</td><td>无有效观测</td></tr><tr><td>B</td><td>0</td><td>无有效观测</td><td>无有效观测</td><td>无有效观测</td><td>无有效观测</td><td>无有效观测</td><td>无有效观测</td></tr></table></div><h2>分位概览</h2><p>细线：最小至最大；粗线：Q25至Q75；点：中位数。线性插值，仅描述样本，不是置信区间。</p><svg id="quantile-overview" role="img" aria-label="量比分位概览" viewBox="0 0 760 136"><text x="8" y="41">A</text><text x="140" y="41">无有效观测，不绘制分位值</text><text x="8" y="79">B</text><text x="140" y="79">无有效观测，不绘制分位值</text></svg><h2>来源与时点</h2><p>快照SHA-256：54489ea9f79d62ed9a070893924a3c1dae6030b5d3af8870759ab43b3eb5c652</p><p>执行代码指纹：2d9c5f69b53007f6bb52092930052891c5874ce35a031da935c2aec40270f9f4</p><p>范围指纹：5d92a9cc6708f3b6400d44ae6e3f683c3d21579c6b7fbc9ac423410ce8f3b8bc</p><p>可得时间声明：unknown; retrospective only</p><h2>限制</h2><ul><li>仅描述所选股票和区间，不代表全市场。</li><li>历史真实可得时间仍依来源声明，描述不证明可交易性或因果。</li><li>分位数为样本线性插值，不是置信区间；单个观测不能说明稳定性。</li></ul><details><summary>结构化结果与引用</summary><pre>{
+  &quot;schema_version&quot;: &quot;research_description_bundle_v1&quot;,
+  &quot;method&quot;: &quot;daily_metric_description_v1&quot;,
+  &quot;execution_status&quot;: &quot;succeeded&quot;,
+  &quot;validation_status&quot;: &quot;exploratory&quot;,
+  &quot;conclusion_type&quot;: &quot;insufficient_conditions&quot;,
+  &quot;summary&quot;: &quot;所选范围没有有效量比观测，统计量保留为空。&quot;,
+  &quot;definition_ref&quot;: {
+    &quot;metric_id&quot;: &quot;volume_ratio_20_mean_excl_current&quot;,
+    &quot;version&quot;: 1,
+    &quot;definition_hash&quot;: &quot;37bdba608e8429cf060177e097f88d8cdc93a14f1026a716de9e47d5d816f7a4&quot;
+  },
+  &quot;scope&quot;: {
+    &quot;symbols&quot;: [
+      &quot;A&quot;,
+      &quot;B&quot;
+    ],
+    &quot;calendar&quot;: [
+      &quot;2025-01-01&quot;,
+      &quot;2025-01-02&quot;,
+      &quot;2025-01-03&quot;,
+      &quot;2025-01-06&quot;,
+      &quot;2025-01-07&quot;,
+      &quot;2025-01-08&quot;,
+      &quot;2025-01-09&quot;,
+      &quot;2025-01-10&quot;,
+      &quot;2025-01-13&quot;,
+      &quot;2025-01-14&quot;,
+      &quot;2025-01-15&quot;,
+      &quot;2025-01-16&quot;,
+      &quot;2025-01-17&quot;,
+      &quot;2025-01-20&quot;,
+      &quot;2025-01-21&quot;,
+      &quot;2025-01-22&quot;,
+      &quot;2025-01-23&quot;,
+      &quot;2025-01-24&quot;,
+      &quot;2025-01-27&quot;,
+      &quot;2025-01-28&quot;,
+      &quot;2025-01-29&quot;,
+      &quot;2025-01-30&quot;,
+      &quot;2025-01-31&quot;,
+      &quot;2025-02-03&quot;,
+      &quot;2025-02-04&quot;
+    ]
+  },
+  &quot;scope_ref&quot;: &quot;5d92a9cc6708f3b6400d44ae6e3f683c3d21579c6b7fbc9ac423410ce8f3b8bc&quot;,
+  &quot;source_ref&quot;: {
+    &quot;snapshot_sha256&quot;: &quot;54489ea9f79d62ed9a070893924a3c1dae6030b5d3af8870759ab43b3eb5c652&quot;,
+    &quot;execution_code_ref&quot;: &quot;2d9c5f69b53007f6bb52092930052891c5874ce35a031da935c2aec40270f9f4&quot;,
+    &quot;availability&quot;: &quot;unknown; retrospective only&quot;
+  },
+  &quot;sample_policy&quot;: &quot;ratio_only&quot;,
+  &quot;unit&quot;: &quot;multiple&quot;,
+  &quot;quantile_interpolation&quot;: &quot;linear&quot;,
+  &quot;observation_count&quot;: 0,
+  &quot;coverage&quot;: [
+    {
+      &quot;stock_code&quot;: &quot;A&quot;,
+      &quot;candidate_count&quot;: 25,
+      &quot;valid_count&quot;: 0,
+      &quot;excluded&quot;: {
+        &quot;insufficient_history&quot;: 20,
+        &quot;invalid_volume_window&quot;: 5
+      }
+    },
+    {
+      &quot;stock_code&quot;: &quot;B&quot;,
+      &quot;candidate_count&quot;: 25,
+      &quot;valid_count&quot;: 0,
+      &quot;excluded&quot;: {
+        &quot;insufficient_history&quot;: 20,
+        &quot;invalid_volume_window&quot;: 5
+      }
+    }
+  ],
+  &quot;statistics&quot;: [
+    {
+      &quot;stock_code&quot;: &quot;A&quot;,
+      &quot;n&quot;: 0,
+      &quot;mean&quot;: null,
+      &quot;median&quot;: null,
+      &quot;min&quot;: null,
+      &quot;q25&quot;: null,
+      &quot;q75&quot;: null,
+      &quot;max&quot;: null
+    },
+    {
+      &quot;stock_code&quot;: &quot;B&quot;,
+      &quot;n&quot;: 0,
+      &quot;mean&quot;: null,
+      &quot;median&quot;: null,
+      &quot;min&quot;: null,
+      &quot;q25&quot;: null,
+      &quot;q75&quot;: null,
+      &quot;max&quot;: null
+    }
+  ],
+  &quot;limitations&quot;: [
+    &quot;仅描述所选股票和区间，不代表全市场。&quot;,
+    &quot;历史真实可得时间仍依来源声明，描述不证明可交易性或因果。&quot;,
+    &quot;分位数为样本线性插值，不是置信区间；单个观测不能说明稳定性。&quot;
+  ],
+  &quot;charts&quot;: [
+    {
+      &quot;kind&quot;: &quot;coverage_counts&quot;,
+      &quot;data_ref&quot;: &quot;result.json#/coverage&quot;
+    },
+    {
+      &quot;kind&quot;: &quot;quantile_overview&quot;,
+      &quot;data_ref&quot;: &quot;result.json#/statistics&quot;
+    }
+  ]
+}</pre></details></html>

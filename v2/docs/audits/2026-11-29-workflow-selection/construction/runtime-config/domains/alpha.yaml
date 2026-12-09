@@ -1,0 +1,5 @@
+chains:
+- chains/alpha.json
+domain:
+  id: alpha
+  name: alpha

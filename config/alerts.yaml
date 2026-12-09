@@ -1,0 +1,44 @@
+# Serendipity 告警规则配置
+
+alerts:
+  - name: "题材萌芽发现"
+    condition: "theme_lifecycle == '萌芽期' AND hot_score >= 60"
+    level: P1
+    notify: ["wechat", "app"]
+
+  - name: "瓶颈环节价格跳涨"
+    condition: "commodity_price.daily_change_pct > 5"
+    level: P2
+    notify: ["app"]
+    focus_commodities: ["钨精矿", "六氟化钨", "磷化铟衬底", "钼精矿"]
+
+  - name: "持仓止损触发"
+    condition: "position.close < stop_loss_line"
+    level: P0
+    notify: ["sms", "wechat", "app", "sound"]
+
+  - name: "北向资金异常流出"
+    condition: "north_bound.daily_net < -50 AND position.exposure > 0.5"
+    level: P1
+    notify: ["wechat", "app"]
+
+  - name: "研报首次覆盖"
+    condition: "research_report.type == '首次覆盖' AND report.rating == '买入'"
+    level: P3
+    notify: ["daily_report"]
+    focus_sectors: ["AI", "半导体", "新材料"]
+
+  - name: "美股AI龙头异动"
+    condition: "NVDA.abs_change > 5 OR AVGO.abs_change > 5"
+    level: P1
+    notify: ["wechat", "app"]
+
+  - name: "VIX恐慌阈值"
+    condition: "VIX > 25 AND VIX.daily_change > 30"
+    level: P0
+    notify: ["sms", "wechat", "app", "sound"]
+
+  - name: "国际产能事件传导"
+    condition: "overseas_supplier.shutdown_or_force_majeure == True"
+    level: P1
+    notify: ["wechat", "app"]

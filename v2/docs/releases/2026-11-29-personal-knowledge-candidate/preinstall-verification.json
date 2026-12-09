@@ -1,0 +1,28 @@
+{
+  "payload_files": 27,
+  "skills": [
+    "create-core-material",
+    "serendipity-input",
+    "serendipity-asset",
+    "serendipity-chain",
+    "serendipity-market",
+    "select-serendipity"
+  ],
+  "focus_ids": [
+    "ascend-industry-chain",
+    "gold",
+    "international-crude-oil",
+    "market-environment"
+  ],
+  "core_pages": 4,
+  "links": 78,
+  "link_errors": [],
+  "live_public_baseline_files": 20,
+  "live_unchanged": true,
+  "private_contents_read": false,
+  "live_files_written": 0,
+  "configured_delivery": false,
+  "configured_charts": false,
+  "configured_schedule": false,
+  "implementation_and_evidence_hashes_verified": true
+}

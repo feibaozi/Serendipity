@@ -1,0 +1,73 @@
+data_sources:
+  primary: akshare
+  fallback:
+  - tushare
+  - zzshare
+  history: baostock
+  tushare:
+    token: ${TUSHARE_TOKEN}
+  international:
+    yfinance_enabled: true
+    fred_api_key: ${FRED_API_KEY}
+    newsapi_key: ${NEWSAPI_KEY}
+    lme_scrape_enabled: true
+    google_trends_enabled: true
+  commodity:
+    smm:
+      enabled: true
+      scrape_interval_hours: 6
+    baiinfo:
+      enabled: true
+  news:
+    cls_telegram:
+      enabled: true
+      rss_url: https://www.cls.cn/telegraph
+active_domains: []
+storage:
+  sqlite_path: data_cache/sqlite/serendipity.db
+  parquet_path: data_cache/parquet/
+  cache_days: 30
+scheduler:
+  intraday_scan_interval_minutes: 5
+  after_market_time: '15:30'
+  morning_brief_time: 08:30
+llm:
+  monthly_budget_cny: 30
+  over_budget_policy: degrade_to_free
+  cost_tracking: true
+alerts:
+  wechat:
+    enabled: false
+    server_chan_key: ''
+  dingtalk:
+    enabled: false
+    webhook_url: ''
+  desktop:
+    enabled: true
+scoring:
+  theme_hot:
+    weight_limit_up: 0.3
+    weight_capital: 0.25
+    weight_catalyst: 0.25
+    weight_continuity: 0.2
+  stock_five_dim:
+    weight_purity: 0.25
+    weight_financial: 0.2
+    weight_capital: 0.2
+    weight_technical: 0.2
+    weight_risk: 0.15
+  bottleneck:
+    weight_supply_rigidity: 0.35
+    weight_demand_explosion: 0.3
+    weight_price_signal: 0.25
+    weight_supply_security: 0.1
+themes:
+  focus_commodities:
+  - name: 锡现货
+    source: smm
+  - name: 钨精矿
+    source: chinatungsten
+  - name: 钼精矿
+    source: smm
+  - name: 六氟化钨
+    source: baiinfo

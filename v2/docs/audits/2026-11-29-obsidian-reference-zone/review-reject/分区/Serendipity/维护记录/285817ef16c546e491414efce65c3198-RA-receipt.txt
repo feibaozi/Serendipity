@@ -1,0 +1,10 @@
+{
+  "item_id": "d3bff4ba02738a91239d585715f7b3d892f1990f4179dc7e06aa3936761fd714",
+  "proposal": "分区/Serendipity/审核/32891bd52e8c0d3dee7609c21bea795eba8575d58547561b72401292fadee376.json",
+  "outcome": "updated",
+  "status": "awaiting_review",
+  "reason": "条件性供给传导值得补充；保留作者、限制与同源关系。该页更新需审核，仅提交差异。",
+  "operations": {
+    "分区/Serendipity/长期页/产业链/先进封装.md": "awaiting_review"
+  }
+}

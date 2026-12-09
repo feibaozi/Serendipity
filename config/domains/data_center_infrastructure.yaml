@@ -1,0 +1,79 @@
+domain:
+  id: data_center_infrastructure
+  name: 数据中心基础设施产业链
+  description: 研究数据中心物理基础设施，包括建设期工程总包、供配电（UPS/变压器/配电柜）、制冷与液冷、网络布线与机柜；服务器整机仅作为IT负载端参考对象，数据中心运营不作为服务器制造替代
+  icon: 🏗️
+data_sources:
+  commodity_prices: []
+  macro_indicators: []
+international_signals: []
+research_preferences:
+  investment_horizon: mixed
+  horizon_days:
+  - 5
+  - 10
+  - 20
+  tracking_mode: mixed
+  market_scope: a_share
+  focus_factors:
+  - policy
+  - supply_demand
+  - capital
+  research_purpose: chain_analysis
+  chain_scope: full_chain
+  mapping_preference: a_share_first
+origin:
+  type: direct_creation
+scoring_overrides_v2:
+  bottleneck_v2:
+    supply_gap: 0.25
+    expansion_cycle: 0.2
+    price_signal: 0.2
+    substitution_gap: 0.2
+    concentration: 0.1
+    sanctions_risk: 0.05
+  industrial_logic_v1:
+    supply_gap: 0.2
+    expansion_cycle: 0.15
+    localization_gap: 0.15
+    supplier_concentration: 0.15
+    sanctions_risk: 0.1
+    supplier_visibility: 0.15
+    mapping_breadth: 0.1
+  market_confirmation_v2:
+    stock_score_quality: 0.352941
+    stock_momentum_breadth: 0.294118
+    capital_flow_confirmation: 0.235294
+    fact_quality: 0.117647
+  mainline_components_v3:
+    industrial_logic: 0.45
+    market_confirmation: 0.55
+  chain_opportunity_v2:
+    bottleneck_strength: 0.277778
+    profit_transmission: 0.222222
+    price_elasticity: 0.166667
+    substitution_space: 0.166667
+    a_share_mapping: 0.166666
+keywords:
+  high:
+  - 数据中心
+  - 液冷
+  - UPS
+  - 供配电
+  - 制冷
+  - 机柜
+  - 基础设施
+  medium:
+  - 算力基建
+  - PUE
+  - 模块化数据中心
+  - 电力转换
+  - 温控
+  - 布线
+catalyst_calendar: []
+chains:
+- chains/data_center_infrastructure.json
+history:
+  effective_from: '2026-10-25'
+  config_version: domain_config_20261104_identity_v2
+  chain_version: chain_config_20261104_identity_v2

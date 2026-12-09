@@ -1,0 +1,12 @@
+test_enabled_topic_without_core_page_and_unknown (tests.test_obsidian_selection.SelectionTest.test_enabled_topic_without_core_page_and_unknown) ... ok
+test_failed_unversioned_and_forbidden_roots (tests.test_obsidian_selection.SelectionTest.test_failed_unversioned_and_forbidden_roots) ... ok
+test_news_scope_value_and_quote (tests.test_obsidian_selection.SelectionTest.test_news_scope_value_and_quote) ... ok
+test_notices_follow_history_after_focus_change (tests.test_obsidian_selection.SelectionTest.test_notices_follow_history_after_focus_change) ... ok
+test_partial_write_retry_and_original_collision (tests.test_obsidian_selection.SelectionTest.test_partial_write_retry_and_original_collision) ... ok
+test_research_exact_source_late_and_two_answers (tests.test_obsidian_selection.SelectionTest.test_research_exact_source_late_and_two_answers) ... ok
+test_source_set_is_validated_before_publication (tests.test_obsidian_selection.SelectionTest.test_source_set_is_validated_before_publication) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 1.787s
+
+OK

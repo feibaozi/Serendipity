@@ -1,0 +1,14 @@
+{
+  "python": "3.12.16",
+  "packages": {
+    "numpy": "2.3.5",
+    "pandas": "2.2.3",
+    "pyarrow": "24.0.0",
+    "scipy": "1.17.1",
+    "python-dateutil": "4.0.0",
+    "pytz": "2026.6",
+    "tzdata": "2026.6"
+  },
+  "image_id": "sha256:c42982fdc46d8eee08c43de6431e68763f4ebabd3f1d6bcb25f5de12039c261b",
+  "base_image": "docker.io/library/python@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64"
+}

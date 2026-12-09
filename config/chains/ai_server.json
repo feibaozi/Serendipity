@@ -1,0 +1,1741 @@
+{
+  "chain_id": "ai_server",
+  "chain_name": "AI服务器产业链",
+  "stock_profiles": [
+    {
+      "symbol": "688256.SH",
+      "profile_materials": [
+        "公司业务资料原文；证券=688256.SH；来源=https://webapi.cninfo.com.cn/api/sysapi/p_sysapi1133?scode=688256；采集时间=2026-10-24T22:39:53.409870+00:00；字段=主营业务：各类云服务器、边缘计算设备、终端设备中人工智能核心芯片的研发、设计和销售，为客户提供丰富的芯片产品与系统软件解决方案。",
+        "公司业务资料原文；证券=688256.SH；来源=https://webapi.cninfo.com.cn/api/sysapi/p_sysapi1133?scode=688256；采集时间=2026-10-24T22:39:53.409870+00:00；字段=经营范围：技术开发、技术推广、技术转让、技术咨询、技术服务；技术进出口、货物进出口；计算机系统服务；软件开发；销售计算机软件及辅助设备。（企业依法自主选择经营项目，开展经营活动；依法须经批准的项目，经相关部门批准后依批准的内容开展经营活动；不得从事本市产业政策禁止和限制类项目的经营活动。）"
+      ]
+    },
+    {
+      "symbol": "688041.SH",
+      "profile_materials": [
+        "公司业务资料原文；证券=688041.SH；来源=https://webapi.cninfo.com.cn/api/sysapi/p_sysapi1133?scode=688041；采集时间=2026-10-24T22:39:56.697974+00:00；字段=主营业务：应用于服务器、工作站等计算、存储设备中的高端处理器的研发、设计和销售。",
+        "公司业务资料原文；证券=688041.SH；来源=https://webapi.cninfo.com.cn/api/sysapi/p_sysapi1133?scode=688041；采集时间=2026-10-24T22:39:56.697974+00:00；字段=经营范围：集成电路、电子信息、软件技术开发、咨询、服务、转让；批发和零售业；计算机系统集成；物业管理；货物及技术进出口业务。（依法须经批准的项目，经相关部门批准后方可开展经营活动）"
+      ]
+    },
+    {
+      "symbol": "000977.SZ",
+      "profile_materials": [
+        "公司业务资料原文；证券=000977.SZ；来源=https://webapi.cninfo.com.cn/api/sysapi/p_sysapi1133?scode=000977；采集时间=2026-10-24T22:39:59.741126+00:00；字段=主营业务：计算机硬件、软件及系统集成的开发、生产、销售。",
+        "公司业务资料原文；证券=000977.SZ；来源=https://webapi.cninfo.com.cn/api/sysapi/p_sysapi1133?scode=000977；采集时间=2026-10-24T22:39:59.741126+00:00；字段=经营范围：计算机及软件、电子产品及其他通信设备（不含无线电发射设备）、商业机具、电子工业用控制设备、空调数控装置、电子计时器、电控玩具、教学用具的开发、生产、销售；技术信息服务、计算机租赁业务；电器设备的安装与维修及技术服务；批准范围内的自营进出口业务，房屋租赁。"
+      ]
+    },
+    {
+      "symbol": "601138.SH",
+      "profile_materials": [
+        "公司业务资料原文；证券=601138.SH；来源=https://webapi.cninfo.com.cn/api/sysapi/p_sysapi1133?scode=601138；采集时间=2026-10-24T22:40:02.952260+00:00；字段=主营业务：各类电子设备产品的设计、研发、制造与销售业务。",
+        "公司业务资料原文；证券=601138.SH；来源=https://webapi.cninfo.com.cn/api/sysapi/p_sysapi1133?scode=601138；采集时间=2026-10-24T22:40:02.952260+00:00；字段=经营范围：工业互联网技术研发；通讯系统研发；企业管理服务；从事电子产品及其零配件的进出口及相关配套业务（不涉及国营贸易管理商品，涉及配额、许可证管理及其它专项规定管理的商品，按国家有关规定办理申请）。"
+      ]
+    },
+    {
+      "symbol": "603019.SH",
+      "profile_materials": [
+        "公司业务资料原文；证券=603019.SH；来源=https://webapi.cninfo.com.cn/api/sysapi/p_sysapi1133?scode=603019；采集时间=2026-10-24T22:40:06.361863+00:00；字段=主营业务：以IT核心设备研发、生产制造为基础，对外提供高端计算机、存储产品及云计算、大数据综合服务。",
+        "公司业务资料原文；证券=603019.SH；来源=https://webapi.cninfo.com.cn/api/sysapi/p_sysapi1133?scode=603019；采集时间=2026-10-24T22:40:06.361863+00:00；字段=经营范围：电子信息、软件技术开发、咨询、服务、转让、培训；计算机及外围设备、软件制造、批发兼零售；计算机系统集成；物业管理；货物及技术进出口；设备出租、场地出租；计算机及外围设备维修、租赁；建筑安装业；通信设备研发、生产、批发兼零售（以上经营范围涉及行业许可的凭许可证件，在有效期内经营，国家有专项专营规定的按规定办理）"
+      ]
+    },
+    {
+      "symbol": "688668.SH",
+      "profile_materials": [
+        "公司业务资料原文；证券=688668.SH；来源=https://webapi.cninfo.com.cn/api/sysapi/p_sysapi1133?scode=688668；采集时间=2026-10-24T22:40:09.558169+00:00；字段=主营业务：通讯连接器精密组件和汽车连接器精密组件的研发、生产、销售。",
+        "公司业务资料原文；证券=688668.SH；来源=https://webapi.cninfo.com.cn/api/sysapi/p_sysapi1133?scode=688668；采集时间=2026-10-24T22:40:09.558169+00:00；字段=经营范围：一般项目：汽车零部件研发；电力电子元器件制造；电子元器件制造；电力电子元器件销售；汽车零部件及配件制造；五金产品研发；五金产品制造；锻件及粉末冶金制品制造；锻件及粉末冶金制品销售；金属制品研发；金属制品销售；塑料制品制造；塑料制品销售；橡胶制品制造；橡胶制品销售；模具制造；模具销售；货物进出口；技术进出口。（除依法须经批准的项目，凭营业执照依法自主开展经营活动）"
+      ]
+    },
+    {
+      "symbol": "688800.SH",
+      "profile_materials": [
+        "公司业务资料原文；证券=688800.SH；来源=https://webapi.cninfo.com.cn/api/sysapi/p_sysapi1133?scode=688800；采集时间=2026-10-24T22:40:13.342212+00:00；字段=主营业务：连接器产品的研发、生产、销售和服务。",
+        "公司业务资料原文；证券=688800.SH；来源=https://webapi.cninfo.com.cn/api/sysapi/p_sysapi1133?scode=688800；采集时间=2026-10-24T22:40:13.342212+00:00；字段=经营范围：研发、生产和销售：电子元件及组件、光电连接器、传感器、线束、充电设备、机电设备、电气设备、电子母排；销售：电子产品、电子元器件、电线电缆、光纤光缆、模具、紧固件、机械配件、仪器仪表；电子元件及组件、光电连接器、传感器、线束、充电设备、机电设备、电气设备、电子母排的技术开发，技术转让，技术咨询，技术服务；北斗/GPS卫星导航终端及模块的研发、生产、销售及售后维修与服务，技术开发，技术转让，技术服务；自营和代理各类商品及技术的进出口业务。（依法须经批准的项目，经相关部门批准后方可开展经营活动）"
+      ]
+    },
+    {
+      "symbol": "002851.SZ",
+      "profile_materials": [
+        "公司业务资料原文；证券=002851.SZ；来源=https://webapi.cninfo.com.cn/api/sysapi/p_sysapi1133?scode=002851；采集时间=2026-10-24T22:40:16.717080+00:00；字段=主营业务：电能的变换、控制和应用",
+        "公司业务资料原文；证券=002851.SZ；来源=https://webapi.cninfo.com.cn/api/sysapi/p_sysapi1133?scode=002851；采集时间=2026-10-24T22:40:16.717080+00:00；字段=经营范围：研究、开发、设计、生产和销售（生产由分支机构经营）电力电子产品、电气产品、机电一体化设备、家用电器及其零部件，包括家用电器电源、工业与通信电源、节能灯及高频镇流器、便携式设备电源、医疗设备电源、电机及变频驱动器和可编程逻辑控制器、触摸屏、工业自动化软件、智能型电力电子模块，并为经营上述产品及业务提供必要的工程服务、技术咨询服务、售后维修服务、电池采购并配套销售服务；经营上述各项产品及系统的采购、零售（不设店铺）、批发、进出口。（法律、行政法规、国务院决定禁止的项目除外，限制的项目须取得许可后方可经营）。"
+      ]
+    },
+    {
+      "symbol": "300870.SZ",
+      "profile_materials": [
+        "公司业务资料原文；证券=300870.SZ；来源=https://webapi.cninfo.com.cn/api/sysapi/p_sysapi1133?scode=300870；采集时间=2026-10-24T22:40:20.278524+00:00；字段=主营业务：开关电源产品的研发、生产与销售。",
+        "公司业务资料原文；证券=300870.SZ；来源=https://webapi.cninfo.com.cn/api/sysapi/p_sysapi1133?scode=300870；采集时间=2026-10-24T22:40:20.278524+00:00；字段=经营范围：一般经营项目：非居住房地产租赁；光伏设备及元器件销售；机械电气设备制造；机械电气设备销售；电池制造；电池销售；智能仪器仪表制造；智能仪器仪表销售。（除依法须经批准的项目外，凭营业执照依法自主开展经营活动）。许可经营项目：生产、销售：各类高频开关电源、电源适配器、稳压电源、低压电源、电源控制器、充电器、变压器、逆变器、冗余电源、变频器、整流模块、传感器、发射器、转换器及带有集成电路的电路板、半导体器件及其他电子元器件；研发、销售：电子数码产品及配件、移动电源、计算机及其周边产品、蓝牙产品、家电音响产品及配件；数据传输软件、BMS电源管理系统、自动化控制系统、通信技术的研发；计算机软件开发，转让自行开发的技术成果；货物或技术进出口（国家禁止或涉及行政审批的货物和技术进出口除外）。（依法须经批准的项目，经相关部门批准后方可开展经营活动，具体经营项目以相关部门批准文件或许可证件为准）"
+      ]
+    },
+    {
+      "symbol": "300308.SZ",
+      "profile_materials": [
+        "公司业务资料原文；证券=300308.SZ；来源=https://webapi.cninfo.com.cn/api/sysapi/p_sysapi1133?scode=300308；采集时间=2026-10-24T22:40:23.791159+00:00；字段=主营业务：高端光通信收发模块和智能装备制造。",
+        "公司业务资料原文；证券=300308.SZ；来源=https://webapi.cninfo.com.cn/api/sysapi/p_sysapi1133?scode=300308；采集时间=2026-10-24T22:40:23.791159+00:00；字段=经营范围：一般项目：通信设备制造；光通信设备制造；光通信设备销售；电子元器件制造；电子元器件零售；光电子器件制造；光电子器件销售；集成电路芯片及产品制造；技术服务、技术开发、技术咨询、技术交流、技术转让、技术推广；货物进出口；以自有资金从事投资活动；企业管理；非居住房地产租赁。（除依法须经批准的项目外，凭营业执照依法自主开展经营活动）"
+      ]
+    },
+    {
+      "symbol": "300502.SZ",
+      "profile_materials": [
+        "公司业务资料原文；证券=300502.SZ；来源=https://webapi.cninfo.com.cn/api/sysapi/p_sysapi1133?scode=300502；采集时间=2026-10-24T22:40:26.908402+00:00；字段=主营业务：光模块的研发、生产和销售。",
+        "公司业务资料原文；证券=300502.SZ；来源=https://webapi.cninfo.com.cn/api/sysapi/p_sysapi1133?scode=300502；采集时间=2026-10-24T22:40:26.908402+00:00；字段=经营范围：一般项目：光通信设备制造；光通信设备销售；电子元器件制造；电子元器件批发；电子元器件零售；通讯设备销售；机械设备研发；电子产品销售；专用设备制造（不含许可类专业设备制造）；技术进出口；货物进出口；技术服务、技术开发、技术咨询、技术交流、技术转让、技术推广。（除依法须经批准的项目外，凭营业执照依法自主开展经营活动）（涉及国家规定实施准入特别管理措施的除外）"
+      ]
+    },
+    {
+      "symbol": "300394.SZ",
+      "profile_materials": [
+        "公司业务资料原文；证券=300394.SZ；来源=https://webapi.cninfo.com.cn/api/sysapi/p_sysapi1133?scode=300394；采集时间=2026-10-24T22:40:29.821145+00:00；字段=主营业务：高端无源器件整体解决方案和高速光器件封装OEM解决方案",
+        "公司业务资料原文；证券=300394.SZ；来源=https://webapi.cninfo.com.cn/api/sysapi/p_sysapi1133?scode=300394；采集时间=2026-10-24T22:40:29.821145+00:00；字段=经营范围：一般项目：光电子器件制造；光电子器件销售；电子元器件制造；电子元器件零售；电子元器件与机电组件设备制造；电子元器件与机电组件设备销售；光通信设备制造；光通信设备销售；模具制造；模具销售；机械零件、零部件加工；机械零件、零部件销售；通用零部件制造；货物进出口；技术进出口；进出口代理；技术服务、技术开发、技术咨询、技术交流、技术转让、技术推广；非居住房地产租赁；以自有资金从事投资活动（除依法须经批准的项目外，凭营业执照依法自主开展经营活动）"
+      ]
+    },
+    {
+      "symbol": "301308.SZ",
+      "profile_materials": [
+        "公司业务资料原文；证券=301308.SZ；来源=https://webapi.cninfo.com.cn/api/sysapi/p_sysapi1133?scode=301308；采集时间=2026-10-24T22:40:32.698003+00:00；字段=主营业务：Flash及DRAM存储器的研发、设计和销售。",
+        "公司业务资料原文；证券=301308.SZ；来源=https://webapi.cninfo.com.cn/api/sysapi/p_sysapi1133?scode=301308；采集时间=2026-10-24T22:40:32.698003+00:00；字段=经营范围：通信设备、计算机及外围设备、音视频播放器及其他电子器件的技术开发、咨询、转让及相关技术服务、技术检测；集成电路的设计与开发；软件技术的设计与开发；商务信息咨询；企业管理咨询；电子产品的技术开发与购销及其他国内贸易；经营进出口业务（以上法律、行政法规、国务院决定禁止的项目除外，限制的项目须取得许可后方可经营）。"
+      ]
+    },
+    {
+      "symbol": "688525.SH",
+      "profile_materials": [
+        "公司业务资料原文；证券=688525.SH；来源=https://webapi.cninfo.com.cn/api/sysapi/p_sysapi1133?scode=688525；采集时间=2026-10-24T22:40:35.797612+00:00；字段=主营业务：半导体存储器的存储介质应用研发、封装测试、生产和销售。",
+        "公司业务资料原文；证券=688525.SH；来源=https://webapi.cninfo.com.cn/api/sysapi/p_sysapi1133?scode=688525；采集时间=2026-10-24T22:40:35.797612+00:00；字段=经营范围：一般经营项目是：经营进出口业务（法律、行政法规、国务院决定禁止的项目除外，限制的项目须取得许可后方可经营）。许可经营项目是：大规模集成电路、嵌入式存储、移动存储、其他数码电子产品的研发、测试、生产、销售。"
+      ]
+    },
+    {
+      "symbol": "688141.SH",
+      "profile_materials": [
+        "公司业务资料原文；证券=688141.SH；来源=https://webapi.cninfo.com.cn/api/sysapi/p_sysapi1133?scode=688141；采集时间=2026-10-24T22:40:39.355511+00:00；字段=主营业务：模拟集成电路的研发与销售。",
+        "公司业务资料原文；证券=688141.SH；来源=https://webapi.cninfo.com.cn/api/sysapi/p_sysapi1133?scode=688141；采集时间=2026-10-24T22:40:39.355511+00:00；字段=经营范围：一般项目:集成电路设计;集成电路芯片及产品制造;电子元器件制造;集成电路芯片及产品销售;电子产品销售;技术服务、技术开发、技术咨询、技术交流、技术转让、技术推广;信息技术咨询服务;（国家限制类、禁止类外商投资项目除外）（涉及国家规定实施准入特别管理措施的除外）（除依法须经批准的项目外,凭营业执照依法自主开展经营活动）。"
+      ]
+    },
+    {
+      "symbol": "002837.SZ",
+      "profile_materials": [
+        "公司业务资料原文；证券=002837.SZ；来源=https://webapi.cninfo.com.cn/api/sysapi/p_sysapi1133?scode=002837；采集时间=2026-10-24T22:40:43.323239+00:00；字段=主营业务：机房温控节能产品、机柜温控节能产品、客车空调、轨道交通列车空调及服务",
+        "公司业务资料原文；证券=002837.SZ；来源=https://webapi.cninfo.com.cn/api/sysapi/p_sysapi1133?scode=002837；采集时间=2026-10-24T22:40:43.323239+00:00；字段=经营范围：信息化机房温控设备、通信及电子产品温控设备、信息化机房配套设备、通信网络配套设备、机电一体化设备、专用控制设备、高效节能设备、精密空调设备、通讯机柜空调设备、户外机柜、机柜、冷水机组、暖通及热泵设备、工业空调、军用空调、特种空调、不间断电源、电源系统、数据中心微模块系统、机房系统、监控系统、自动切换系统、供配电系统、电池、冷冻冷藏设备及其零部件的设计、研发、销售、安装、维修；承接设备温控系统、节能系统、机电及建筑智能化的设计、集成、安装、技术咨询服务；软件产品的研究、开发及销售；能源监测及运营管理、合同能源管理；国内贸易，货物及技术进出口。（法律、行政法规、国务院决定禁止的项目除外，限制的项目须取得许可后方可经营）；专用化学产品销售（不含危险化学品）。（除依法须经批准的项目外，凭营业执照依法自主开展经营活动）"
+      ]
+    },
+    {
+      "symbol": "300602.SZ",
+      "profile_materials": [
+        "公司业务资料原文；证券=300602.SZ；来源=https://webapi.cninfo.com.cn/api/sysapi/p_sysapi1133?scode=300602；采集时间=2026-10-24T22:40:47.077607+00:00；字段=主营业务：电磁屏蔽材料及器件、导热材料及器件的研发、设计、生产与销售，为客户提供电磁屏蔽及导热应用解决方案的服务。",
+        "公司业务资料原文；证券=300602.SZ；来源=https://webapi.cninfo.com.cn/api/sysapi/p_sysapi1133?scode=300602；采集时间=2026-10-24T22:40:47.077607+00:00；字段=经营范围：研发、生产和销售移动通信、网络通信、路由交换、存储及服务器、电力电子器件等相关共性技术及产品；研发、生产、销售电磁屏蔽材料及其器件、吸波材料及其器件、导热材料及其器件、绝缘材料及其器件、高性能复合材料、电子辅料；研发、生产、销售塑胶产品及组件，金属冲压产品及组件，合金铸造产品及组件；包装装潢印刷品印刷；文件、资料等其他印刷品印刷；汽车零部件及配件制造；光伏设备及元器件制造；光伏设备及元器件销售；储能技术服务；新兴能源技术研发；智能机器人的研发；智能机器人销售；工业机器人制造；工业机器人销售；服务消费机器人制造；服务消费机器人销售；伺服控制机构制造；伺服控制机构销售；输配电及控制设备制造、智能输配电及控制设备销售。国内商业、物资供销业（不含专营、专控、专卖商品）；进出口业务（按深贸进准字第[2001]1868号文规定办理）；普通货运（在许可有效期内经营）。"
+      ]
+    },
+    {
+      "symbol": "002463.SZ",
+      "profile_materials": [
+        "公司业务资料原文；证券=002463.SZ；来源=https://webapi.cninfo.com.cn/api/sysapi/p_sysapi1133?scode=002463；采集时间=2026-10-24T22:40:50.249983+00:00；字段=主营业务：印制电路板的研发、生产和销售",
+        "公司业务资料原文；证券=002463.SZ；来源=https://webapi.cninfo.com.cn/api/sysapi/p_sysapi1133?scode=002463；采集时间=2026-10-24T22:40:50.249983+00:00；字段=经营范围：生产单、双面及多层电路板、高密度互连积层板(HDI)、电路板组装产品、电子设备使用的连接线和连接器等产品并销售自产产品，从事与本企业生产同类和相关产品的批发、进出口业务，公司产品售后维修及技术服务，普通货物道路运输，工业机器人制造，工业机器人销售；住房租赁。"
+      ]
+    }
+  ],
+  "domain_id": "ai_server",
+  "root_product": "AI服务器产业链",
+  "schema_version": "domain_chain_v2",
+  "generation_rule_version": "domain_chain_v2_normalizer",
+  "generation_status": "canonicalized",
+  "layers": [
+    {
+      "layer": 0,
+      "name": "全局产业链",
+      "nodes": [
+        {
+          "id": "ai_server_root",
+          "name": "AI服务器产业链",
+          "parent": null,
+          "description": "覆盖AI服务器整机、算力芯片、存储、互联、供电、散热与PCB等关键环节。",
+          "object_identity": {
+            "role": "structural_group",
+            "research_profile": {
+              "role": "全局产业链根节点",
+              "focus": [
+                "AI服务器整机与关键部件",
+                "上游算力、存储、互联、供电、散热与PCB"
+              ],
+              "notes": "用于组织AI服务器领域研究，不是独立产品对象。"
+            },
+            "profile_materials": [],
+            "proposal": null,
+            "unresolved_reason": "研究分组，无独立对象身份。"
+          },
+          "children": [
+            "l1_compute_chip",
+            "l1_server_system",
+            "l1_interconnect",
+            "l1_storage",
+            "l1_power",
+            "l1_cooling",
+            "l1_pcb_structure"
+          ]
+        }
+      ]
+    },
+    {
+      "layer": 1,
+      "name": "一级子产业链",
+      "nodes": [
+        {
+          "id": "l1_compute_chip",
+          "name": "算力芯片与加速卡",
+          "parent": "ai_server_root",
+          "description": "AI加速芯片、先进封装、HBM与芯片IP/EDA等上游算力环节。",
+          "object_identity": {
+            "role": "structural_group",
+            "research_profile": {
+              "role": "算力芯片子链研究分组",
+              "focus": [
+                "AI加速芯片",
+                "先进封装",
+                "HBM",
+                "芯片IP与EDA"
+              ],
+              "notes": "用于组织上游算力芯片相关对象。"
+            },
+            "profile_materials": [],
+            "proposal": null,
+            "unresolved_reason": "研究分组，无独立对象身份。"
+          },
+          "children": [
+            "l2_ai_accelerator_chip",
+            "l2_advanced_packaging",
+            "l2_hbm_memory",
+            "l2_chip_ip_eda"
+          ]
+        },
+        {
+          "id": "l1_server_system",
+          "name": "服务器整机与系统集成",
+          "parent": "ai_server_root",
+          "description": "AI服务器整机、主板组装、连接器结构件与电源模块等整机集成环节。",
+          "object_identity": {
+            "role": "structural_group",
+            "research_profile": {
+              "role": "服务器整机子链研究分组",
+              "focus": [
+                "AI服务器整机",
+                "系统组装",
+                "连接器与结构件",
+                "服务器电源"
+              ],
+              "notes": "用于组织服务器整机与系统集成相关对象。"
+            },
+            "profile_materials": [],
+            "proposal": null,
+            "unresolved_reason": "研究分组，无独立对象身份。"
+          },
+          "children": [
+            "l2_ai_server_system",
+            "l2_server_motherboard",
+            "l2_server_connector_structure",
+            "l2_server_power_supply"
+          ]
+        },
+        {
+          "id": "l1_interconnect",
+          "name": "高速互联与光通信",
+          "parent": "ai_server_root",
+          "description": "高速光模块、铜缆连接器、交换芯片与PCIe/NVLink Retimer等互联环节。",
+          "object_identity": {
+            "role": "structural_group",
+            "research_profile": {
+              "role": "高速互联子链研究分组",
+              "focus": [
+                "高速光模块",
+                "高速铜缆与连接器",
+                "交换芯片",
+                "PCIe/NVLink Retimer"
+              ],
+              "notes": "用于组织服务器内外高速互联相关对象。"
+            },
+            "profile_materials": [],
+            "proposal": null,
+            "unresolved_reason": "研究分组，无独立对象身份。"
+          },
+          "children": [
+            "l2_high_speed_optical_module",
+            "l2_high_speed_copper_connector",
+            "l2_switch_chip",
+            "l2_retimer_pcie"
+          ]
+        },
+        {
+          "id": "l1_storage",
+          "name": "存储与内存子系统",
+          "parent": "ai_server_root",
+          "description": "企业级SSD、内存模组与存储控制器等存储子系统环节。",
+          "object_identity": {
+            "role": "structural_group",
+            "research_profile": {
+              "role": "存储子系统子链研究分组",
+              "focus": [
+                "企业级SSD",
+                "内存模组",
+                "存储控制器"
+              ],
+              "notes": "用于组织AI服务器存储与内存相关对象。"
+            },
+            "profile_materials": [],
+            "proposal": null,
+            "unresolved_reason": "研究分组，无独立对象身份。"
+          },
+          "children": [
+            "l2_enterprise_ssd",
+            "l2_memory_module",
+            "l2_storage_controller"
+          ]
+        },
+        {
+          "id": "l1_power",
+          "name": "供电与电源管理",
+          "parent": "ai_server_root",
+          "description": "服务器电源、电源管理芯片、配电单元与BBU/电容等供电环节。",
+          "object_identity": {
+            "role": "structural_group",
+            "research_profile": {
+              "role": "供电电源子链研究分组",
+              "focus": [
+                "服务器电源模块",
+                "电源管理芯片",
+                "配电单元与母线",
+                "BBU与电容"
+              ],
+              "notes": "用于组织AI服务器供电与电源管理相关对象。"
+            },
+            "profile_materials": [],
+            "proposal": null,
+            "unresolved_reason": "研究分组，无独立对象身份。"
+          },
+          "children": [
+            "l2_power_management_ic",
+            "l2_power_distribution_unit",
+            "l2_bbu_capacitor"
+          ]
+        },
+        {
+          "id": "l1_cooling",
+          "name": "散热与液冷系统",
+          "parent": "ai_server_root",
+          "description": "液冷板、风冷散热模组、导热材料与CDU/冷却液等散热环节。",
+          "object_identity": {
+            "role": "structural_group",
+            "research_profile": {
+              "role": "散热液冷子链研究分组",
+              "focus": [
+                "液冷板与冷板",
+                "风冷散热模组",
+                "导热材料",
+                "CDU与冷却液"
+              ],
+              "notes": "用于组织AI服务器散热与液冷相关对象。"
+            },
+            "profile_materials": [],
+            "proposal": null,
+            "unresolved_reason": "研究分组，无独立对象身份。"
+          },
+          "children": [
+            "l2_liquid_cooling_plate",
+            "l2_air_cooling_module",
+            "l2_thermal_interface_material",
+            "l2_cdu_coolant"
+          ]
+        },
+        {
+          "id": "l1_pcb_structure",
+          "name": "PCB与结构件",
+          "parent": "ai_server_root",
+          "description": "高多层PCB、服务器背板、高速互连与机箱机柜等承载结构环节。",
+          "object_identity": {
+            "role": "structural_group",
+            "research_profile": {
+              "role": "PCB结构件子链研究分组",
+              "focus": [
+                "高多层PCB",
+                "服务器背板与高速互连",
+                "服务器机箱与机柜"
+              ],
+              "notes": "用于组织PCB与结构件相关对象。"
+            },
+            "profile_materials": [],
+            "proposal": null,
+            "unresolved_reason": "研究分组，无独立对象身份。"
+          },
+          "children": [
+            "l2_high_layer_pcb",
+            "l2_server_backplane",
+            "l2_server_chassis"
+          ]
+        }
+      ]
+    },
+    {
+      "layer": 2,
+      "name": "关键环节",
+      "nodes": [
+        {
+          "id": "l2_ai_accelerator_chip",
+          "name": "AI加速芯片",
+          "parent": "l1_compute_chip",
+          "description": "面向AI训练或推理加速的处理器芯片产品。",
+          "mapping_scope": "a_share",
+          "stocks": {
+            "a_share": [
+              "寒武纪",
+              "海光信息"
+            ],
+            "overseas": [],
+            "non_a_share": []
+          },
+          "a_share_tickers": [
+            "688256",
+            "688041"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 18,
+            "expansion_cycle_months": 18,
+            "price_change_6m": 12,
+            "domestic_substitution_rate": 35,
+            "supplier_concentration": 85,
+            "sanctions_risk": true
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "AI服务器核心算力器件",
+              "focus": [
+                "训练与推理加速",
+                "国产替代",
+                "先进制程与封装依赖"
+              ],
+              "notes": "关注芯片产品本身，不含整机与云服务。"
+            },
+            "profile_materials": [
+              "该环节为AI服务器提供训练或推理加速芯片，属于核心算力器件；上游依赖先进制程、封装与HBM等，下游面向服务器整机厂商。当前为配置资料，具体客户、订单、产能与份额未知。",
+              "用于AI训练或推理加速的GPU/ASIC等处理器芯片。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "AI加速芯片",
+              "definition": "面向AI训练或推理加速的处理器芯片产品。",
+              "identity": {
+                "scope": "包含GPU、ASIC等AI加速芯片，不含通用CPU、存储芯片与整机。"
+              },
+              "aliases": [
+                "AI加速卡芯片"
+              ]
+            },
+            "unresolved_reason": ""
+          },
+          "children": []
+        },
+        {
+          "id": "l2_advanced_packaging",
+          "name": "先进封装（CoWoS）",
+          "parent": "l1_compute_chip",
+          "description": "面向AI加速芯片的2.5D/3D先进封装工艺技术方案。",
+          "mapping_scope": "overseas_reference",
+          "international_mapping": [
+            "TSMC CoWoS",
+            "ASE advanced packaging"
+          ],
+          "stocks": {
+            "a_share": [],
+            "overseas": [
+              "TSMC",
+              "ASE"
+            ]
+          },
+          "a_share_tickers": [],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 15,
+            "expansion_cycle_months": 24,
+            "price_change_6m": 8,
+            "domestic_substitution_rate": 20,
+            "supplier_concentration": 90,
+            "sanctions_risk": true
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "AI芯片封装关键工艺",
+              "focus": [
+                "CoWoS产能",
+                "2.5D/3D封装",
+                "海外龙头对比"
+              ],
+              "notes": "作为海外参考环节，不映射A股。"
+            },
+            "profile_materials": [
+              "该环节为AI加速芯片提供2.5D/3D先进封装，影响芯片性能与出货节奏；上游涉及封装设备与材料，下游面向AI芯片设计公司。当前为海外参考资料，具体产能、客户与订单未知。",
+              "面向AI加速芯片的2.5D/3D先进封装工艺方案。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "先进封装（CoWoS）",
+              "definition": "面向AI加速芯片的2.5D/3D先进封装工艺技术方案。",
+              "identity": {
+                "scope": "包含CoWoS类2.5D/3D封装，不含传统引线键合封装。"
+              },
+              "aliases": [
+                "CoWoS"
+              ]
+            },
+            "unresolved_reason": ""
+          },
+          "children": []
+        },
+        {
+          "id": "l2_hbm_memory",
+          "name": "HBM高带宽内存",
+          "parent": "l1_compute_chip",
+          "description": "面向AI加速芯片的高带宽堆叠内存产品。",
+          "mapping_scope": "overseas_reference",
+          "international_mapping": [
+            "SK Hynix HBM",
+            "Samsung HBM",
+            "Micron HBM"
+          ],
+          "stocks": {
+            "a_share": [],
+            "overseas": [
+              "SK Hynix",
+              "Samsung",
+              "Micron"
+            ]
+          },
+          "a_share_tickers": [],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 25,
+            "expansion_cycle_months": 20,
+            "price_change_6m": 30,
+            "domestic_substitution_rate": 5,
+            "supplier_concentration": 95,
+            "sanctions_risk": true
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "AI芯片配套高带宽存储",
+              "focus": [
+                "HBM代际升级",
+                "供给集中度",
+                "海外龙头对比"
+              ],
+              "notes": "作为海外参考环节，不映射A股。"
+            },
+            "profile_materials": [
+              "该环节为AI加速芯片提供高带宽堆叠内存，直接影响训练与推理带宽；上游涉及DRAM晶圆与先进封装，下游面向AI芯片与加速卡。当前为海外参考资料，具体产能、价格与客户未知。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "HBM高带宽内存",
+              "definition": "面向AI加速芯片的高带宽堆叠内存产品。",
+              "identity": {
+                "scope": "包含HBM系列高带宽内存，不含普通DDR内存与存储模组。"
+              },
+              "aliases": [
+                "HBM"
+              ]
+            },
+            "unresolved_reason": ""
+          },
+          "children": []
+        },
+        {
+          "id": "l2_chip_ip_eda",
+          "name": "芯片IP与EDA工具",
+          "parent": "l1_compute_chip",
+          "description": "用于AI芯片设计的处理器IP与电子设计自动化工具。",
+          "mapping_scope": "overseas_reference",
+          "international_mapping": [
+            "Arm CPU IP",
+            "Synopsys EDA",
+            "Cadence EDA"
+          ],
+          "stocks": {
+            "a_share": [],
+            "overseas": [
+              "Arm",
+              "Synopsys",
+              "Cadence"
+            ]
+          },
+          "a_share_tickers": [],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 10,
+            "expansion_cycle_months": 36,
+            "price_change_6m": 5,
+            "domestic_substitution_rate": 10,
+            "supplier_concentration": 88,
+            "sanctions_risk": true
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "AI芯片设计上游工具与IP",
+              "focus": [
+                "处理器IP",
+                "EDA工具链",
+                "海外垄断"
+              ],
+              "notes": "作为海外参考环节，不映射A股。"
+            },
+            "profile_materials": [
+              "该环节为AI芯片设计提供处理器IP与EDA工具，属于芯片研发基础投入；上游为软件与IP研发，下游面向芯片设计公司。当前为海外参考资料，具体授权条款、客户与收入未知。",
+              "AI芯片设计所需的处理器IP与电子设计自动化工具。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "芯片IP与EDA工具",
+              "definition": "用于AI芯片设计的处理器IP与电子设计自动化工具。",
+              "identity": {
+                "scope": "包含处理器IP与EDA工具链，不含芯片制造与封装。"
+              },
+              "aliases": [
+                "EDA"
+              ]
+            },
+            "unresolved_reason": ""
+          },
+          "children": []
+        },
+        {
+          "id": "l2_ai_server_system",
+          "name": "AI服务器整机",
+          "parent": "l1_server_system",
+          "description": "用于AI训练或推理的服务器整机产品。",
+          "mapping_scope": "a_share",
+          "stocks": {
+            "a_share": [
+              "浪潮信息",
+              "工业富联",
+              "中科曙光"
+            ],
+            "overseas": [],
+            "non_a_share": []
+          },
+          "a_share_tickers": [
+            "000977",
+            "601138",
+            "603019"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 8,
+            "expansion_cycle_months": 6,
+            "price_change_6m": 10,
+            "domestic_substitution_rate": 75,
+            "supplier_concentration": 55
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "AI服务器整机产品",
+              "focus": [
+                "整机出货",
+                "GPU平台适配",
+                "系统集成能力"
+              ],
+              "notes": "关注服务器整机产品，不含云服务和数据中心运营。"
+            },
+            "profile_materials": [
+              "该环节为AI训练或推理提供服务器整机，集成GPU/ASIC加速卡、内存、存储、电源与散热等部件；上游依赖算力芯片与关键零部件，下游面向互联网、政企与科研客户。当前为配置资料，具体客户、订单与出货量未知。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "AI服务器整机",
+              "definition": "用于AI训练或推理的服务器整机产品。",
+              "identity": {
+                "scope": "包含AI训练与推理服务器整机，不含云服务商与数据中心运营。"
+              },
+              "aliases": [
+                "AI server"
+              ]
+            },
+            "unresolved_reason": ""
+          },
+          "children": []
+        },
+        {
+          "id": "l2_server_motherboard",
+          "name": "服务器主板与系统组装",
+          "parent": "l1_server_system",
+          "description": "服务器主板设计、整机组装与系统集成制造环节。",
+          "mapping_scope": "a_share",
+          "stocks": {
+            "a_share": [
+              "工业富联",
+              "浪潮信息"
+            ],
+            "overseas": [],
+            "non_a_share": []
+          },
+          "a_share_tickers": [
+            "601138",
+            "000977"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 6,
+            "expansion_cycle_months": 6,
+            "price_change_6m": 5,
+            "domestic_substitution_rate": 70,
+            "supplier_concentration": 50
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "服务器制造与系统组装环节",
+              "focus": [
+                "主板设计",
+                "整机组装",
+                "供应链管理"
+              ],
+              "notes": "关注制造组装活动，不含芯片设计。"
+            },
+            "profile_materials": [
+              "该环节承担服务器主板设计、整机组装与系统集成，连接上游芯片、连接器、电源与下游整机交付；需求受AI服务器出货节奏影响。当前为配置资料，具体产能、客户与订单未知。"
+            ],
+            "proposal": {
+              "kind": "industry_segment",
+              "name": "服务器主板与系统组装",
+              "definition": "服务器主板设计、整机组装与系统集成制造环节。",
+              "identity": {
+                "scope": "包含服务器主板与整机组装，不含芯片制造与云服务。"
+              },
+              "aliases": [
+                "服务器组装"
+              ]
+            },
+            "unresolved_reason": ""
+          },
+          "children": []
+        },
+        {
+          "id": "l2_server_connector_structure",
+          "name": "服务器连接器与结构件",
+          "parent": "l1_server_system",
+          "description": "服务器内部连接器、精密结构件与高速接口组件。",
+          "mapping_scope": "a_share",
+          "stocks": {
+            "a_share": [
+              "鼎通科技",
+              "瑞可达"
+            ],
+            "overseas": [],
+            "non_a_share": []
+          },
+          "a_share_tickers": [
+            "688668",
+            "688800"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 12,
+            "expansion_cycle_months": 9,
+            "price_change_6m": 8,
+            "domestic_substitution_rate": 65,
+            "supplier_concentration": 60
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "服务器内部连接与结构组件",
+              "focus": [
+                "高速连接器",
+                "精密结构件",
+                "国产配套"
+              ],
+              "notes": "关注连接器与结构件产品。"
+            },
+            "profile_materials": [
+              "该环节为服务器提供内部连接器、精密结构件与高速接口组件，影响信号完整性与整机可靠性；上游为金属材料与精密加工，下游面向服务器整机与模组厂商。当前为配置资料，具体客户、份额与订单未知。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "服务器连接器与结构件",
+              "definition": "服务器内部连接器、精密结构件与高速接口组件。",
+              "identity": {
+                "scope": "包含服务器连接器与结构件，不含光模块与PCB。"
+              },
+              "aliases": [
+                "服务器连接器"
+              ]
+            },
+            "unresolved_reason": ""
+          },
+          "children": []
+        },
+        {
+          "id": "l2_server_power_supply",
+          "name": "服务器电源模块",
+          "parent": "l1_server_system",
+          "description": "服务器整机配套的电源模块与供电转换产品。",
+          "mapping_scope": "a_share",
+          "stocks": {
+            "a_share": [
+              "麦格米特",
+              "欧陆通"
+            ],
+            "overseas": [],
+            "non_a_share": []
+          },
+          "a_share_tickers": [
+            "002851",
+            "300870"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 10,
+            "expansion_cycle_months": 9,
+            "price_change_6m": 6,
+            "domestic_substitution_rate": 60,
+            "supplier_concentration": 55
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "服务器电源转换产品",
+              "focus": [
+                "高功率电源",
+                "能效",
+                "国产配套"
+              ],
+              "notes": "关注服务器电源模块产品。"
+            },
+            "profile_materials": [
+              "该环节为AI服务器提供电源模块与供电转换产品，满足高功率密度与能效要求；上游为功率器件与磁性材料，下游面向服务器整机与数据中心。当前为配置资料，具体客户、功率规格与订单未知。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "服务器电源模块",
+              "definition": "服务器整机配套的电源模块与供电转换产品。",
+              "identity": {
+                "scope": "包含服务器电源模块，不含配电单元与BBU。"
+              },
+              "aliases": [
+                "服务器电源"
+              ]
+            },
+            "unresolved_reason": ""
+          },
+          "children": []
+        },
+        {
+          "id": "l2_high_speed_optical_module",
+          "name": "高速光模块",
+          "parent": "l1_interconnect",
+          "description": "用于服务器与交换机高速互联的光模块产品。",
+          "mapping_scope": "a_share",
+          "stocks": {
+            "a_share": [
+              "中际旭创",
+              "新易盛",
+              "天孚通信"
+            ],
+            "overseas": [],
+            "non_a_share": []
+          },
+          "a_share_tickers": [
+            "300308",
+            "300502",
+            "300394"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 9,
+            "expansion_cycle_months": 12,
+            "price_change_6m": 15,
+            "domestic_substitution_rate": 80,
+            "supplier_concentration": 65
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "AI网络高速光互联器件",
+              "focus": [
+                "400G/800G升级",
+                "光模块出货",
+                "海外与国内需求"
+              ],
+              "notes": "关注光模块产品，不含交换芯片。"
+            },
+            "profile_materials": [
+              "该环节为AI服务器与交换机提供高速光互联，受益于400G/800G等速率升级；上游为光芯片、电芯片与封装材料，下游面向数据中心与网络设备。当前为配置资料，具体客户、价格与出货量未知。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "高速光模块",
+              "definition": "用于服务器与交换机高速互联的光模块产品。",
+              "identity": {
+                "scope": "包含数据中心高速光模块，不含光纤光缆与交换芯片。"
+              },
+              "aliases": [
+                "光模块"
+              ]
+            },
+            "unresolved_reason": ""
+          },
+          "children": []
+        },
+        {
+          "id": "l2_high_speed_copper_connector",
+          "name": "高速铜缆与连接器",
+          "parent": "l1_interconnect",
+          "description": "机内与机间高速铜缆、连接器及无源铜缆组件。",
+          "mapping_scope": "a_share",
+          "stocks": {
+            "a_share": [
+              "瑞可达"
+            ],
+            "overseas": [],
+            "non_a_share": []
+          },
+          "a_share_tickers": [
+            "688800"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 7,
+            "expansion_cycle_months": 9,
+            "price_change_6m": 6,
+            "domestic_substitution_rate": 55,
+            "supplier_concentration": 50
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "短距高速铜互连组件",
+              "focus": [
+                "DAC/AEC",
+                "高速连接器",
+                "机内互连"
+              ],
+              "notes": "关注铜缆与连接器产品。"
+            },
+            "profile_materials": [
+              "该环节为服务器机内与机间短距互连提供高速铜缆、连接器与无源铜缆组件；上游为铜材、连接器与线缆加工，下游面向服务器与交换机。当前为配置资料，具体客户、速率规格与订单未知。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "高速铜缆与连接器",
+              "definition": "机内与机间高速铜缆、连接器及无源铜缆组件。",
+              "identity": {
+                "scope": "包含高速铜缆与连接器，不含光模块与PCB。"
+              },
+              "aliases": [
+                "DAC",
+                "AEC"
+              ]
+            },
+            "unresolved_reason": ""
+          },
+          "children": []
+        },
+        {
+          "id": "l2_switch_chip",
+          "name": "交换芯片",
+          "parent": "l1_interconnect",
+          "description": "数据中心交换机使用的高速网络交换芯片。",
+          "mapping_scope": "overseas_reference",
+          "international_mapping": [
+            "Broadcom Tomahawk",
+            "NVIDIA Spectrum"
+          ],
+          "stocks": {
+            "a_share": [],
+            "overseas": [
+              "Broadcom",
+              "NVIDIA"
+            ]
+          },
+          "a_share_tickers": [],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 14,
+            "expansion_cycle_months": 18,
+            "price_change_6m": 10,
+            "domestic_substitution_rate": 15,
+            "supplier_concentration": 85,
+            "sanctions_risk": true
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "AI网络交换核心芯片",
+              "focus": [
+                "交换容量",
+                "海外龙头",
+                "网络架构升级"
+              ],
+              "notes": "作为海外参考环节，不映射A股。"
+            },
+            "profile_materials": [
+              "该环节为数据中心网络提供高速交换芯片，决定端口速率与交换容量；上游依赖先进制程与SerDes IP，下游面向交换机厂商与云网络。当前为海外参考资料，具体客户、份额与产能未知。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "交换芯片",
+              "definition": "数据中心交换机使用的高速网络交换芯片。",
+              "identity": {
+                "scope": "包含数据中心以太网交换芯片，不含光模块与服务器CPU。"
+              },
+              "aliases": [
+                "网络交换芯片"
+              ]
+            },
+            "unresolved_reason": ""
+          },
+          "children": []
+        },
+        {
+          "id": "l2_retimer_pcie",
+          "name": "PCIe/NVLink Retimer",
+          "parent": "l1_interconnect",
+          "description": "服务器高速总线信号重定时与互连芯片。",
+          "mapping_scope": "overseas_reference",
+          "international_mapping": [
+            "Astera Labs PCIe Retimer",
+            "Broadcom PCIe Switch"
+          ],
+          "stocks": {
+            "a_share": [],
+            "overseas": [
+              "Astera Labs",
+              "Broadcom"
+            ]
+          },
+          "a_share_tickers": [],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 13,
+            "expansion_cycle_months": 15,
+            "price_change_6m": 9,
+            "domestic_substitution_rate": 10,
+            "supplier_concentration": 80,
+            "sanctions_risk": true
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "高速总线信号完整性器件",
+              "focus": [
+                "PCIe 5.0/6.0",
+                "NVLink",
+                "海外龙头"
+              ],
+              "notes": "作为海外参考环节，不映射A股。"
+            },
+            "profile_materials": [
+              "该环节为服务器高速总线提供信号重定时与互连芯片，保障PCIe/NVLink链路信号完整性；上游为高速SerDes IP与先进制程，下游面向服务器与加速卡。当前为海外参考资料，具体客户、规格与份额未知。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "PCIe/NVLink Retimer",
+              "definition": "服务器高速总线信号重定时与互连芯片。",
+              "identity": {
+                "scope": "包含PCIe/NVLink Retimer与相关互连芯片，不含交换芯片。"
+              },
+              "aliases": [
+                "Retimer"
+              ]
+            },
+            "unresolved_reason": ""
+          },
+          "children": []
+        },
+        {
+          "id": "l2_enterprise_ssd",
+          "name": "企业级SSD",
+          "parent": "l1_storage",
+          "description": "面向服务器与数据中心的企业级固态存储产品。",
+          "mapping_scope": "a_share",
+          "stocks": {
+            "a_share": [
+              "江波龙",
+              "佰维存储"
+            ],
+            "overseas": [],
+            "non_a_share": []
+          },
+          "a_share_tickers": [
+            "301308",
+            "688525"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 6,
+            "expansion_cycle_months": 12,
+            "price_change_6m": 4,
+            "domestic_substitution_rate": 50,
+            "supplier_concentration": 60
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "AI服务器存储产品",
+              "focus": [
+                "企业级SSD",
+                "国产替代",
+                "存储颗粒价格"
+              ],
+              "notes": "关注企业级SSD产品，不含内存模组。"
+            },
+            "profile_materials": [
+              "该环节为AI服务器提供企业级固态存储，用于训练数据与推理缓存；上游为NAND闪存颗粒与主控，下游面向服务器与数据中心。当前为配置资料，具体客户、价格与出货量未知。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "企业级SSD",
+              "definition": "面向服务器与数据中心的企业级固态存储产品。",
+              "identity": {
+                "scope": "包含企业级SSD，不含消费级存储与内存模组。"
+              },
+              "aliases": [
+                "企业级固态硬盘"
+              ]
+            },
+            "unresolved_reason": ""
+          },
+          "children": []
+        },
+        {
+          "id": "l2_memory_module",
+          "name": "内存模组",
+          "parent": "l1_storage",
+          "description": "服务器用DDR内存模组与相关内存产品。",
+          "mapping_scope": "a_share",
+          "stocks": {
+            "a_share": [
+              "江波龙",
+              "佰维存储"
+            ],
+            "overseas": [],
+            "non_a_share": []
+          },
+          "a_share_tickers": [
+            "301308",
+            "688525"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 8,
+            "expansion_cycle_months": 10,
+            "price_change_6m": 7,
+            "domestic_substitution_rate": 40,
+            "supplier_concentration": 65
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "服务器内存模组产品",
+              "focus": [
+                "DDR5渗透",
+                "内存价格",
+                "模组配套"
+              ],
+              "notes": "关注内存模组产品，不含HBM。"
+            },
+            "profile_materials": [
+              "该环节为服务器提供DDR内存模组，承载系统内存与部分缓存需求；上游为DRAM颗粒与接口芯片，下游面向服务器整机与数据中心。当前为配置资料，具体客户、容量规格与订单未知。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "内存模组",
+              "definition": "服务器用DDR内存模组与相关内存产品。",
+              "identity": {
+                "scope": "包含服务器DDR内存模组，不含HBM与企业级SSD。"
+              },
+              "aliases": [
+                "服务器内存条"
+              ]
+            },
+            "unresolved_reason": ""
+          },
+          "children": []
+        },
+        {
+          "id": "l2_storage_controller",
+          "name": "存储控制器",
+          "parent": "l1_storage",
+          "description": "SSD与存储系统使用的主控芯片及控制器方案。",
+          "mapping_scope": "non_a_share_reference",
+          "key_suppliers": [
+            "群联电子",
+            "慧荣科技"
+          ],
+          "stocks": {
+            "a_share": []
+          },
+          "a_share_tickers": [],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 10,
+            "expansion_cycle_months": 18,
+            "price_change_6m": 3,
+            "domestic_substitution_rate": 15,
+            "supplier_concentration": 75,
+            "sanctions_risk": true
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "存储主控芯片参考环节",
+              "focus": [
+                "SSD主控",
+                "海外与台系厂商",
+                "国产替代空间"
+              ],
+              "notes": "作为非A股参考环节，不映射A股。"
+            },
+            "profile_materials": [
+              "该环节为SSD与存储系统提供主控芯片及控制器方案，影响存储性能与可靠性；上游为芯片设计与晶圆制造，下游面向存储模组与系统厂商。当前为非A股参考资料，具体客户、份额与产能未知。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "存储控制器",
+              "definition": "SSD与存储系统使用的主控芯片及控制器方案。",
+              "identity": {
+                "scope": "包含SSD主控与存储控制器，不含NAND颗粒与存储模组。"
+              },
+              "aliases": [
+                "SSD主控"
+              ]
+            },
+            "unresolved_reason": ""
+          },
+          "children": []
+        },
+        {
+          "id": "l2_power_management_ic",
+          "name": "电源管理芯片",
+          "parent": "l1_power",
+          "description": "服务器与加速卡供电所需的电源管理及转换芯片。",
+          "mapping_scope": "a_share",
+          "stocks": {
+            "a_share": [
+              "杰华特"
+            ],
+            "overseas": [],
+            "non_a_share": []
+          },
+          "a_share_tickers": [
+            "688141"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 9,
+            "expansion_cycle_months": 12,
+            "price_change_6m": 5,
+            "domestic_substitution_rate": 45,
+            "supplier_concentration": 60
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "服务器电源管理芯片",
+              "focus": [
+                "多相电源",
+                "国产替代",
+                "高功率密度"
+              ],
+              "notes": "关注电源管理芯片产品。"
+            },
+            "profile_materials": [
+              "该环节为服务器与加速卡提供电源管理及转换芯片，满足多相供电与高功率密度需求；上游为晶圆制造与封装，下游面向电源模块与服务器主板。当前为配置资料，具体客户、料号与份额未知。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "电源管理芯片",
+              "definition": "服务器与加速卡供电所需的电源管理及转换芯片。",
+              "identity": {
+                "scope": "包含服务器电源管理与转换芯片，不含电源模块成品。"
+              },
+              "aliases": [
+                "PMIC"
+              ]
+            },
+            "unresolved_reason": ""
+          },
+          "children": []
+        },
+        {
+          "id": "l2_power_distribution_unit",
+          "name": "配电单元与母线",
+          "parent": "l1_power",
+          "description": "服务器机柜与整机内部的配电单元、母线与供电分配组件。",
+          "mapping_scope": "a_share",
+          "stocks": {
+            "a_share": [
+              "麦格米特",
+              "欧陆通"
+            ],
+            "overseas": [],
+            "non_a_share": []
+          },
+          "a_share_tickers": [
+            "002851",
+            "300870"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 6,
+            "expansion_cycle_months": 9,
+            "price_change_6m": 4,
+            "domestic_substitution_rate": 60,
+            "supplier_concentration": 50
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "服务器配电与供电分配组件",
+              "focus": [
+                "机柜配电",
+                "母线",
+                "高功率供电"
+              ],
+              "notes": "关注配电单元与母线产品。"
+            },
+            "profile_materials": [
+              "该环节为服务器机柜与整机提供配电单元、母线与供电分配组件，连接外部电源与内部负载；上游为电气材料与功率器件，下游面向数据中心与服务器整机。当前为配置资料，具体客户、规格与订单未知。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "配电单元与母线",
+              "definition": "服务器机柜与整机内部的配电单元、母线与供电分配组件。",
+              "identity": {
+                "scope": "包含配电单元与母线，不含服务器电源模块与BBU。"
+              },
+              "aliases": [
+                "PDU"
+              ]
+            },
+            "unresolved_reason": ""
+          },
+          "children": []
+        },
+        {
+          "id": "l2_bbu_capacitor",
+          "name": "BBU与电容",
+          "parent": "l1_power",
+          "description": "服务器备电单元与高可靠电容等供电保障器件。",
+          "mapping_scope": "non_a_share_reference",
+          "key_suppliers": [
+            "松下",
+            "村田制作所"
+          ],
+          "stocks": {
+            "a_share": []
+          },
+          "a_share_tickers": [],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 7,
+            "expansion_cycle_months": 12,
+            "price_change_6m": 3,
+            "domestic_substitution_rate": 35,
+            "supplier_concentration": 70
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "服务器备电与被动器件参考环节",
+              "focus": [
+                "BBU备电",
+                "电容可靠性",
+                "海外供应"
+              ],
+              "notes": "作为非A股参考环节，不映射A股。"
+            },
+            "profile_materials": [
+              "该环节为服务器提供备电单元与高可靠电容，用于断电保护与供电稳定；上游为电芯、电容材料与电子元件，下游面向服务器电源与数据中心。当前为非A股参考资料，具体客户、规格与份额未知。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "BBU与电容",
+              "definition": "服务器备电单元与高可靠电容等供电保障器件。",
+              "identity": {
+                "scope": "包含BBU与服务器用高可靠电容，不含服务器主电源模块。"
+              },
+              "aliases": [
+                "备电单元"
+              ]
+            },
+            "unresolved_reason": ""
+          },
+          "children": []
+        },
+        {
+          "id": "l2_liquid_cooling_plate",
+          "name": "液冷板与冷板",
+          "parent": "l1_cooling",
+          "description": "面向AI服务器与加速卡的液冷冷板及换热组件。",
+          "mapping_scope": "a_share",
+          "stocks": {
+            "a_share": [
+              "英维克"
+            ],
+            "overseas": [],
+            "non_a_share": []
+          },
+          "a_share_tickers": [
+            "002837"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 12,
+            "expansion_cycle_months": 12,
+            "price_change_6m": 9,
+            "domestic_substitution_rate": 55,
+            "supplier_concentration": 55
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "AI服务器液冷散热组件",
+              "focus": [
+                "冷板式液冷",
+                "高功率散热",
+                "数据中心应用"
+              ],
+              "notes": "关注液冷板与冷板产品。"
+            },
+            "profile_materials": [
+              "该环节为AI服务器与加速卡提供液冷冷板及换热组件，用于高功率密度散热；上游为金属加工、泵阀与冷却液，下游面向服务器整机与数据中心。当前为配置资料，具体客户、项目与订单未知。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "液冷板与冷板",
+              "definition": "面向AI服务器与加速卡的液冷冷板及换热组件。",
+              "identity": {
+                "scope": "包含冷板式液冷组件，不含CDU与风冷模组。"
+              },
+              "aliases": [
+                "液冷冷板"
+              ]
+            },
+            "unresolved_reason": ""
+          },
+          "children": []
+        },
+        {
+          "id": "l2_air_cooling_module",
+          "name": "风冷散热模组",
+          "parent": "l1_cooling",
+          "description": "服务器用风冷散热模组、风扇与散热器组件。",
+          "mapping_scope": "a_share",
+          "stocks": {
+            "a_share": [
+              "飞荣达"
+            ],
+            "overseas": [],
+            "non_a_share": []
+          },
+          "a_share_tickers": [
+            "300602"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 5,
+            "expansion_cycle_months": 9,
+            "price_change_6m": 3,
+            "domestic_substitution_rate": 65,
+            "supplier_concentration": 50
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "服务器风冷散热组件",
+              "focus": [
+                "风冷模组",
+                "风扇与散热器",
+                "成本与交付"
+              ],
+              "notes": "关注风冷散热模组产品。"
+            },
+            "profile_materials": [
+              "该环节为服务器提供风冷散热模组、风扇与散热器组件，满足常规功率密度散热需求；上游为金属材料、风扇电机与导热界面材料，下游面向服务器整机。当前为配置资料，具体客户、规格与订单未知。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "风冷散热模组",
+              "definition": "服务器用风冷散热模组、风扇与散热器组件。",
+              "identity": {
+                "scope": "包含服务器风冷散热模组，不含液冷冷板与CDU。"
+              },
+              "aliases": [
+                "风冷散热"
+              ]
+            },
+            "unresolved_reason": ""
+          },
+          "children": []
+        },
+        {
+          "id": "l2_thermal_interface_material",
+          "name": "导热材料",
+          "parent": "l1_cooling",
+          "description": "服务器散热用的导热界面材料与热管理材料。",
+          "mapping_scope": "a_share",
+          "stocks": {
+            "a_share": [
+              "飞荣达"
+            ],
+            "overseas": [],
+            "non_a_share": []
+          },
+          "a_share_tickers": [
+            "300602"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 5,
+            "expansion_cycle_months": 9,
+            "price_change_6m": 2,
+            "domestic_substitution_rate": 60,
+            "supplier_concentration": 55
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "服务器热管理材料",
+              "focus": [
+                "导热界面材料",
+                "导热垫片",
+                "材料配套"
+              ],
+              "notes": "关注导热材料产品。"
+            },
+            "profile_materials": [
+              "该环节为服务器芯片与散热器之间提供导热界面材料，降低接触热阻；上游为导热填料与高分子材料，下游面向散热模组与服务器整机。当前为配置资料，具体客户、配方与订单未知。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "导热材料",
+              "definition": "服务器散热用的导热界面材料与热管理材料。",
+              "identity": {
+                "scope": "包含导热界面材料与热管理材料，不含散热模组成品。"
+              },
+              "aliases": [
+                "TIM"
+              ]
+            },
+            "unresolved_reason": ""
+          },
+          "children": []
+        },
+        {
+          "id": "l2_cdu_coolant",
+          "name": "CDU与冷却液",
+          "parent": "l1_cooling",
+          "description": "液冷系统用冷量分配单元与冷却液介质。",
+          "mapping_scope": "non_a_share_reference",
+          "key_suppliers": [
+            "Vertiv",
+            "台达电子"
+          ],
+          "stocks": {
+            "a_share": []
+          },
+          "a_share_tickers": [],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 10,
+            "expansion_cycle_months": 15,
+            "price_change_6m": 6,
+            "domestic_substitution_rate": 25,
+            "supplier_concentration": 70
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "液冷系统关键设备与介质参考环节",
+              "focus": [
+                "CDU",
+                "冷却液",
+                "海外与台系供应"
+              ],
+              "notes": "作为非A股参考环节，不映射A股。"
+            },
+            "profile_materials": [
+              "该环节为液冷系统提供冷量分配单元与冷却液介质，负责热量交换与回路控制；上游为泵阀、换热器与化工材料，下游面向数据中心与液冷服务器。当前为非A股参考资料，具体客户、项目与份额未知。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "CDU与冷却液",
+              "definition": "液冷系统用冷量分配单元与冷却液介质。",
+              "identity": {
+                "scope": "包含CDU与冷却液，不含服务器冷板与风冷模组。"
+              },
+              "aliases": [
+                "冷量分配单元"
+              ]
+            },
+            "unresolved_reason": ""
+          },
+          "children": []
+        },
+        {
+          "id": "l2_high_layer_pcb",
+          "name": "高多层PCB",
+          "parent": "l1_pcb_structure",
+          "description": "AI服务器与加速卡使用的高多层、高频高速印制电路板。",
+          "mapping_scope": "a_share",
+          "stocks": {
+            "a_share": [
+              "沪电股份"
+            ],
+            "overseas": [],
+            "non_a_share": []
+          },
+          "a_share_tickers": [
+            "002463"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 8,
+            "expansion_cycle_months": 12,
+            "price_change_6m": 7,
+            "domestic_substitution_rate": 60,
+            "supplier_concentration": 60
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "AI服务器高多层PCB",
+              "focus": [
+                "高多层板",
+                "高速材料",
+                "国产配套"
+              ],
+              "notes": "关注高多层PCB产品。"
+            },
+            "profile_materials": [
+              "该环节为AI服务器与加速卡提供高多层、高频高速印制电路板，承载高速信号与供电；上游为覆铜板、铜箔与树脂材料，下游面向服务器主板与加速卡。当前为配置资料，具体客户、层数规格与订单未知。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "高多层PCB",
+              "definition": "AI服务器与加速卡使用的高多层、高频高速印制电路板。",
+              "identity": {
+                "scope": "包含高多层服务器PCB，不含封装基板与连接器。"
+              },
+              "aliases": [
+                "高多层板"
+              ]
+            },
+            "unresolved_reason": ""
+          },
+          "children": []
+        },
+        {
+          "id": "l2_server_backplane",
+          "name": "服务器背板与高速互连",
+          "parent": "l1_pcb_structure",
+          "description": "服务器机箱背板、高速互连板与相关连接组件。",
+          "mapping_scope": "a_share",
+          "stocks": {
+            "a_share": [
+              "鼎通科技"
+            ],
+            "overseas": [],
+            "non_a_share": []
+          },
+          "a_share_tickers": [
+            "688668"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 7,
+            "expansion_cycle_months": 9,
+            "price_change_6m": 5,
+            "domestic_substitution_rate": 55,
+            "supplier_concentration": 55
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "服务器背板与高速互连组件",
+              "focus": [
+                "背板连接",
+                "高速互连",
+                "结构承载"
+              ],
+              "notes": "关注背板与高速互连组件。"
+            },
+            "profile_materials": [
+              "该环节为服务器提供机箱背板、高速互连板与相关连接组件，承担板间信号与供电连接；上游为PCB、连接器与金属结构件，下游面向服务器整机。当前为配置资料，具体客户、速率规格与订单未知。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "服务器背板与高速互连",
+              "definition": "服务器机箱背板、高速互连板与相关连接组件。",
+              "identity": {
+                "scope": "包含服务器背板与高速互连组件，不含高多层PCB与光模块。"
+              },
+              "aliases": [
+                "服务器背板"
+              ]
+            },
+            "unresolved_reason": ""
+          },
+          "children": []
+        },
+        {
+          "id": "l2_server_chassis",
+          "name": "服务器机箱与机柜",
+          "parent": "l1_pcb_structure",
+          "description": "AI服务器机箱、机柜及结构承载与散热风道组件。",
+          "mapping_scope": "non_a_share_reference",
+          "key_suppliers": [
+            "Vertiv",
+            "Schroff"
+          ],
+          "stocks": {
+            "a_share": []
+          },
+          "a_share_tickers": [],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 4,
+            "expansion_cycle_months": 9,
+            "price_change_6m": 2,
+            "domestic_substitution_rate": 65,
+            "supplier_concentration": 45
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "服务器机箱机柜结构参考环节",
+              "focus": [
+                "机箱结构",
+                "机柜集成",
+                "风道与承载"
+              ],
+              "notes": "作为非A股参考环节，不映射A股。"
+            },
+            "profile_materials": [
+              "该环节为AI服务器提供机箱、机柜及结构承载与散热风道组件，影响整机部署密度与可靠性；上游为金属材料与钣金加工，下游面向服务器整机与数据中心。当前为非A股参考资料，具体客户、规格与份额未知。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "服务器机箱与机柜",
+              "definition": "AI服务器机箱、机柜及结构承载与散热风道组件。",
+              "identity": {
+                "scope": "包含服务器机箱与机柜，不含内部PCB与电源模块。"
+              },
+              "aliases": [
+                "服务器机柜"
+              ]
+            },
+            "unresolved_reason": ""
+          },
+          "children": []
+        }
+      ]
+    }
+  ]
+}

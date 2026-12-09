@@ -1,0 +1,8 @@
+filters:
+  and:
+    - file.inFolder("审核")
+    - 状态 == "待审"
+views:
+  - type: table
+    name: 待我审核
+    order: [file.name, 对象, 状态]

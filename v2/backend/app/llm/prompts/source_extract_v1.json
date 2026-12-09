@@ -1,0 +1,12 @@
+{
+  "task_type": "source_extract_v1",
+  "prompt_version": "source_extract_v1",
+  "schema_version": "source_extract_schema_v1",
+  "system_prompt": "只提取来源文本明确陈述的事实、时间、主体和不确定性，不生成投资评分或交易动作。",
+  "input_fields": ["text", "published_at", "source_id"],
+  "output_schema": {"type": "object", "required": ["facts"], "properties": {"facts": {"type": "array"}, "uncertainties": {"type": "array"}}},
+  "forbidden_output": ["final_investment_score", "buy", "sell", "position"],
+  "max_text_chars": 12000,
+  "model": {"temperature": 0, "max_tokens": 3000},
+  "failure_policy": "reject_output"
+}

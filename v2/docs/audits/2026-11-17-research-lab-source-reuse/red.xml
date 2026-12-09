@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="8" skipped="0" tests="9" time="9.404" timestamp="2026-11-17T17:40:02.209180+08:00" hostname="LAPTOP-FFK54JBT"><testcase classname="v2.backend.tests.test_research_lab_source_reuse" name="test_reuse_confirmed_source_preserves_semantics_without_new_confirmation" time="0.186"><failure message="assert 404 == 200&#10; +  where 404 = &lt;Response [404 Not Found]&gt;.status_code">e = namespace(ws=&lt;app.research_lab.planning.ResearchWorkspace object at 0x0000019F1D7C6BA0&gt;, f=&lt;app.research_lab.flow_v2.R...owsPath('C:/Users/hexi/Desktop/VScode/Serendipity/_tmp/research-lab/source-reuse-red/test_reuse_confirmed_source_pr0'))
+c = &lt;function c.&lt;locals&gt;.req at 0x0000019F1DB42E80&gt;
+
+    def test_reuse_confirmed_source_preserves_semantics_without_new_confirmation(e,c):
+        old=commit(e);m,_=material(e);before=hashes(e.ws.root)
+&gt;       r=sources(c,m);assert r.status_code==200
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       assert 404 == 200
+E        +  where 404 = &lt;Response [404 Not Found]&gt;.status_code
+
+tests\test_research_lab_source_reuse.py:16: AssertionError</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_source_reuse" name="test_unconfirmed_or_foreign_source_not_eligible[False]" time="0.094"><failure message="KeyError: 'items'">e = namespace(ws=&lt;app.research_lab.planning.ResearchWorkspace object at 0x0000019F1DB59A90&gt;, f=&lt;app.research_lab.flow_v2.R...owsPath('C:/Users/hexi/Desktop/VScode/Serendipity/_tmp/research-lab/source-reuse-red/test_unconfirmed_or_foreign_so0'))
+c = &lt;function c.&lt;locals&gt;.req at 0x0000019F5DCEF880&gt;
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x0000019F1DA409D0&gt;
+confirmed = False
+
+    @pytest.mark.parametrize('confirmed',[False,True])
+    def test_unconfirmed_or_foreign_source_not_eligible(e,c,monkeypatch,confirmed):
+        v=spec();v['semantics']['confirmed']=confirmed;old=commit(e,v)
+        m,_=material(e)
+        if confirmed:monkeypatch.setattr(getpass,'getuser',lambda:'different-owner')
+&gt;       assert sources(c,m).json()['items']==[]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'items'
+
+tests\test_research_lab_source_reuse.py:30: KeyError</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_source_reuse" name="test_unconfirmed_or_foreign_source_not_eligible[True]" time="0.093"><failure message="KeyError: 'items'">e = namespace(ws=&lt;app.research_lab.planning.ResearchWorkspace object at 0x0000019F5DD24E10&gt;, f=&lt;app.research_lab.flow_v2.R...owsPath('C:/Users/hexi/Desktop/VScode/Serendipity/_tmp/research-lab/source-reuse-red/test_unconfirmed_or_foreign_so1'))
+c = &lt;function c.&lt;locals&gt;.req at 0x0000019F1DB33E20&gt;
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x0000019F5DD10B90&gt;
+confirmed = True
+
+    @pytest.mark.parametrize('confirmed',[False,True])
+    def test_unconfirmed_or_foreign_source_not_eligible(e,c,monkeypatch,confirmed):
+        v=spec();v['semantics']['confirmed']=confirmed;old=commit(e,v)
+        m,_=material(e)
+        if confirmed:monkeypatch.setattr(getpass,'getuser',lambda:'different-owner')
+&gt;       assert sources(c,m).json()['items']==[]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'items'
+
+tests\test_research_lab_source_reuse.py:30: KeyError</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_source_reuse" name="test_old_source_without_confirmation_record_is_not_promoted" time="0.068"><failure message="KeyError: 'items'">e = namespace(ws=&lt;app.research_lab.planning.ResearchWorkspace object at 0x0000019F1DA41940&gt;, f=&lt;app.research_lab.flow_v2.R...owsPath('C:/Users/hexi/Desktop/VScode/Serendipity/_tmp/research-lab/source-reuse-red/test_old_source_without_confir0'))
+c = &lt;function c.&lt;locals&gt;.req at 0x0000019F5DD577E0&gt;
+
+    def test_old_source_without_confirmation_record_is_not_promoted(e,c):
+        m,_=material(e)
+        e.f.register_dataset(dict(dataset_id='old_style',snapshot='materials/'+m['material_id']+'/data.parquet',
+            sha256=m['sha256'],symbols=m['symbols'],calendar=m['calendar'],available_time='unknown',volume_unit='lot',
+            adjustment='close_times_factor',research_allowed=True,external_allowed=False))
+&gt;       before=hashes(e.ws.root);assert sources(c,m).json()['items']==[]
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'items'
+
+tests\test_research_lab_source_reuse.py:38: KeyError</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_source_reuse" name="test_material_changes_do_not_inherit_confirmation[content]" time="0.202"><failure message="KeyError: 'items'">e = namespace(ws=&lt;app.research_lab.planning.ResearchWorkspace object at 0x0000019F1DA42780&gt;, f=&lt;app.research_lab.flow_v2.R...owsPath('C:/Users/hexi/Desktop/VScode/Serendipity/_tmp/research-lab/source-reuse-red/test_material_changes_do_not_i0'))
+c = &lt;function c.&lt;locals&gt;.req at 0x0000019F5DD936A0&gt;, change = 'content'
+
+    @pytest.mark.parametrize('change',['content','calendar','basis'])
+    def test_material_changes_do_not_inherit_confirmation(e,c,change):
+        old=commit(e);m,folder=material(e)
+        if change=='content':
+            # Same schema but a different byte identity is not an approved copy.
+            import pyarrow.parquet as pq
+            table=pq.read_table(folder/'data.parquet');pq.write_table(table,folder/'data.parquet',compression=None)
+            m['sha256']=digest(folder/'data.parquet');m['bytes']=(folder/'data.parquet').stat().st_size
+        elif change=='calendar':m['calendar']=m['calendar'][:-1]
+        else:m['calendar_basis']='A different calendar declaration'
+        m['material_id']='material_'+seal({k:v for k,v in m.items() if k!='material_id'})
+        new=folder.parent/m['material_id'];folder.rename(new);(new/'material.json').write_text(canonical(m),encoding='utf-8')
+&gt;       assert sources(c,m).json()['items']==[]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'items'
+
+tests\test_research_lab_source_reuse.py:54: KeyError</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_source_reuse" name="test_material_changes_do_not_inherit_confirmation[calendar]" time="0.092"><failure message="KeyError: 'items'">e = namespace(ws=&lt;app.research_lab.planning.ResearchWorkspace object at 0x0000019F5DE40A70&gt;, f=&lt;app.research_lab.flow_v2.R...owsPath('C:/Users/hexi/Desktop/VScode/Serendipity/_tmp/research-lab/source-reuse-red/test_material_changes_do_not_i1'))
+c = &lt;function c.&lt;locals&gt;.req at 0x0000019F5DEAA700&gt;, change = 'calendar'
+
+    @pytest.mark.parametrize('change',['content','calendar','basis'])
+    def test_material_changes_do_not_inherit_confirmation(e,c,change):
+        old=commit(e);m,folder=material(e)
+        if change=='content':
+            # Same schema but a different byte identity is not an approved copy.
+            import pyarrow.parquet as pq
+            table=pq.read_table(folder/'data.parquet');pq.write_table(table,folder/'data.parquet',compression=None)
+            m['sha256']=digest(folder/'data.parquet');m['bytes']=(folder/'data.parquet').stat().st_size
+        elif change=='calendar':m['calendar']=m['calendar'][:-1]
+        else:m['calendar_basis']='A different calendar declaration'
+        m['material_id']='material_'+seal({k:v for k,v in m.items() if k!='material_id'})
+        new=folder.parent/m['material_id'];folder.rename(new);(new/'material.json').write_text(canonical(m),encoding='utf-8')
+&gt;       assert sources(c,m).json()['items']==[]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'items'
+
+tests\test_research_lab_source_reuse.py:54: KeyError</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_source_reuse" name="test_material_changes_do_not_inherit_confirmation[basis]" time="0.092"><failure message="KeyError: 'items'">e = namespace(ws=&lt;app.research_lab.planning.ResearchWorkspace object at 0x0000019F5DED4380&gt;, f=&lt;app.research_lab.flow_v2.R...owsPath('C:/Users/hexi/Desktop/VScode/Serendipity/_tmp/research-lab/source-reuse-red/test_material_changes_do_not_i2'))
+c = &lt;function c.&lt;locals&gt;.req at 0x0000019F5DEDE700&gt;, change = 'basis'
+
+    @pytest.mark.parametrize('change',['content','calendar','basis'])
+    def test_material_changes_do_not_inherit_confirmation(e,c,change):
+        old=commit(e);m,folder=material(e)
+        if change=='content':
+            # Same schema but a different byte identity is not an approved copy.
+            import pyarrow.parquet as pq
+            table=pq.read_table(folder/'data.parquet');pq.write_table(table,folder/'data.parquet',compression=None)
+            m['sha256']=digest(folder/'data.parquet');m['bytes']=(folder/'data.parquet').stat().st_size
+        elif change=='calendar':m['calendar']=m['calendar'][:-1]
+        else:m['calendar_basis']='A different calendar declaration'
+        m['material_id']='material_'+seal({k:v for k,v in m.items() if k!='material_id'})
+        new=folder.parent/m['material_id'];folder.rename(new);(new/'material.json').write_text(canonical(m),encoding='utf-8')
+&gt;       assert sources(c,m).json()['items']==[]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'items'
+
+tests\test_research_lab_source_reuse.py:54: KeyError</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_source_reuse" name="test_reuse_and_manual_input_are_exclusive" time="0.102" /><testcase classname="v2.backend.tests.test_research_lab_source_reuse" name="test_origin_change_after_preview_blocks_confirmation" time="0.089"><failure message="KeyError: 'preview_hash'">e = namespace(ws=&lt;app.research_lab.planning.ResearchWorkspace object at 0x0000019F5DFC2B50&gt;, f=&lt;app.research_lab.flow_v2.R...owsPath('C:/Users/hexi/Desktop/VScode/Serendipity/_tmp/research-lab/source-reuse-red/test_origin_change_after_previ0'))
+c = &lt;function c.&lt;locals&gt;.req at 0x0000019F5DFDE8E0&gt;
+
+    def test_origin_change_after_preview_blocks_confirmation(e,c):
+        old=commit(e);m,_=material(e);p=reuse(c,m,old['dataset_id']).json()
+        path=e.ws.root/'registrations'/(old['dataset_id']+'.json')
+        v=json.loads(path.read_bytes());v['confirmed_by']='another-owner';path.write_text(canonical(v),encoding='utf-8')
+&gt;       assert accept(c,m,p).status_code in [403,409]
+               ^^^^^^^^^^^^^
+
+tests\test_research_lab_source_reuse.py:67: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+c = &lt;function c.&lt;locals&gt;.req at 0x0000019F5DFDE8E0&gt;
+m = {'bytes': 1791, 'calendar': ['2025-01-01', '2025-01-02', '2025-01-03', '2025-01-04', '2025-01-05', '2025-01-06', ...], 'calendar_basis': 'Synthetic calendar, not an exchange calendar', 'label': 'Synthetic material', ...}
+p = {'detail': [{'input': {'material_id': 'material_065b8c9bea692f3b3696604d1afc8799cc7124594e77394bfa751804003222bf', 're...a59', 'loc': ['body', 'reuse_source_dataset_id'], 'msg': 'Extra inputs are not permitted', 'type': 'extra_forbidden'}]}
+
+&gt;   def accept(c,m,p):return c('POST','registration-confirm',dict(material_id=m['material_id'],preview_hash=p['preview_hash'],confirm_registration=True))
+                                                                                                            ^^^^^^^^^^^^^^^^^
+E   KeyError: 'preview_hash'
+
+tests\test_research_lab_source_reuse.py:12: KeyError</failure></testcase></testsuite></testsuites>

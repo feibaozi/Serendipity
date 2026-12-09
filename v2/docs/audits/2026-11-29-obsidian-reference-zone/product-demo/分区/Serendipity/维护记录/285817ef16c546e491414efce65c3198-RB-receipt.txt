@@ -1,0 +1,8 @@
+{
+  "item_id": "0404f07c9d07720eb503acfad09f713342bb1fe16a7b9d148c831193b884e041",
+  "proposal": "分区/Serendipity/审核/485c5b8640a5722cc2268413bcfca2cafca39951dcb356eb502aef4279b8c053.json",
+  "outcome": "no_change",
+  "status": "completed",
+  "reason": "研究者乙仅引用ANN1 v1，商产里程碑已在资产页体现，未增加行业总量或市场广度证据，不支持市场反转；独立保存研究及其ANN1 v1引用，不能当作第二份事实依据。",
+  "operations": {}
+}

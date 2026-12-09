@@ -1,0 +1,48 @@
+domain:
+  id: change_me
+  name: 新领域
+  description: 一句话描述研究范围
+  icon: 🔬
+history:
+  effective_from: "YYYY-MM-DD"
+  config_version: domain_config_YYYYMMDD_v1
+  chain_version: chain_config_YYYYMMDD_v1
+data_sources:
+  commodity_prices: []
+  macro_indicators: []
+international_signals: []
+keywords:
+  high: []
+  medium: []
+catalyst_calendar: []
+chains: []
+scoring_overrides_v2:
+  bottleneck_v2:
+    supply_gap: 0.25
+    expansion_cycle: 0.20
+    price_signal: 0.20
+    substitution_gap: 0.20
+    concentration: 0.10
+    sanctions_risk: 0.05
+  industrial_logic_v1:
+    supply_gap: 0.20
+    expansion_cycle: 0.15
+    localization_gap: 0.15
+    supplier_concentration: 0.15
+    sanctions_risk: 0.10
+    supplier_visibility: 0.15
+    mapping_breadth: 0.10
+  market_confirmation_v2:
+    stock_score_quality: 0.352941
+    stock_momentum_breadth: 0.294118
+    capital_flow_confirmation: 0.235294
+    fact_quality: 0.117647
+  mainline_components_v3:
+    industrial_logic: 0.45
+    market_confirmation: 0.55
+  chain_opportunity_v2:
+    bottleneck_strength: 0.277778
+    profit_transmission: 0.222222
+    price_elasticity: 0.166667
+    substitution_space: 0.166667
+    a_share_mapping: 0.166666

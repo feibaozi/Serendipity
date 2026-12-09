@@ -1,0 +1,25 @@
+{
+  "fixture": "peer_owner_current_public.json",
+  "sha256": "c2cc53331dd742c98947f9b75e6d8dd3d3577f4848ceb7dce3f959c9b41767e0",
+  "provenance": {
+    "normal_node": "test_team_peer_owner_wire.py::test_first_peer_review_wire_declares_continuous_owner_actions_without_an_invalid_reply",
+    "normal_session": 12640,
+    "normal_pytest_result": "exit1 after completed normal chain: test variable shadowing",
+    "normal_duration_seconds": 87.91,
+    "readonly_tail_session": 76863,
+    "readonly_tail_exit_code": 0,
+    "readonly_tail_report_sha256": "85bdf22301126a56bd3ac0c0a14ea982570fccd5af69f93685122556274c6d58",
+    "project": "053dabe8479f4347ac9a9cd101328a74",
+    "review_version": "057668ea8a5d8a1b9e77af4882503d3e7b5c995b1d8d3a81dc41f9dd93ac33e5",
+    "summary_receipt": "066170466351bf97aafb1b87b28b01179256e1935b7e333525740c194d6c7f1c",
+    "returned_receipts": 12
+  },
+  "preservation": {
+    "source_public_sha256": "c2cc53331dd742c98947f9b75e6d8dd3d3577f4848ceb7dce3f959c9b41767e0",
+    "removed_fields": [],
+    "modified_fields": [],
+    "path_and_credential_audit": "all nested keys and string values checked; no local absolute paths or credential fields"
+  },
+  "evidence_level": "Actual public GET from an engineering fixed-supplier normal lifecycle, followed by read-only tail; component fixture is not autonomous research evidence",
+  "execution_permission": "No model execution, research computation, approval, start or closure is authorized by this fixture"
+}

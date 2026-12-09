@@ -1,0 +1,10 @@
+{
+  "item_id": "8157548815e75cb20d869fd631282f08ce2e36d79ea2d4bfa14beaaf371852a2",
+  "proposal": "分区/Serendipity/审核/812d2f47df80bc9423d49381852c71b1684fbee31c50c236684f19539b847b48.json",
+  "outcome": "updated",
+  "status": "completed",
+  "reason": "公告明确新增商业投产阶段；规划、利用率、客户验证、订单及收入分别记载，不推定达产或行业短缺解除。",
+  "operations": {
+    "分区/Serendipity/长期页/资产/澄芯科技.md": "applied"
+  }
+}

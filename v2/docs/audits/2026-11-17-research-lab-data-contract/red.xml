@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="17" skipped="0" tests="17" time="8.370" timestamp="2026-11-17T14:01:26.988311+08:00" hostname="LAPTOP-FFK54JBT"><testcase classname="v2.backend.tests.test_research_lab_data_registration" name="test_existing_low_level_registration_cannot_rebind_snapshot" time="0.106"><failure message="Failed: DID NOT RAISE &lt;class 'ValueError'&gt;">tests\test_research_lab_data_registration.py:52: in test_existing_low_level_registration_cannot_rebind_snapshot
+    with pytest.raises(ValueError,match='new dataset_id'):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE &lt;class 'ValueError'&gt;</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_data_registration" name="test_preview_is_readonly_and_separates_assertions" time="0.043"><failure message="ModuleNotFoundError: No module named 'app.research_lab.data_registration'">tests\test_research_lab_data_registration.py:59: in test_preview_is_readonly_and_separates_assertions
+    p=prepare(e)
+      ^^^^^^^^^^
+tests\test_research_lab_data_registration.py:37: in prepare
+    from app.research_lab.data_registration import prepare_registration
+E   ModuleNotFoundError: No module named 'app.research_lab.data_registration'</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_data_registration" name="test_program_checks_do_not_silently_fix_bad_data[missing_field]" time="0.142"><failure message="ModuleNotFoundError: No module named 'app.research_lab.data_registration'">tests\test_research_lab_data_registration.py:78: in test_program_checks_do_not_silently_fix_bad_data
+    snapshot(e.path,rows);p=prepare(e)
+                            ^^^^^^^^^^
+tests\test_research_lab_data_registration.py:37: in prepare
+    from app.research_lab.data_registration import prepare_registration
+E   ModuleNotFoundError: No module named 'app.research_lab.data_registration'</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_data_registration" name="test_program_checks_do_not_silently_fix_bad_data[duplicate]" time="0.044"><failure message="ModuleNotFoundError: No module named 'app.research_lab.data_registration'">tests\test_research_lab_data_registration.py:78: in test_program_checks_do_not_silently_fix_bad_data
+    snapshot(e.path,rows);p=prepare(e)
+                            ^^^^^^^^^^
+tests\test_research_lab_data_registration.py:37: in prepare
+    from app.research_lab.data_registration import prepare_registration
+E   ModuleNotFoundError: No module named 'app.research_lab.data_registration'</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_data_registration" name="test_program_checks_do_not_silently_fix_bad_data[missing_day]" time="0.045"><failure message="ModuleNotFoundError: No module named 'app.research_lab.data_registration'">tests\test_research_lab_data_registration.py:78: in test_program_checks_do_not_silently_fix_bad_data
+    snapshot(e.path,rows);p=prepare(e)
+                            ^^^^^^^^^^
+tests\test_research_lab_data_registration.py:37: in prepare
+    from app.research_lab.data_registration import prepare_registration
+E   ModuleNotFoundError: No module named 'app.research_lab.data_registration'</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_data_registration" name="test_program_checks_do_not_silently_fix_bad_data[invalid_number]" time="0.047"><failure message="ModuleNotFoundError: No module named 'app.research_lab.data_registration'">tests\test_research_lab_data_registration.py:78: in test_program_checks_do_not_silently_fix_bad_data
+    snapshot(e.path,rows);p=prepare(e)
+                            ^^^^^^^^^^
+tests\test_research_lab_data_registration.py:37: in prepare
+    from app.research_lab.data_registration import prepare_registration
+E   ModuleNotFoundError: No module named 'app.research_lab.data_registration'</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_data_registration" name="test_program_checks_do_not_silently_fix_bad_data[bad_date]" time="0.046"><failure message="ModuleNotFoundError: No module named 'app.research_lab.data_registration'">tests\test_research_lab_data_registration.py:78: in test_program_checks_do_not_silently_fix_bad_data
+    snapshot(e.path,rows);p=prepare(e)
+                            ^^^^^^^^^^
+tests\test_research_lab_data_registration.py:37: in prepare
+    from app.research_lab.data_registration import prepare_registration
+E   ModuleNotFoundError: No module named 'app.research_lab.data_registration'</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_data_registration" name="test_program_checks_do_not_silently_fix_bad_data[wrong_symbol]" time="0.045"><failure message="ModuleNotFoundError: No module named 'app.research_lab.data_registration'">tests\test_research_lab_data_registration.py:78: in test_program_checks_do_not_silently_fix_bad_data
+    snapshot(e.path,rows);p=prepare(e)
+                            ^^^^^^^^^^
+tests\test_research_lab_data_registration.py:37: in prepare
+    from app.research_lab.data_registration import prepare_registration
+E   ModuleNotFoundError: No module named 'app.research_lab.data_registration'</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_data_registration" name="test_program_checks_do_not_silently_fix_bad_data[wrong_type]" time="0.046"><failure message="ModuleNotFoundError: No module named 'app.research_lab.data_registration'">tests\test_research_lab_data_registration.py:78: in test_program_checks_do_not_silently_fix_bad_data
+    snapshot(e.path,rows);p=prepare(e)
+                            ^^^^^^^^^^
+tests\test_research_lab_data_registration.py:37: in prepare
+    from app.research_lab.data_registration import prepare_registration
+E   ModuleNotFoundError: No module named 'app.research_lab.data_registration'</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_data_registration" name="test_source_meaning_requires_explicit_confirmation[unconfirmed]" time="0.040"><failure message="ModuleNotFoundError: No module named 'app.research_lab.data_registration'">tests\test_research_lab_data_registration.py:92: in test_source_meaning_requires_explicit_confirmation
+    p=prepare(e,v);assert p['program']['quality_ready']
+      ^^^^^^^^^^^^
+tests\test_research_lab_data_registration.py:37: in prepare
+    from app.research_lab.data_registration import prepare_registration
+E   ModuleNotFoundError: No module named 'app.research_lab.data_registration'</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_data_registration" name="test_source_meaning_requires_explicit_confirmation[unit_unknown]" time="0.041"><failure message="ModuleNotFoundError: No module named 'app.research_lab.data_registration'">tests\test_research_lab_data_registration.py:92: in test_source_meaning_requires_explicit_confirmation
+    p=prepare(e,v);assert p['program']['quality_ready']
+      ^^^^^^^^^^^^
+tests\test_research_lab_data_registration.py:37: in prepare
+    from app.research_lab.data_registration import prepare_registration
+E   ModuleNotFoundError: No module named 'app.research_lab.data_registration'</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_data_registration" name="test_source_meaning_requires_explicit_confirmation[adjustment_unknown]" time="0.042"><failure message="ModuleNotFoundError: No module named 'app.research_lab.data_registration'">tests\test_research_lab_data_registration.py:92: in test_source_meaning_requires_explicit_confirmation
+    p=prepare(e,v);assert p['program']['quality_ready']
+      ^^^^^^^^^^^^
+tests\test_research_lab_data_registration.py:37: in prepare
+    from app.research_lab.data_registration import prepare_registration
+E   ModuleNotFoundError: No module named 'app.research_lab.data_registration'</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_data_registration" name="test_source_meaning_requires_explicit_confirmation[denied]" time="0.045"><failure message="ModuleNotFoundError: No module named 'app.research_lab.data_registration'">tests\test_research_lab_data_registration.py:92: in test_source_meaning_requires_explicit_confirmation
+    p=prepare(e,v);assert p['program']['quality_ready']
+      ^^^^^^^^^^^^
+tests\test_research_lab_data_registration.py:37: in prepare
+    from app.research_lab.data_registration import prepare_registration
+E   ModuleNotFoundError: No module named 'app.research_lab.data_registration'</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_data_registration" name="test_new_content_new_id_preserves_old_reference_and_idempotence" time="0.040"><failure message="ModuleNotFoundError: No module named 'app.research_lab.data_registration'">tests\test_research_lab_data_registration.py:99: in test_new_content_new_id_preserves_old_reference_and_idempotence
+    from app.research_lab.data_registration import read_registration
+E   ModuleNotFoundError: No module named 'app.research_lab.data_registration'</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_data_registration" name="test_changed_preview_unconfirmed_commit_and_external_injection_rejected" time="0.043"><failure message="ModuleNotFoundError: No module named 'app.research_lab.data_registration'">tests\test_research_lab_data_registration.py:116: in test_changed_preview_unconfirmed_commit_and_external_injection_rejected
+    from app.research_lab.data_registration import register_snapshot
+E   ModuleNotFoundError: No module named 'app.research_lab.data_registration'</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_data_registration" name="test_read_never_initializes_and_refuses_manifest_or_snapshot_tampering" time="0.043"><failure message="ModuleNotFoundError: No module named 'app.research_lab.data_registration'">tests\test_research_lab_data_registration.py:128: in test_read_never_initializes_and_refuses_manifest_or_snapshot_tampering
+    from app.research_lab.data_registration import read_registration
+E   ModuleNotFoundError: No module named 'app.research_lab.data_registration'</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_data_registration" name="test_calendar_is_supplied_not_inferred_and_scale_is_bounded" time="0.043"><failure message="ModuleNotFoundError: No module named 'app.research_lab.data_registration'">tests\test_research_lab_data_registration.py:138: in test_calendar_is_supplied_not_inferred_and_scale_is_bounded
+    import app.research_lab.data_registration as reg
+E   ModuleNotFoundError: No module named 'app.research_lab.data_registration'</failure></testcase></testsuite></testsuites>

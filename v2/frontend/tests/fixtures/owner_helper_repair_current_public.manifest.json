@@ -1,0 +1,45 @@
+{
+  "sha256": "50b13286dbb1aef2fa31fda2bde1108fbe6b92d4d4cb75ac8d98c5c3f8e748f9",
+  "bytes": 11843,
+  "removed_fields": [],
+  "modified_fields": [],
+  "source": {
+    "node": "test_team_owner_helper_repair_api.py::test_owner_helper_legal_progress_failure_returns_to_its_author_while_owner_waits_for_same_request",
+    "session_id": 22795,
+    "exit_code": 0,
+    "passed": 1,
+    "elapsed_seconds": 61.07,
+    "project": "8d8a1f2e0db3444b833d33a7f70636b2",
+    "version": "0ad626ff5007d6dff254252774e4c69b2dca1096b596d8cf14e407f66080c4e9",
+    "receipt_count": 9,
+    "calls": {
+      "owner_work": 4,
+      "observer": 3,
+      "repair_observer": 1,
+      "data": 1
+    },
+    "model_statuses": [
+      "returned",
+      "returned",
+      "returned",
+      "returned",
+      "returned",
+      "returned",
+      "returned",
+      "returned",
+      "returned"
+    ],
+    "final_peer_operation": "repair_answer",
+    "repair_stage": "task_action",
+    "original_failure_message_id": "5b8489336d0eac4e03992c0b115f6323a468cc1de0a3d08d2a6981a7215e3980",
+    "action_repair_ticket": "398f146950df81d9276e526a406ff8251417bde8c31221e90bed8d030dd4e629",
+    "final_ordinary_ticket": "6341b4ce2b42397d5a72b142ee11e1c95950f9b01ac5ebef7005e79d3b1bc510",
+    "formal_compute": 0,
+    "real_model_calls": 0
+  },
+  "audit": {
+    "path_or_credential_fields_found": [],
+    "utf8_replacement_characters": 0
+  },
+  "limitation": "Fixed legal engineering responses; not evidence of natural autonomous research or terminal stop/reassignment"
+}

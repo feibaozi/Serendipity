@@ -1,0 +1,66 @@
+"""Requirement-oriented final evidence checks without replaying decisions."""
+from pathlib import Path
+import hashlib
+import json
+import re
+from scripts.obsidian_market import vault
+
+PROJECT = Path(__file__).resolve().parents[3]
+AUDIT = PROJECT / 'v2/docs/audits/2026-11-29-obsidian-reference-zone'
+
+
+def load(path):
+    return json.loads(path.read_text(encoding='utf-8-sig'))
+
+
+def fingerprint(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def seal():
+    results = {}
+    for name, batch_id, count in [
+        ('demo', '285817ef16c546e491414efce65c3198', 7),
+        ('product-demo', '945be0aa744a4888aeeae7653bfaa42d', 5),
+    ]:
+        root = AUDIT / name
+        batch = vault.inspect(root, batch_id)
+        assert batch['finished'] and len(batch['items']) == len(batch['results']) == count
+        for item in batch['items']:
+            assert vault.read(root, item['source']) == vault.read(root, item['input'])
+            assert batch['results'][item['item_id']]['status'] == 'completed'
+        empty = vault.inspect(root, vault.load(root, 'state/vault-active.json')['batch_id'])
+        assert empty['finished'] and empty['items'] == []
+        for zone in vault.config(root):
+            vault.reader_indexes(root, zone)
+        results[name] = {'batch': batch, 'empty_followup': empty}
+    for relative, expected in load(AUDIT / 'product-test-metadata.json')['paths_sha256'].items():
+        assert fingerprint(PROJECT / relative) == expected, relative
+    for relative, expected in load(AUDIT / 'final-tool-test.json')['hashes'].items():
+        assert fingerprint(PROJECT / relative) == expected, relative
+    old = AUDIT.parent / '2026-11-29-obsidian-market/host-restart'
+    for relative, expected in load(old / 'hashes.json').items():
+        assert fingerprint(old / relative) == expected, relative
+    links = []
+    for name in ['demo', 'product-demo', 'review-conflict', 'review-reject']:
+        root = AUDIT / name
+        for page in root.rglob('*.md'):
+            if '.obsidian' in page.parts:
+                continue
+            text = vault.read(root, page.relative_to(root).as_posix())
+            fence = chr(96) * 3
+            text = re.sub('~~~.*?~~~|' + fence + '.*?' + fence, '', text, flags=re.S)
+            for href in re.findall(r'\]\(([^)]+)\)', text):
+                if '://' in href or href.startswith('#'):
+                    continue
+                relative = (page.parent / href.split('#')[0]).resolve().relative_to(root.resolve()).as_posix()
+                assert vault.safe_path(root, relative).exists(), (page, href)
+                links.append({'from': page.relative_to(AUDIT).as_posix(), 'href': href})
+    results.update(link_count=len(links), links=links, old_host_demo_unchanged=True,
+                   source_versions_verified=True, scope='synthetic S4 A-E')
+    (AUDIT / 'final-receipt.json').write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding='utf8')
+    print(json.dumps({'batches_verified': [7, 5], 'reader_links': len(links), 'old_demo_unchanged': True}))
+
+
+if __name__ == '__main__':
+    seal()

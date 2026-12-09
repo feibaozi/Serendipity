@@ -1,0 +1,49 @@
+{
+  "date": "2026-11-30",
+  "status": "applied_after_explicit_user_authorization",
+  "stage": "S4",
+  "target_root": "D:/个人知识库",
+  "files": [
+    {
+      "target": "分区/Serendipity/长期页/市场/市场环境.md",
+      "preflight_sha256": "6207f2fa6f387289b0699411b312c9757ce55f099a3048dfb4bf1e1085edb803",
+      "candidate_payload": "vault/分区/Serendipity/长期页/市场/市场环境.md",
+      "candidate_sha256": "0160c3e1212a54d52b3cb04bf19db4e61a6d03d66a3bc6b474efdb8b8bb26421",
+      "change": "Chart binding, source limits, quality-gap wording; iframe height 480px to 600px after Obsidian visual review",
+      "intermediate_applied_sha256": "02b661230f6c515f9868af0afd7f3b7fde9edab394888bed5f70076bd0b43169"
+    },
+    {
+      "target": "分区/Serendipity/长期页/资产/黄金.md",
+      "preflight_sha256": "d2b15857a4f853e34f6b6d505f8292a5659921d1736e2660b2c7ece17ff4ef1d",
+      "candidate_payload": "vault/分区/Serendipity/长期页/资产/黄金.md",
+      "candidate_sha256": "5c23ba3f2d69aaab98196d50324a74413ffa0b3ef05692cbe9dfcab499d35ad0",
+      "change": "COMEX GC read-only embed and source limits"
+    },
+    {
+      "target": "分区/Serendipity/长期页/资产/国际原油.md",
+      "preflight_sha256": "574dd26cd031a2a2446364995ef18384e3f043cb6920f102322d8e210f8448c5",
+      "candidate_payload": "vault/分区/Serendipity/长期页/资产/国际原油.md",
+      "candidate_sha256": "94b80627fa204831b0a0951250f3b744fb3798f6b42cf91d1a5edb726b1cfe85",
+      "change": "NYMEX CL read-only embed and source limits"
+    },
+    {
+      "target": "分区/Serendipity/README.md",
+      "preflight_sha256": "5457ed662c7a9f8e0c13a2f54f7793ac42c499d4ca0009d239b9bd623ab36ae9",
+      "candidate_payload": "vault/分区/Serendipity/README.md",
+      "candidate_sha256": "d7ffc443351a4f6157934a70684a1892a3abd8fbb10783e2589261a123f54b2f",
+      "change": "Manual preview startup/stop instructions"
+    }
+  ],
+  "unchanged": [
+    "分区/Serendipity/长期页/产业链/昇腾产业链.md",
+    "private and all paths not listed"
+  ],
+  "preflight": "The four proposed targets were hash-checked against the previous accepted D-vault versions; the unchanged Ascend core page was also hash-checked. Only exact public paths were inspected. No body was parsed or written.",
+  "approval_review": "Initial direct write request was rejected before authorization; the user then explicitly authorized these four public files on 2026-12-01. The exact four files were hash-checked and applied. Market page received one in-scope height adjustment after Obsidian review.",
+  "private_read": false,
+  "private_enumerated": false,
+  "d_vault_written": true,
+  "next_step": "Request separate authorization for public chart-history archive path; S5 remains closed.",
+  "applied_date": "2026-12-01",
+  "installation_receipt": "installation-chart-receipt-2026-12-01.json"
+}

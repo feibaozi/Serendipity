@@ -1,0 +1,7 @@
+{
+  "command": "dot-source corrected script in dummy child PowerShell and inspect inherited Python environment",
+  "exit_code": 0,
+  "output": "Delivery environment cleared for this PowerShell process. Existing processes retain their own environment.\r\nchild application inherits disabled environment\r\ncandidate disable probe passed\r\n",
+  "scope": "child PowerShell process only",
+  "formal_processes_restarted": false
+}

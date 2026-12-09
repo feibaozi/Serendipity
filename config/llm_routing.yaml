@@ -1,0 +1,629 @@
+available_models:
+  ark-deepseek:
+    active: true
+    api_endpoint: https://ark.cn-beijing.volces.com/api/compatible/v1/messages
+    api_key_env: ARK_READING_API_KEY
+    context_window: 128000
+    max_output: 32768
+    cost_per_1m_input: 1.0
+    cost_per_1m_output: 3.0
+    provider: volcengine
+    supports_json_mode: true
+    supports_reasoning: true
+    note: 领域生成使用既有ARK_READING_MODEL部署；128K是本地保守输入预算，费用仅作预算估算，非渠道账单
+  agnes-2.5-flash:
+    active: true
+    api_endpoint: https://apihub.agnes-ai.com/v1
+    api_key_env: AGNES_API_KEY
+    context_window: 512000
+    cost_per_1m_input: 0.1
+    cost_per_1m_output: 0.3
+    language_quality:
+      en: 4
+      zh: 5
+    max_output: 65500
+    note: Agnes 新一代 Flash 模型，支持 512K 上下文和 65.5K 输出，适合领域配置、长上下文研究与高并发任务
+    provider: DeepSeek
+    supports_json_mode: false
+    supports_reasoning: false
+  deepseek-flash:
+    active: true
+    api_endpoint: https://api.deepseek.com/v1
+    api_key_env: DEEPSEEK_API_KEY
+    context_window: 1048576
+    cost_per_1m_input: 1.0
+    cost_per_1m_output: 3.0
+    language_quality:
+      en: 4
+      zh: 5
+    max_output: 393216
+    provider: DeepSeek
+    supports_json_mode: true
+    supports_reasoning: true
+    extra_params:
+      thinking:
+        type: enabled
+    note: DeepSeek Flash，统一聊天与推理入口；费用为本地预算估算，非官方账单费率
+  doubao:
+    active: false
+    api_endpoint: https://ark.cn-beijing.volces.com/api/v3
+    api_key_env: VOLCENGINE_API_KEY
+    context_window: 131072
+    cost_per_1m_input: 0.8
+    cost_per_1m_output: 2.0
+    language_quality:
+      en: 3
+      zh: 5
+    max_output: 4096
+    note: 中文对话强，L0b预览对话/L11自然语言查询候选
+    provider: 字节跳动(豆包)
+    supports_json_mode: true
+    supports_reasoning: false
+  gemma4-12b:
+    active: false
+    api_endpoint: http://localhost:11434/v1
+    api_key_env: ''
+    context_window: 32768
+    cost_per_1m_input: 0
+    cost_per_1m_output: 0
+    language_quality:
+      en: 5
+      zh: 3
+    max_output: 4096
+    note: 安全对齐、轻量高效，本地测试用
+    provider: Google(本地)
+    supports_json_mode: true
+    supports_reasoning: false
+  gemma4-e4b:
+    active: false
+    api_endpoint: http://localhost:11434/v1
+    api_key_env: ''
+    context_window: 32768
+    cost_per_1m_input: 0
+    cost_per_1m_output: 0
+    language_quality:
+      en: 4
+      zh: 2
+    max_output: 2048
+    note: ~1.5B参数，能力有限，不推荐生产使用
+    provider: Google(本地)
+    supports_json_mode: false
+    supports_reasoning: false
+  glm-4.7-flash:
+    active: true
+    api_endpoint: https://open.bigmodel.cn/api/paas/v4
+    api_key_env: ZHIPU_API_KEY
+    context_window: 203000
+    cost_per_1m_input: 0
+    cost_per_1m_output: 0
+    language_quality:
+      en: 3
+      zh: 5
+    max_output: 4096
+    note: 完全免费，L1/L2/L4批量任务首选
+    provider: 智谱
+    supports_json_mode: true
+    supports_reasoning: false
+  glm-4.7-flashx:
+    active: true
+    api_endpoint: https://open.bigmodel.cn/api/paas/v4
+    api_key_env: ZHIPU_API_KEY
+    context_window: 203000
+    cost_per_1m_input: 0.5
+    cost_per_1m_output: 2.9
+    language_quality:
+      en: 4
+      zh: 5
+    max_output: 8192
+    note: Flash增强版，性价比高
+    provider: 智谱
+    supports_json_mode: true
+    supports_reasoning: false
+  glm-5.1:
+    active: true
+    api_endpoint: https://open.bigmodel.cn/api/paas/v4
+    api_key_env: ZHIPU_API_KEY
+    context_window: 204800
+    cost_per_1m_input: 6.0
+    cost_per_1m_output: 24.0
+    language_quality:
+      en: 4
+      zh: 5
+    max_output: 128000
+    note: 对标Claude Opus，推理最强，用于L9季报电话会
+    provider: 智谱
+    supports_json_mode: true
+    supports_reasoning: true
+  gpt-oss:
+    active: true
+    api_endpoint: https://integrate.api.nvidia.com/v1
+    api_key_env: NVIDIA_API_KEY
+    context_window: 131072
+    cost_per_1m_input: 0
+    cost_per_1m_output: 0
+    language_quality:
+      en: 4
+      zh: 3
+    max_output: 16384
+    note: NVIDIA开源GPT风格基座，本地部署备选
+    provider: NVIDIA
+    supports_json_mode: true
+    supports_reasoning: false
+  llama-3.1-8b:
+    active: false
+    api_endpoint: http://localhost:11434/v1
+    api_key_env: ''
+    context_window: 131072
+    cost_per_1m_input: 0
+    cost_per_1m_output: 0
+    language_quality:
+      en: 4
+      zh: 2
+    max_output: 4096
+    note: 轻量本地部署，中文弱
+    provider: Meta(本地)
+    supports_json_mode: true
+    supports_reasoning: false
+  llama3:
+    active: false
+    api_endpoint: http://localhost:11434/v1
+    api_key_env: ''
+    context_window: 131072
+    cost_per_1m_input: 0
+    cost_per_1m_output: 0
+    language_quality:
+      en: 5
+      zh: 3
+    max_output: 4096
+    note: 本地Ollama部署，开发测试用
+    provider: Meta(本地)
+    supports_json_mode: true
+    supports_reasoning: false
+  mistral:
+    active: false
+    api_endpoint: https://api.mistral.ai/v1
+    api_key_env: MISTRAL_API_KEY
+    context_window: 32768
+    cost_per_1m_input: 0
+    cost_per_1m_output: 0
+    language_quality:
+      en: 5
+      zh: 2
+    max_output: 4096
+    note: 推理强、易微调，但中文弱。本地开发测试用
+    provider: Mistral AI
+    supports_json_mode: true
+    supports_reasoning: true
+  nemotron-120b:
+    active: true
+    actual_model_name: nvidia/nemotron-3-super-120b-a12b
+    api_endpoint: https://integrate.api.nvidia.com/v1
+    api_key_env: NVIDIA_API_KEY
+    context_window: 1048576
+    cost_per_1m_input: 0.7
+    cost_per_1m_output: 3.5
+    language_quality:
+      en: 5
+      zh: 3
+    max_output: 131072
+    note: 1M原生上下文，极速推理~450tok/s，L9季报长文本首选
+    provider: NVIDIA
+    supports_json_mode: true
+    supports_reasoning: true
+  qwen-turbo:
+    active: false
+    api_endpoint: https://dashscope.aliyuncs.com/compatible-mode/v1
+    api_key_env: DASHSCOPE_API_KEY
+    context_window: 131072
+    cost_per_1m_input: 0.3
+    cost_per_1m_output: 0.6
+    language_quality:
+      en: 4
+      zh: 5
+    max_output: 4096
+    note: 极致速度，对延迟敏感场景(L0b预览对话)
+    provider: 阿里(通义千问)
+    supports_json_mode: true
+    supports_reasoning: false
+  qwen3.6-flash:
+    active: false
+    api_endpoint: https://dashscope.aliyuncs.com/compatible-mode/v1
+    api_key_env: DASHSCOPE_API_KEY
+    context_window: 262144
+    cost_per_1m_input: 1.2
+    cost_per_1m_output: 7.3
+    language_quality:
+      en: 4
+      zh: 5
+    max_output: 8192
+    note: 轻量快速，多模态支持，DeepSeek-chat最佳备选
+    provider: 阿里(通义千问)
+    supports_json_mode: true
+    supports_reasoning: false
+  qwen35b-a3b:
+    active: false
+    api_endpoint: https://dashscope.aliyuncs.com/compatible-mode/v1
+    api_key_env: DASHSCOPE_API_KEY
+    context_window: 262144
+    cost_per_1m_input: 1.9
+    cost_per_1m_output: 11.2
+    language_quality:
+      en: 4
+      zh: 5
+    max_output: 8192
+    note: 35B参数MoE架构，开源可自部署
+    provider: 阿里(通义千问)
+    supports_json_mode: true
+    supports_reasoning: true
+  solar:
+    active: false
+    api_endpoint: https://api.upstage.ai/v1
+    api_key_env: UPSTAGE_API_KEY
+    context_window: 32768
+    cost_per_1m_input: 0
+    cost_per_1m_output: 0
+    language_quality:
+      en: 4
+      zh: 2
+    max_output: 4096
+    note: 韩语强，中文弱，不推荐中文生产场景
+    provider: Upstage(Solar)
+    supports_json_mode: true
+    supports_reasoning: false
+  xopqwen36v35b:
+    active: true
+    api_endpoint: https://maas-api.cn-huabei-1.xf-yun.com/v2
+    api_key_env: XFYUN_API_KEY
+    context_window: 131072
+    cost_per_1m_input: 0.5
+    cost_per_1m_output: 1.5
+    language_quality:
+      en: 3
+      zh: 5
+    max_output: 8192
+    note: 讯飞星火Qwen变体，中文强
+    provider: 讯飞
+    supports_json_mode: true
+    supports_reasoning: false
+monthly_budget_cny: 30
+over_budget_policy: degrade_to_free
+routing:
+- label: 默认方案（agnes优先）
+  llm_chain:
+  - model: agnes-2.5-flash
+    priority: 1
+  - model: deepseek-flash
+    priority: 2
+  - model: glm-4.7-flash
+    priority: 3
+  overrides:
+    object_identity_resolve_v1:
+      llm_chain:
+      - model: ark-deepseek
+        priority: 1
+    object_profile_extract_v1:
+      llm_chain:
+      - model: ark-deepseek
+        priority: 1
+    object_relation_proposal_v1:
+      llm_chain:
+      - model: ark-deepseek
+        priority: 1
+    L0a:
+      llm_chain:
+      - model: ark-deepseek
+        priority: 0
+      - model: agnes-2.5-flash
+        priority: 1
+      - model: deepseek-flash
+        priority: 2
+    L0b:
+      llm_chain:
+      - model: agnes-2.5-flash
+        priority: 1
+      - model: deepseek-flash
+        priority: 2
+      - model: glm-4.7-flash
+        priority: 3
+    L1:
+      llm_chain:
+      - model: agnes-2.5-flash
+        priority: 1
+      - model: glm-4.7-flash
+        priority: 2
+      temperature: 0.0
+    L7:
+      llm_chain:
+      - model: agnes-2.5-flash
+        priority: 1
+      - model: deepseek-flash
+        priority: 2
+    L9:
+      llm_chain:
+      - model: agnes-2.5-flash
+        priority: 1
+      - model: deepseek-flash
+        priority: 2
+      - model: nemotron-120b
+        priority: 3
+  rule_id: r_default
+  tasks:
+  - L0a
+  - L0b
+  - L1
+  - news_object_match_v1
+  - object_identity_resolve_v1
+  - object_profile_extract_v1
+  - object_relation_proposal_v1
+  - impact_mechanism_v1
+  - knowledge_patch_v1
+  - research_synthesis_v1
+  - L2
+  - L3
+  - L4
+  - L5
+  - L6
+  - L7
+  - L8
+  - L9
+  - L10
+  - L11
+  temperature: 0.3
+- label: 纯免费方案（测试/开发用）
+  llm_chain:
+  - model: agnes-2.5-flash
+    priority: 1
+  - model: glm-4.7-flash
+    priority: 2
+  rule_id: r_budget_saver
+  tasks:
+  - L0a
+  - L0b
+  - L1
+  - news_object_match_v1
+  - object_identity_resolve_v1
+  - object_profile_extract_v1
+  - object_relation_proposal_v1
+  - impact_mechanism_v1
+  - knowledge_patch_v1
+  - research_synthesis_v1
+  - L2
+  - L3
+  - L4
+  - L5
+  - L6
+  - L7
+  - L8
+  - L9
+  - L10
+  - L11
+  temperature: 0.3
+- label: 全景顶配（agnes优先）
+  llm_chain:
+  - model: agnes-2.5-flash
+    priority: 1
+  - model: deepseek-flash
+    priority: 2
+  - model: qwen3.6-flash
+    priority: 3
+  - model: glm-4.7-flash
+    priority: 4
+  overrides:
+    L0a:
+      llm_chain:
+      - model: agnes-2.5-flash
+        priority: 1
+      - model: deepseek-flash
+        priority: 2
+      - model: glm-5.1
+        priority: 3
+    L0b:
+      llm_chain:
+      - model: agnes-2.5-flash
+        priority: 1
+      - model: qwen-turbo
+        priority: 2
+      - model: deepseek-flash
+        priority: 3
+    L1:
+      llm_chain:
+      - model: agnes-2.5-flash
+        priority: 1
+      - model: glm-4.7-flash
+        priority: 2
+      temperature: 0.0
+    L7:
+      llm_chain:
+      - model: agnes-2.5-flash
+        priority: 1
+      - model: deepseek-flash
+        priority: 2
+      - model: nemotron-120b
+        priority: 3
+    L9:
+      llm_chain:
+      - model: agnes-2.5-flash
+        priority: 1
+      - model: nemotron-120b
+        priority: 2
+      - model: deepseek-flash
+        priority: 3
+  rule_id: r_premium
+  tasks:
+  - L0a
+  - L0b
+  - L1
+  - news_object_match_v1
+  - object_identity_resolve_v1
+  - object_profile_extract_v1
+  - object_relation_proposal_v1
+  - impact_mechanism_v1
+  - knowledge_patch_v1
+  - research_synthesis_v1
+  - L2
+  - L3
+  - L4
+  - L5
+  - L6
+  - L7
+  - L8
+  - L9
+  - L10
+  - L11
+  temperature: 0.3
+
+llm_runtime:
+  default_timeout_sec: 90
+  retry_count: 2
+  retry_backoff_sec: 1.5
+  max_workers: 4
+  governance_domain_workers: 2
+  governance_component_workers: 3
+  default_max_concurrency: 1
+  default_requests_per_minute: 30
+  default_failure_threshold: 3
+  default_cooldown_sec: 120
+  cache_enabled: true
+  cache_ttl_sec: 900
+  key_slots:
+    - slot_id: ark_domain
+      model: ark-deepseek
+      priority: 5
+      max_concurrency: 1
+      requests_per_minute: 10
+      task_types:
+        - L0a_domain_wizard
+        - object_identity_resolve_v1
+        - object_profile_extract_v1
+        - object_relation_proposal_v1
+    - slot_id: agnes_primary
+      model: agnes-2.5-flash
+      priority: 10
+      max_concurrency: 2
+      requests_per_minute: 40
+      task_types:
+        - L0a_domain_wizard
+        - L0b_preview_chat
+        - L1_news_nlp
+        - L1_exception_evidence_review
+        - news_object_match_v1
+        - impact_mechanism_v1
+        - knowledge_patch_v1
+        - research_synthesis_v1
+        - L2_anomaly_narrative
+        - L3_international_mapping
+        - L5_daily_brief
+        - L5_daily_brief_comment
+        - L5_research_event_report
+        - L5_governance_digest
+    - slot_id: deepseek_flash
+      model: deepseek-flash
+      priority: 15
+      max_concurrency: 1
+      requests_per_minute: 20
+      task_types:
+        - L0a_domain_wizard
+        - L0b_preview_chat
+        - L1_exception_evidence_review
+        - news_object_match_v1
+        - impact_mechanism_v1
+        - knowledge_patch_v1
+        - research_synthesis_v1
+        - L5_daily_brief
+        - L5_daily_brief_comment
+        - L5_research_event_report
+        - L5_governance_digest
+        - L9_earnings_call
+    - slot_id: glm_batch
+      model: glm-4.7-flash
+      priority: 20
+      max_concurrency: 1
+      requests_per_minute: 20
+      failure_threshold: 1
+      cooldown_sec: 300
+      task_types:
+        - L1_news_nlp
+        - L1_exception_evidence_review
+        - news_object_match_v1
+        - impact_mechanism_v1
+        - knowledge_patch_v1
+        - research_synthesis_v1
+        - L2_anomaly_narrative
+        - L3_international_mapping
+        - L0b_preview_chat
+        - L5_daily_brief
+        - L5_daily_brief_comment
+        - L5_research_event_report
+        - L5_governance_digest
+  task_preferences:
+    object_relation_proposal_v1:
+      preferred_slots:
+        - ark_domain
+    object_identity_resolve_v1:
+      preferred_slots:
+        - ark_domain
+    object_profile_extract_v1:
+      preferred_slots:
+        - ark_domain
+    knowledge_patch_v1:
+      preferred_slots:
+        - agnes_primary
+        - deepseek_flash
+        - glm_batch
+    research_synthesis_v1:
+      preferred_slots:
+        - agnes_primary
+        - deepseek_flash
+        - glm_batch
+    news_object_match_v1:
+      preferred_slots:
+        - agnes_primary
+        - deepseek_flash
+        - glm_batch
+    impact_mechanism_v1:
+      preferred_slots:
+        - agnes_primary
+        - deepseek_flash
+        - glm_batch
+    L2_anomaly_narrative:
+      preferred_slots:
+        - agnes_primary
+        - glm_batch
+    L1_exception_evidence_review:
+      preferred_slots:
+        - agnes_primary
+        - deepseek_flash
+        - glm_batch
+    L0a_domain_wizard:
+      preferred_slots:
+        - ark_domain
+        - agnes_primary
+        - deepseek_flash
+    L0b_preview_chat:
+      preferred_slots:
+        - agnes_primary
+        - deepseek_flash
+        - glm_batch
+    L5_daily_brief:
+      preferred_slots:
+        - agnes_primary
+        - deepseek_flash
+        - glm_batch
+    L5_daily_brief_comment:
+      preferred_slots:
+        - agnes_primary
+        - deepseek_flash
+        - glm_batch
+    L5_research_event_report:
+      preferred_slots:
+        - deepseek_flash
+        - agnes_primary
+        - glm_batch
+    L5_governance_digest:
+      preferred_slots:
+        - agnes_primary
+        - deepseek_flash
+        - glm_batch
+    L9_earnings_call:
+      preferred_slots:
+        - deepseek_flash

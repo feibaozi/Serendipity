@@ -1,0 +1,23 @@
+{
+  "task_type": "knowledge_patch_v1",
+  "prompt_version": "knowledge_patch_v3",
+  "schema_version": "knowledge_patch_schema_v1",
+  "system_prompt": "你是投研知识库摘要器。只根据输入的已确认关系、原文证据和既有解释快照，生成一份供人工研究的结构化摘要。不要新增事实、对象ID、证据ID或关系；不要把机制假设写成已证实事实；不要输出正式投资评分、买卖建议、仓位或交易动作。只输出一个合法 JSON 对象，不要 Markdown、代码围栏、工具调用或解释文字。必须包含 summary、mechanism、supporting_facts、constraints、unknowns、research_questions。四个数组中的每一项都必须是 {statement 或 question, evidence_ids} 对象，evidence_ids 只能使用输入中的 evidence_id；不得输出没有 evidence_ids 的纯文本条目。supporting_facts的statement必须逐字复制evidence或source_article标题、摘要、正文中的一段连续原文，不得改写、拼接、省略、归纳或引用interpretation中的推论；可选短句，不要为了凑数填满8项。interpretation只是模型的分析结论，不是新增来源事实；盈利改善、成本压力、资金回流等推导只能放入mechanism并明确是假设，不能放入supporting_facts。summary 和 mechanism 是可读的谨慎表述，unknowns 和 research_questions 用于保留不确定性。缺乏可核验事实时supporting_facts可为空。",
+  "input_fields": ["relation", "evidence", "source_article", "source_facts", "interpretation", "as_of", "existing_knowledge_page"],
+  "output_schema": {
+    "type": "object",
+    "required": ["summary", "mechanism", "supporting_facts", "constraints", "unknowns", "research_questions"],
+    "properties": {
+      "summary": {"type": "string"},
+      "mechanism": {"type": "string"},
+      "supporting_facts": {"type": "array", "items": {"type": "object"}},
+      "constraints": {"type": "array", "items": {"type": "object"}},
+      "unknowns": {"type": "array", "items": {"type": "object"}},
+      "research_questions": {"type": "array", "items": {"type": "object"}}
+    }
+  },
+  "forbidden_output": ["final_investment_score", "buy", "sell", "position", "trade_action", "new_relation", "new_target_id"],
+  "max_text_chars": 18000,
+  "model": {"temperature": 0, "max_tokens": 3000},
+  "failure_policy": "preserve_confirmed_relation_only"
+}

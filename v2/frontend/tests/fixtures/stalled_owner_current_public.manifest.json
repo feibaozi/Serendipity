@@ -1,0 +1,19 @@
+{
+  "fixture": "stalled_owner_current_public.json",
+  "sha256": "e4e574c29769aaf822c01a04af3c13d8a591a742f041bcfd7632194d57965907",
+  "bytes": 23718,
+  "source_node": "test_team_stalled_owner_api.py::test_first_stalled_review_wire_declares_continuous_owner_actions_after_a_real_terminal",
+  "source_session": 82729,
+  "source_result": "1 passed",
+  "source_duration_seconds": 111.19,
+  "returned_receipts": 12,
+  "source_observation_sha256": "d9ff2b953c28d2616b1be6e5f9aa35e4ba620bbc95caf0fda24de33d31786641",
+  "project": "838baaa9720946d4a3d87197f6e7d6b9",
+  "review_version": "c9ed6ddfe62fae865f5dfbff62e68bd3ba49cc7b8d5b35d0c4357372016d6b4c",
+  "summary_receipt": "2e0bd1723e0c4e1b70859ae8bc3d165c74198c75f153e4bf73a37f10b87980b4",
+  "removed_fields": [],
+  "modified_fields": [],
+  "path_and_credential_audit": "All nested keys and string values checked; no local absolute paths or credentials found",
+  "evidence_level": "Engineering fixed legal same-progress rejection, Hold and role-selected replacement. Actual public GET component replay is not autonomous research evidence",
+  "execution_permission": "No model call, research computation, approval, start or closure is authorized"
+}

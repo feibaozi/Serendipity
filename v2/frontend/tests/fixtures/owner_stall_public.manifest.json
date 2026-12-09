@@ -1,0 +1,25 @@
+{
+  "source_node": "test_team_owner_stall_api.py::test_real_helper_reply_reaches_a_stalled_lead_without_fabricating_work_or_a_failure",
+  "source_session": 40117,
+  "source_result": "1 passed",
+  "source_duration_seconds": 113.07,
+  "returned_receipts": 10,
+  "source_observation_sha256": "713ce437070b046376a69e98b73d0b60791a598f1789ac158960d25279d71fe5",
+  "files": {
+    "owner_stall_paused_public.json": {
+      "sha256": "655e766ba8b34f8b72cb851a5ec2b96d3cac6a041ccb297b3eec6c95ebf4b3f1",
+      "bytes": 11596,
+      "removed_fields": [],
+      "modified_fields": []
+    },
+    "owner_stall_current_public.json": {
+      "sha256": "d97c083229f49fe38d4172b92a83aac962af6070d65ee069028308aba39dd16a",
+      "bytes": 17520,
+      "removed_fields": [],
+      "modified_fields": []
+    }
+  },
+  "preservation": "Exact actual HTTP GET bytes; all nested strings and keys checked for local absolute paths and credential fields; none found",
+  "evidence_level": "Engineering fixed-supplier normal lifecycle; GET-only component replay is not autonomous research evidence",
+  "execution_permission": "No model call, approval, research calculation, start or closure is authorized"
+}

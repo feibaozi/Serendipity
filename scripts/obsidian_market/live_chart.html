@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<style>
+body { margin:16px; background:#fff; color:#202a35; font:14px sans-serif }
+header { display:flex; align-items:center; justify-content:space-between; gap:12px }
+h2 { font-size:18px; margin:0 0 8px } #status { min-height:42px; line-height:1.6 }
+#plot { width:100%; height:240px } #values { font-size:13px; line-height:1.6 }
+select { font:inherit; padding:4px }
+</style>
+<header><h2 id="title">读取隔离数据…</h2>
+<span id="controls" hidden>
+<label id="metric-control" hidden>指标 <select id="metric"><option value="csi300">沪深 300</option><option value="market">A 股上涨家数占比</option><option value="us10y">美国 10 年期收益率（外部参照）</option></select></label>
+<label>窗口 <select id="window"><option value="1y">近 1 年</option><option value="5y">近 5 年</option><option value="all">完整历史</option></select></label>
+<span id="contract-controls" hidden><label>合约月 <select id="month"></select></label>
+<label id="strike-label" hidden>行权价 <select id="strike"></select></label></span>
+<label id="activity-control" hidden>行情 <select id="activity"><option value="">收盘价</option><option value="-volume">成交量</option><option value="-oi">持仓量</option></select></label>
+</span></header>
+<div id="status" role="status"></div><div id="plot"></div><div id="values"></div>
+<script src="/echarts.js"></script>
+<script>
+const sourceMode = '__SOURCE_MODE__';
+const page = location.pathname.split('/').pop();
+let series = page === 'market' && sourceMode === 'serendipity-v2' ? 'csi300' : page;
+const chart = echarts.init(document.getElementById('plot'));
+const status = document.getElementById('status');
+const windowSelect = document.getElementById('window');
+const metricControl = document.getElementById('metric-control');
+const metricSelect = document.getElementById('metric');
+const catalog = __CONTRACT_CATALOG__;
+const monthSelect = document.getElementById('month');
+const strikeSelect = document.getElementById('strike');
+const contractControls = document.getElementById('contract-controls');
+const contractGroups = new Map();
+document.getElementById('controls').hidden = false;
+if (page === 'market' && sourceMode === 'serendipity-v2') metricControl.hidden = false;
+if (__HAS_QDC__ && (page === 'gold' || page === 'crude')) {
+  const products = page === 'gold'
+    ? [['gc-qdc','GC 日收盘'], ['au-cont','国内黄金 AU0 连续'], ['au-spot','国内黄金现货参考'],
+       ['gold-month','黄金月均价'], ['gold','V2 GC 归档序列']]
+    : [['cl-qdc','CL 日收盘'], ['bz-qdc','BZ 日收盘'], ['brent-month','Brent 月均价'],
+       ['sc-cont','国内原油 SC0 连续'],
+       ['wti-month','WTI 月均价'], ['crude','V2 CL 归档序列']];
+  for (const [key, traded] of Object.entries(catalog)) {
+    const [, asset, month, side, strike] = key.match(/^(au|sc|sc_tas)-?(\d{4})(?:([cp])(\d+(?:\.\d+)?))?$/);
+    const group = side || (asset === 'sc_tas' ? 'tas' : 'future');
+    if (!contractGroups.has(group)) contractGroups.set(group, []);
+    contractGroups.get(group).push({key, month, strike, traded});
+  }
+  for (const [key,label] of [['future','各月期货'],['c','看涨期权'],['p','看跌期权'],['tas','原油 TAS']]) {
+    if (contractGroups.has(key)) products.push([key,label]);
+  }
+  metricSelect.replaceChildren(...products.map(([value,label]) => new Option(label,value)));
+  const groups = new Map();
+  for (const [key,label] of Object.entries(__INDICATORS__)) {
+    const section = key.startsWith('etf-') ? '黄金 ETF' : key.startsWith('iv-') ? '黄金隐含波动率 · 标的月份'
+      : key.startsWith('oil-') ? '美国周度供需' : '现货与基差';
+    if (!groups.has(section)) {
+      const optgroup = document.createElement('optgroup');
+      optgroup.label = section;
+      metricSelect.add(optgroup);
+      groups.set(section,optgroup);
+    }
+    groups.get(section).append(new Option(label,key));
+  }
+  metricControl.hidden = false;
+  series = metricSelect.value;
+}
+if (page === 'market' && sourceMode === 'synthetic') {
+  metricSelect.value = 'market';
+}
+let revision;
+let request = 0;
+async function refresh() {
+  const currentRequest = ++request;
+  const window = windowSelect.value;
+  try {
+    const response = await fetch('/data/' + series + '?window=' + window,
+      {cache:'no-store', signal:AbortSignal.timeout(4000)});
+    if (!response.ok) throw new Error('unavailable');
+    const data = await response.json();
+    if (currentRequest !== request) return;
+    document.getElementById('title').textContent = data.title + ' · ' + data.unit;
+    const latest = data.valid_latest_trade_date;
+    const validCount = data.valid_point_count ?? data.points.length;
+    const excluded = data.excluded_count ? ' · 质量过滤 ' + data.excluded_count + ' 条' : '';
+    const age = Number.isInteger(data.freshness_days) ? ' · 有效数据距今 ' + data.freshness_days + ' 天' : '';
+    const source = data.source_binding?.source_id || 'unknown source';
+    status.textContent = (validCount ? '可用 ' + validCount + ' 点' : contractGroups.has(metricSelect.value) ? '该窗口无有效成交收盘价' : '无通过质量校验的数据')
+      + ' · ' + data.mode_label + ' · 来源 ' + source + ' · 截止 ' + (latest || '无') + age
+      + excluded + ' · ' + window + ' · 版本 ' + data.revision.slice(0,12)
+      + ' · 刷新 ' + new Date(data.checked_at).toLocaleTimeString('zh-CN') + ' · ' + (data.note || '');
+    const view = data.revision + '/' + window;
+    if (revision !== view) {
+      chart.setOption({animation:false, grid:{left:65,right:20,top:20,bottom:42},
+        tooltip:{trigger:'axis'}, xAxis:{type:'category',data:data.points.map(p=>p.trade_date)},
+        yAxis:{type:'value',scale:true}, series:[{type:'line',connectNulls:false,
+          symbolSize:6,data:data.points.map(p=>p.value)}]}, true);
+      revision = view;
+      const shown = data.points.slice(-8);
+      document.getElementById('values').textContent = (data.points.length > shown.length ? '末 8 点：' : '')
+        + shown.map(p=>p.trade_date + ' = ' + (p.value === null ? '缺失' : p.value)
+          + (p.quality_excluded ? ' [缺失]' : p.data_version ? ' [' + p.data_version + ']' : '')).join(' ／ ')
+        + ' · 完整逐点来源见固定版本快照';
+    }
+  } catch (error) {
+    if (currentRequest !== request) return;
+    chart.clear();
+    revision = undefined;
+    document.getElementById('values').textContent = '';
+    status.textContent = '数据源不可用 · 已清除实时曲线 · 历史依据请读固定版本快照';
+  }
+}
+function chooseContract() {
+  const group = contractGroups.get(metricSelect.value);
+  contractControls.hidden = !group;
+  if (group) {
+    const months = [...new Set(group.map(row => row.month))].sort();
+    const previous = monthSelect.value;
+    monthSelect.replaceChildren(...months.map(m => new Option('20'+m.slice(0,2)+'-'+m.slice(2),m)));
+    const now = new Date().toISOString().slice(2,7).replace('-','');
+    monthSelect.value = months.includes(previous) ? previous : months.find(m => m >= now) || months.at(-1);
+    const rows = group.filter(row => row.month === monthSelect.value).sort((a,b) => Number(a.strike)-Number(b.strike));
+    const selected = rows.find(row => row.strike === strikeSelect.value) || rows.find(row => row.traded) || rows[0];
+    document.getElementById('strike-label').hidden = !selected.strike;
+    strikeSelect.replaceChildren(...rows.map(row => new Option((row.strike || '')+(row.traded ? '' : '（无有效成交）'),row.strike || '')));
+    strikeSelect.value = selected.strike || '';
+    series = selected.key;
+  } else {
+    series = metricSelect.value;
+  }
+  const hasActivity = Boolean(group) || ['au-cont','sc-cont'].includes(series);
+  document.getElementById('activity-control').hidden = !hasActivity;
+  if (hasActivity) series += document.getElementById('activity').value;
+  revision = undefined;
+  refresh();
+}
+windowSelect.addEventListener('change', refresh);
+for (const control of [metricSelect, monthSelect, strikeSelect,document.getElementById('activity')]) control.addEventListener('change', chooseContract);
+window.addEventListener('resize', () => chart.resize());
+async function poll() {
+  await refresh();
+  setTimeout(poll, 2000);
+}
+poll();
+</script></html>

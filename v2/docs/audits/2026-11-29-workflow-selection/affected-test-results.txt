@@ -1,0 +1,7 @@
+.....                                                                    [100%]
+============================== warnings summary ===============================
+Starlette PendingDeprecationWarning: Please use `import python_multipart` instead.
+pytz DeprecationWarning: datetime.datetime.utcfromtimestamp() is deprecated and scheduled for removal in a future version.
+5 passed, 2 warnings in 6.46s
+
+Recorded from the completed tool output; warnings abbreviated. No successful test rerun solely to capture this file.

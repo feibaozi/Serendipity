@@ -1,0 +1,61 @@
+{
+  "date": "2026-12-01",
+  "status": "applied_and_hash_verified; Obsidian_visual_checked",
+  "target_root": "D:/个人知识库",
+  "user_authorization": "我授权将隔离候选差异写入 D:\\个人知识库 的这四个公开文件：市场环境.md、黄金.md、国际原油.md、Serendipity\\README.md。",
+  "files": [
+    {
+      "target": "分区/Serendipity/长期页/市场/市场环境.md",
+      "preflight_sha256": "6207f2fa6f387289b0699411b312c9757ce55f099a3048dfb4bf1e1085edb803",
+      "initial_candidate_sha256": "02b661230f6c515f9868af0afd7f3b7fde9edab394888bed5f70076bd0b43169",
+      "intermediate_sha256": "02b661230f6c515f9868af0afd7f3b7fde9edab394888bed5f70076bd0b43169",
+      "final_sha256": "0160c3e1212a54d52b3cb04bf19db4e61a6d03d66a3bc6b474efdb8b8bb26421",
+      "adjustment": "Obsidian review found internal scrolling at 480px; authorized page updated to 600px and rechecked."
+    },
+    {
+      "target": "分区/Serendipity/长期页/资产/黄金.md",
+      "preflight_sha256": "d2b15857a4f853e34f6b6d505f8292a5659921d1736e2660b2c7ece17ff4ef1d",
+      "initial_candidate_sha256": "5c23ba3f2d69aaab98196d50324a74413ffa0b3ef05692cbe9dfcab499d35ad0",
+      "final_sha256": "5c23ba3f2d69aaab98196d50324a74413ffa0b3ef05692cbe9dfcab499d35ad0"
+    },
+    {
+      "target": "分区/Serendipity/长期页/资产/国际原油.md",
+      "preflight_sha256": "574dd26cd031a2a2446364995ef18384e3f043cb6920f102322d8e210f8448c5",
+      "initial_candidate_sha256": "94b80627fa204831b0a0951250f3b744fb3798f6b42cf91d1a5edb726b1cfe85",
+      "final_sha256": "94b80627fa204831b0a0951250f3b744fb3798f6b42cf91d1a5edb726b1cfe85"
+    },
+    {
+      "target": "分区/Serendipity/README.md",
+      "preflight_sha256": "5457ed662c7a9f8e0c13a2f54f7793ac42c499d4ca0009d239b9bd623ab36ae9",
+      "initial_candidate_sha256": "d7ffc443351a4f6157934a70684a1892a3abd8fbb10783e2589261a123f54b2f",
+      "final_sha256": "d7ffc443351a4f6157934a70684a1892a3abd8fbb10783e2589261a123f54b2f"
+    }
+  ],
+  "visual_acceptance": {
+    "application": "Obsidian 1.15.1",
+    "reading_view": true,
+    "market": "CSI300 and market breadth charts rendered; 5 quality-filtered dates shown as gaps; market iframe height 600px avoids internal scroll.",
+    "gold": "COMEX GC rendered; 1y and 5y selector changes applied and version/cutoff/35-day staleness displayed.",
+    "crude": "NYMEX CL rendered with source_native and 35-day staleness displayed.",
+    "polling": "Repeated GET responses observed every 2 seconds; refresh timestamp advanced. No new database ingestion was performed, so a new-fact data change was not simulated.",
+    "historical_link": "Not yet verifiable in the D vault; its target archive directory does not exist."
+  },
+  "runtime": {
+    "service_host": "127.0.0.1",
+    "archive_written_to": "workspace audit directory only",
+    "service_stopped": true,
+    "database_write": "none",
+    "news_delivery_started": false,
+    "schedule_started": false,
+    "s5_entered": false
+  },
+  "unapproved_archive": {
+    "target": "分区/Serendipity/来源/动态图版本",
+    "exists": false,
+    "workspace_archive_files": 34,
+    "snapshot_versions": 16,
+    "needs_separate_user_authorization": true,
+    "private_read": false,
+    "private_enumerated": false
+  }
+}

@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="5" skipped="0" tests="5" time="88.168" timestamp="2026-11-17T18:35:26.702933+08:00" hostname="LAPTOP-FFK54JBT"><testcase classname="v2.backend.tests.test_research_lab_run_cancellation" name="test_bound_cancel_during_start_is_idempotent_and_not_scientific_failure" time="5.546"><failure message="assert False&#10; +  where False = wait(5)&#10; +    where wait = &lt;threading.Event at 0x1e57bdda470: unset&gt;.wait">env = namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x000001E57BE809A0&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..., 'protocol_version': 'understanding_v2'}], monkeypatch=&lt;_pytest.monkeypatch.MonkeyPatch object at 0x000001E57BFD4640&gt;)
+
+    def test_bound_cancel_during_start_is_idempotent_and_not_scientific_failure(env):
+        e=env;project,aid=approved(e);entered=threading.Event();release=threading.Event();fixed_worker(e,entered,release)
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            future=pool.submit(start,e,project,aid)
+            try:
+&gt;               assert entered.wait(5)
+E               assert False
+E                +  where False = wait(5)
+E                +    where wait = &lt;threading.Event at 0x1e57bdda470: unset&gt;.wait
+
+tests\test_research_lab_run_cancellation.py:40: AssertionError</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_run_cancellation" name="test_cancel_rejects_wrong_binding_or_path_and_handles_stale_approval" time="5.449"><failure message="assert False&#10; +  where False = wait(5)&#10; +    where wait = &lt;threading.Event at 0x1e57be19a70: unset&gt;.wait">env = namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x000001E57BFC2980&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..., 'protocol_version': 'understanding_v2'}], monkeypatch=&lt;_pytest.monkeypatch.MonkeyPatch object at 0x000001E57BFD7950&gt;)
+
+    def test_cancel_rejects_wrong_binding_or_path_and_handles_stale_approval(env):
+        e=env;project,aid=approved(e);entered=threading.Event();release=threading.Event();fixed_worker(e,entered,release)
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            future=pool.submit(start,e,project,aid)
+            try:
+&gt;               assert entered.wait(5);b=e.client.get(f'/projects/{project}/runs').json()['items'][0]['attempt_binding']
+                ^^^^^^^^^^^^^^^^^^^^^^
+E               assert False
+E                +  where False = wait(5)
+E                +    where wait = &lt;threading.Event at 0x1e57be19a70: unset&gt;.wait
+
+tests\test_research_lab_run_cancellation.py:62: AssertionError</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_run_cancellation" name="test_unbound_dispatch_is_not_guessed_or_repaired" time="0.441"><failure message="KeyError: 'can_cancel'">env = namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x000001E57C033560&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..., 'protocol_version': 'understanding_v2'}], monkeypatch=&lt;_pytest.monkeypatch.MonkeyPatch object at 0x000001E57C015490&gt;)
+
+    def test_unbound_dispatch_is_not_guessed_or_repaired(env):
+        e=env;project,aid=approved(e)
+        with e.ws.connection() as c:
+            ph=json.loads(c.execute('SELECT document FROM flow_v2_approvals').fetchone()[0])['plan_hash']
+            c.execute('INSERT INTO flow_v2_starts VALUES (?,?)',(aid,canonical(dict(approval_id=aid,plan_hash=ph,status='dispatching'))))
+        before=e.ws.db_path.read_bytes();view=e.client.get(f'/projects/{project}/runs').json()['items'][0]
+&gt;       assert not view['can_cancel'] and view['attempt_binding'] is None
+                   ^^^^^^^^^^^^^^^^^^
+E       KeyError: 'can_cancel'
+
+tests\test_research_lab_run_cancellation.py:82: KeyError</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_run_cancellation" name="test_completed_file_wins_without_get_repair_or_late_cancel" time="5.380"><failure message="assert False&#10; +  where False = wait(5)&#10; +    where wait = &lt;threading.Event at 0x1e57c012870: unset&gt;.wait">env = namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x000001E57C078720&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..., 'protocol_version': 'understanding_v2'}], monkeypatch=&lt;_pytest.monkeypatch.MonkeyPatch object at 0x000001E57C0287C0&gt;)
+
+    def test_completed_file_wins_without_get_repair_or_late_cancel(env):
+        e=env;project,aid=approved(e);entered=threading.Event();release=threading.Event();fixed_worker(e,entered,release,finish='failed')
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            future=pool.submit(start,e,project,aid)
+            try:
+&gt;               assert entered.wait(5);row=e.client.get(f'/projects/{project}/runs').json()['items'][0]
+                ^^^^^^^^^^^^^^^^^^^^^^
+E               assert False
+E                +  where False = wait(5)
+E                +    where wait = &lt;threading.Event at 0x1e57c012870: unset&gt;.wait
+
+tests\test_research_lab_run_cancellation.py:92: AssertionError</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_run_cancellation" name="test_synthetic_running_process_is_cancelled_without_analysis" time="61.046"><failure message="assert None is not None">env = namespace(client=namespace(get=&lt;function env.&lt;locals&gt;.&lt;lambda&gt; at 0x000001E57C0B9260&gt;, post=&lt;function env.&lt;locals&gt;.&lt;la..., 'protocol_version': 'understanding_v2'}], monkeypatch=&lt;_pytest.monkeypatch.MonkeyPatch object at 0x000001E57C028E20&gt;)
+
+    def test_synthetic_running_process_is_cancelled_without_analysis(env):
+        import subprocess
+        import time
+        e=env;project,aid=approved(e);real=execution.subprocess.Popen;processes=[]
+        def dummy(command,**kwargs):
+            proc=real([command[0],'-c','import time; time.sleep(60)'],**kwargs);processes.append(proc);return proc
+        e.monkeypatch.setattr(execution.subprocess,'Popen',dummy)
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            future=pool.submit(start,e,project,aid)
+            binding=None
+            for i in range(100):
+                view=e.client.get(f'/projects/{project}/runs').json()
+                if view['items'] and view['items'][0].get('execution_status')=='running':
+                    binding=view['items'][0]['attempt_binding'];break
+                if future.done():break
+                time.sleep(.05)
+&gt;           assert binding is not None
+E           assert None is not None
+
+tests\test_research_lab_run_cancellation.py:118: AssertionError</failure></testcase></testsuite></testsuites>

@@ -1,0 +1,8 @@
+filters:
+  or:
+  - file.path == "分区/Serendipity/审核/5a07969d3d9fd4def19a7512edbed9dbe0cc80513f81937e00017f3451927f13.md"
+views:
+- type: table
+  name: 待审差异
+  order:
+  - file.name

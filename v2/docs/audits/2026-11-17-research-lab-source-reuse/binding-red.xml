@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="9.030" timestamp="2026-11-17T17:44:31.743001+08:00" hostname="LAPTOP-FFK54JBT"><testcase classname="v2.backend.tests.test_research_lab_source_reuse" name="test_same_preview_can_bind_manual_reuse_and_another_material_without_overwrite" time="0.292"><failure message="AssertionError: {&quot;detail&quot;:&quot;research_state_or_authorization_error&quot;}&#10;assert 409 == 200&#10; +  where 409 = &lt;Response [409 Conflict]&gt;.status_code">e = namespace(ws=&lt;app.research_lab.planning.ResearchWorkspace object at 0x000001BD0D9CEBA0&gt;, f=&lt;app.research_lab.flow_v2.R...'C:/Users/hexi/Desktop/VScode/Serendipity/_tmp/research-lab/source-reuse-binding-red/test_same_preview_can_bind_man0'))
+c = &lt;function c.&lt;locals&gt;.req at 0x000001BD0DD47F60&gt;
+
+    def test_same_preview_can_bind_manual_reuse_and_another_material_without_overwrite(e,c):
+        m,_=material(e);manual=start(c,m).json();original=confirm(c,m,manual).json()
+&gt;       p=reuse(c,m,original['dataset_id']);assert p.status_code==200,p.text
+                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: {"detail":"research_state_or_authorization_error"}
+E       assert 409 == 200
+E        +  where 409 = &lt;Response [409 Conflict]&gt;.status_code
+
+tests\test_research_lab_source_reuse.py:72: AssertionError</failure></testcase></testsuite></testsuites>

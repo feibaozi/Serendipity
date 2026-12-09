@@ -1,0 +1,27 @@
+Actual exec output summaries, successful cases not rerun:
+python -m pytest v2/backend/tests/test_personal_knowledge_delivery.py -q --basetemp=_tmp/obsidian-reference-zone/product-tests2
+.... [100%]
+4 passed in 1.78s
+
+python -m pytest v2/backend/tests/test_personal_knowledge_research_hook.py -q --basetemp=_tmp/reference-zone-build/hook-final
+. [100%]
+1 passed, 2 warnings in 4.40s
+Warnings: python_multipart pending deprecation; pytz datetime.utcfromtimestamp deprecation.
+
+Prior broad navigation+processing run stopped after four dots because observation stalled; NOT counted as passing.
+Initial tests found Windows MAX_PATH issue; snapshot keys shortened and vault tool owner fixed long-path writes.
+
+python -m pytest v2/backend/tests/test_processing_records.py -q --basetemp=_tmp/reference-zone-build/records-tests
+.... [100%]
+4 passed, 1 warning in 4.66s
+
+Stale source regression changed after normal UI exposed detail500:
+python -m pytest v2/backend/tests/test_processing_records.py::test_filters_pagination_unknown_and_source_validation -q --basetemp=_tmp/reference-zone-build/changed-source-tests
+. [100%]
+1 passed, 1 warning in 2.63s
+Only affected case reran after fix; other successful cases not repeated.
+
+Actual success-save event exercise of two independent research:
+python -m pytest _tmp/reference-zone-build/research_product_test.py -q -s --basetemp=_tmp/reference-zone-build/research-event-tests
+1 passed, 1 warning in 3.72s
+Fixed synthetic transport only, not real model semantic research validation.

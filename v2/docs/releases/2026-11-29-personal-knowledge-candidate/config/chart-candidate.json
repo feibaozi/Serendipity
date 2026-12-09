@@ -1,0 +1,114 @@
+{
+  "status": "not_enabled",
+  "configuration_kind": "review_only_not_consumed_by_server",
+  "preview_mode": "manual_loopback_only",
+  "host": "127.0.0.1",
+  "port": 8874,
+  "database": "data/serendipity_v2.db",
+  "database_access": "SQLite URI mode=ro plus PRAGMA query_only=ON",
+  "source_mode": "serendipity-v2",
+  "source_bindings": [
+    {
+      "chart": "gold",
+      "table": "overseas_commodity_daily_v2",
+      "series_id": "GC",
+      "source_id": "akshare/futures_foreign_hist",
+      "value_field": "close",
+      "unit": "source_native",
+      "quality": [
+        "passed",
+        "verified"
+      ],
+      "coverage_at_2026-11-30": "2026-07-01 through 2026-10-27; 50 rows"
+    },
+    {
+      "chart": "crude",
+      "table": "overseas_commodity_daily_v2",
+      "series_id": "CL",
+      "source_id": "akshare/futures_foreign_hist",
+      "value_field": "close",
+      "unit": "source_native",
+      "quality": [
+        "passed",
+        "verified"
+      ],
+      "coverage_at_2026-11-30": "2026-07-01 through 2026-10-27; 50 rows"
+    },
+    {
+      "chart": "market",
+      "table": "market_breadth_daily_v2",
+      "source_id": "derived/stock_daily_v2+limit_list_d",
+      "baseline_id": "historical-real-backfill-v1",
+      "value_field": "100 * up_count / total_stock_count",
+      "unit": "%",
+      "quality": [
+        "passed",
+        "verified"
+      ],
+      "coverage_at_2026-11-30": "2024-09-02 through 2026-11-03; 516 rows total: 511 passed and 5 partial; 1y window has 231 passed and 5 filtered"
+    },
+    {
+      "chart": "csi300",
+      "table": "benchmark_daily_v2",
+      "benchmark_code": "000300.SH",
+      "source_id": "datahubco/index_daily",
+      "value_field": "close",
+      "unit": "index points",
+      "quality": [
+        "passed",
+        "verified"
+      ],
+      "coverage_at_2026-11-30": "2026-09-30 through 2026-11-03; 20 rows"
+    },
+    {
+      "chart": "us10y",
+      "table": "macro_series_daily_v2",
+      "series_id": "DGS10",
+      "source_id": "fred/DGS10",
+      "value_field": "value",
+      "unit": "percent",
+      "label": "United States 10-year Treasury yield; not China 10-year yield",
+      "quality": [
+        "passed",
+        "verified"
+      ],
+      "coverage_at_2026-11-30": "2026-07-01 through 2026-09-11; 48 rows"
+    }
+  ],
+  "unavailable_candidates": {
+    "market_environment": [
+      "China 10-year government bond yield",
+      "USD/CNY"
+    ],
+    "gold": [
+      "XAU/USD spot",
+      "SGE Au99.99",
+      "USD/CNY"
+    ],
+    "international_crude_oil": [
+      "Brent front month",
+      "WTI front month",
+      "INE SC front month"
+    ],
+    "ascend_industry_chain": [
+      "No reliable numeric series; keep source-linked milestone timeline"
+    ]
+  },
+  "chart_contract": "Full-series content revision independent of display window and freshness age; fetch timestamps alone do not version. JSON preserves complete observations and excluded raw values. Markdown is a brief source/range/revision summary linking JSON. Existing historical files remain immutable. First access under this algorithm creates one full-series baseline per metric.",
+  "archive": "D:/个人知识库/分区/Serendipity/来源/动态图版本 (manual launch target; this candidate configuration itself is not consumed by the server)",
+  "library": "C:/Users/hexi/Desktop/VScode/Serendipity/v2/frontend/node_modules/echarts/dist/echarts.min.js",
+  "adapter_implemented": true,
+  "formal_adapter_required": false,
+  "formal_deployment": "not_enabled",
+  "system_scheduler": "not_enabled",
+  "archive_authorization": {
+    "status": "authorized_manual_only",
+    "directory": "D:/个人知识库/分区/Serendipity/来源/动态图版本",
+    "immutable_versions": true,
+    "mutable_indexes": [
+      "动态图数据索引.md",
+      "dynamic-chart-index.json"
+    ],
+    "receipt": "installation-chart-archive-receipt-2026-12-01.json"
+  }
+}

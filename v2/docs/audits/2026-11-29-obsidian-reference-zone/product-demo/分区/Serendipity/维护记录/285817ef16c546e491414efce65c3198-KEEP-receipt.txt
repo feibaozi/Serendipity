@@ -1,0 +1,8 @@
+{
+  "item_id": "de09c09e045cc6024d12e249deeb6ba71169f2dd70d6514f1b85d5674f06d976",
+  "proposal": "分区/Serendipity/审核/9c221ebcc5759a586e92bd054ee26c93b9973a655246222ad31118dcb65dc82d.json",
+  "outcome": "no_change",
+  "status": "completed",
+  "reason": "重复此前8万片规划，无阶段、客户、订单或收入增量；相关资产页已据ANN1记录商产，不以旧规划覆盖现状；收藏原文长期留存。",
+  "operations": {}
+}

@@ -1,0 +1,526 @@
+{
+  "project_id": "838baaa9720946d4a3d87197f6e7d6b9",
+  "review_version": "c9ed6ddfe62fae865f5dfbff62e68bd3ba49cc7b8d5b35d0c4357372016d6b4c",
+  "state": "summarized",
+  "phase": "primary_assigned",
+  "tasks": [
+    {
+      "task_id": "9d2bf3eb817a0851f0c37ed0ee59751d31db49033203149db40212346b236ac4",
+      "role": "data",
+      "kind": "primary",
+      "parent_origin": null,
+      "parent_task_id": null,
+      "request_id": null,
+      "goal": "核已审目录支持的data边界。",
+      "predecessor_task_id": null,
+      "replaced_by": "0dd6a2a15af05ba94432a48e921040b2f85a353643e5e3707ade5397ae41f4fe",
+      "creator_application": null,
+      "approach": null,
+      "decision_use": null,
+      "completion_criteria": "保留实际依据和未决项。",
+      "assignment": "{\"boundary\":\"仅审所给材料和口径，不读取未授权数据行、不执行研究计算。\",\"completion_criteria\":\"保留实际依据和未决项。\",\"goal\":\"核已审目录支持的data边界。\",\"task_id\":\"9d2bf3eb817a0851f0c37ed0ee59751d31db49033203149db40212346b236ac4\"}",
+      "depends_on": [],
+      "progress_binding": "cca731f38fe0d8f8818ff50e787ee68855036c94b24085450e65070ac6868ad2",
+      "progress": {
+        "approach": "先梳理目录支持的口径，再确定未决材料。",
+        "decision_use": "用于形成有据口径和缺项交付。",
+        "evidence_refs": [
+          "dataset"
+        ],
+        "next_action": "continue",
+        "summary": "已核目录说明，实际覆盖仍缺直接依据。",
+        "unresolved": "尚无实际覆盖观测，需保留解释限制。",
+        "wait_for": null
+      },
+      "peer_messages": [],
+      "needs_peer_review": false,
+      "status": "stopped",
+      "reason": "负责人已停止本任务的相关步骤。",
+      "opinion": "",
+      "prototypes": [],
+      "progress_repairs": [],
+      "repair": {
+        "status": "hold",
+        "attempts": 1,
+        "claim_binding": "bc7974fdb7531d725f681898d635a8488afb2211ae41f5eac59a3fd96ff7f0f2",
+        "reason": "重复进度没有增加已核依据或不同办法，暂留该动作，请负责人决定此分支如何处置。",
+        "reopen_when": "取得可核的新依据或明确不同的接续安排后再处理。"
+      }
+    },
+    {
+      "task_id": "148d1b599cf9be94e944e42360bcc13054db37fbf4acd5153e2847ad47e1294b",
+      "role": "method",
+      "kind": "primary",
+      "parent_origin": null,
+      "parent_task_id": null,
+      "request_id": null,
+      "goal": "核已审目录支持的method边界。",
+      "predecessor_task_id": null,
+      "replaced_by": null,
+      "creator_application": null,
+      "approach": null,
+      "decision_use": null,
+      "completion_criteria": "保留实际依据和未决项。",
+      "assignment": "{\"boundary\":\"仅审所给材料和口径，不读取未授权数据行、不执行研究计算。\",\"completion_criteria\":\"保留实际依据和未决项。\",\"goal\":\"核已审目录支持的method边界。\",\"task_id\":\"148d1b599cf9be94e944e42360bcc13054db37fbf4acd5153e2847ad47e1294b\"}",
+      "depends_on": [
+        "0dd6a2a15af05ba94432a48e921040b2f85a353643e5e3707ade5397ae41f4fe"
+      ],
+      "progress_binding": null,
+      "progress": null,
+      "peer_messages": [],
+      "needs_peer_review": false,
+      "status": "returned",
+      "reason": "",
+      "opinion": "Coverage not measured.；Only report the catalogue.",
+      "prototypes": [],
+      "progress_repairs": [],
+      "repair": null
+    },
+    {
+      "task_id": "dfb111f3d9d31bc1246f0b19db09fe3d7e7fbbf46c8819053bc2330875b7382b",
+      "role": "custodian",
+      "kind": "primary",
+      "parent_origin": null,
+      "parent_task_id": null,
+      "request_id": null,
+      "goal": "核已审目录支持的custodian边界。",
+      "predecessor_task_id": null,
+      "replaced_by": null,
+      "creator_application": null,
+      "approach": null,
+      "decision_use": null,
+      "completion_criteria": "保留实际依据和未决项。",
+      "assignment": "{\"boundary\":\"仅审所给材料和口径，不读取未授权数据行、不执行研究计算。\",\"completion_criteria\":\"保留实际依据和未决项。\",\"goal\":\"核已审目录支持的custodian边界。\",\"task_id\":\"dfb111f3d9d31bc1246f0b19db09fe3d7e7fbbf46c8819053bc2330875b7382b\"}",
+      "depends_on": [],
+      "progress_binding": null,
+      "progress": null,
+      "peer_messages": [],
+      "needs_peer_review": false,
+      "status": "returned",
+      "reason": "",
+      "opinion": "资产建议（dataset）：retain；理由：Referenced material.",
+      "prototypes": [],
+      "progress_repairs": [],
+      "repair": null
+    },
+    {
+      "task_id": "c73566cfa6abdfe9331e594f86f5285c99182769f1c6a6a581437ddb7602035f",
+      "role": "observer",
+      "kind": "assistance",
+      "parent_origin": {
+        "kind": "owner_stage",
+        "owner_work_id": "da340dd8b4fe03a4b5e56ad08146e7df3e5999d0c6907e84ee25baf8cebbdf5d",
+        "stage_origin": {
+          "request_binding": "79cbb827ad54743f6232257575ad3056c6dd55efaea93b21f02fe800ea956e79",
+          "stage": "stalled_review"
+        },
+        "step_binding": "3b059cb735301613935d61e519abea16dec53ee05b1ec822fae5f082a5d6cea3"
+      },
+      "parent_task_id": null,
+      "request_id": "13a8128f87fd9638e063d48b207d795773616eca662a43bbc951f35c0db588d8",
+      "goal": "在只有目录及原动作停滞时，接续核对任务应保留哪些证据边界？",
+      "predecessor_task_id": null,
+      "replaced_by": null,
+      "creator_application": null,
+      "approach": null,
+      "decision_use": null,
+      "completion_criteria": "用于明确新任务办法及未派方法任务应接收的实际成果。",
+      "assignment": "{\"peer_request\":{\"continuation\":null,\"decision_use\":\"用于明确新任务办法及未派方法任务应接收的实际成果。\",\"question\":\"在只有目录及原动作停滞时，接续核对任务应保留哪些证据边界？\",\"refs\":[\"dataset\"],\"role\":\"observer\"}}",
+      "depends_on": [],
+      "progress_binding": null,
+      "progress": null,
+      "peer_messages": [],
+      "needs_peer_review": false,
+      "status": "returned",
+      "reason": "",
+      "opinion": "目录只能支持解释边界；新核对须区分目录声明与实际观测，并把缺口交方法任务保留。",
+      "prototypes": [],
+      "progress_repairs": [],
+      "repair": null
+    },
+    {
+      "task_id": "0dd6a2a15af05ba94432a48e921040b2f85a353643e5e3707ade5397ae41f4fe",
+      "role": "data",
+      "kind": "primary",
+      "parent_origin": null,
+      "parent_task_id": null,
+      "request_id": null,
+      "goal": "分开核对目录声明与实际观测缺口。",
+      "predecessor_task_id": "9d2bf3eb817a0851f0c37ed0ee59751d31db49033203149db40212346b236ac4",
+      "replaced_by": null,
+      "creator_application": "535338d10859054f7159b7fc633ca4313b4fc152c3393912a4f7306d8e73b2be",
+      "approach": "按已知目录字段和研究所需观测分别核对，避免把目录存在当观测已到。",
+      "decision_use": "为方法任务提供能回答的部分及仍须保留的限制。",
+      "completion_criteria": "交可核解释、引用与尚未验证部分。",
+      "assignment": "{\"approach\":\"按已知目录字段和研究所需观测分别核对，避免把目录存在当观测已到。\",\"completion_criteria\":\"交可核解释、引用与尚未验证部分。\",\"decision_use\":\"为方法任务提供能回答的部分及仍须保留的限制。\",\"depends_on\":[],\"goal\":\"分开核对目录声明与实际观测缺口。\",\"reason\":\"保留原动作和独立成果，明确新核对办法，并让未派方法任务接新成果。\",\"refs\":[\"dataset\"],\"role\":\"data\"}",
+      "depends_on": [],
+      "progress_binding": null,
+      "progress": null,
+      "peer_messages": [],
+      "needs_peer_review": false,
+      "status": "returned",
+      "reason": "",
+      "opinion": "依目录与实际观察回信核对解释边界，实际观测仍缺。",
+      "prototypes": [],
+      "progress_repairs": [],
+      "repair": null
+    }
+  ],
+  "primary_publication_binding": "0a9e3852bfd95516d39de895c0e58248cebb6706e6b49834249312a2ecce4897",
+  "initial_answer": "目录口径与材料留存独立核查。",
+  "minimum_delivery": "有据口径、适用限制及独立留存意见。",
+  "can_start": false,
+  "reason": "",
+  "local_handoffs": [],
+  "owner_works": [
+    {
+      "owner_work_id": "173e1141890cb42ffd721ba21424bc1d094ddea6f2e1e54c24761757645d12ad",
+      "stage_origin": {
+        "request_binding": "5b0d450d791f14069dba1c833644fa5e6ae4d38a5d679c817093a4b97ff57bec",
+        "stage": "lead"
+      },
+      "state": "completed",
+      "progress": null,
+      "peer_messages": [],
+      "steps": [
+        {
+          "step_binding": "73d2d0edd59c92a54822eeef028020c969766a5025da97c8ca4eaf8c1d23ad5a",
+          "status": "accepted",
+          "output_kind": "business_decision",
+          "value": {
+            "initial_answer": "目录口径与材料留存独立核查。",
+            "minimum_delivery": "有据口径、适用限制及独立留存意见。",
+            "assignments": [
+              {
+                "task_ref": "data",
+                "role": "data",
+                "goal": "核已审目录支持的data边界。",
+                "completion_criteria": "保留实际依据和未决项。",
+                "refs": [
+                  "dataset"
+                ],
+                "depends_on": []
+              },
+              {
+                "task_ref": "method",
+                "role": "method",
+                "goal": "核已审目录支持的method边界。",
+                "completion_criteria": "保留实际依据和未决项。",
+                "refs": [
+                  "dataset"
+                ],
+                "depends_on": [
+                  "data"
+                ]
+              },
+              {
+                "task_ref": "custodian",
+                "role": "custodian",
+                "goal": "核已审目录支持的custodian边界。",
+                "completion_criteria": "保留实际依据和未决项。",
+                "refs": [
+                  "dataset"
+                ],
+                "depends_on": []
+              }
+            ]
+          },
+          "application": {
+            "binding": "0a9e3852bfd95516d39de895c0e58248cebb6706e6b49834249312a2ecce4897",
+            "kind": "business_decision"
+          },
+          "safe_errors": null
+        }
+      ],
+      "application": {
+        "binding": "0a9e3852bfd95516d39de895c0e58248cebb6706e6b49834249312a2ecce4897",
+        "kind": "business_decision"
+      }
+    },
+    {
+      "owner_work_id": "da340dd8b4fe03a4b5e56ad08146e7df3e5999d0c6907e84ee25baf8cebbdf5d",
+      "stage_origin": {
+        "request_binding": "79cbb827ad54743f6232257575ad3056c6dd55efaea93b21f02fe800ea956e79",
+        "stage": "stalled_review"
+      },
+      "state": "completed",
+      "progress": {
+        "summary": "已接原角色合法动作的停滞事实，先核可换的核对办法。",
+        "evidence_refs": [
+          "dataset"
+        ],
+        "unresolved": "原目录核查尚无正式成果，需明确后继与未派方法任务的接续。",
+        "next_action": "continue",
+        "approach": "先请独立观察职责核证据边界，再由本人明确后继任务和必要重连。",
+        "decision_use": "据此决定是否以及怎样安排新任务，并保留原停滞记录。",
+        "wait_for": null
+      },
+      "peer_messages": [
+        {
+          "request_id": "13a8128f87fd9638e063d48b207d795773616eca662a43bbc951f35c0db588d8",
+          "message_id": "3ea02961c2ffd0ae26e6008694cf31bd7577055648095ade871dbecb3e0cc642"
+        }
+      ],
+      "steps": [
+        {
+          "step_binding": "85448900ed32234edc2c2a66db14c85d4aa57f3576a2c320aafe1c9c0822ead3",
+          "status": "accepted",
+          "output_kind": "task_progress",
+          "value": {
+            "summary": "已接原角色合法动作的停滞事实，先核可换的核对办法。",
+            "evidence_refs": [
+              "dataset"
+            ],
+            "unresolved": "原目录核查尚无正式成果，需明确后继与未派方法任务的接续。",
+            "next_action": "continue",
+            "approach": "先请独立观察职责核证据边界，再由本人明确后继任务和必要重连。",
+            "decision_use": "据此决定是否以及怎样安排新任务，并保留原停滞记录。",
+            "wait_for": null
+          },
+          "application": {
+            "binding": "0b0df774e6bad489ec329600660250a9107156b526a3da806dc2d9f8a099df45",
+            "kind": "task_progress"
+          },
+          "safe_errors": null
+        },
+        {
+          "step_binding": "3b059cb735301613935d61e519abea16dec53ee05b1ec822fae5f082a5d6cea3",
+          "status": "accepted",
+          "output_kind": "ask_role",
+          "value": {
+            "role": "observer",
+            "question": "在只有目录及原动作停滞时，接续核对任务应保留哪些证据边界？",
+            "decision_use": "用于明确新任务办法及未派方法任务应接收的实际成果。",
+            "refs": [
+              "dataset"
+            ],
+            "continuation": null
+          },
+          "application": {
+            "binding": "ef69bbeffde6948c9ff1af04d5ed0e5a19b5fb1ffa5528c2393363ae498920bb",
+            "kind": "ask_role"
+          },
+          "safe_errors": null
+        },
+        {
+          "step_binding": "9910bf24a6492099999480c20fb38d62f757a0afe06a1cedaee0d57ed9831b5b",
+          "status": "accepted",
+          "output_kind": "business_decision",
+          "value": {
+            "action": "replace_task",
+            "reason": "保留原动作和独立成果，明确新核对办法，并让未派方法任务接新成果。",
+            "new_task": {
+              "role": "data",
+              "goal": "分开核对目录声明与实际观测缺口。",
+              "completion_criteria": "交可核解释、引用与尚未验证部分。",
+              "refs": [
+                "dataset"
+              ],
+              "depends_on": [],
+              "approach": "按已知目录字段和研究所需观测分别核对，避免把目录存在当观测已到。",
+              "decision_use": "为方法任务提供能回答的部分及仍须保留的限制。"
+            },
+            "redirects": [
+              {
+                "task_id": "148d1b599cf9be94e944e42360bcc13054db37fbf4acd5153e2847ad47e1294b",
+                "refs": [
+                  "dataset"
+                ]
+              }
+            ]
+          },
+          "application": {
+            "binding": "616fe237733b6a8934653d2213566decc182caf610f45959f098a5fcea486054",
+            "kind": "business_decision"
+          },
+          "safe_errors": null
+        }
+      ],
+      "application": {
+        "binding": "616fe237733b6a8934653d2213566decc182caf610f45959f098a5fcea486054",
+        "kind": "business_decision"
+      }
+    },
+    {
+      "owner_work_id": "357cb685fa47f91722001d2e28e269403522a8c552326ec65d7fdddb872b002f",
+      "stage_origin": {
+        "request_binding": "4177049993ab26be2feb44d2c30847a5426079b5f0674cd0e8171884b5e8d3f5",
+        "stage": "summary"
+      },
+      "state": "completed",
+      "progress": null,
+      "peer_messages": [],
+      "steps": [
+        {
+          "step_binding": "b67f7e0cb07c88e33cd9357d253b6fbf810ffd40b9df6d9ff5c54e38fdc9bfa4",
+          "status": "accepted",
+          "output_kind": "business_decision",
+          "value": {
+            "items": [
+              {
+                "task_id": "9d2bf3eb817a0851f0c37ed0ee59751d31db49033203149db40212346b236ac4",
+                "work_id": null,
+                "role": "data",
+                "outcome": "unresolved",
+                "reason": "No work available.",
+                "basis": "工作进度未通过任务或证据核对。",
+                "delivery": null,
+                "plan_readiness": null
+              },
+              {
+                "task_id": "148d1b599cf9be94e944e42360bcc13054db37fbf4acd5153e2847ad47e1294b",
+                "work_id": "91d1768fcb2a6f148c2c0b9ce4e8575054a236eaea72917e2bf38e3c5dc91958",
+                "role": "method",
+                "outcome": "adopt",
+                "reason": "Recorded as returned.",
+                "basis": "方法建议：部分回答。理由：Coverage not measured.；决策用途：Only report the catalogue.",
+                "delivery": null,
+                "plan_readiness": null
+              },
+              {
+                "task_id": "dfb111f3d9d31bc1246f0b19db09fe3d7e7fbbf46c8819053bc2330875b7382b",
+                "work_id": "85924bc4b21425febcb7134eaec73914e54846c36ee23aadf5d6b95bc8985a3d",
+                "role": "custodian",
+                "outcome": "adopt",
+                "reason": "Recorded as returned.",
+                "basis": "资产建议（dataset）：retain；理由：Referenced material.",
+                "delivery": null,
+                "plan_readiness": null
+              },
+              {
+                "task_id": "0dd6a2a15af05ba94432a48e921040b2f85a353643e5e3707ade5397ae41f4fe",
+                "work_id": "f3e9842bf9362c0b9b586987819de2e1c3300042aabb796864cecbdd4789b25d",
+                "role": "data",
+                "outcome": "adopt",
+                "reason": "Recorded as returned.",
+                "basis": "资料局限：依目录与实际观察回信核对解释边界，实际观测仍缺。（依据：dataset、peer:13a8128f87fd9638e063d48b207d795773616eca662a43bbc951f35c0db588d8）；再审条件：Provide saved rows.",
+                "delivery": null,
+                "plan_readiness": null
+              }
+            ],
+            "next_step": "wait_material",
+            "reason": "Lead recommendation only.",
+            "exit_request": null,
+            "intraday_recipe_ref": null,
+            "internal_check": null,
+            "plan_selection": null
+          },
+          "application": {
+            "binding": "2e0bd1723e0c4e1b70859ae8bc3d165c74198c75f153e4bf73a37f10b87980b4",
+            "kind": "business_decision"
+          },
+          "safe_errors": null
+        }
+      ],
+      "application": {
+        "binding": "2e0bd1723e0c4e1b70859ae8bc3d165c74198c75f153e4bf73a37f10b87980b4",
+        "kind": "business_decision"
+      }
+    }
+  ],
+  "pending_peer_updates": [],
+  "peer_update_reviews": [],
+  "stalled_reviews": [
+    {
+      "binding": "13bdfaac0afe664fa510c10ca7f7abf7ab70292dca69cbfe817f24aa66f85b01",
+      "source": {
+        "request_binding": "4b767e7e63427db56d8d1e8c98f85cf32fefac027686bd88ae2ae5ee269d43de",
+        "stage": "task_action",
+        "terminal_result_binding": "16583f617eea1d259bca5e208d9c41bbb18cc3f866280ab5b694caecc5715c6a",
+        "terminal_status": "hold"
+      },
+      "task_kind": "primary",
+      "action_kind": "task_progress",
+      "origin": {
+        "kind": "owner_work",
+        "source_binding": "13bdfaac0afe664fa510c10ca7f7abf7ab70292dca69cbfe817f24aa66f85b01",
+        "owner_result_binding": "616fe237733b6a8934653d2213566decc182caf610f45959f098a5fcea486054",
+        "owner_work_id": "da340dd8b4fe03a4b5e56ad08146e7df3e5999d0c6907e84ee25baf8cebbdf5d"
+      },
+      "status": "accepted",
+      "decision": {
+        "action": "replace_task",
+        "new_task": {
+          "approach": "按已知目录字段和研究所需观测分别核对，避免把目录存在当观测已到。",
+          "completion_criteria": "交可核解释、引用与尚未验证部分。",
+          "decision_use": "为方法任务提供能回答的部分及仍须保留的限制。",
+          "depends_on": [],
+          "goal": "分开核对目录声明与实际观测缺口。",
+          "refs": [
+            "dataset"
+          ],
+          "role": "data"
+        },
+        "reason": "保留原动作和独立成果，明确新核对办法，并让未派方法任务接新成果。",
+        "redirects": [
+          {
+            "refs": [
+              "dataset"
+            ],
+            "task_id": "148d1b599cf9be94e944e42360bcc13054db37fbf4acd5153e2847ad47e1294b"
+          }
+        ]
+      },
+      "reason": "保留原动作和独立成果，明确新核对办法，并让未派方法任务接新成果。",
+      "application": {
+        "binding": "535338d10859054f7159b7fc633ca4313b4fc152c3393912a4f7306d8e73b2be",
+        "kind": "task_replaced"
+      },
+      "repair": null,
+      "affected_task_ids": [
+        "9d2bf3eb817a0851f0c37ed0ee59751d31db49033203149db40212346b236ac4",
+        "148d1b599cf9be94e944e42360bcc13054db37fbf4acd5153e2847ad47e1294b"
+      ],
+      "candidate_task_ids": [
+        "9d2bf3eb817a0851f0c37ed0ee59751d31db49033203149db40212346b236ac4",
+        "148d1b599cf9be94e944e42360bcc13054db37fbf4acd5153e2847ad47e1294b"
+      ],
+      "successor_task_id": "0dd6a2a15af05ba94432a48e921040b2f85a353643e5e3707ade5397ae41f4fe",
+      "legacy_receipts": []
+    }
+  ],
+  "coordinations": [],
+  "summary_version": "4177049993ab26be2feb44d2c30847a5426079b5f0674cd0e8171884b5e8d3f5",
+  "can_summarize": false,
+  "summary": {
+    "items": [
+      {
+        "basis": "工作进度未通过任务或证据核对。",
+        "outcome": "unresolved",
+        "reason": "No work available.",
+        "role": "data",
+        "task_id": "9d2bf3eb817a0851f0c37ed0ee59751d31db49033203149db40212346b236ac4",
+        "work_id": null
+      },
+      {
+        "basis": "方法建议：部分回答。理由：Coverage not measured.；决策用途：Only report the catalogue.",
+        "outcome": "adopt",
+        "reason": "Recorded as returned.",
+        "role": "method",
+        "task_id": "148d1b599cf9be94e944e42360bcc13054db37fbf4acd5153e2847ad47e1294b",
+        "work_id": "91d1768fcb2a6f148c2c0b9ce4e8575054a236eaea72917e2bf38e3c5dc91958"
+      },
+      {
+        "basis": "资产建议（dataset）：retain；理由：Referenced material.",
+        "outcome": "adopt",
+        "reason": "Recorded as returned.",
+        "role": "custodian",
+        "task_id": "dfb111f3d9d31bc1246f0b19db09fe3d7e7fbbf46c8819053bc2330875b7382b",
+        "work_id": "85924bc4b21425febcb7134eaec73914e54846c36ee23aadf5d6b95bc8985a3d"
+      },
+      {
+        "basis": "资料局限：依目录与实际观察回信核对解释边界，实际观测仍缺。（依据：dataset、peer:13a8128f87fd9638e063d48b207d795773616eca662a43bbc951f35c0db588d8）；再审条件：Provide saved rows.",
+        "outcome": "adopt",
+        "reason": "Recorded as returned.",
+        "role": "data",
+        "task_id": "0dd6a2a15af05ba94432a48e921040b2f85a353643e5e3707ade5397ae41f4fe",
+        "work_id": "f3e9842bf9362c0b9b586987819de2e1c3300042aabb796864cecbdd4789b25d"
+      }
+    ],
+    "next_step": "wait_material",
+    "reason": "Lead recommendation only."
+  },
+  "summary_repair": null,
+  "summary_receipt": "2e0bd1723e0c4e1b70859ae8bc3d165c74198c75f153e4bf73a37f10b87980b4",
+  "can_prepare_plan": false
+}

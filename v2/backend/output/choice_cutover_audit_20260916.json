@@ -1,0 +1,1710 @@
+{
+  "audit_version": "choice_sector_cutover_audit_v1",
+  "read_only": true,
+  "status": "passed",
+  "physical_cleanup_allowed": true,
+  "default_sector_source_id": "choice/sector",
+  "policy": {
+    "audit_only_paths": [
+      "api/data_browser.py",
+      "api/data_history.py",
+      "api/market_universe.py",
+      "data_history/",
+      "data_sources/",
+      "db/connection.py",
+      "market_universe/"
+    ],
+    "explicit_legacy_paths": [
+      "market_discovery/",
+      "scheduler/runs.py"
+    ],
+    "critical_rule": "a legacy reference outside the two allowlists blocks cleanup",
+    "cleanup_rule": "physical deletion requires status=passed and a separate explicit operation"
+  },
+  "references": {
+    "tokens": [
+      "sector_daily_v2",
+      "sector_registry_v2",
+      "sector_membership_v2",
+      "sector_daily_system_v2",
+      "tushare/index_member_all",
+      "tushare/ths_index",
+      "tushare/ths_member",
+      "tushare/ths_daily",
+      "reviewed/historical_industry_snapshot"
+    ],
+    "hits": [
+      {
+        "path": "api/data_browser.py",
+        "line": 77,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "\"table\": \"sector_daily_v2\","
+      },
+      {
+        "path": "api/data_history.py",
+        "line": 126,
+        "token": "tushare/ths_daily",
+        "class": "audit_only",
+        "text": "source_id: str = Field(default=\"tushare/ths_daily\", min_length=1, max_length=200)"
+      },
+      {
+        "path": "api/data_history.py",
+        "line": 269,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "\"sector_daily_v2\": (\"trade_date\", \"sector_count\", \"min_trade_date\", \"max_trade_date\"),"
+      },
+      {
+        "path": "api/data_history.py",
+        "line": 285,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "\"sector_daily_v2\": {\"domain_id\": \"sector_daily\", \"label\": \"板块日行情\", \"category\": \"市场数据\"},"
+      },
+      {
+        "path": "api/data_history.py",
+        "line": 1538,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "resolved_table_key = \"sector_daily_v2\" if table_key == \"daily\" else table_key"
+      },
+      {
+        "path": "api/data_history.py",
+        "line": 1568,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "\"sector_daily_v2\","
+      },
+      {
+        "path": "api/data_history.py",
+        "line": 2128,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "\"sector_daily_v2\": get_sector_daily_quality,"
+      },
+      {
+        "path": "api/market_universe.py",
+        "line": 280,
+        "token": "tushare/ths_member",
+        "class": "audit_only",
+        "text": "source_id: str = Field(default=\"tushare/ths_member\", max_length=200)"
+      },
+      {
+        "path": "data_history/coverage.py",
+        "line": 24,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "\"sector_daily_v2\": {"
+      },
+      {
+        "path": "data_history/gap_jobs.py",
+        "line": 32,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "\"sector_daily_v2\","
+      },
+      {
+        "path": "data_history/gap_jobs.py",
+        "line": 246,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "if scope[\"table_key\"] in {\"sector_daily_v2\", \"market_moneyflow_daily_v2\"}:"
+      },
+      {
+        "path": "data_history/gap_jobs.py",
+        "line": 916,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "\"sector_daily_v2\","
+      },
+      {
+        "path": "data_history/gap_jobs.py",
+        "line": 1116,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "if job[\"table_key\"] == \"sector_daily_v2\":"
+      },
+      {
+        "path": "data_history/market_context_source_probe.py",
+        "line": 81,
+        "token": "tushare/ths_daily",
+        "class": "audit_only",
+        "text": "\"candidate_id\": \"tushare/ths_daily\","
+      },
+      {
+        "path": "data_history/market_context_source_probe.py",
+        "line": 1007,
+        "token": "tushare/ths_daily",
+        "class": "audit_only",
+        "text": "else \"tushare/ths_daily does not provide sector amount in the requested response\""
+      },
+      {
+        "path": "data_history/market_context_source_probe.py",
+        "line": 1015,
+        "token": "tushare/ths_daily",
+        "class": "audit_only",
+        "text": "\"message\": \"tushare/ths_daily does not provide sector amount; volume, turnover_rate and market value remain separately observable\","
+      },
+      {
+        "path": "data_history/market_context_source_probe.py",
+        "line": 1389,
+        "token": "tushare/ths_daily",
+        "class": "audit_only",
+        "text": "\"tushare/ths_daily\": _probe_tushare_sector_daily,"
+      },
+      {
+        "path": "data_history/sector_daily.py",
+        "line": 149,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "INSERT INTO sector_daily_v2"
+      },
+      {
+        "path": "data_history/sector_daily.py",
+        "line": 172,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "baseline_id=COALESCE(excluded.baseline_id, sector_daily_v2.baseline_id),"
+      },
+      {
+        "path": "data_history/sector_daily.py",
+        "line": 173,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "source_probe_job_id=COALESCE(excluded.source_probe_job_id, sector_daily_v2.source_probe_job_id),"
+      },
+      {
+        "path": "data_history/sector_daily.py",
+        "line": 228,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "f\"SELECT * FROM sector_daily_v2{where} \""
+      },
+      {
+        "path": "data_history/sector_daily.py",
+        "line": 258,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "FROM sector_daily_v2{where}"
+      },
+      {
+        "path": "data_history/sector_daily.py",
+        "line": 267,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "FROM sector_daily_v2{where}"
+      },
+      {
+        "path": "data_history/sector_daily.py",
+        "line": 283,
+        "token": "tushare/ths_daily",
+        "class": "audit_only",
+        "text": "if source_ids == {\"tushare/ths_daily\"}:"
+      },
+      {
+        "path": "data_history/sector_daily.py",
+        "line": 285,
+        "token": "tushare/ths_daily",
+        "class": "audit_only",
+        "text": "result[\"amount_note\"] = \"tushare/ths_daily does not provide sector amount; volume and turnover are stored separately\""
+      },
+      {
+        "path": "data_history/sector_daily_adapter.py",
+        "line": 13,
+        "token": "tushare/ths_daily",
+        "class": "audit_only",
+        "text": "PRIMARY_SECTOR_DAILY_SOURCE = \"tushare/ths_daily\""
+      },
+      {
+        "path": "data_history/sector_daily_adapter.py",
+        "line": 31,
+        "token": "sector_registry_v2",
+        "class": "audit_only",
+        "text": "f\"SELECT sector_code FROM sector_registry_v2 \""
+      },
+      {
+        "path": "data_history/sector_daily_adapter.py",
+        "line": 50,
+        "token": "sector_registry_v2",
+        "class": "audit_only",
+        "text": "\"SELECT sector_code FROM sector_registry_v2 WHERE market='CN_A_SHARE'\""
+      },
+      {
+        "path": "data_history/sector_daily_canonical.py",
+        "line": 28,
+        "token": "tushare/index_member_all",
+        "class": "audit_only",
+        "text": "INTERVAL_SOURCE_ID = \"tushare/index_member_all\""
+      },
+      {
+        "path": "data_history/sector_daily_canonical.py",
+        "line": 77,
+        "token": "sector_registry_v2",
+        "class": "audit_only",
+        "text": "\"FROM sector_registry_v2 WHERE \" + \" AND \".join(clauses) +"
+      },
+      {
+        "path": "data_history/sector_daily_canonical.py",
+        "line": 180,
+        "token": "sector_membership_v2",
+        "class": "audit_only",
+        "text": "\"as_of_date FROM sector_membership_v2 WHERE \" + \" AND \".join(exact_clauses) +"
+      },
+      {
+        "path": "data_history/sector_daily_canonical.py",
+        "line": 335,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "\"SELECT DISTINCT sector_code FROM sector_daily_v2 WHERE trade_date=?\","
+      },
+      {
+        "path": "data_history/sector_daily_canonical.py",
+        "line": 594,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "\"SELECT DISTINCT sector_code FROM sector_daily_v2 WHERE trade_date=?\","
+      },
+      {
+        "path": "data_history/sector_daily_canonical.py",
+        "line": 779,
+        "token": "sector_daily_system_v2",
+        "class": "audit_only",
+        "text": "\"SELECT * FROM sector_daily_system_v2\" + where +"
+      },
+      {
+        "path": "data_history/sector_daily_canonical.py",
+        "line": 1013,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "SELECT trade_date FROM sector_daily_v2"
+      },
+      {
+        "path": "data_history/sector_daily_canonical.py",
+        "line": 1021,
+        "token": "sector_registry_v2",
+        "class": "audit_only",
+        "text": "\"SELECT COUNT(*) AS value FROM sector_registry_v2 WHERE market='CN_A_SHARE'\""
+      },
+      {
+        "path": "data_history/sector_daily_canonical.py",
+        "line": 1026,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "\"SELECT COUNT(DISTINCT sector_code) AS value FROM sector_daily_v2\" + where,"
+      },
+      {
+        "path": "data_history/sector_daily_canonical.py",
+        "line": 1034,
+        "token": "sector_daily_system_v2",
+        "class": "audit_only",
+        "text": "\"SELECT COUNT(DISTINCT sector_code) AS value FROM sector_daily_system_v2\" + where,"
+      },
+      {
+        "path": "data_history/sector_daily_canonical.py",
+        "line": 1040,
+        "token": "sector_daily_system_v2",
+        "class": "audit_only",
+        "text": "\"FROM sector_daily_system_v2\" + where + \" GROUP BY source_id, record_layer ORDER BY source_id\","
+      },
+      {
+        "path": "data_history/sector_daily_canonical.py",
+        "line": 1046,
+        "token": "sector_registry_v2",
+        "class": "audit_only",
+        "text": "FROM sector_registry_v2 r"
+      },
+      {
+        "path": "data_history/sector_daily_canonical.py",
+        "line": 1050,
+        "token": "sector_daily_system_v2",
+        "class": "audit_only",
+        "text": "FROM sector_daily_system_v2 d"
+      },
+      {
+        "path": "data_history/trade_calendar.py",
+        "line": 13,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "(\"sector_daily_v2\", \"trade_date\"),"
+      },
+      {
+        "path": "data_sources/router.py",
+        "line": 748,
+        "token": "sector_daily_system_v2",
+        "class": "audit_only",
+        "text": "source_id = source_ids[0] if len(source_ids) == 1 else \"v2/sector_daily_system_v2\""
+      },
+      {
+        "path": "data_sources/router.py",
+        "line": 759,
+        "token": "sector_daily_system_v2",
+        "class": "audit_only",
+        "text": "else \"v2/sector_daily_system_v2\""
+      },
+      {
+        "path": "data_sources/router.py",
+        "line": 1550,
+        "token": "tushare/ths_daily",
+        "class": "audit_only",
+        "text": "\"tushare/ths_daily\": _read_tushare_sector_daily,"
+      },
+      {
+        "path": "db/connection.py",
+        "line": 257,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "for table in (\"stock_daily_v2\", \"sector_daily_v2\", \"market_breadth_daily_v2\"):"
+      },
+      {
+        "path": "db/connection.py",
+        "line": 266,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "_ensure_columns(conn, \"sector_daily_v2\", {\"volume\": \"REAL\"})"
+      },
+      {
+        "path": "market_universe/cutover_audit.py",
+        "line": 17,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "\"sector_daily_v2\","
+      },
+      {
+        "path": "market_universe/cutover_audit.py",
+        "line": 18,
+        "token": "sector_registry_v2",
+        "class": "audit_only",
+        "text": "\"sector_registry_v2\","
+      },
+      {
+        "path": "market_universe/cutover_audit.py",
+        "line": 19,
+        "token": "sector_membership_v2",
+        "class": "audit_only",
+        "text": "\"sector_membership_v2\","
+      },
+      {
+        "path": "market_universe/cutover_audit.py",
+        "line": 20,
+        "token": "sector_daily_system_v2",
+        "class": "audit_only",
+        "text": "\"sector_daily_system_v2\","
+      },
+      {
+        "path": "market_universe/cutover_audit.py",
+        "line": 24,
+        "token": "tushare/index_member_all",
+        "class": "audit_only",
+        "text": "\"tushare/index_member_all\","
+      },
+      {
+        "path": "market_universe/cutover_audit.py",
+        "line": 25,
+        "token": "tushare/ths_index",
+        "class": "audit_only",
+        "text": "\"tushare/ths_index\","
+      },
+      {
+        "path": "market_universe/cutover_audit.py",
+        "line": 26,
+        "token": "tushare/ths_member",
+        "class": "audit_only",
+        "text": "\"tushare/ths_member\","
+      },
+      {
+        "path": "market_universe/cutover_audit.py",
+        "line": 27,
+        "token": "tushare/ths_daily",
+        "class": "audit_only",
+        "text": "\"tushare/ths_daily\","
+      },
+      {
+        "path": "market_universe/cutover_audit.py",
+        "line": 28,
+        "token": "reviewed/historical_industry_snapshot",
+        "class": "audit_only",
+        "text": "\"reviewed/historical_industry_snapshot\","
+      },
+      {
+        "path": "market_universe/full_sector_audit.py",
+        "line": 136,
+        "token": "tushare/ths_index",
+        "class": "audit_only",
+        "text": "\"source_id\": \"tushare/ths_index\","
+      },
+      {
+        "path": "market_universe/full_sector_audit.py",
+        "line": 170,
+        "token": "tushare/ths_index",
+        "class": "audit_only",
+        "text": "\"source_id\": \"tushare/ths_index\","
+      },
+      {
+        "path": "market_universe/full_sector_audit.py",
+        "line": 271,
+        "token": "tushare/ths_daily",
+        "class": "audit_only",
+        "text": "\"source_id\": \"tushare/ths_daily\","
+      },
+      {
+        "path": "market_universe/full_sector_audit.py",
+        "line": 383,
+        "token": "tushare/ths_member",
+        "class": "audit_only",
+        "text": "\"source_id\": \"tushare/ths_member\","
+      },
+      {
+        "path": "market_universe/full_sector_audit.py",
+        "line": 456,
+        "token": "tushare/index_member_all",
+        "class": "audit_only",
+        "text": "\"source_id\": \"tushare/index_member_all\","
+      },
+      {
+        "path": "market_universe/full_sector_audit.py",
+        "line": 467,
+        "token": "tushare/index_member_all",
+        "class": "audit_only",
+        "text": "\"source_id\": \"tushare/index_member_all\","
+      },
+      {
+        "path": "market_universe/full_sector_audit.py",
+        "line": 515,
+        "token": "tushare/ths_daily",
+        "class": "audit_only",
+        "text": "\"source_id\": \"tushare/ths_daily\","
+      },
+      {
+        "path": "market_universe/full_sector_audit.py",
+        "line": 528,
+        "token": "tushare/ths_member",
+        "class": "audit_only",
+        "text": "\"source_id\": \"tushare/ths_member\","
+      },
+      {
+        "path": "market_universe/industry_membership.py",
+        "line": 241,
+        "token": "tushare/index_member_all",
+        "class": "audit_only",
+        "text": "raise ValueError(\"source audit does not match tushare/index_member_all\")"
+      },
+      {
+        "path": "market_universe/reviewed_industry_intervals.py",
+        "line": 26,
+        "token": "reviewed/historical_industry_snapshot",
+        "class": "audit_only",
+        "text": "SOURCE_ID = \"reviewed/historical_industry_snapshot\""
+      },
+      {
+        "path": "market_universe/sector_catalog_backfill.py",
+        "line": 16,
+        "token": "tushare/ths_index",
+        "class": "audit_only",
+        "text": "SOURCE_ID = \"tushare/ths_index\""
+      },
+      {
+        "path": "market_universe/sector_catalog_backfill.py",
+        "line": 41,
+        "token": "sector_registry_v2",
+        "class": "audit_only",
+        "text": "``sector_registry_v2`` is the source of truth for the full-market catalog."
+      },
+      {
+        "path": "market_universe/sector_catalog_backfill.py",
+        "line": 73,
+        "token": "sector_registry_v2",
+        "class": "audit_only",
+        "text": "FROM sector_registry_v2 r"
+      },
+      {
+        "path": "market_universe/sector_catalog_backfill.py",
+        "line": 89,
+        "token": "sector_membership_v2",
+        "class": "audit_only",
+        "text": "\"DELETE FROM sector_membership_v2 \""
+      },
+      {
+        "path": "market_universe/sector_catalog_backfill.py",
+        "line": 93,
+        "token": "sector_registry_v2",
+        "class": "audit_only",
+        "text": "\"DELETE FROM sector_registry_v2 \""
+      },
+      {
+        "path": "market_universe/sector_catalog_backfill.py",
+        "line": 98,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "DELETE FROM sector_daily_v2"
+      },
+      {
+        "path": "market_universe/sector_catalog_backfill.py",
+        "line": 101,
+        "token": "sector_registry_v2",
+        "class": "audit_only",
+        "text": "FROM sector_registry_v2 r"
+      },
+      {
+        "path": "market_universe/sector_catalog_backfill.py",
+        "line": 103,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "AND r.sector_code=sector_daily_v2.sector_code"
+      },
+      {
+        "path": "market_universe/sector_crosswalk.py",
+        "line": 82,
+        "token": "tushare/ths_index",
+        "class": "audit_only",
+        "text": "raise ValueError(\"from_source_id must be tushare/ths_index\")"
+      },
+      {
+        "path": "market_universe/sector_crosswalk.py",
+        "line": 84,
+        "token": "tushare/index_member_all",
+        "class": "audit_only",
+        "text": "raise ValueError(\"to_source_id must be tushare/index_member_all\")"
+      },
+      {
+        "path": "market_universe/sector_membership_bulk.py",
+        "line": 15,
+        "token": "tushare/ths_member",
+        "class": "audit_only",
+        "text": "SOURCE_ID = \"tushare/ths_member\""
+      },
+      {
+        "path": "market_universe/sector_membership_jobs.py",
+        "line": 17,
+        "token": "tushare/ths_member",
+        "class": "audit_only",
+        "text": "TUSHARE_MEMBERSHIP_SOURCE = \"tushare/ths_member\""
+      },
+      {
+        "path": "market_universe/sector_source_contract.py",
+        "line": 7,
+        "token": "tushare/index_member_all",
+        "class": "audit_only",
+        "text": "SHENWAN_SOURCE_ID = \"tushare/index_member_all\""
+      },
+      {
+        "path": "market_universe/sector_source_contract.py",
+        "line": 8,
+        "token": "reviewed/historical_industry_snapshot",
+        "class": "audit_only",
+        "text": "REVIEWED_SHENWAN_SOURCE_ID = \"reviewed/historical_industry_snapshot\""
+      },
+      {
+        "path": "market_universe/sector_source_contract.py",
+        "line": 9,
+        "token": "tushare/ths_index",
+        "class": "audit_only",
+        "text": "THS_INDEX_SOURCE_ID = \"tushare/ths_index\""
+      },
+      {
+        "path": "market_universe/sector_source_contract.py",
+        "line": 10,
+        "token": "tushare/ths_member",
+        "class": "audit_only",
+        "text": "THS_MEMBER_SOURCE_ID = \"tushare/ths_member\""
+      },
+      {
+        "path": "market_universe/sector_source_contract.py",
+        "line": 11,
+        "token": "tushare/ths_daily",
+        "class": "audit_only",
+        "text": "THS_DAILY_SOURCE_ID = \"tushare/ths_daily\""
+      },
+      {
+        "path": "market_universe/sector_sources.py",
+        "line": 73,
+        "token": "tushare/ths_member",
+        "class": "audit_only",
+        "text": "\"source_id\": \"tushare/ths_member\","
+      },
+      {
+        "path": "market_universe/sector_sources.py",
+        "line": 82,
+        "token": "tushare/index_member_all",
+        "class": "audit_only",
+        "text": "\"source_id\": \"tushare/index_member_all\","
+      },
+      {
+        "path": "market_universe/sector_sources.py",
+        "line": 91,
+        "token": "reviewed/historical_industry_snapshot",
+        "class": "audit_only",
+        "text": "\"source_id\": \"reviewed/historical_industry_snapshot\","
+      },
+      {
+        "path": "market_universe/sector_sources.py",
+        "line": 493,
+        "token": "tushare/ths_member",
+        "class": "audit_only",
+        "text": "source_id = \"tushare/ths_member\""
+      },
+      {
+        "path": "market_universe/sector_sources.py",
+        "line": 494,
+        "token": "tushare/ths_index",
+        "class": "audit_only",
+        "text": "names_source_id = \"tushare/ths_index\""
+      },
+      {
+        "path": "market_universe/sector_sources.py",
+        "line": 597,
+        "token": "tushare/index_member_all",
+        "class": "audit_only",
+        "text": "source_id = \"tushare/index_member_all\""
+      },
+      {
+        "path": "market_universe/sector_sources.py",
+        "line": 775,
+        "token": "tushare/ths_member",
+        "class": "audit_only",
+        "text": "if source_id == \"tushare/ths_member\":"
+      },
+      {
+        "path": "market_universe/sector_sources.py",
+        "line": 783,
+        "token": "tushare/index_member_all",
+        "class": "audit_only",
+        "text": "if source_id == \"tushare/index_member_all\":"
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 131,
+        "token": "sector_registry_v2",
+        "class": "audit_only",
+        "text": "INSERT INTO sector_registry_v2"
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 271,
+        "token": "sector_membership_v2",
+        "class": "audit_only",
+        "text": "INSERT INTO sector_membership_v2"
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 362,
+        "token": "sector_registry_v2",
+        "class": "audit_only",
+        "text": "f\"SELECT * FROM sector_registry_v2{where} \""
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 442,
+        "token": "sector_membership_v2",
+        "class": "audit_only",
+        "text": "f\"SELECT * FROM sector_membership_v2{where} \""
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 472,
+        "token": "sector_membership_v2",
+        "class": "audit_only",
+        "text": "FROM sector_membership_v2 WHERE {where}"
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 476,
+        "token": "sector_registry_v2",
+        "class": "audit_only",
+        "text": "registry_count = conn.execute(\"SELECT COUNT(*) AS count FROM sector_registry_v2\").fetchone()[\"count\"]"
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 483,
+        "token": "sector_membership_v2",
+        "class": "audit_only",
+        "text": "FROM sector_membership_v2 WHERE {where}"
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 662,
+        "token": "sector_registry_v2",
+        "class": "audit_only",
+        "text": "FROM sector_registry_v2"
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 671,
+        "token": "sector_membership_v2",
+        "class": "audit_only",
+        "text": "\"SELECT MAX(as_of_date) AS value FROM sector_membership_v2\""
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 674,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "\"SELECT MAX(trade_date) AS value FROM sector_daily_v2\""
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 687,
+        "token": "sector_membership_v2",
+        "class": "audit_only",
+        "text": "FROM sector_membership_v2"
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 692,
+        "token": "sector_registry_v2",
+        "class": "audit_only",
+        "text": "FROM sector_registry_v2 r"
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 693,
+        "token": "sector_membership_v2",
+        "class": "audit_only",
+        "text": "WHERE r.sector_type=sector_membership_v2.sector_type"
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 694,
+        "token": "sector_membership_v2",
+        "class": "audit_only",
+        "text": "AND r.sector_code=sector_membership_v2.sector_code"
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 716,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "FROM sector_daily_v2"
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 720,
+        "token": "sector_registry_v2",
+        "class": "audit_only",
+        "text": "FROM sector_registry_v2 r"
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 721,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "WHERE r.sector_code=sector_daily_v2.sector_code"
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 770,
+        "token": "sector_registry_v2",
+        "class": "audit_only",
+        "text": "FROM sector_registry_v2 r"
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 775,
+        "token": "sector_membership_v2",
+        "class": "audit_only",
+        "text": "FROM sector_membership_v2 m"
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 789,
+        "token": "sector_registry_v2",
+        "class": "audit_only",
+        "text": "FROM sector_registry_v2 r"
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 793,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "FROM sector_daily_v2 d"
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 1202,
+        "token": "sector_membership_v2",
+        "class": "audit_only",
+        "text": "FROM sector_membership_v2"
+      }
+    ],
+    "audit_only_hits": [
+      {
+        "path": "api/data_browser.py",
+        "line": 77,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "\"table\": \"sector_daily_v2\","
+      },
+      {
+        "path": "api/data_history.py",
+        "line": 126,
+        "token": "tushare/ths_daily",
+        "class": "audit_only",
+        "text": "source_id: str = Field(default=\"tushare/ths_daily\", min_length=1, max_length=200)"
+      },
+      {
+        "path": "api/data_history.py",
+        "line": 269,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "\"sector_daily_v2\": (\"trade_date\", \"sector_count\", \"min_trade_date\", \"max_trade_date\"),"
+      },
+      {
+        "path": "api/data_history.py",
+        "line": 285,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "\"sector_daily_v2\": {\"domain_id\": \"sector_daily\", \"label\": \"板块日行情\", \"category\": \"市场数据\"},"
+      },
+      {
+        "path": "api/data_history.py",
+        "line": 1538,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "resolved_table_key = \"sector_daily_v2\" if table_key == \"daily\" else table_key"
+      },
+      {
+        "path": "api/data_history.py",
+        "line": 1568,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "\"sector_daily_v2\","
+      },
+      {
+        "path": "api/data_history.py",
+        "line": 2128,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "\"sector_daily_v2\": get_sector_daily_quality,"
+      },
+      {
+        "path": "api/market_universe.py",
+        "line": 280,
+        "token": "tushare/ths_member",
+        "class": "audit_only",
+        "text": "source_id: str = Field(default=\"tushare/ths_member\", max_length=200)"
+      },
+      {
+        "path": "data_history/coverage.py",
+        "line": 24,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "\"sector_daily_v2\": {"
+      },
+      {
+        "path": "data_history/gap_jobs.py",
+        "line": 32,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "\"sector_daily_v2\","
+      },
+      {
+        "path": "data_history/gap_jobs.py",
+        "line": 246,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "if scope[\"table_key\"] in {\"sector_daily_v2\", \"market_moneyflow_daily_v2\"}:"
+      },
+      {
+        "path": "data_history/gap_jobs.py",
+        "line": 916,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "\"sector_daily_v2\","
+      },
+      {
+        "path": "data_history/gap_jobs.py",
+        "line": 1116,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "if job[\"table_key\"] == \"sector_daily_v2\":"
+      },
+      {
+        "path": "data_history/market_context_source_probe.py",
+        "line": 81,
+        "token": "tushare/ths_daily",
+        "class": "audit_only",
+        "text": "\"candidate_id\": \"tushare/ths_daily\","
+      },
+      {
+        "path": "data_history/market_context_source_probe.py",
+        "line": 1007,
+        "token": "tushare/ths_daily",
+        "class": "audit_only",
+        "text": "else \"tushare/ths_daily does not provide sector amount in the requested response\""
+      },
+      {
+        "path": "data_history/market_context_source_probe.py",
+        "line": 1015,
+        "token": "tushare/ths_daily",
+        "class": "audit_only",
+        "text": "\"message\": \"tushare/ths_daily does not provide sector amount; volume, turnover_rate and market value remain separately observable\","
+      },
+      {
+        "path": "data_history/market_context_source_probe.py",
+        "line": 1389,
+        "token": "tushare/ths_daily",
+        "class": "audit_only",
+        "text": "\"tushare/ths_daily\": _probe_tushare_sector_daily,"
+      },
+      {
+        "path": "data_history/sector_daily.py",
+        "line": 149,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "INSERT INTO sector_daily_v2"
+      },
+      {
+        "path": "data_history/sector_daily.py",
+        "line": 172,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "baseline_id=COALESCE(excluded.baseline_id, sector_daily_v2.baseline_id),"
+      },
+      {
+        "path": "data_history/sector_daily.py",
+        "line": 173,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "source_probe_job_id=COALESCE(excluded.source_probe_job_id, sector_daily_v2.source_probe_job_id),"
+      },
+      {
+        "path": "data_history/sector_daily.py",
+        "line": 228,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "f\"SELECT * FROM sector_daily_v2{where} \""
+      },
+      {
+        "path": "data_history/sector_daily.py",
+        "line": 258,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "FROM sector_daily_v2{where}"
+      },
+      {
+        "path": "data_history/sector_daily.py",
+        "line": 267,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "FROM sector_daily_v2{where}"
+      },
+      {
+        "path": "data_history/sector_daily.py",
+        "line": 283,
+        "token": "tushare/ths_daily",
+        "class": "audit_only",
+        "text": "if source_ids == {\"tushare/ths_daily\"}:"
+      },
+      {
+        "path": "data_history/sector_daily.py",
+        "line": 285,
+        "token": "tushare/ths_daily",
+        "class": "audit_only",
+        "text": "result[\"amount_note\"] = \"tushare/ths_daily does not provide sector amount; volume and turnover are stored separately\""
+      },
+      {
+        "path": "data_history/sector_daily_adapter.py",
+        "line": 13,
+        "token": "tushare/ths_daily",
+        "class": "audit_only",
+        "text": "PRIMARY_SECTOR_DAILY_SOURCE = \"tushare/ths_daily\""
+      },
+      {
+        "path": "data_history/sector_daily_adapter.py",
+        "line": 31,
+        "token": "sector_registry_v2",
+        "class": "audit_only",
+        "text": "f\"SELECT sector_code FROM sector_registry_v2 \""
+      },
+      {
+        "path": "data_history/sector_daily_adapter.py",
+        "line": 50,
+        "token": "sector_registry_v2",
+        "class": "audit_only",
+        "text": "\"SELECT sector_code FROM sector_registry_v2 WHERE market='CN_A_SHARE'\""
+      },
+      {
+        "path": "data_history/sector_daily_canonical.py",
+        "line": 28,
+        "token": "tushare/index_member_all",
+        "class": "audit_only",
+        "text": "INTERVAL_SOURCE_ID = \"tushare/index_member_all\""
+      },
+      {
+        "path": "data_history/sector_daily_canonical.py",
+        "line": 77,
+        "token": "sector_registry_v2",
+        "class": "audit_only",
+        "text": "\"FROM sector_registry_v2 WHERE \" + \" AND \".join(clauses) +"
+      },
+      {
+        "path": "data_history/sector_daily_canonical.py",
+        "line": 180,
+        "token": "sector_membership_v2",
+        "class": "audit_only",
+        "text": "\"as_of_date FROM sector_membership_v2 WHERE \" + \" AND \".join(exact_clauses) +"
+      },
+      {
+        "path": "data_history/sector_daily_canonical.py",
+        "line": 335,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "\"SELECT DISTINCT sector_code FROM sector_daily_v2 WHERE trade_date=?\","
+      },
+      {
+        "path": "data_history/sector_daily_canonical.py",
+        "line": 594,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "\"SELECT DISTINCT sector_code FROM sector_daily_v2 WHERE trade_date=?\","
+      },
+      {
+        "path": "data_history/sector_daily_canonical.py",
+        "line": 779,
+        "token": "sector_daily_system_v2",
+        "class": "audit_only",
+        "text": "\"SELECT * FROM sector_daily_system_v2\" + where +"
+      },
+      {
+        "path": "data_history/sector_daily_canonical.py",
+        "line": 1013,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "SELECT trade_date FROM sector_daily_v2"
+      },
+      {
+        "path": "data_history/sector_daily_canonical.py",
+        "line": 1021,
+        "token": "sector_registry_v2",
+        "class": "audit_only",
+        "text": "\"SELECT COUNT(*) AS value FROM sector_registry_v2 WHERE market='CN_A_SHARE'\""
+      },
+      {
+        "path": "data_history/sector_daily_canonical.py",
+        "line": 1026,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "\"SELECT COUNT(DISTINCT sector_code) AS value FROM sector_daily_v2\" + where,"
+      },
+      {
+        "path": "data_history/sector_daily_canonical.py",
+        "line": 1034,
+        "token": "sector_daily_system_v2",
+        "class": "audit_only",
+        "text": "\"SELECT COUNT(DISTINCT sector_code) AS value FROM sector_daily_system_v2\" + where,"
+      },
+      {
+        "path": "data_history/sector_daily_canonical.py",
+        "line": 1040,
+        "token": "sector_daily_system_v2",
+        "class": "audit_only",
+        "text": "\"FROM sector_daily_system_v2\" + where + \" GROUP BY source_id, record_layer ORDER BY source_id\","
+      },
+      {
+        "path": "data_history/sector_daily_canonical.py",
+        "line": 1046,
+        "token": "sector_registry_v2",
+        "class": "audit_only",
+        "text": "FROM sector_registry_v2 r"
+      },
+      {
+        "path": "data_history/sector_daily_canonical.py",
+        "line": 1050,
+        "token": "sector_daily_system_v2",
+        "class": "audit_only",
+        "text": "FROM sector_daily_system_v2 d"
+      },
+      {
+        "path": "data_history/trade_calendar.py",
+        "line": 13,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "(\"sector_daily_v2\", \"trade_date\"),"
+      },
+      {
+        "path": "data_sources/router.py",
+        "line": 748,
+        "token": "sector_daily_system_v2",
+        "class": "audit_only",
+        "text": "source_id = source_ids[0] if len(source_ids) == 1 else \"v2/sector_daily_system_v2\""
+      },
+      {
+        "path": "data_sources/router.py",
+        "line": 759,
+        "token": "sector_daily_system_v2",
+        "class": "audit_only",
+        "text": "else \"v2/sector_daily_system_v2\""
+      },
+      {
+        "path": "data_sources/router.py",
+        "line": 1550,
+        "token": "tushare/ths_daily",
+        "class": "audit_only",
+        "text": "\"tushare/ths_daily\": _read_tushare_sector_daily,"
+      },
+      {
+        "path": "db/connection.py",
+        "line": 257,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "for table in (\"stock_daily_v2\", \"sector_daily_v2\", \"market_breadth_daily_v2\"):"
+      },
+      {
+        "path": "db/connection.py",
+        "line": 266,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "_ensure_columns(conn, \"sector_daily_v2\", {\"volume\": \"REAL\"})"
+      },
+      {
+        "path": "market_universe/cutover_audit.py",
+        "line": 17,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "\"sector_daily_v2\","
+      },
+      {
+        "path": "market_universe/cutover_audit.py",
+        "line": 18,
+        "token": "sector_registry_v2",
+        "class": "audit_only",
+        "text": "\"sector_registry_v2\","
+      },
+      {
+        "path": "market_universe/cutover_audit.py",
+        "line": 19,
+        "token": "sector_membership_v2",
+        "class": "audit_only",
+        "text": "\"sector_membership_v2\","
+      },
+      {
+        "path": "market_universe/cutover_audit.py",
+        "line": 20,
+        "token": "sector_daily_system_v2",
+        "class": "audit_only",
+        "text": "\"sector_daily_system_v2\","
+      },
+      {
+        "path": "market_universe/cutover_audit.py",
+        "line": 24,
+        "token": "tushare/index_member_all",
+        "class": "audit_only",
+        "text": "\"tushare/index_member_all\","
+      },
+      {
+        "path": "market_universe/cutover_audit.py",
+        "line": 25,
+        "token": "tushare/ths_index",
+        "class": "audit_only",
+        "text": "\"tushare/ths_index\","
+      },
+      {
+        "path": "market_universe/cutover_audit.py",
+        "line": 26,
+        "token": "tushare/ths_member",
+        "class": "audit_only",
+        "text": "\"tushare/ths_member\","
+      },
+      {
+        "path": "market_universe/cutover_audit.py",
+        "line": 27,
+        "token": "tushare/ths_daily",
+        "class": "audit_only",
+        "text": "\"tushare/ths_daily\","
+      },
+      {
+        "path": "market_universe/cutover_audit.py",
+        "line": 28,
+        "token": "reviewed/historical_industry_snapshot",
+        "class": "audit_only",
+        "text": "\"reviewed/historical_industry_snapshot\","
+      },
+      {
+        "path": "market_universe/full_sector_audit.py",
+        "line": 136,
+        "token": "tushare/ths_index",
+        "class": "audit_only",
+        "text": "\"source_id\": \"tushare/ths_index\","
+      },
+      {
+        "path": "market_universe/full_sector_audit.py",
+        "line": 170,
+        "token": "tushare/ths_index",
+        "class": "audit_only",
+        "text": "\"source_id\": \"tushare/ths_index\","
+      },
+      {
+        "path": "market_universe/full_sector_audit.py",
+        "line": 271,
+        "token": "tushare/ths_daily",
+        "class": "audit_only",
+        "text": "\"source_id\": \"tushare/ths_daily\","
+      },
+      {
+        "path": "market_universe/full_sector_audit.py",
+        "line": 383,
+        "token": "tushare/ths_member",
+        "class": "audit_only",
+        "text": "\"source_id\": \"tushare/ths_member\","
+      },
+      {
+        "path": "market_universe/full_sector_audit.py",
+        "line": 456,
+        "token": "tushare/index_member_all",
+        "class": "audit_only",
+        "text": "\"source_id\": \"tushare/index_member_all\","
+      },
+      {
+        "path": "market_universe/full_sector_audit.py",
+        "line": 467,
+        "token": "tushare/index_member_all",
+        "class": "audit_only",
+        "text": "\"source_id\": \"tushare/index_member_all\","
+      },
+      {
+        "path": "market_universe/full_sector_audit.py",
+        "line": 515,
+        "token": "tushare/ths_daily",
+        "class": "audit_only",
+        "text": "\"source_id\": \"tushare/ths_daily\","
+      },
+      {
+        "path": "market_universe/full_sector_audit.py",
+        "line": 528,
+        "token": "tushare/ths_member",
+        "class": "audit_only",
+        "text": "\"source_id\": \"tushare/ths_member\","
+      },
+      {
+        "path": "market_universe/industry_membership.py",
+        "line": 241,
+        "token": "tushare/index_member_all",
+        "class": "audit_only",
+        "text": "raise ValueError(\"source audit does not match tushare/index_member_all\")"
+      },
+      {
+        "path": "market_universe/reviewed_industry_intervals.py",
+        "line": 26,
+        "token": "reviewed/historical_industry_snapshot",
+        "class": "audit_only",
+        "text": "SOURCE_ID = \"reviewed/historical_industry_snapshot\""
+      },
+      {
+        "path": "market_universe/sector_catalog_backfill.py",
+        "line": 16,
+        "token": "tushare/ths_index",
+        "class": "audit_only",
+        "text": "SOURCE_ID = \"tushare/ths_index\""
+      },
+      {
+        "path": "market_universe/sector_catalog_backfill.py",
+        "line": 41,
+        "token": "sector_registry_v2",
+        "class": "audit_only",
+        "text": "``sector_registry_v2`` is the source of truth for the full-market catalog."
+      },
+      {
+        "path": "market_universe/sector_catalog_backfill.py",
+        "line": 73,
+        "token": "sector_registry_v2",
+        "class": "audit_only",
+        "text": "FROM sector_registry_v2 r"
+      },
+      {
+        "path": "market_universe/sector_catalog_backfill.py",
+        "line": 89,
+        "token": "sector_membership_v2",
+        "class": "audit_only",
+        "text": "\"DELETE FROM sector_membership_v2 \""
+      },
+      {
+        "path": "market_universe/sector_catalog_backfill.py",
+        "line": 93,
+        "token": "sector_registry_v2",
+        "class": "audit_only",
+        "text": "\"DELETE FROM sector_registry_v2 \""
+      },
+      {
+        "path": "market_universe/sector_catalog_backfill.py",
+        "line": 98,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "DELETE FROM sector_daily_v2"
+      },
+      {
+        "path": "market_universe/sector_catalog_backfill.py",
+        "line": 101,
+        "token": "sector_registry_v2",
+        "class": "audit_only",
+        "text": "FROM sector_registry_v2 r"
+      },
+      {
+        "path": "market_universe/sector_catalog_backfill.py",
+        "line": 103,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "AND r.sector_code=sector_daily_v2.sector_code"
+      },
+      {
+        "path": "market_universe/sector_crosswalk.py",
+        "line": 82,
+        "token": "tushare/ths_index",
+        "class": "audit_only",
+        "text": "raise ValueError(\"from_source_id must be tushare/ths_index\")"
+      },
+      {
+        "path": "market_universe/sector_crosswalk.py",
+        "line": 84,
+        "token": "tushare/index_member_all",
+        "class": "audit_only",
+        "text": "raise ValueError(\"to_source_id must be tushare/index_member_all\")"
+      },
+      {
+        "path": "market_universe/sector_membership_bulk.py",
+        "line": 15,
+        "token": "tushare/ths_member",
+        "class": "audit_only",
+        "text": "SOURCE_ID = \"tushare/ths_member\""
+      },
+      {
+        "path": "market_universe/sector_membership_jobs.py",
+        "line": 17,
+        "token": "tushare/ths_member",
+        "class": "audit_only",
+        "text": "TUSHARE_MEMBERSHIP_SOURCE = \"tushare/ths_member\""
+      },
+      {
+        "path": "market_universe/sector_source_contract.py",
+        "line": 7,
+        "token": "tushare/index_member_all",
+        "class": "audit_only",
+        "text": "SHENWAN_SOURCE_ID = \"tushare/index_member_all\""
+      },
+      {
+        "path": "market_universe/sector_source_contract.py",
+        "line": 8,
+        "token": "reviewed/historical_industry_snapshot",
+        "class": "audit_only",
+        "text": "REVIEWED_SHENWAN_SOURCE_ID = \"reviewed/historical_industry_snapshot\""
+      },
+      {
+        "path": "market_universe/sector_source_contract.py",
+        "line": 9,
+        "token": "tushare/ths_index",
+        "class": "audit_only",
+        "text": "THS_INDEX_SOURCE_ID = \"tushare/ths_index\""
+      },
+      {
+        "path": "market_universe/sector_source_contract.py",
+        "line": 10,
+        "token": "tushare/ths_member",
+        "class": "audit_only",
+        "text": "THS_MEMBER_SOURCE_ID = \"tushare/ths_member\""
+      },
+      {
+        "path": "market_universe/sector_source_contract.py",
+        "line": 11,
+        "token": "tushare/ths_daily",
+        "class": "audit_only",
+        "text": "THS_DAILY_SOURCE_ID = \"tushare/ths_daily\""
+      },
+      {
+        "path": "market_universe/sector_sources.py",
+        "line": 73,
+        "token": "tushare/ths_member",
+        "class": "audit_only",
+        "text": "\"source_id\": \"tushare/ths_member\","
+      },
+      {
+        "path": "market_universe/sector_sources.py",
+        "line": 82,
+        "token": "tushare/index_member_all",
+        "class": "audit_only",
+        "text": "\"source_id\": \"tushare/index_member_all\","
+      },
+      {
+        "path": "market_universe/sector_sources.py",
+        "line": 91,
+        "token": "reviewed/historical_industry_snapshot",
+        "class": "audit_only",
+        "text": "\"source_id\": \"reviewed/historical_industry_snapshot\","
+      },
+      {
+        "path": "market_universe/sector_sources.py",
+        "line": 493,
+        "token": "tushare/ths_member",
+        "class": "audit_only",
+        "text": "source_id = \"tushare/ths_member\""
+      },
+      {
+        "path": "market_universe/sector_sources.py",
+        "line": 494,
+        "token": "tushare/ths_index",
+        "class": "audit_only",
+        "text": "names_source_id = \"tushare/ths_index\""
+      },
+      {
+        "path": "market_universe/sector_sources.py",
+        "line": 597,
+        "token": "tushare/index_member_all",
+        "class": "audit_only",
+        "text": "source_id = \"tushare/index_member_all\""
+      },
+      {
+        "path": "market_universe/sector_sources.py",
+        "line": 775,
+        "token": "tushare/ths_member",
+        "class": "audit_only",
+        "text": "if source_id == \"tushare/ths_member\":"
+      },
+      {
+        "path": "market_universe/sector_sources.py",
+        "line": 783,
+        "token": "tushare/index_member_all",
+        "class": "audit_only",
+        "text": "if source_id == \"tushare/index_member_all\":"
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 131,
+        "token": "sector_registry_v2",
+        "class": "audit_only",
+        "text": "INSERT INTO sector_registry_v2"
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 271,
+        "token": "sector_membership_v2",
+        "class": "audit_only",
+        "text": "INSERT INTO sector_membership_v2"
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 362,
+        "token": "sector_registry_v2",
+        "class": "audit_only",
+        "text": "f\"SELECT * FROM sector_registry_v2{where} \""
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 442,
+        "token": "sector_membership_v2",
+        "class": "audit_only",
+        "text": "f\"SELECT * FROM sector_membership_v2{where} \""
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 472,
+        "token": "sector_membership_v2",
+        "class": "audit_only",
+        "text": "FROM sector_membership_v2 WHERE {where}"
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 476,
+        "token": "sector_registry_v2",
+        "class": "audit_only",
+        "text": "registry_count = conn.execute(\"SELECT COUNT(*) AS count FROM sector_registry_v2\").fetchone()[\"count\"]"
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 483,
+        "token": "sector_membership_v2",
+        "class": "audit_only",
+        "text": "FROM sector_membership_v2 WHERE {where}"
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 662,
+        "token": "sector_registry_v2",
+        "class": "audit_only",
+        "text": "FROM sector_registry_v2"
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 671,
+        "token": "sector_membership_v2",
+        "class": "audit_only",
+        "text": "\"SELECT MAX(as_of_date) AS value FROM sector_membership_v2\""
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 674,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "\"SELECT MAX(trade_date) AS value FROM sector_daily_v2\""
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 687,
+        "token": "sector_membership_v2",
+        "class": "audit_only",
+        "text": "FROM sector_membership_v2"
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 692,
+        "token": "sector_registry_v2",
+        "class": "audit_only",
+        "text": "FROM sector_registry_v2 r"
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 693,
+        "token": "sector_membership_v2",
+        "class": "audit_only",
+        "text": "WHERE r.sector_type=sector_membership_v2.sector_type"
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 694,
+        "token": "sector_membership_v2",
+        "class": "audit_only",
+        "text": "AND r.sector_code=sector_membership_v2.sector_code"
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 716,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "FROM sector_daily_v2"
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 720,
+        "token": "sector_registry_v2",
+        "class": "audit_only",
+        "text": "FROM sector_registry_v2 r"
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 721,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "WHERE r.sector_code=sector_daily_v2.sector_code"
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 770,
+        "token": "sector_registry_v2",
+        "class": "audit_only",
+        "text": "FROM sector_registry_v2 r"
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 775,
+        "token": "sector_membership_v2",
+        "class": "audit_only",
+        "text": "FROM sector_membership_v2 m"
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 789,
+        "token": "sector_registry_v2",
+        "class": "audit_only",
+        "text": "FROM sector_registry_v2 r"
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 793,
+        "token": "sector_daily_v2",
+        "class": "audit_only",
+        "text": "FROM sector_daily_v2 d"
+      },
+      {
+        "path": "market_universe/sectors.py",
+        "line": 1202,
+        "token": "sector_membership_v2",
+        "class": "audit_only",
+        "text": "FROM sector_membership_v2"
+      }
+    ],
+    "explicit_legacy_hits": [],
+    "critical_hits": []
+  },
+  "database": {
+    "database": "C:\\Users\\hexi\\Desktop\\VScode\\Serendipity\\data\\serendipity_v2.db",
+    "database_bytes": 38387884032,
+    "tables": [
+      {
+        "table": "sector_daily_v2",
+        "exists": true,
+        "row_count": 641093,
+        "date_column": "trade_date",
+        "min_date": "2024-09-02",
+        "max_date": "2026-09-09",
+        "columns": [
+          "amount",
+          "baseline_id",
+          "data_version",
+          "down_count",
+          "fetched_at",
+          "leader_stock_code",
+          "leader_stock_name",
+          "pct_change",
+          "quality_status",
+          "raw_hash",
+          "raw_json",
+          "sector_code",
+          "sector_name",
+          "source_id",
+          "source_probe_job_id",
+          "stock_count",
+          "total_market_value",
+          "trade_date",
+          "turnover",
+          "up_count",
+          "volume"
+        ]
+      },
+      {
+        "table": "sector_registry_v2",
+        "exists": true,
+        "row_count": 1666,
+        "date_column": "fetched_at",
+        "min_date": "2026-08-30T10:05:18.584265+00:00",
+        "max_date": "2026-08-31T12:39:53.179151+00:00",
+        "columns": [
+          "canonical_name",
+          "data_version",
+          "fetched_at",
+          "market",
+          "name_aliases_json",
+          "quality_status",
+          "raw_json",
+          "sector_code",
+          "sector_id",
+          "sector_type",
+          "source_id",
+          "updated_at"
+        ]
+      },
+      {
+        "table": "sector_membership_v2",
+        "exists": true,
+        "row_count": 135951,
+        "date_column": "as_of_date",
+        "min_date": "2026-07-15",
+        "max_date": "2026-08-28",
+        "columns": [
+          "as_of_date",
+          "data_version",
+          "fetched_at",
+          "is_member",
+          "quality_status",
+          "raw_json",
+          "sector_code",
+          "sector_id",
+          "sector_type",
+          "source_id",
+          "source_run_id",
+          "stock_code"
+        ]
+      },
+      {
+        "table": "sector_daily_system_v2",
+        "exists": false
+      }
+    ]
+  }
+}

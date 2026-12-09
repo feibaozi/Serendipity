@@ -1,0 +1,1650 @@
+{
+  "chain_id": "data_center_infrastructure",
+  "chain_name": "数据中心基础设施产业链",
+  "stock_profiles": [
+    {
+      "symbol": "603929.SH",
+      "profile_materials": [
+        "公司业务以洁净室系统集成工程为主，服务于半导体、面板等先进制造厂房；数据中心洁净室与机电工程的具体收入占比未知，需以公告核验。"
+      ]
+    },
+    {
+      "symbol": "002929.SZ",
+      "profile_materials": [
+        "公司业务涉及通信网络工程建设、维护与信息网络服务；数据中心设计与咨询业务的具体占比未核实。"
+      ]
+    },
+    {
+      "symbol": "002335.SZ",
+      "profile_materials": [
+        "公司业务涉及UPS、数据中心关键基础设施解决方案及新能源；模块化数据中心与UPS收入结构需核验。"
+      ]
+    },
+    {
+      "symbol": "002518.SZ",
+      "profile_materials": [
+        "公司业务涉及UPS、数据中心关键基础设施、光伏逆变器与充电设备；数据中心电源收入占比未核实。"
+      ]
+    },
+    {
+      "symbol": "688676.SH",
+      "profile_materials": [
+        "公司业务涉及干式变压器、储能及电源设备；数据中心变压器具体收入占比未知，需核验。"
+      ]
+    },
+    {
+      "symbol": "002706.SZ",
+      "profile_materials": [
+        "公司业务涉及低压电器与配电电器；数据中心低压配电柜业务占比未核实。"
+      ]
+    },
+    {
+      "symbol": "600406.SH",
+      "profile_materials": [
+        "公司业务覆盖电网自动化、继电保护与电力监控；数据中心电力监控业务归属与占比未知。"
+      ]
+    },
+    {
+      "symbol": "600312.SH",
+      "profile_materials": [
+        "公司业务涉及高压开关设备；数据中心高压开关应用占比未核实。"
+      ]
+    },
+    {
+      "symbol": "000338.SZ",
+      "profile_materials": [
+        "公司业务涉及柴油发动机及动力总成，发电动力为应用方向之一；数据中心柴油发电机组具体归属未知。"
+      ]
+    },
+    {
+      "symbol": "000811.SZ",
+      "profile_materials": [
+        "公司业务涉及工业制冷、中央空调与冷链装备；数据中心冷水机组业务占比未核实。"
+      ]
+    },
+    {
+      "symbol": "603912.SH",
+      "profile_materials": [
+        "公司业务涉及机房精密空调与数据中心温控；精密空调收入结构需以公告核验。"
+      ]
+    },
+    {
+      "symbol": "300499.SZ",
+      "profile_materials": [
+        "公司业务涉及纯水冷却设备与热管理，应用于电力电子等场景；数据中心液冷/换热业务占比未知。"
+      ]
+    },
+    {
+      "symbol": "002837.SZ",
+      "profile_materials": [
+        "公司业务涉及机房温控、液冷与储能温控；数据中心温控系统集成的收入占比未核实。"
+      ]
+    },
+    {
+      "symbol": "301018.SZ",
+      "profile_materials": [
+        "公司业务涉及专用空调与数据中心温控设备；CDU及液冷部件具体业务占比未知。"
+      ]
+    },
+    {
+      "symbol": "601869.SH",
+      "profile_materials": [
+        "公司业务涉及光纤光缆及光通信产品；数据中心光纤光缆收入占比未核实。"
+      ]
+    },
+    {
+      "symbol": "600487.SH",
+      "profile_materials": [
+        "公司业务涉及光纤光缆、电力电缆与通信网络产品；数据中心布线业务占比未知。"
+      ]
+    },
+    {
+      "symbol": "600522.SH",
+      "profile_materials": [
+        "公司业务涉及光纤光缆、电力电缆与通信产品；数据中心光纤光缆收入结构需核验。"
+      ]
+    },
+    {
+      "symbol": "603629.SH",
+      "profile_materials": [
+        "公司业务涉及精密金属结构件；是否用于数据中心机柜及具体收入占比未知，需核验。"
+      ]
+    },
+    {
+      "symbol": "603019.SH",
+      "profile_materials": [
+        "公司业务涉及服务器、存储与高性能计算；通用服务器整机收入结构需以公告核验。"
+      ]
+    }
+  ],
+  "domain_id": "data_center_infrastructure",
+  "root_product": "数据中心基础设施产业链",
+  "schema_version": "domain_chain_v2",
+  "generation_rule_version": "domain_chain_v2_normalizer",
+  "generation_status": "canonicalized",
+  "layers": [
+    {
+      "layer": 0,
+      "name": "全局产业链",
+      "nodes": [
+        {
+          "id": "dc_infra",
+          "name": "数据中心基础设施",
+          "parent": null,
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "领域总图根节点",
+              "focus": [
+                "数据中心物理基础设施边界",
+                "IT负载参考边界"
+              ],
+              "notes": "以物理基础设施为主线，服务器仅作参考"
+            },
+            "profile_materials": [
+              "本链研究对象为支撑数据中心运行的物理基础设施系统，涵盖建设、供配电、制冷、液冷、布线与机柜；IT负载仅作参考边界。",
+              "公开产品资料功能摘述（非市场规模或客户证明）：Schneider Electric Row Data Center https://www.se.com/ca/en/work/solutions/data-centers-and-networks/row/ 介绍可配置的数据中心行级基础设施方案，组合机架、供电、制冷和管理监控等设施。这类物理基础设施为IT设备提供安置、供电、散热与运行管理支持；不据此推断具体项目订单或收入。",
+              "支撑数据中心运行的物理基础设施系统及建设集成环节"
+            ],
+            "proposal": {
+              "kind": "industry_segment",
+              "name": "数据中心基础设施",
+              "definition": "数据中心物理基础设施系统及建设集成环节",
+              "identity": {
+                "scope": "含建设、供配电、制冷、液冷、布线与机柜；不含云服务和IT设备制造核心"
+              },
+              "aliases": []
+            },
+            "unresolved_reason": ""
+          },
+          "description": "数据中心物理基础设施系统及建设集成环节",
+          "children": [
+            "dc_engineering",
+            "dc_power_distribution",
+            "dc_cooling_system",
+            "dc_liquid_cooling",
+            "dc_network_infra",
+            "dc_it_load"
+          ]
+        }
+      ]
+    },
+    {
+      "layer": 1,
+      "name": "一级子产业链",
+      "nodes": [
+        {
+          "id": "dc_engineering",
+          "name": "工程建设与总包",
+          "parent": "dc_infra",
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "工程建设子链",
+              "focus": [
+                "设计总包",
+                "模块化集成",
+                "测试验收"
+              ],
+              "notes": "工程服务环节，不替代设备制造"
+            },
+            "profile_materials": [
+              "涵盖数据中心设计、机电总包、洁净室、模块化集成与测试验收；上游为设备材料，下游为数据中心业主。"
+            ],
+            "proposal": {
+              "kind": "industry_segment",
+              "name": "工程建设与总包",
+              "definition": "数据中心工程设计、机电总包、模块化集成与验收服务",
+              "identity": {
+                "scope": "不含设备制造"
+              },
+              "aliases": []
+            },
+            "unresolved_reason": ""
+          },
+          "description": "数据中心工程设计、机电总包、模块化集成与验收服务",
+          "children": [
+            "dc_epc_cleanroom",
+            "dc_engineering_design",
+            "dc_modular_integration",
+            "dc_commissioning"
+          ]
+        },
+        {
+          "id": "dc_power_distribution",
+          "name": "供配电系统",
+          "parent": "dc_infra",
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "供配电子链",
+              "focus": [
+                "UPS",
+                "变压器",
+                "配电保护"
+              ],
+              "notes": "从高压接入到机柜配电"
+            },
+            "profile_materials": [
+              "覆盖数据中心高压接入、变压、UPS、低压配电、母线与发电保障；上游为电气设备，下游为机房负载。"
+            ],
+            "proposal": {
+              "kind": "industry_segment",
+              "name": "供配电系统",
+              "definition": "数据中心供配电系统及关键设备",
+              "identity": {
+                "scope": "含高压接入、变压、UPS、低压配电与发电保障，不含发电运营"
+              },
+              "aliases": []
+            },
+            "unresolved_reason": ""
+          },
+          "description": "数据中心供配电系统及关键设备",
+          "children": [
+            "dc_ups",
+            "dc_transformer",
+            "dc_lv_switchgear",
+            "dc_power_monitoring",
+            "dc_high_voltage_switch",
+            "dc_busway",
+            "dc_genset"
+          ]
+        },
+        {
+          "id": "dc_cooling_system",
+          "name": "制冷与温控系统",
+          "parent": "dc_infra",
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "制冷温控子链",
+              "focus": [
+                "冷水机组",
+                "精密空调",
+                "热管理"
+              ],
+              "notes": "风冷与常规水冷为主，液冷单列"
+            },
+            "profile_materials": [
+              "涵盖冷水机组、精密空调、换热器、冷却塔与温控系统集成；上游为制冷部件与冷媒，下游为机房热管理。"
+            ],
+            "proposal": {
+              "kind": "industry_segment",
+              "name": "制冷与温控系统",
+              "definition": "数据中心制冷与温控系统及设备",
+              "identity": {
+                "scope": "含冷水机组、精密空调、换热与系统集成，不含液冷专用系统"
+              },
+              "aliases": []
+            },
+            "unresolved_reason": ""
+          },
+          "description": "数据中心制冷与温控系统及设备",
+          "children": [
+            "dc_chiller",
+            "dc_precision_ac",
+            "dc_heat_exchanger",
+            "dc_thermal_integration",
+            "dc_refrigerant"
+          ]
+        },
+        {
+          "id": "dc_liquid_cooling",
+          "name": "液冷系统",
+          "parent": "dc_infra",
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "液冷子链",
+              "focus": [
+                "CDU",
+                "冷板",
+                "浸没式"
+              ],
+              "notes": "面向高功率密度机柜"
+            },
+            "profile_materials": [
+              "面向高功率密度机柜的液冷系统与部件，含CDU、冷板、管路快接与浸没式系统；上游为部件与冷却液，下游为服务器热设计。"
+            ],
+            "proposal": {
+              "kind": "industry_segment",
+              "name": "液冷系统",
+              "definition": "面向高功率密度机柜的液冷系统与部件",
+              "identity": {
+                "scope": "含CDU、冷板、管路、浸没式系统"
+              },
+              "aliases": []
+            },
+            "unresolved_reason": ""
+          },
+          "description": "面向高功率密度机柜的液冷系统与部件",
+          "children": [
+            "dc_liquid_cdu",
+            "dc_liquid_coldplate",
+            "dc_liquid_hose",
+            "dc_liquid_immersion"
+          ]
+        },
+        {
+          "id": "dc_network_infra",
+          "name": "网络布线与机柜",
+          "parent": "dc_infra",
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "布线机柜子链",
+              "focus": [
+                "光纤铜缆",
+                "配线连接",
+                "机柜"
+              ],
+              "notes": "不含交换设备"
+            },
+            "profile_materials": [
+              "涵盖数据中心光纤光缆、铜缆、配线架、连接器与机柜机架；上游为线缆连接件，下游为机房物理承载。"
+            ],
+            "proposal": {
+              "kind": "industry_segment",
+              "name": "网络布线与机柜",
+              "definition": "数据中心网络布线、机柜与连接基础设施",
+              "identity": {
+                "scope": "含光纤铜缆、配线、机柜，不含交换设备"
+              },
+              "aliases": []
+            },
+            "unresolved_reason": ""
+          },
+          "description": "数据中心网络布线、机柜与连接基础设施",
+          "children": [
+            "dc_optical_fiber",
+            "dc_copper_cable",
+            "dc_rack_cabinet",
+            "dc_patch_panel"
+          ]
+        },
+        {
+          "id": "dc_it_load",
+          "name": "IT负载与服务器（参考）",
+          "parent": "dc_infra",
+          "object_identity": {
+            "role": "structural_group",
+            "research_profile": {
+              "role": "IT负载参考边界",
+              "focus": [
+                "服务器整机",
+                "网络设备"
+              ],
+              "notes": "仅作负载参考，不作为基础设施制造替代"
+            },
+            "profile_materials": [
+              "服务器整机与网络设备是数据中心IT负载端参考对象；本链不将其作为物理基础设施制造环节。"
+            ],
+            "proposal": null,
+            "unresolved_reason": "服务器与网络设备的并列研究分组，不主张其本身是独立业务对象；子节点分别解析身份。"
+          },
+          "children": [
+            "dc_server_ai",
+            "dc_server_general"
+          ]
+        }
+      ]
+    },
+    {
+      "layer": 2,
+      "name": "关键细分节点",
+      "nodes": [
+        {
+          "id": "dc_epc_cleanroom",
+          "name": "洁净室与机电总包",
+          "parent": "dc_engineering",
+          "mapping_scope": "a_share",
+          "stocks": {
+            "a_share": [
+              "亚翔集成"
+            ],
+            "overseas": [],
+            "non_a_share": []
+          },
+          "a_share_tickers": [
+            "603929"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 8,
+            "expansion_cycle_months": 12,
+            "price_change_6m": -3,
+            "domestic_substitution_rate": 70,
+            "supplier_concentration": 55
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "工程总包环节",
+              "focus": [
+                "洁净室机电总包"
+              ],
+              "notes": "工程服务，非设备制造"
+            },
+            "profile_materials": [
+              "为半导体、面板和数据中心提供洁净室及机电系统集成工程；上游为设备材料，下游为数据中心业主，具体业务占比未知。"
+            ],
+            "proposal": {
+              "kind": "industry_segment",
+              "name": "洁净室与机电总包",
+              "definition": "面向数据中心等场景的洁净室与机电系统集成工程服务",
+              "identity": {
+                "scope": "含洁净室、机电安装与系统集成，不含设备制造"
+              },
+              "aliases": []
+            },
+            "unresolved_reason": ""
+          },
+          "description": "面向数据中心等场景的洁净室与机电系统集成工程服务",
+          "children": []
+        },
+        {
+          "id": "dc_engineering_design",
+          "name": "数据中心设计与咨询",
+          "parent": "dc_engineering",
+          "mapping_scope": "a_share",
+          "stocks": {
+            "a_share": [
+              "润建股份"
+            ],
+            "overseas": [],
+            "non_a_share": []
+          },
+          "a_share_tickers": [
+            "002929"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 5,
+            "expansion_cycle_months": 6,
+            "price_change_6m": -2,
+            "domestic_substitution_rate": 75,
+            "supplier_concentration": 45
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "设计咨询环节",
+              "focus": [
+                "数据中心设计",
+                "工程咨询"
+              ],
+              "notes": "轻资产服务环节"
+            },
+            "profile_materials": [
+              "提供通信与信息网络工程设计、建设与维护服务；数据中心设计与咨询的具体业务占比未核实。"
+            ],
+            "proposal": {
+              "kind": "industry_segment",
+              "name": "数据中心设计与咨询",
+              "definition": "数据中心规划、设计与工程咨询服务",
+              "identity": {
+                "scope": "含方案设计、工程咨询，不含施工总包"
+              },
+              "aliases": []
+            },
+            "unresolved_reason": ""
+          },
+          "description": "数据中心规划、设计与工程咨询服务",
+          "children": []
+        },
+        {
+          "id": "dc_modular_integration",
+          "name": "模块化数据中心集成",
+          "parent": "dc_engineering",
+          "mapping_scope": "a_share",
+          "stocks": {
+            "a_share": [
+              "科华数据"
+            ],
+            "overseas": [],
+            "non_a_share": []
+          },
+          "a_share_tickers": [
+            "002335"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 10,
+            "expansion_cycle_months": 9,
+            "price_change_6m": 0,
+            "domestic_substitution_rate": 65,
+            "supplier_concentration": 50
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "集成环节",
+              "focus": [
+                "模块化集成"
+              ],
+              "notes": "设备与工程交叉"
+            },
+            "profile_materials": [
+              "公司业务涉及UPS、数据中心解决方案与新能源；模块化数据中心集成的具体收入占比未知。"
+            ],
+            "proposal": {
+              "kind": "industry_segment",
+              "name": "模块化数据中心集成",
+              "definition": "将供配电、制冷、机柜与监控集成为模块化数据中心产品的工程集成活动",
+              "identity": {
+                "scope": "含模块化产品集成与交付，不含核心设备制造"
+              },
+              "aliases": []
+            },
+            "unresolved_reason": ""
+          },
+          "description": "将供配电、制冷、机柜与监控集成为模块化数据中心产品的工程集成活动",
+          "children": []
+        },
+        {
+          "id": "dc_commissioning",
+          "name": "测试验收与运维交接",
+          "parent": "dc_engineering",
+          "mapping_scope": "non_a_share_reference",
+          "key_suppliers": [
+            "Vertiv",
+            "Schneider Electric"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 6,
+            "expansion_cycle_months": 6,
+            "price_change_6m": -1,
+            "domestic_substitution_rate": 60,
+            "supplier_concentration": 40
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "工程收尾环节",
+              "focus": [
+                "测试验收",
+                "运维交接"
+              ],
+              "notes": "服务环节"
+            },
+            "profile_materials": [
+              "由第三方工程服务商提供数据中心机电系统测试、验收和运维交接；具体供应商格局未核实。"
+            ],
+            "proposal": {
+              "kind": "industry_segment",
+              "name": "测试验收与运维交接",
+              "definition": "数据中心机电系统测试、验收及运维交接服务",
+              "identity": {
+                "scope": "含测试、验收与交接，不含长期运营"
+              },
+              "aliases": []
+            },
+            "unresolved_reason": ""
+          },
+          "description": "数据中心机电系统测试、验收及运维交接服务",
+          "children": []
+        },
+        {
+          "id": "dc_ups",
+          "name": "UPS不间断电源",
+          "parent": "dc_power_distribution",
+          "mapping_scope": "a_share",
+          "stocks": {
+            "a_share": [
+              "科士达"
+            ],
+            "overseas": [],
+            "non_a_share": []
+          },
+          "a_share_tickers": [
+            "002518"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 12,
+            "expansion_cycle_months": 10,
+            "price_change_6m": 2,
+            "domestic_substitution_rate": 70,
+            "supplier_concentration": 60
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "供电保障环节",
+              "focus": [
+                "UPS",
+                "电池"
+              ],
+              "notes": "关键供电设备"
+            },
+            "profile_materials": [
+              "公司业务涉及UPS、数据中心关键基础设施、光伏逆变器与充电设备；数据中心电源收入占比未核实。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "UPS不间断电源",
+              "definition": "为数据中心关键负载提供不间断供电的电源系统",
+              "identity": {
+                "scope": "含UPS主机及配套电池，不含柴油发电机组"
+              },
+              "aliases": []
+            },
+            "unresolved_reason": ""
+          },
+          "description": "为数据中心关键负载提供不间断供电的电源系统",
+          "children": []
+        },
+        {
+          "id": "dc_transformer",
+          "name": "数据中心变压器",
+          "parent": "dc_power_distribution",
+          "mapping_scope": "a_share",
+          "stocks": {
+            "a_share": [
+              "金盘科技"
+            ],
+            "overseas": [],
+            "non_a_share": []
+          },
+          "a_share_tickers": [
+            "688676"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 15,
+            "expansion_cycle_months": 12,
+            "price_change_6m": 4,
+            "domestic_substitution_rate": 75,
+            "supplier_concentration": 55
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "变配电环节",
+              "focus": [
+                "干式变压器"
+              ],
+              "notes": "中高压接入后降压"
+            },
+            "profile_materials": [
+              "公司业务涉及干式变压器、储能及电源设备；数据中心变压器具体收入占比未知，需核验。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "数据中心变压器",
+              "definition": "用于数据中心变配电的干式或油浸式变压器",
+              "identity": {
+                "scope": "含中低压变配电变压器，不含发电设备"
+              },
+              "aliases": []
+            },
+            "unresolved_reason": ""
+          },
+          "description": "用于数据中心变配电的干式或油浸式变压器",
+          "children": []
+        },
+        {
+          "id": "dc_lv_switchgear",
+          "name": "低压配电柜与开关",
+          "parent": "dc_power_distribution",
+          "mapping_scope": "a_share",
+          "stocks": {
+            "a_share": [
+              "良信股份"
+            ],
+            "overseas": [],
+            "non_a_share": []
+          },
+          "a_share_tickers": [
+            "002706"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 8,
+            "expansion_cycle_months": 8,
+            "price_change_6m": 1,
+            "domestic_substitution_rate": 80,
+            "supplier_concentration": 45
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "末端配电环节",
+              "focus": [
+                "低压配电",
+                "断路器"
+              ],
+              "notes": "机柜前级配电"
+            },
+            "profile_materials": [
+              "公司业务涉及低压电器与配电电器；数据中心低压配电柜业务占比未核实。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "低压配电柜与开关",
+              "definition": "数据中心低压配电柜、断路器及开关设备",
+              "identity": {
+                "scope": "含低压配电与保护开关，不含高压开关"
+              },
+              "aliases": []
+            },
+            "unresolved_reason": ""
+          },
+          "description": "数据中心低压配电柜、断路器及开关设备",
+          "children": []
+        },
+        {
+          "id": "dc_power_monitoring",
+          "name": "电力监控与保护",
+          "parent": "dc_power_distribution",
+          "mapping_scope": "a_share",
+          "stocks": {
+            "a_share": [
+              "国电南瑞"
+            ],
+            "overseas": [],
+            "non_a_share": []
+          },
+          "a_share_tickers": [
+            "600406"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 5,
+            "expansion_cycle_months": 9,
+            "price_change_6m": 0,
+            "domestic_substitution_rate": 75,
+            "supplier_concentration": 50
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "监控保护环节",
+              "focus": [
+                "电力监控",
+                "继电保护"
+              ],
+              "notes": "保障供配电可靠性"
+            },
+            "profile_materials": [
+              "公司业务覆盖电网自动化、继电保护与电力监控；数据中心电力监控业务归属与占比未知。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "电力监控与保护",
+              "definition": "数据中心供配电监控、计量与继电保护系统",
+              "identity": {
+                "scope": "含监控保护系统，不含一次开关设备"
+              },
+              "aliases": []
+            },
+            "unresolved_reason": ""
+          },
+          "description": "数据中心供配电监控、计量与继电保护系统",
+          "children": []
+        },
+        {
+          "id": "dc_high_voltage_switch",
+          "name": "高压开关设备",
+          "parent": "dc_power_distribution",
+          "mapping_scope": "a_share",
+          "stocks": {
+            "a_share": [
+              "平高电气"
+            ],
+            "overseas": [],
+            "non_a_share": []
+          },
+          "a_share_tickers": [
+            "600312"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 7,
+            "expansion_cycle_months": 14,
+            "price_change_6m": 2,
+            "domestic_substitution_rate": 70,
+            "supplier_concentration": 60
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "高压接入环节",
+              "focus": [
+                "高压开关"
+              ],
+              "notes": "园区级接入设备"
+            },
+            "profile_materials": [
+              "公司业务涉及高压开关设备；数据中心高压开关应用占比未核实。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "高压开关设备",
+              "definition": "用于数据中心园区高压接入与保护的开关设备",
+              "identity": {
+                "scope": "含高压开关与组合电器，不含低压配电"
+              },
+              "aliases": []
+            },
+            "unresolved_reason": ""
+          },
+          "description": "用于数据中心园区高压接入与保护的开关设备",
+          "children": []
+        },
+        {
+          "id": "dc_busway",
+          "name": "母线槽与配电干线",
+          "parent": "dc_power_distribution",
+          "mapping_scope": "non_a_share_reference",
+          "key_suppliers": [
+            "Schneider Electric",
+            "Legrand",
+            "ABB"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 6,
+            "expansion_cycle_months": 8,
+            "price_change_6m": 0,
+            "domestic_substitution_rate": 55,
+            "supplier_concentration": 65
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "配电干线环节",
+              "focus": [
+                "母线槽"
+              ],
+              "notes": "机房内大电流配电"
+            },
+            "profile_materials": [
+              "母线槽用于数据中心机房大电流配电干线；海外品牌在部分高端项目占优，具体份额未核实。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "母线槽与配电干线",
+              "definition": "数据中心机房内母线槽及配电干线系统",
+              "identity": {
+                "scope": "含母线槽、插接箱与干线，不含机柜PDU"
+              },
+              "aliases": []
+            },
+            "unresolved_reason": ""
+          },
+          "description": "数据中心机房内母线槽及配电干线系统",
+          "children": []
+        },
+        {
+          "id": "dc_genset",
+          "name": "柴油发电机组",
+          "parent": "dc_power_distribution",
+          "mapping_scope": "a_share",
+          "stocks": {
+            "a_share": [
+              "潍柴动力"
+            ],
+            "overseas": [],
+            "non_a_share": []
+          },
+          "a_share_tickers": [
+            "000338"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 4,
+            "expansion_cycle_months": 10,
+            "price_change_6m": 1,
+            "domestic_substitution_rate": 65,
+            "supplier_concentration": 55
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "备用电源环节",
+              "focus": [
+                "柴油发电"
+              ],
+              "notes": "市电故障时保障"
+            },
+            "profile_materials": [
+              "公司业务涉及柴油发动机及动力总成，发电动力为应用方向之一；数据中心柴油发电机组具体归属未知。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "柴油发电机组",
+              "definition": "数据中心备用柴油发电机组及配套系统",
+              "identity": {
+                "scope": "含柴油发电机组，不含UPS"
+              },
+              "aliases": []
+            },
+            "unresolved_reason": ""
+          },
+          "description": "数据中心备用柴油发电机组及配套系统",
+          "children": []
+        },
+        {
+          "id": "dc_chiller",
+          "name": "冷水机组",
+          "parent": "dc_cooling_system",
+          "mapping_scope": "a_share",
+          "stocks": {
+            "a_share": [
+              "冰轮环境"
+            ],
+            "overseas": [],
+            "non_a_share": []
+          },
+          "a_share_tickers": [
+            "000811"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 9,
+            "expansion_cycle_months": 12,
+            "price_change_6m": 2,
+            "domestic_substitution_rate": 80,
+            "supplier_concentration": 50
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "冷源环节",
+              "focus": [
+                "冷水机组"
+              ],
+              "notes": "集中冷源设备"
+            },
+            "profile_materials": [
+              "公司业务涉及工业制冷、中央空调与冷链装备；数据中心冷水机组业务占比未核实。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "冷水机组",
+              "definition": "为数据中心空调系统提供冷冻水的制冷机组",
+              "identity": {
+                "scope": "含离心式、螺杆式等冷水机组，不含末端空调"
+              },
+              "aliases": []
+            },
+            "unresolved_reason": ""
+          },
+          "description": "为数据中心空调系统提供冷冻水的制冷机组",
+          "children": []
+        },
+        {
+          "id": "dc_precision_ac",
+          "name": "机房精密空调",
+          "parent": "dc_cooling_system",
+          "mapping_scope": "a_share",
+          "stocks": {
+            "a_share": [
+              "佳力图"
+            ],
+            "overseas": [],
+            "non_a_share": []
+          },
+          "a_share_tickers": [
+            "603912"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 11,
+            "expansion_cycle_months": 9,
+            "price_change_6m": 3,
+            "domestic_substitution_rate": 75,
+            "supplier_concentration": 45
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "末端温控环节",
+              "focus": [
+                "精密空调"
+              ],
+              "notes": "机房环境控制"
+            },
+            "profile_materials": [
+              "公司业务涉及机房精密空调与数据中心温控；精密空调收入结构需以公告核验。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "机房精密空调",
+              "definition": "用于数据中心机房温湿度控制的精密空调设备",
+              "identity": {
+                "scope": "含风冷、水冷精密空调，不含冷水机组"
+              },
+              "aliases": []
+            },
+            "unresolved_reason": ""
+          },
+          "description": "用于数据中心机房温湿度控制的精密空调设备",
+          "children": []
+        },
+        {
+          "id": "dc_heat_exchanger",
+          "name": "换热器与冷却塔",
+          "parent": "dc_cooling_system",
+          "mapping_scope": "a_share",
+          "stocks": {
+            "a_share": [
+              "高澜股份"
+            ],
+            "overseas": [],
+            "non_a_share": []
+          },
+          "a_share_tickers": [
+            "300499"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 8,
+            "expansion_cycle_months": 10,
+            "price_change_6m": 1,
+            "domestic_substitution_rate": 70,
+            "supplier_concentration": 50
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "换热环节",
+              "focus": [
+                "换热器",
+                "冷却塔"
+              ],
+              "notes": "冷源与末端之间换热"
+            },
+            "profile_materials": [
+              "公司业务涉及纯水冷却设备与热管理，应用于电力电子等场景；数据中心液冷/换热业务占比未知。",
+              "公开技术资料功能摘述：DOE FEMP Cooling Water Efficiency Opportunities for Federal Data Centers https://www.energy.gov/cmei/femp/cooling-water-efficiency-opportunities-federal-data-centers 说明采用水冷系统的数据中心可通过水回路把IT热量传至冷却塔并排向环境。在适用室外条件和相应系统设计下，水侧自然冷却利用换热器在水回路间传热，减少冷水机运行需求。冷却塔承担回路向环境排热，换热器承担回路间传热；上述用途有设计与气候条件，并非所有数据中心均采用，也不证明映射公司的客户、订单或收入。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "换热器与冷却塔",
+              "definition": "数据中心制冷系统中的换热器、冷却塔及配套设备",
+              "identity": {
+                "scope": "含板换、冷却塔，不含冷机主机"
+              },
+              "aliases": []
+            },
+            "unresolved_reason": ""
+          },
+          "description": "数据中心制冷系统中的换热器、冷却塔及配套设备",
+          "children": []
+        },
+        {
+          "id": "dc_thermal_integration",
+          "name": "温控系统集成",
+          "parent": "dc_cooling_system",
+          "mapping_scope": "a_share",
+          "stocks": {
+            "a_share": [
+              "英维克"
+            ],
+            "overseas": [],
+            "non_a_share": []
+          },
+          "a_share_tickers": [
+            "002837"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 10,
+            "expansion_cycle_months": 8,
+            "price_change_6m": 2,
+            "domestic_substitution_rate": 65,
+            "supplier_concentration": 50
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "系统集成环节",
+              "focus": [
+                "温控系统集成"
+              ],
+              "notes": "设备与方案集成"
+            },
+            "profile_materials": [
+              "公司业务涉及机房温控、液冷与储能温控；数据中心温控系统集成的收入占比未核实。"
+            ],
+            "proposal": {
+              "kind": "industry_segment",
+              "name": "温控系统集成",
+              "definition": "数据中心制冷温控系统的方案设计、设备集成与交付",
+              "identity": {
+                "scope": "含温控系统集成，不含单一设备制造"
+              },
+              "aliases": []
+            },
+            "unresolved_reason": ""
+          },
+          "description": "数据中心制冷温控系统的方案设计、设备集成与交付",
+          "children": []
+        },
+        {
+          "id": "dc_refrigerant",
+          "name": "制冷剂与冷媒",
+          "parent": "dc_cooling_system",
+          "mapping_scope": "non_a_share_reference",
+          "key_suppliers": [
+            "Chemours",
+            "Honeywell",
+            "Arkema"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 6,
+            "expansion_cycle_months": 12,
+            "price_change_6m": 1,
+            "domestic_substitution_rate": 50,
+            "supplier_concentration": 70
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "冷媒环节",
+              "focus": [
+                "制冷剂"
+              ],
+              "notes": "受环保法规影响"
+            },
+            "profile_materials": [
+              "用于机房空调与冷水机组的制冷工质，受环保法规和配额影响；具体等级与供应格局未核实。",
+              "制冷设备使用的制冷工质产品类别；未指定化学品种、等级或交易市场，不等同于某一可交易商品。",
+              "制冷循环中用于吸热与放热的制冷工质产品类别"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "制冷剂与冷媒",
+              "definition": "制冷循环使用的制冷工质产品类别",
+              "identity": {
+                "scope": "类别级产品，具体化学品种、等级与市场未指定；不含冷机整机"
+              },
+              "aliases": [
+                "冷媒"
+              ]
+            },
+            "unresolved_reason": ""
+          },
+          "description": "制冷循环使用的制冷工质产品类别",
+          "children": []
+        },
+        {
+          "id": "dc_liquid_cdu",
+          "name": "冷量分配单元CDU",
+          "parent": "dc_liquid_cooling",
+          "mapping_scope": "a_share",
+          "stocks": {
+            "a_share": [
+              "申菱环境"
+            ],
+            "overseas": [],
+            "non_a_share": []
+          },
+          "a_share_tickers": [
+            "301018"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 18,
+            "expansion_cycle_months": 9,
+            "price_change_6m": 5,
+            "domestic_substitution_rate": 60,
+            "supplier_concentration": 55
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "液冷核心环节",
+              "focus": [
+                "CDU"
+              ],
+              "notes": "液冷回路分配与换热"
+            },
+            "profile_materials": [
+              "公司业务涉及专用空调与数据中心温控设备；CDU及液冷部件具体业务占比未知。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "冷量分配单元CDU",
+              "definition": "液冷系统中实现冷却液分配、换热与监控的冷量分配单元",
+              "identity": {
+                "scope": "含CDU整机，不含冷板与管路"
+              },
+              "aliases": []
+            },
+            "unresolved_reason": ""
+          },
+          "description": "液冷系统中实现冷却液分配、换热与监控的冷量分配单元",
+          "children": []
+        },
+        {
+          "id": "dc_liquid_coldplate",
+          "name": "液冷冷板",
+          "parent": "dc_liquid_cooling",
+          "mapping_scope": "overseas_reference",
+          "stocks": {
+            "overseas": [
+              "Boyd",
+              "CoolIT",
+              "Asetek"
+            ]
+          },
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 20,
+            "expansion_cycle_months": 8,
+            "price_change_6m": 6,
+            "domestic_substitution_rate": 45,
+            "supplier_concentration": 60
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "液冷核心部件",
+              "focus": [
+                "冷板"
+              ],
+              "notes": "与芯片封装热设计耦合"
+            },
+            "profile_materials": [
+              "冷板贴合芯片或高功率器件进行液冷散热；海外厂商在部分高功率场景领先，国内供应链具体份额未核实。",
+              "研究芯片或高功率器件液冷用金属冷板本体与流道设计，适用对象不限于服务器加速器；不包含CDU或独立换热器。与较窄应用对象是否同一身份，由身份流程判断。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "液冷冷板",
+              "definition": "用于芯片或高功率器件液冷散热的金属冷板",
+              "identity": {
+                "scope": "含冷板本体与流道设计，不含CDU"
+              },
+              "aliases": []
+            },
+            "unresolved_reason": ""
+          },
+          "description": "用于芯片或高功率器件液冷散热的金属冷板",
+          "children": []
+        },
+        {
+          "id": "dc_liquid_hose",
+          "name": "液冷管路与快接头",
+          "parent": "dc_liquid_cooling",
+          "mapping_scope": "non_a_share_reference",
+          "key_suppliers": [
+            "Staubli",
+            "CPC",
+            "Parker"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 15,
+            "expansion_cycle_months": 10,
+            "price_change_6m": 4,
+            "domestic_substitution_rate": 35,
+            "supplier_concentration": 70
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "液冷连接环节",
+              "focus": [
+                "快接头",
+                "管路"
+              ],
+              "notes": "防漏与可靠性关键"
+            },
+            "profile_materials": [
+              "液冷管路与快接头承担冷却液输送和连接，防漏可靠性要求高；海外连接件厂商占重要地位，具体份额未核实。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "液冷管路与快接头",
+              "definition": "液冷系统冷却液输送管路及快速连接接头",
+              "identity": {
+                "scope": "含软管、硬管与快接头，不含CDU"
+              },
+              "aliases": []
+            },
+            "unresolved_reason": ""
+          },
+          "description": "液冷系统冷却液输送管路及快速连接接头",
+          "children": []
+        },
+        {
+          "id": "dc_liquid_immersion",
+          "name": "浸没式液冷系统",
+          "parent": "dc_liquid_cooling",
+          "mapping_scope": "non_a_share_reference",
+          "key_suppliers": [
+            "LiquidStack",
+            "GRC",
+            "Submer"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 12,
+            "expansion_cycle_months": 18,
+            "price_change_6m": 3,
+            "domestic_substitution_rate": 40,
+            "supplier_concentration": 65
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "液冷技术路线",
+              "focus": [
+                "浸没式液冷"
+              ],
+              "notes": "高功率密度场景"
+            },
+            "profile_materials": [
+              "浸没式液冷将服务器浸入绝缘冷却液，适用于高功率密度场景；海外系统厂商较多，具体应用规模未核实。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "浸没式液冷系统",
+              "definition": "将IT设备浸入绝缘冷却液进行散热的液冷系统",
+              "identity": {
+                "scope": "含浸没式机柜与冷却液循环系统，不含冷板式"
+              },
+              "aliases": []
+            },
+            "unresolved_reason": ""
+          },
+          "description": "将IT设备浸入绝缘冷却液进行散热的液冷系统",
+          "children": []
+        },
+        {
+          "id": "dc_optical_fiber",
+          "name": "数据中心光纤光缆",
+          "parent": "dc_network_infra",
+          "mapping_scope": "a_share",
+          "stocks": {
+            "a_share": [
+              "长飞光纤",
+              "亨通光电",
+              "中天科技"
+            ],
+            "overseas": [],
+            "non_a_share": []
+          },
+          "a_share_tickers": [
+            "601869",
+            "600487",
+            "600522"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 10,
+            "expansion_cycle_months": 12,
+            "price_change_6m": 2,
+            "domestic_substitution_rate": 85,
+            "supplier_concentration": 60
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "布线介质环节",
+              "focus": [
+                "光纤光缆"
+              ],
+              "notes": "数据中心内部与外部连接"
+            },
+            "profile_materials": [
+              "光纤光缆用于数据中心内部及园区间高带宽连接；国内厂商供应较充分，具体数据中心占比未核实。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "数据中心光纤光缆",
+              "definition": "用于数据中心高带宽通信的光纤及光缆产品",
+              "identity": {
+                "scope": "含单模、多模光纤光缆，不含光模块"
+              },
+              "aliases": []
+            },
+            "unresolved_reason": ""
+          },
+          "description": "用于数据中心高带宽通信的光纤及光缆产品",
+          "children": []
+        },
+        {
+          "id": "dc_copper_cable",
+          "name": "高速铜缆与连接线",
+          "parent": "dc_network_infra",
+          "mapping_scope": "non_a_share_reference",
+          "key_suppliers": [
+            "Amphenol",
+            "TE Connectivity"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 12,
+            "expansion_cycle_months": 10,
+            "price_change_6m": 3,
+            "domestic_substitution_rate": 50,
+            "supplier_concentration": 65
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "短距连接环节",
+              "focus": [
+                "高速铜缆"
+              ],
+              "notes": "机柜内及机柜间短距连接"
+            },
+            "profile_materials": [
+              "高速铜缆用于服务器、交换机与机柜间短距高速连接；高频连接件技术门槛较高，具体供应格局未核实。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "高速铜缆与连接线",
+              "definition": "数据中心短距高速通信铜缆及连接组件",
+              "identity": {
+                "scope": "含DAC、铜缆与连接器，不含光缆"
+              },
+              "aliases": []
+            },
+            "unresolved_reason": ""
+          },
+          "description": "数据中心短距高速通信铜缆及连接组件",
+          "children": []
+        },
+        {
+          "id": "dc_rack_cabinet",
+          "name": "机柜与机架",
+          "parent": "dc_network_infra",
+          "mapping_scope": "a_share",
+          "stocks": {
+            "a_share": [
+              "利通电子"
+            ],
+            "overseas": [],
+            "non_a_share": []
+          },
+          "a_share_tickers": [
+            "603629"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 7,
+            "expansion_cycle_months": 8,
+            "price_change_6m": 1,
+            "domestic_substitution_rate": 80,
+            "supplier_concentration": 45
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "物理承载环节",
+              "focus": [
+                "机柜机架"
+              ],
+              "notes": "承载IT设备与配电"
+            },
+            "profile_materials": [
+              "公司业务涉及精密金属结构件；是否用于数据中心机柜及具体收入占比未知，需核验。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "机柜与机架",
+              "definition": "用于安装服务器、网络与配电设备的数据中心机柜及机架",
+              "identity": {
+                "scope": "含机柜、机架与配套结构件，不含PDU"
+              },
+              "aliases": []
+            },
+            "unresolved_reason": ""
+          },
+          "description": "用于安装服务器、网络与配电设备的数据中心机柜及机架",
+          "children": []
+        },
+        {
+          "id": "dc_patch_panel",
+          "name": "配线架与连接器",
+          "parent": "dc_network_infra",
+          "mapping_scope": "non_a_share_reference",
+          "key_suppliers": [
+            "CommScope",
+            "Panduit",
+            "Corning"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 8,
+            "expansion_cycle_months": 7,
+            "price_change_6m": 1,
+            "domestic_substitution_rate": 45,
+            "supplier_concentration": 60
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "布线管理环节",
+              "focus": [
+                "配线架",
+                "连接器"
+              ],
+              "notes": "高密度布线管理"
+            },
+            "profile_materials": [
+              "配线架与连接器用于数据中心高密度光纤铜缆管理和端接；高端连接件海外品牌较多，具体份额未核实。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "配线架与连接器",
+              "definition": "数据中心综合布线用配线架、面板与连接器",
+              "identity": {
+                "scope": "含光纤铜缆配线及连接件，不含线缆本体"
+              },
+              "aliases": []
+            },
+            "unresolved_reason": ""
+          },
+          "description": "数据中心综合布线用配线架、面板与连接器",
+          "children": []
+        },
+        {
+          "id": "dc_server_ai",
+          "name": "AI服务器整机（参考）",
+          "parent": "dc_it_load",
+          "mapping_scope": "overseas_reference",
+          "stocks": {
+            "overseas": [
+              "Dell",
+              "HPE",
+              "Supermicro"
+            ]
+          },
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 20,
+            "expansion_cycle_months": 9,
+            "price_change_6m": 5,
+            "domestic_substitution_rate": 40,
+            "supplier_concentration": 70
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "IT负载参考",
+              "focus": [
+                "AI服务器"
+              ],
+              "notes": "仅作负载参考，不作为本链基础设施制造"
+            },
+            "profile_materials": [
+              "AI服务器整机用于训练或推理负载，是数据中心IT侧参考对象；其液冷与供电需求影响基础设施配置，具体市场格局未核实。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "AI服务器整机（参考）",
+              "definition": "用于AI训练或推理的服务器整机产品",
+              "identity": {
+                "scope": "含AI训练与推理服务器整机，不含云服务"
+              },
+              "aliases": [
+                "AI server"
+              ]
+            },
+            "unresolved_reason": ""
+          },
+          "description": "用于AI训练或推理的服务器整机产品",
+          "children": []
+        },
+        {
+          "id": "dc_server_general",
+          "name": "通用服务器整机（参考）",
+          "parent": "dc_it_load",
+          "mapping_scope": "a_share",
+          "stocks": {
+            "a_share": [
+              "中科曙光"
+            ],
+            "overseas": [],
+            "non_a_share": []
+          },
+          "a_share_tickers": [
+            "603019"
+          ],
+          "evidence_status": "proxy",
+          "supply_data": {
+            "supply_gap_pct": 12,
+            "expansion_cycle_months": 8,
+            "price_change_6m": 2,
+            "domestic_substitution_rate": 55,
+            "supplier_concentration": 60
+          },
+          "object_identity": {
+            "role": "object",
+            "research_profile": {
+              "role": "IT负载参考",
+              "focus": [
+                "通用服务器"
+              ],
+              "notes": "仅作负载参考"
+            },
+            "profile_materials": [
+              "公司业务涉及服务器、存储与高性能计算；通用服务器整机收入结构需以公告核验。"
+            ],
+            "proposal": {
+              "kind": "product_technology",
+              "name": "通用服务器整机（参考）",
+              "definition": "用于通用计算负载的服务器整机产品",
+              "identity": {
+                "scope": "含通用机架服务器整机，不含AI专用整机"
+              },
+              "aliases": []
+            },
+            "unresolved_reason": ""
+          },
+          "description": "用于通用计算负载的服务器整机产品",
+          "children": []
+        }
+      ]
+    }
+  ]
+}

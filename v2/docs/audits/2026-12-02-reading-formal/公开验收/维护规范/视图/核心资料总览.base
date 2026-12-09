@@ -1,0 +1,8 @@
+filters:
+  and:
+    - file.inFolder("分区/Serendipity/长期页")
+    - type == "core-material"
+views:
+  - type: table
+    name: 核心资料
+    order: [file.name, core_type]

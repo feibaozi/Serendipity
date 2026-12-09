@@ -1,0 +1,172 @@
+{
+  "$defs": {
+    "ClarifyAction": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "clarify"
+        },
+        "target_question": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Target Question",
+          "type": "string"
+        },
+        "reason": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        },
+        "decision_use": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Decision Use",
+          "type": "string"
+        },
+        "evidence_view": {
+          "type": "null",
+          "default": null
+        },
+        "method_id": {
+          "type": "null",
+          "default": null
+        }
+      },
+      "required": [
+        "kind",
+        "target_question",
+        "reason",
+        "decision_use"
+      ],
+      "title": "ClarifyAction",
+      "type": "object"
+    },
+    "ReviewEvidenceAction": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "review_evidence"
+        },
+        "target_question": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Target Question",
+          "type": "string"
+        },
+        "reason": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        },
+        "decision_use": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Decision Use",
+          "type": "string"
+        },
+        "evidence_view": {
+          "enum": [
+            "stock_event_groups",
+            "stock_volume_distribution"
+          ],
+          "type": "string"
+        },
+        "method_id": {
+          "type": "null",
+          "default": null
+        }
+      },
+      "required": [
+        "kind",
+        "target_question",
+        "reason",
+        "decision_use",
+        "evidence_view"
+      ],
+      "title": "ReviewEvidenceAction",
+      "type": "object"
+    },
+    "NewExperimentAction": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "new_experiment"
+        },
+        "target_question": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Target Question",
+          "type": "string"
+        },
+        "reason": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        },
+        "decision_use": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Decision Use",
+          "type": "string"
+        },
+        "evidence_view": {
+          "type": "null",
+          "default": null
+        },
+        "method_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "target_question",
+        "reason",
+        "decision_use",
+        "method_id"
+      ],
+      "title": "NewExperimentAction",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "proposals": {
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/ClarifyAction"
+          },
+          {
+            "$ref": "#/$defs/ReviewEvidenceAction"
+          },
+          {
+            "$ref": "#/$defs/NewExperimentAction"
+          }
+        ]
+      },
+      "maxItems": 2,
+      "title": "Proposals",
+      "type": "array"
+    },
+    "decision_reason": {
+      "maxLength": 300,
+      "minLength": 1,
+      "title": "Decision Reason",
+      "type": "string"
+    }
+  },
+  "required": [
+    "proposals",
+    "decision_reason"
+  ],
+  "title": "ProposalReply",
+  "type": "object"
+}

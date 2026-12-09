@@ -1,0 +1,138 @@
+"""Finish saved domains against one coherent, current global publication scope."""
+from app.db.connection import get_conn
+from app.news_policy.screening_store import _transaction
+from app.object_graph.market_drivers import load_catalog, load_required_driver_ids, register_catalog
+from app.object_graph.network import (NetworkPublication, _bindings, _profile, publish_network,
+                                      read_network, validate_current, validate_indexes)
+from app.object_graph.relations import propose_relations
+from app.object_graph.repository import json_value
+from app.object_graph.service import domain_context, get_domain_binding_status
+from app.object_graph.stock_preparation import mapped_tickers, prepare_domain_stocks, stock_record, stock_identity
+from app.object_graph.views import index_profile
+
+
+def domain_graph_readiness(domain_id, *, expected_config_hash=None):
+    network_id = None
+    try:
+        nodes, fingerprint = domain_context(domain_id)
+        if expected_config_hash is not None and fingerprint != expected_config_hash:
+            raise ValueError('configuration_changed')
+        if get_domain_binding_status(domain_id)['status'] != 'ready':
+            raise ValueError('domain_identity_not_ready')
+        conn = get_conn()
+        try:
+            snapshot = read_network(conn)
+            network_id = snapshot['network_id']
+            validate_current(conn, snapshot)
+            validate_indexes(conn, snapshot)
+            load_required_driver_ids(conn)
+            bindings = {row['node_id'] for row in snapshot['bindings'] if row['domain_id'] == domain_id}
+            state = get_domain_binding_status(domain_id)
+            if any(item['status'] == 'bound' and item['node_id'] not in bindings for item in state['nodes']):
+                raise ValueError('domain_outside_network')
+            terminals = {node['id'] for node in snapshot['graph']['profiles'] if node['terminal']}
+            for ticker in mapped_tickers(nodes):
+                symbol, records = stock_record(conn, ticker)
+                candidates = [profile for oid, profile in snapshot['profiles'].items()
+                    if oid in terminals and profile['identity']['identity'] == stock_identity(symbol)]
+                if len(candidates) != 1:
+                    raise ValueError('stock_outside_network')
+        finally:
+            conn.close()
+        if domain_context(domain_id)[1] != fingerprint:
+            raise ValueError('configuration_changed')
+        return {'status': 'ready', 'network_id': network_id, 'error_code': None, 'llm_calls': 0}
+    except (ValueError, LookupError, FileNotFoundError) as exc:
+        return {'status': 'blocked', 'network_id': network_id, 'error_code': str(exc), 'llm_calls': 0}
+
+
+def complete_domain_graph(domain_id, *, expected_config_hash=None):
+    calls, diagnostics = 0, []
+    try:
+        _, fingerprint = domain_context(domain_id)
+        if expected_config_hash is not None and expected_config_hash != fingerprint:
+            raise ValueError('configuration_changed')
+        if get_domain_binding_status(domain_id)['status'] != 'ready':
+            raise ValueError('domain_identity_not_ready')
+        conn = get_conn()
+        try:
+            domains = {row[0] for row in conn.execute('SELECT DISTINCT domain_id FROM domain_node_binding_v2 WHERE ended_at IS NULL')}
+            with _transaction(conn):
+                register_catalog(conn, load_catalog())
+        finally:
+            conn.close()
+        configs, stock_results = {}, []
+        for scope in sorted(domains | {domain_id}):
+            configs[scope] = domain_context(scope)[1]
+            if scope == domain_id and configs[scope] != fingerprint:
+                raise ValueError('configuration_changed')
+            if get_domain_binding_status(scope)['status'] != 'ready':
+                raise ValueError('domain_identity_not_ready: ' + scope)
+            stocks = prepare_domain_stocks(scope, expected_config_hash=configs[scope])
+            stock_results.extend(stocks['results'])
+            calls += stocks['llm_calls']
+            if stocks['status'] != 'passed':
+                return {'status': 'partial', 'domain_id': domain_id, 'llm_calls': calls,
+                        'diagnostics': stocks['diagnostics'], 'stocks': stocks}
+        ready = domain_graph_readiness(domain_id, expected_config_hash=fingerprint)
+        if ready['status'] == 'ready':
+            return {'status': 'passed', 'domain_id': domain_id, 'network_id': ready['network_id'],
+                    'created': False, 'llm_calls': calls, 'diagnostics': []}
+        conn = get_conn()
+        try:
+            try:
+                previous = read_network(conn)
+            except LookupError:
+                previous = None
+            nodes = {node['id']: node for node in previous['graph']['profiles']} if previous else {}
+            for row in conn.execute('SELECT object_id FROM domain_node_binding_v2 WHERE ended_at IS NULL'):
+                nodes.setdefault(row['object_id'], {'id': row['object_id'], 'terminal': False})
+            for result in stock_results:
+                nodes[result['object_id']] = {'id': result['object_id'], 'terminal': True}
+            if not nodes:
+                raise ValueError('network_scope_empty')
+            profiles, versions = {}, {}
+            for oid in sorted(nodes):
+                profiles[oid], versions[oid] = _profile(conn, oid)
+            bindings = _bindings(conn, profiles)
+        finally:
+            conn.close()
+        for oid, version in versions.items():
+            from app.object_graph.cards import ensure_card
+            card = ensure_card(oid)
+            calls += card['llm_calls']
+            if card['status'] != 'passed':
+                return {'status': 'partial', 'domain_id': domain_id, 'llm_calls': calls,
+                        'diagnostics': [{'stage': 'navigation_card', 'code': card.get('error', 'card_not_ready'), 'object_id': oid}]}
+            index_profile(oid, version=version['version'])
+        relation = propose_relations(profiles, list(nodes.values()))
+        calls += relation['llm_calls']
+        diagnostics.extend(relation['diagnostics'])
+        if relation['status'] != 'passed':
+            return {'status': 'partial', 'domain_id': domain_id, 'llm_calls': calls, 'diagnostics': diagnostics}
+        conn = get_conn()
+        try:
+            # Pin all inputs after the external work, before the atomic publication.
+            if _bindings(conn, profiles) != bindings:
+                raise ValueError('network_bindings_changed')
+            for oid, version in versions.items():
+                if _profile(conn, oid)[1] != version:
+                    raise ValueError('network_profiles_changed_during_build')
+            validate_indexes(conn, {'profiles': profiles})
+            edges = {edge['id']: edge for edge in relation['edges']}
+            if previous:
+                for edge in previous['graph']['edges']:
+                    if all(previous['profile_versions'][oid] == versions[oid] for oid in (edge['source'], edge['target'])):
+                        edges.setdefault(edge['id'], edge)
+            result = publish_network(conn, NetworkPublication(
+                expected_network_id=previous['network_id'] if previous else None,
+                nodes=list(nodes.values()), edges=list(edges.values()), expected_profile_versions=versions,
+                expected_config_hashes=configs, expected_bindings=bindings))
+            validate_current(conn, result['snapshot'])
+        finally:
+            conn.close()
+        return {'status': 'passed', 'domain_id': domain_id, 'network_id': result['snapshot']['network_id'],
+                'created': result['created'], 'llm_calls': calls, 'diagnostics': diagnostics}
+    except (ValueError, LookupError, FileNotFoundError) as exc:
+        return {'status': 'partial', 'domain_id': domain_id, 'llm_calls': calls,
+                'diagnostics': [*diagnostics, {'stage': 'publication', 'code': str(exc)}]}

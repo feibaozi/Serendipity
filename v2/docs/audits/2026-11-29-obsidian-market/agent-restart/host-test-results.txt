@@ -1,0 +1,19 @@
+Command: python tests/test_obsidian_market_recovery.py
+test_completed_job_not_reissued_and_traversal_not_read (__main__.RecoveryTests.test_completed_job_not_reissued_and_traversal_not_read) ... ok
+test_partial_resume_preserves_applied_mtime_and_later_handwriting (__main__.RecoveryTests.test_partial_resume_preserves_applied_mtime_and_later_handwriting) ... ok
+test_refresh_current_baseline_has_lineage_is_idempotent_and_needs_new_approval (__main__.RecoveryTests.test_refresh_current_baseline_has_lineage_is_idempotent_and_needs_new_approval) ... ok
+test_refresh_source_change_new_version_or_rules_change_rejected (__main__.RecoveryTests.test_refresh_source_change_new_version_or_rules_change_rejected) ... ok
+test_resume_requires_matching_exact_approval_and_rejects_path (__main__.RecoveryTests.test_resume_requires_matching_exact_approval_and_rejects_path) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 1.859s
+
+OK
+
+Command: python tests/test_obsidian_market_recovery.py RecoveryTests.test_source_and_approval_symlinks_blocked_before_read
+test_source_and_approval_symlinks_blocked_before_read (__main__.RecoveryTests.test_source_and_approval_symlinks_blocked_before_read) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.237s
+
+OK

@@ -1,0 +1,12 @@
+{
+  "task_type": "entity_link_v1",
+  "prompt_version": "entity_link_v1",
+  "schema_version": "entity_link_schema_v1",
+  "system_prompt": "只从输入提供的已注册对象候选中选择实体，不能创建新的领域、题材、节点或股票 ID。",
+  "input_fields": ["evidence_id", "text", "candidate_objects"],
+  "output_schema": {"type": "object", "required": ["links"], "properties": {"links": {"type": "array"}, "unresolved": {"type": "array"}}},
+  "forbidden_output": ["new_object_id", "final_investment_score", "trade_action"],
+  "max_text_chars": 12000,
+  "model": {"temperature": 0, "max_tokens": 2500},
+  "failure_policy": "reject_unknown_ids"
+}

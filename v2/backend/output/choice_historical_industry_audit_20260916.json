@@ -1,0 +1,1361 @@
+{
+  "status": "passed",
+  "strict_ready": true,
+  "write_requested": false,
+  "writes_performed": false,
+  "chunk_count": 25,
+  "completed_chunk_count": 25,
+  "failed_chunk_count": 0,
+  "chunks": [
+    {
+      "start_date": "2024-09-02",
+      "end_date": "2024-10-01",
+      "audit": {
+        "status": "passed",
+        "strict_ready": true,
+        "reason": null,
+        "taxonomy": "choice",
+        "source_id": "choice/sector",
+        "start_date": "2024-09-02",
+        "end_date": "2024-09-30",
+        "expected_trade_date_count": 19,
+        "industry_sector_count": 389,
+        "expected_observation_count": 7391,
+        "observed_observation_count": 7391,
+        "missing_observation_count": 0,
+        "missing_observation_sample": [],
+        "invalid_observation_count": 0,
+        "active_stock_count": 5300,
+        "expected_stock_date_count": 100603,
+        "observed_hierarchy_count": 100603,
+        "missing_hierarchy_count": 0,
+        "missing_hierarchy_stock_count": 0,
+        "missing_hierarchy_stock_codes": [],
+        "missing_hierarchy_sample": [],
+        "ambiguous_hierarchy_count": 19,
+        "ambiguous_hierarchy_sample": [
+          {
+            "stock_code": "001914",
+            "trade_date": "2024-09-02",
+            "path_count": 2
+          },
+          {
+            "stock_code": "001914",
+            "trade_date": "2024-09-03",
+            "path_count": 2
+          }
+        ],
+        "multi_membership_count": 19,
+        "parent_conflict_count": 0,
+        "parent_conflict_sample": [],
+        "invalid_membership_count": 0,
+        "interval_count": 15942,
+        "requested_start_date": "2024-09-02",
+        "requested_end_date": "2024-10-01",
+        "excluded_stock_codes": [
+          "302132",
+          "688047"
+        ],
+        "population_policy": "stock_master_history_v2",
+        "observation_table": "choice_sector_observation_v2",
+        "membership_table": "choice_sector_membership_v2"
+      }
+    },
+    {
+      "start_date": "2024-10-02",
+      "end_date": "2024-10-31",
+      "audit": {
+        "status": "passed",
+        "strict_ready": true,
+        "reason": null,
+        "taxonomy": "choice",
+        "source_id": "choice/sector",
+        "start_date": "2024-10-08",
+        "end_date": "2024-10-31",
+        "expected_trade_date_count": 18,
+        "industry_sector_count": 389,
+        "expected_observation_count": 7002,
+        "observed_observation_count": 7002,
+        "missing_observation_count": 0,
+        "missing_observation_sample": [],
+        "invalid_observation_count": 0,
+        "active_stock_count": 5311,
+        "expected_stock_date_count": 95478,
+        "observed_hierarchy_count": 95478,
+        "missing_hierarchy_count": 0,
+        "missing_hierarchy_stock_count": 0,
+        "missing_hierarchy_stock_codes": [],
+        "missing_hierarchy_sample": [],
+        "ambiguous_hierarchy_count": 18,
+        "ambiguous_hierarchy_sample": [
+          {
+            "stock_code": "001914",
+            "trade_date": "2024-10-08",
+            "path_count": 2
+          },
+          {
+            "stock_code": "001914",
+            "trade_date": "2024-10-09",
+            "path_count": 2
+          }
+        ],
+        "multi_membership_count": 18,
+        "parent_conflict_count": 0,
+        "parent_conflict_sample": [],
+        "invalid_membership_count": 0,
+        "interval_count": 15942,
+        "requested_start_date": "2024-10-02",
+        "requested_end_date": "2024-10-31",
+        "excluded_stock_codes": [
+          "302132",
+          "688047"
+        ],
+        "population_policy": "stock_master_history_v2",
+        "observation_table": "choice_sector_observation_v2",
+        "membership_table": "choice_sector_membership_v2"
+      }
+    },
+    {
+      "start_date": "2024-11-01",
+      "end_date": "2024-11-30",
+      "audit": {
+        "status": "passed",
+        "strict_ready": true,
+        "reason": null,
+        "taxonomy": "choice",
+        "source_id": "choice/sector",
+        "start_date": "2024-11-01",
+        "end_date": "2024-11-29",
+        "expected_trade_date_count": 21,
+        "industry_sector_count": 389,
+        "expected_observation_count": 8169,
+        "observed_observation_count": 8169,
+        "missing_observation_count": 0,
+        "missing_observation_sample": [],
+        "invalid_observation_count": 0,
+        "active_stock_count": 5320,
+        "expected_stock_date_count": 111609,
+        "observed_hierarchy_count": 111609,
+        "missing_hierarchy_count": 0,
+        "missing_hierarchy_stock_count": 0,
+        "missing_hierarchy_stock_codes": [],
+        "missing_hierarchy_sample": [],
+        "ambiguous_hierarchy_count": 21,
+        "ambiguous_hierarchy_sample": [
+          {
+            "stock_code": "001914",
+            "trade_date": "2024-11-01",
+            "path_count": 2
+          },
+          {
+            "stock_code": "001914",
+            "trade_date": "2024-11-04",
+            "path_count": 2
+          }
+        ],
+        "multi_membership_count": 21,
+        "parent_conflict_count": 0,
+        "parent_conflict_sample": [],
+        "invalid_membership_count": 0,
+        "interval_count": 15969,
+        "requested_start_date": "2024-11-01",
+        "requested_end_date": "2024-11-30",
+        "excluded_stock_codes": [
+          "302132",
+          "688047"
+        ],
+        "population_policy": "stock_master_history_v2",
+        "observation_table": "choice_sector_observation_v2",
+        "membership_table": "choice_sector_membership_v2"
+      }
+    },
+    {
+      "start_date": "2024-12-01",
+      "end_date": "2024-12-30",
+      "audit": {
+        "status": "passed",
+        "strict_ready": true,
+        "reason": null,
+        "taxonomy": "choice",
+        "source_id": "choice/sector",
+        "start_date": "2024-12-02",
+        "end_date": "2024-12-30",
+        "expected_trade_date_count": 21,
+        "industry_sector_count": 389,
+        "expected_observation_count": 8169,
+        "observed_observation_count": 8169,
+        "missing_observation_count": 0,
+        "missing_observation_sample": [],
+        "invalid_observation_count": 0,
+        "active_stock_count": 5331,
+        "expected_stock_date_count": 111834,
+        "observed_hierarchy_count": 111834,
+        "missing_hierarchy_count": 0,
+        "missing_hierarchy_stock_count": 0,
+        "missing_hierarchy_stock_codes": [],
+        "missing_hierarchy_sample": [],
+        "ambiguous_hierarchy_count": 21,
+        "ambiguous_hierarchy_sample": [
+          {
+            "stock_code": "001914",
+            "trade_date": "2024-12-02",
+            "path_count": 2
+          },
+          {
+            "stock_code": "001914",
+            "trade_date": "2024-12-03",
+            "path_count": 2
+          }
+        ],
+        "multi_membership_count": 21,
+        "parent_conflict_count": 0,
+        "parent_conflict_sample": [],
+        "invalid_membership_count": 0,
+        "interval_count": 15999,
+        "requested_start_date": "2024-12-01",
+        "requested_end_date": "2024-12-30",
+        "excluded_stock_codes": [
+          "302132",
+          "688047"
+        ],
+        "population_policy": "stock_master_history_v2",
+        "observation_table": "choice_sector_observation_v2",
+        "membership_table": "choice_sector_membership_v2"
+      }
+    },
+    {
+      "start_date": "2024-12-31",
+      "end_date": "2025-01-29",
+      "audit": {
+        "status": "passed",
+        "strict_ready": true,
+        "reason": null,
+        "taxonomy": "choice",
+        "source_id": "choice/sector",
+        "start_date": "2024-12-31",
+        "end_date": "2025-01-27",
+        "expected_trade_date_count": 19,
+        "industry_sector_count": 389,
+        "expected_observation_count": 7391,
+        "observed_observation_count": 7391,
+        "missing_observation_count": 0,
+        "missing_observation_sample": [],
+        "invalid_observation_count": 0,
+        "active_stock_count": 5343,
+        "expected_stock_date_count": 101396,
+        "observed_hierarchy_count": 101396,
+        "missing_hierarchy_count": 0,
+        "missing_hierarchy_stock_count": 0,
+        "missing_hierarchy_stock_codes": [],
+        "missing_hierarchy_sample": [],
+        "ambiguous_hierarchy_count": 19,
+        "ambiguous_hierarchy_sample": [
+          {
+            "stock_code": "001914",
+            "trade_date": "2024-12-31",
+            "path_count": 2
+          },
+          {
+            "stock_code": "001914",
+            "trade_date": "2025-01-02",
+            "path_count": 2
+          }
+        ],
+        "multi_membership_count": 19,
+        "parent_conflict_count": 0,
+        "parent_conflict_sample": [],
+        "invalid_membership_count": 0,
+        "interval_count": 16034,
+        "requested_start_date": "2024-12-31",
+        "requested_end_date": "2025-01-29",
+        "excluded_stock_codes": [
+          "302132",
+          "688047"
+        ],
+        "population_policy": "stock_master_history_v2",
+        "observation_table": "choice_sector_observation_v2",
+        "membership_table": "choice_sector_membership_v2"
+      }
+    },
+    {
+      "start_date": "2025-01-30",
+      "end_date": "2025-02-28",
+      "audit": {
+        "status": "passed",
+        "strict_ready": true,
+        "reason": null,
+        "taxonomy": "choice",
+        "source_id": "choice/sector",
+        "start_date": "2025-02-05",
+        "end_date": "2025-02-28",
+        "expected_trade_date_count": 18,
+        "industry_sector_count": 389,
+        "expected_observation_count": 7002,
+        "observed_observation_count": 7002,
+        "missing_observation_count": 0,
+        "missing_observation_sample": [],
+        "invalid_observation_count": 0,
+        "active_stock_count": 5344,
+        "expected_stock_date_count": 96191,
+        "observed_hierarchy_count": 96191,
+        "missing_hierarchy_count": 0,
+        "missing_hierarchy_stock_count": 0,
+        "missing_hierarchy_stock_codes": [],
+        "missing_hierarchy_sample": [],
+        "ambiguous_hierarchy_count": 18,
+        "ambiguous_hierarchy_sample": [
+          {
+            "stock_code": "001914",
+            "trade_date": "2025-02-05",
+            "path_count": 2
+          },
+          {
+            "stock_code": "001914",
+            "trade_date": "2025-02-06",
+            "path_count": 2
+          }
+        ],
+        "multi_membership_count": 18,
+        "parent_conflict_count": 0,
+        "parent_conflict_sample": [],
+        "invalid_membership_count": 0,
+        "interval_count": 16035,
+        "requested_start_date": "2025-01-30",
+        "requested_end_date": "2025-02-28",
+        "excluded_stock_codes": [
+          "302132",
+          "688047"
+        ],
+        "population_policy": "stock_master_history_v2",
+        "observation_table": "choice_sector_observation_v2",
+        "membership_table": "choice_sector_membership_v2"
+      }
+    },
+    {
+      "start_date": "2025-03-01",
+      "end_date": "2025-03-30",
+      "audit": {
+        "status": "passed",
+        "strict_ready": true,
+        "reason": null,
+        "taxonomy": "choice",
+        "source_id": "choice/sector",
+        "start_date": "2025-03-03",
+        "end_date": "2025-03-28",
+        "expected_trade_date_count": 20,
+        "industry_sector_count": 389,
+        "expected_observation_count": 7780,
+        "observed_observation_count": 7780,
+        "missing_observation_count": 0,
+        "missing_observation_sample": [],
+        "invalid_observation_count": 0,
+        "active_stock_count": 5358,
+        "expected_stock_date_count": 107010,
+        "observed_hierarchy_count": 107010,
+        "missing_hierarchy_count": 0,
+        "missing_hierarchy_stock_count": 0,
+        "missing_hierarchy_stock_codes": [],
+        "missing_hierarchy_sample": [],
+        "ambiguous_hierarchy_count": 20,
+        "ambiguous_hierarchy_sample": [
+          {
+            "stock_code": "001914",
+            "trade_date": "2025-03-03",
+            "path_count": 2
+          },
+          {
+            "stock_code": "001914",
+            "trade_date": "2025-03-04",
+            "path_count": 2
+          }
+        ],
+        "multi_membership_count": 20,
+        "parent_conflict_count": 0,
+        "parent_conflict_sample": [],
+        "invalid_membership_count": 0,
+        "interval_count": 16086,
+        "requested_start_date": "2025-03-01",
+        "requested_end_date": "2025-03-30",
+        "excluded_stock_codes": [
+          "302132",
+          "688047"
+        ],
+        "population_policy": "stock_master_history_v2",
+        "observation_table": "choice_sector_observation_v2",
+        "membership_table": "choice_sector_membership_v2"
+      }
+    },
+    {
+      "start_date": "2025-03-31",
+      "end_date": "2025-04-29",
+      "audit": {
+        "status": "passed",
+        "strict_ready": true,
+        "reason": null,
+        "taxonomy": "choice",
+        "source_id": "choice/sector",
+        "start_date": "2025-03-31",
+        "end_date": "2025-04-29",
+        "expected_trade_date_count": 21,
+        "industry_sector_count": 389,
+        "expected_observation_count": 8169,
+        "observed_observation_count": 8169,
+        "missing_observation_count": 0,
+        "missing_observation_sample": [],
+        "invalid_observation_count": 0,
+        "active_stock_count": 5368,
+        "expected_stock_date_count": 112622,
+        "observed_hierarchy_count": 112622,
+        "missing_hierarchy_count": 0,
+        "missing_hierarchy_stock_count": 0,
+        "missing_hierarchy_stock_codes": [],
+        "missing_hierarchy_sample": [],
+        "ambiguous_hierarchy_count": 21,
+        "ambiguous_hierarchy_sample": [
+          {
+            "stock_code": "001914",
+            "trade_date": "2025-03-31",
+            "path_count": 2
+          },
+          {
+            "stock_code": "001914",
+            "trade_date": "2025-04-01",
+            "path_count": 2
+          }
+        ],
+        "multi_membership_count": 21,
+        "parent_conflict_count": 0,
+        "parent_conflict_sample": [],
+        "invalid_membership_count": 0,
+        "interval_count": 16129,
+        "requested_start_date": "2025-03-31",
+        "requested_end_date": "2025-04-29",
+        "excluded_stock_codes": [
+          "302132",
+          "688047"
+        ],
+        "population_policy": "stock_master_history_v2",
+        "observation_table": "choice_sector_observation_v2",
+        "membership_table": "choice_sector_membership_v2"
+      }
+    },
+    {
+      "start_date": "2025-04-30",
+      "end_date": "2025-05-29",
+      "audit": {
+        "status": "passed",
+        "strict_ready": true,
+        "reason": null,
+        "taxonomy": "choice",
+        "source_id": "choice/sector",
+        "start_date": "2025-04-30",
+        "end_date": "2025-05-29",
+        "expected_trade_date_count": 19,
+        "industry_sector_count": 389,
+        "expected_observation_count": 7391,
+        "observed_observation_count": 7391,
+        "missing_observation_count": 0,
+        "missing_observation_sample": [],
+        "invalid_observation_count": 0,
+        "active_stock_count": 5376,
+        "expected_stock_date_count": 102046,
+        "observed_hierarchy_count": 102046,
+        "missing_hierarchy_count": 0,
+        "missing_hierarchy_stock_count": 0,
+        "missing_hierarchy_stock_codes": [],
+        "missing_hierarchy_sample": [],
+        "ambiguous_hierarchy_count": 19,
+        "ambiguous_hierarchy_sample": [
+          {
+            "stock_code": "001914",
+            "trade_date": "2025-04-30",
+            "path_count": 2
+          },
+          {
+            "stock_code": "001914",
+            "trade_date": "2025-05-06",
+            "path_count": 2
+          }
+        ],
+        "multi_membership_count": 19,
+        "parent_conflict_count": 0,
+        "parent_conflict_sample": [],
+        "invalid_membership_count": 0,
+        "interval_count": 16131,
+        "requested_start_date": "2025-04-30",
+        "requested_end_date": "2025-05-29",
+        "excluded_stock_codes": [
+          "302132",
+          "688047"
+        ],
+        "population_policy": "stock_master_history_v2",
+        "observation_table": "choice_sector_observation_v2",
+        "membership_table": "choice_sector_membership_v2"
+      }
+    },
+    {
+      "start_date": "2025-05-30",
+      "end_date": "2025-06-28",
+      "audit": {
+        "status": "passed",
+        "strict_ready": true,
+        "reason": null,
+        "taxonomy": "choice",
+        "source_id": "choice/sector",
+        "start_date": "2025-05-30",
+        "end_date": "2025-06-27",
+        "expected_trade_date_count": 20,
+        "industry_sector_count": 389,
+        "expected_observation_count": 7780,
+        "observed_observation_count": 7780,
+        "missing_observation_count": 0,
+        "missing_observation_sample": [],
+        "invalid_observation_count": 0,
+        "active_stock_count": 5383,
+        "expected_stock_date_count": 107569,
+        "observed_hierarchy_count": 107569,
+        "missing_hierarchy_count": 0,
+        "missing_hierarchy_stock_count": 0,
+        "missing_hierarchy_stock_codes": [],
+        "missing_hierarchy_sample": [],
+        "ambiguous_hierarchy_count": 20,
+        "ambiguous_hierarchy_sample": [
+          {
+            "stock_code": "001914",
+            "trade_date": "2025-05-30",
+            "path_count": 2
+          },
+          {
+            "stock_code": "001914",
+            "trade_date": "2025-06-03",
+            "path_count": 2
+          }
+        ],
+        "multi_membership_count": 20,
+        "parent_conflict_count": 0,
+        "parent_conflict_sample": [],
+        "invalid_membership_count": 0,
+        "interval_count": 16155,
+        "requested_start_date": "2025-05-30",
+        "requested_end_date": "2025-06-28",
+        "excluded_stock_codes": [
+          "302132",
+          "688047"
+        ],
+        "population_policy": "stock_master_history_v2",
+        "observation_table": "choice_sector_observation_v2",
+        "membership_table": "choice_sector_membership_v2"
+      }
+    },
+    {
+      "start_date": "2025-06-29",
+      "end_date": "2025-07-28",
+      "audit": {
+        "status": "passed",
+        "strict_ready": true,
+        "reason": null,
+        "taxonomy": "choice",
+        "source_id": "choice/sector",
+        "start_date": "2025-06-30",
+        "end_date": "2025-07-28",
+        "expected_trade_date_count": 21,
+        "industry_sector_count": 389,
+        "expected_observation_count": 8169,
+        "observed_observation_count": 8169,
+        "missing_observation_count": 0,
+        "missing_observation_sample": [],
+        "invalid_observation_count": 0,
+        "active_stock_count": 5390,
+        "expected_stock_date_count": 113109,
+        "observed_hierarchy_count": 113109,
+        "missing_hierarchy_count": 0,
+        "missing_hierarchy_stock_count": 0,
+        "missing_hierarchy_stock_codes": [],
+        "missing_hierarchy_sample": [],
+        "ambiguous_hierarchy_count": 21,
+        "ambiguous_hierarchy_sample": [
+          {
+            "stock_code": "001914",
+            "trade_date": "2025-06-30",
+            "path_count": 2
+          },
+          {
+            "stock_code": "001914",
+            "trade_date": "2025-07-01",
+            "path_count": 2
+          }
+        ],
+        "multi_membership_count": 21,
+        "parent_conflict_count": 0,
+        "parent_conflict_sample": [],
+        "invalid_membership_count": 0,
+        "interval_count": 16192,
+        "requested_start_date": "2025-06-29",
+        "requested_end_date": "2025-07-28",
+        "excluded_stock_codes": [
+          "302132",
+          "688047"
+        ],
+        "population_policy": "stock_master_history_v2",
+        "observation_table": "choice_sector_observation_v2",
+        "membership_table": "choice_sector_membership_v2"
+      }
+    },
+    {
+      "start_date": "2025-07-29",
+      "end_date": "2025-08-27",
+      "audit": {
+        "status": "passed",
+        "strict_ready": true,
+        "reason": null,
+        "taxonomy": "choice",
+        "source_id": "choice/sector",
+        "start_date": "2025-07-29",
+        "end_date": "2025-08-27",
+        "expected_trade_date_count": 22,
+        "industry_sector_count": 389,
+        "expected_observation_count": 8558,
+        "observed_observation_count": 8558,
+        "missing_observation_count": 0,
+        "missing_observation_sample": [],
+        "invalid_observation_count": 0,
+        "active_stock_count": 5398,
+        "expected_stock_date_count": 118655,
+        "observed_hierarchy_count": 118655,
+        "missing_hierarchy_count": 0,
+        "missing_hierarchy_stock_count": 0,
+        "missing_hierarchy_stock_codes": [],
+        "missing_hierarchy_sample": [],
+        "ambiguous_hierarchy_count": 22,
+        "ambiguous_hierarchy_sample": [
+          {
+            "stock_code": "001914",
+            "trade_date": "2025-07-29",
+            "path_count": 2
+          },
+          {
+            "stock_code": "001914",
+            "trade_date": "2025-07-30",
+            "path_count": 2
+          }
+        ],
+        "multi_membership_count": 22,
+        "parent_conflict_count": 0,
+        "parent_conflict_sample": [],
+        "invalid_membership_count": 0,
+        "interval_count": 16199,
+        "requested_start_date": "2025-07-29",
+        "requested_end_date": "2025-08-27",
+        "excluded_stock_codes": [
+          "302132",
+          "688047"
+        ],
+        "population_policy": "stock_master_history_v2",
+        "observation_table": "choice_sector_observation_v2",
+        "membership_table": "choice_sector_membership_v2"
+      }
+    },
+    {
+      "start_date": "2025-08-28",
+      "end_date": "2025-09-26",
+      "audit": {
+        "status": "passed",
+        "strict_ready": true,
+        "reason": null,
+        "taxonomy": "choice",
+        "source_id": "choice/sector",
+        "start_date": "2025-08-28",
+        "end_date": "2025-09-26",
+        "expected_trade_date_count": 22,
+        "industry_sector_count": 389,
+        "expected_observation_count": 8558,
+        "observed_observation_count": 8558,
+        "missing_observation_count": 0,
+        "missing_observation_sample": [],
+        "invalid_observation_count": 0,
+        "active_stock_count": 5408,
+        "expected_stock_date_count": 118827,
+        "observed_hierarchy_count": 118827,
+        "missing_hierarchy_count": 0,
+        "missing_hierarchy_stock_count": 0,
+        "missing_hierarchy_stock_codes": [],
+        "missing_hierarchy_sample": [],
+        "ambiguous_hierarchy_count": 22,
+        "ambiguous_hierarchy_sample": [
+          {
+            "stock_code": "001914",
+            "trade_date": "2025-08-28",
+            "path_count": 2
+          },
+          {
+            "stock_code": "001914",
+            "trade_date": "2025-08-29",
+            "path_count": 2
+          }
+        ],
+        "multi_membership_count": 22,
+        "parent_conflict_count": 0,
+        "parent_conflict_sample": [],
+        "invalid_membership_count": 0,
+        "interval_count": 16233,
+        "requested_start_date": "2025-08-28",
+        "requested_end_date": "2025-09-26",
+        "excluded_stock_codes": [
+          "302132",
+          "688047"
+        ],
+        "population_policy": "stock_master_history_v2",
+        "observation_table": "choice_sector_observation_v2",
+        "membership_table": "choice_sector_membership_v2"
+      }
+    },
+    {
+      "start_date": "2025-09-27",
+      "end_date": "2025-10-26",
+      "audit": {
+        "status": "passed",
+        "strict_ready": true,
+        "reason": null,
+        "taxonomy": "choice",
+        "source_id": "choice/sector",
+        "start_date": "2025-09-29",
+        "end_date": "2025-10-24",
+        "expected_trade_date_count": 14,
+        "industry_sector_count": 389,
+        "expected_observation_count": 5446,
+        "observed_observation_count": 5446,
+        "missing_observation_count": 0,
+        "missing_observation_sample": [],
+        "invalid_observation_count": 0,
+        "active_stock_count": 5414,
+        "expected_stock_date_count": 75752,
+        "observed_hierarchy_count": 75752,
+        "missing_hierarchy_count": 0,
+        "missing_hierarchy_stock_count": 0,
+        "missing_hierarchy_stock_codes": [],
+        "missing_hierarchy_sample": [],
+        "ambiguous_hierarchy_count": 14,
+        "ambiguous_hierarchy_sample": [
+          {
+            "stock_code": "001914",
+            "trade_date": "2025-09-29",
+            "path_count": 2
+          },
+          {
+            "stock_code": "001914",
+            "trade_date": "2025-09-30",
+            "path_count": 2
+          }
+        ],
+        "multi_membership_count": 14,
+        "parent_conflict_count": 0,
+        "parent_conflict_sample": [],
+        "invalid_membership_count": 0,
+        "interval_count": 16255,
+        "requested_start_date": "2025-09-27",
+        "requested_end_date": "2025-10-26",
+        "excluded_stock_codes": [
+          "302132",
+          "688047"
+        ],
+        "population_policy": "stock_master_history_v2",
+        "observation_table": "choice_sector_observation_v2",
+        "membership_table": "choice_sector_membership_v2"
+      }
+    },
+    {
+      "start_date": "2025-10-27",
+      "end_date": "2025-11-25",
+      "audit": {
+        "status": "passed",
+        "strict_ready": true,
+        "reason": null,
+        "taxonomy": "choice",
+        "source_id": "choice/sector",
+        "start_date": "2025-10-27",
+        "end_date": "2025-11-25",
+        "expected_trade_date_count": 22,
+        "industry_sector_count": 389,
+        "expected_observation_count": 8558,
+        "observed_observation_count": 8558,
+        "missing_observation_count": 0,
+        "missing_observation_sample": [],
+        "invalid_observation_count": 0,
+        "active_stock_count": 5428,
+        "expected_stock_date_count": 119285,
+        "observed_hierarchy_count": 119285,
+        "missing_hierarchy_count": 0,
+        "missing_hierarchy_stock_count": 0,
+        "missing_hierarchy_stock_codes": [],
+        "missing_hierarchy_sample": [],
+        "ambiguous_hierarchy_count": 22,
+        "ambiguous_hierarchy_sample": [
+          {
+            "stock_code": "001914",
+            "trade_date": "2025-10-27",
+            "path_count": 2
+          },
+          {
+            "stock_code": "001914",
+            "trade_date": "2025-10-28",
+            "path_count": 2
+          }
+        ],
+        "multi_membership_count": 22,
+        "parent_conflict_count": 0,
+        "parent_conflict_sample": [],
+        "invalid_membership_count": 0,
+        "interval_count": 16293,
+        "requested_start_date": "2025-10-27",
+        "requested_end_date": "2025-11-25",
+        "excluded_stock_codes": [
+          "302132",
+          "688047"
+        ],
+        "population_policy": "stock_master_history_v2",
+        "observation_table": "choice_sector_observation_v2",
+        "membership_table": "choice_sector_membership_v2"
+      }
+    },
+    {
+      "start_date": "2025-11-26",
+      "end_date": "2025-12-25",
+      "audit": {
+        "status": "passed",
+        "strict_ready": true,
+        "reason": null,
+        "taxonomy": "choice",
+        "source_id": "choice/sector",
+        "start_date": "2025-11-26",
+        "end_date": "2025-12-25",
+        "expected_trade_date_count": 22,
+        "industry_sector_count": 389,
+        "expected_observation_count": 8558,
+        "observed_observation_count": 8558,
+        "missing_observation_count": 0,
+        "missing_observation_sample": [],
+        "invalid_observation_count": 0,
+        "active_stock_count": 5442,
+        "expected_stock_date_count": 119529,
+        "observed_hierarchy_count": 119529,
+        "missing_hierarchy_count": 0,
+        "missing_hierarchy_stock_count": 0,
+        "missing_hierarchy_stock_codes": [],
+        "missing_hierarchy_sample": [],
+        "ambiguous_hierarchy_count": 22,
+        "ambiguous_hierarchy_sample": [
+          {
+            "stock_code": "001914",
+            "trade_date": "2025-11-26",
+            "path_count": 2
+          },
+          {
+            "stock_code": "001914",
+            "trade_date": "2025-11-27",
+            "path_count": 2
+          }
+        ],
+        "multi_membership_count": 22,
+        "parent_conflict_count": 0,
+        "parent_conflict_sample": [],
+        "invalid_membership_count": 0,
+        "interval_count": 16329,
+        "requested_start_date": "2025-11-26",
+        "requested_end_date": "2025-12-25",
+        "excluded_stock_codes": [
+          "302132",
+          "688047"
+        ],
+        "population_policy": "stock_master_history_v2",
+        "observation_table": "choice_sector_observation_v2",
+        "membership_table": "choice_sector_membership_v2"
+      }
+    },
+    {
+      "start_date": "2025-12-26",
+      "end_date": "2026-01-24",
+      "audit": {
+        "status": "passed",
+        "strict_ready": true,
+        "reason": null,
+        "taxonomy": "choice",
+        "source_id": "choice/sector",
+        "start_date": "2025-12-26",
+        "end_date": "2026-01-23",
+        "expected_trade_date_count": 19,
+        "industry_sector_count": 389,
+        "expected_observation_count": 7391,
+        "observed_observation_count": 7391,
+        "missing_observation_count": 0,
+        "missing_observation_sample": [],
+        "invalid_observation_count": 0,
+        "active_stock_count": 5452,
+        "expected_stock_date_count": 103509,
+        "observed_hierarchy_count": 103509,
+        "missing_hierarchy_count": 0,
+        "missing_hierarchy_stock_count": 0,
+        "missing_hierarchy_stock_codes": [],
+        "missing_hierarchy_sample": [],
+        "ambiguous_hierarchy_count": 19,
+        "ambiguous_hierarchy_sample": [
+          {
+            "stock_code": "001914",
+            "trade_date": "2025-12-26",
+            "path_count": 2
+          },
+          {
+            "stock_code": "001914",
+            "trade_date": "2025-12-29",
+            "path_count": 2
+          }
+        ],
+        "multi_membership_count": 19,
+        "parent_conflict_count": 0,
+        "parent_conflict_sample": [],
+        "invalid_membership_count": 0,
+        "interval_count": 16911,
+        "requested_start_date": "2025-12-26",
+        "requested_end_date": "2026-01-24",
+        "excluded_stock_codes": [
+          "302132",
+          "688047"
+        ],
+        "population_policy": "stock_master_history_v2",
+        "observation_table": "choice_sector_observation_v2",
+        "membership_table": "choice_sector_membership_v2"
+      }
+    },
+    {
+      "start_date": "2026-01-25",
+      "end_date": "2026-02-23",
+      "audit": {
+        "status": "passed",
+        "strict_ready": true,
+        "reason": null,
+        "taxonomy": "choice",
+        "source_id": "choice/sector",
+        "start_date": "2026-01-26",
+        "end_date": "2026-02-13",
+        "expected_trade_date_count": 15,
+        "industry_sector_count": 389,
+        "expected_observation_count": 5835,
+        "observed_observation_count": 5835,
+        "missing_observation_count": 0,
+        "missing_observation_sample": [],
+        "invalid_observation_count": 0,
+        "active_stock_count": 5463,
+        "expected_stock_date_count": 81862,
+        "observed_hierarchy_count": 81862,
+        "missing_hierarchy_count": 0,
+        "missing_hierarchy_stock_count": 0,
+        "missing_hierarchy_stock_codes": [],
+        "missing_hierarchy_sample": [],
+        "ambiguous_hierarchy_count": 15,
+        "ambiguous_hierarchy_sample": [
+          {
+            "stock_code": "001914",
+            "trade_date": "2026-01-26",
+            "path_count": 2
+          },
+          {
+            "stock_code": "001914",
+            "trade_date": "2026-01-27",
+            "path_count": 2
+          }
+        ],
+        "multi_membership_count": 15,
+        "parent_conflict_count": 0,
+        "parent_conflict_sample": [],
+        "invalid_membership_count": 0,
+        "interval_count": 16392,
+        "requested_start_date": "2026-01-25",
+        "requested_end_date": "2026-02-23",
+        "excluded_stock_codes": [
+          "302132",
+          "688047"
+        ],
+        "population_policy": "stock_master_history_v2",
+        "observation_table": "choice_sector_observation_v2",
+        "membership_table": "choice_sector_membership_v2"
+      }
+    },
+    {
+      "start_date": "2026-02-24",
+      "end_date": "2026-03-25",
+      "audit": {
+        "status": "passed",
+        "strict_ready": true,
+        "reason": null,
+        "taxonomy": "choice",
+        "source_id": "choice/sector",
+        "start_date": "2026-02-24",
+        "end_date": "2026-03-25",
+        "expected_trade_date_count": 22,
+        "industry_sector_count": 389,
+        "expected_observation_count": 8558,
+        "observed_observation_count": 8558,
+        "missing_observation_count": 0,
+        "missing_observation_sample": [],
+        "invalid_observation_count": 0,
+        "active_stock_count": 5472,
+        "expected_stock_date_count": 120276,
+        "observed_hierarchy_count": 120276,
+        "missing_hierarchy_count": 0,
+        "missing_hierarchy_stock_count": 0,
+        "missing_hierarchy_stock_codes": [],
+        "missing_hierarchy_sample": [],
+        "ambiguous_hierarchy_count": 22,
+        "ambiguous_hierarchy_sample": [
+          {
+            "stock_code": "001914",
+            "trade_date": "2026-02-24",
+            "path_count": 2
+          },
+          {
+            "stock_code": "001914",
+            "trade_date": "2026-02-25",
+            "path_count": 2
+          }
+        ],
+        "multi_membership_count": 22,
+        "parent_conflict_count": 0,
+        "parent_conflict_sample": [],
+        "invalid_membership_count": 0,
+        "interval_count": 16425,
+        "requested_start_date": "2026-02-24",
+        "requested_end_date": "2026-03-25",
+        "excluded_stock_codes": [
+          "302132",
+          "688047"
+        ],
+        "population_policy": "stock_master_history_v2",
+        "observation_table": "choice_sector_observation_v2",
+        "membership_table": "choice_sector_membership_v2"
+      }
+    },
+    {
+      "start_date": "2026-03-26",
+      "end_date": "2026-04-24",
+      "audit": {
+        "status": "passed",
+        "strict_ready": true,
+        "reason": null,
+        "taxonomy": "choice",
+        "source_id": "choice/sector",
+        "start_date": "2026-03-26",
+        "end_date": "2026-04-24",
+        "expected_trade_date_count": 21,
+        "industry_sector_count": 389,
+        "expected_observation_count": 8169,
+        "observed_observation_count": 8169,
+        "missing_observation_count": 0,
+        "missing_observation_sample": [],
+        "invalid_observation_count": 0,
+        "active_stock_count": 5493,
+        "expected_stock_date_count": 115133,
+        "observed_hierarchy_count": 115133,
+        "missing_hierarchy_count": 0,
+        "missing_hierarchy_stock_count": 0,
+        "missing_hierarchy_stock_codes": [],
+        "missing_hierarchy_sample": [],
+        "ambiguous_hierarchy_count": 21,
+        "ambiguous_hierarchy_sample": [
+          {
+            "stock_code": "001914",
+            "trade_date": "2026-03-26",
+            "path_count": 2
+          },
+          {
+            "stock_code": "001914",
+            "trade_date": "2026-03-27",
+            "path_count": 2
+          }
+        ],
+        "multi_membership_count": 21,
+        "parent_conflict_count": 0,
+        "parent_conflict_sample": [],
+        "invalid_membership_count": 0,
+        "interval_count": 16486,
+        "requested_start_date": "2026-03-26",
+        "requested_end_date": "2026-04-24",
+        "excluded_stock_codes": [
+          "302132",
+          "688047"
+        ],
+        "population_policy": "stock_master_history_v2",
+        "observation_table": "choice_sector_observation_v2",
+        "membership_table": "choice_sector_membership_v2"
+      }
+    },
+    {
+      "start_date": "2026-04-25",
+      "end_date": "2026-05-24",
+      "audit": {
+        "status": "passed",
+        "strict_ready": true,
+        "reason": null,
+        "taxonomy": "choice",
+        "source_id": "choice/sector",
+        "start_date": "2026-04-27",
+        "end_date": "2026-05-22",
+        "expected_trade_date_count": 17,
+        "industry_sector_count": 389,
+        "expected_observation_count": 6613,
+        "observed_observation_count": 6613,
+        "missing_observation_count": 0,
+        "missing_observation_sample": [],
+        "invalid_observation_count": 0,
+        "active_stock_count": 5506,
+        "expected_stock_date_count": 93484,
+        "observed_hierarchy_count": 93484,
+        "missing_hierarchy_count": 0,
+        "missing_hierarchy_stock_count": 0,
+        "missing_hierarchy_stock_codes": [],
+        "missing_hierarchy_sample": [],
+        "ambiguous_hierarchy_count": 17,
+        "ambiguous_hierarchy_sample": [
+          {
+            "stock_code": "001914",
+            "trade_date": "2026-04-27",
+            "path_count": 2
+          },
+          {
+            "stock_code": "001914",
+            "trade_date": "2026-04-28",
+            "path_count": 2
+          }
+        ],
+        "multi_membership_count": 17,
+        "parent_conflict_count": 0,
+        "parent_conflict_sample": [],
+        "invalid_membership_count": 0,
+        "interval_count": 16536,
+        "requested_start_date": "2026-04-25",
+        "requested_end_date": "2026-05-24",
+        "excluded_stock_codes": [
+          "302132",
+          "688047"
+        ],
+        "population_policy": "stock_master_history_v2",
+        "observation_table": "choice_sector_observation_v2",
+        "membership_table": "choice_sector_membership_v2"
+      }
+    },
+    {
+      "start_date": "2026-05-25",
+      "end_date": "2026-06-23",
+      "audit": {
+        "status": "passed",
+        "strict_ready": true,
+        "reason": null,
+        "taxonomy": "choice",
+        "source_id": "choice/sector",
+        "start_date": "2026-05-25",
+        "end_date": "2026-06-23",
+        "expected_trade_date_count": 21,
+        "industry_sector_count": 389,
+        "expected_observation_count": 8169,
+        "observed_observation_count": 8169,
+        "missing_observation_count": 0,
+        "missing_observation_sample": [],
+        "invalid_observation_count": 0,
+        "active_stock_count": 5514,
+        "expected_stock_date_count": 115727,
+        "observed_hierarchy_count": 115727,
+        "missing_hierarchy_count": 0,
+        "missing_hierarchy_stock_count": 0,
+        "missing_hierarchy_stock_codes": [],
+        "missing_hierarchy_sample": [],
+        "ambiguous_hierarchy_count": 21,
+        "ambiguous_hierarchy_sample": [
+          {
+            "stock_code": "001914",
+            "trade_date": "2026-05-25",
+            "path_count": 2
+          },
+          {
+            "stock_code": "001914",
+            "trade_date": "2026-05-26",
+            "path_count": 2
+          }
+        ],
+        "multi_membership_count": 21,
+        "parent_conflict_count": 0,
+        "parent_conflict_sample": [],
+        "invalid_membership_count": 0,
+        "interval_count": 16554,
+        "requested_start_date": "2026-05-25",
+        "requested_end_date": "2026-06-23",
+        "excluded_stock_codes": [
+          "302132",
+          "688047"
+        ],
+        "population_policy": "stock_master_history_v2",
+        "observation_table": "choice_sector_observation_v2",
+        "membership_table": "choice_sector_membership_v2"
+      }
+    },
+    {
+      "start_date": "2026-06-24",
+      "end_date": "2026-07-23",
+      "audit": {
+        "status": "passed",
+        "strict_ready": true,
+        "reason": null,
+        "taxonomy": "choice",
+        "source_id": "choice/sector",
+        "start_date": "2026-06-24",
+        "end_date": "2026-07-23",
+        "expected_trade_date_count": 22,
+        "industry_sector_count": 389,
+        "expected_observation_count": 8558,
+        "observed_observation_count": 8558,
+        "missing_observation_count": 0,
+        "missing_observation_sample": [],
+        "invalid_observation_count": 0,
+        "active_stock_count": 5527,
+        "expected_stock_date_count": 121472,
+        "observed_hierarchy_count": 121472,
+        "missing_hierarchy_count": 0,
+        "missing_hierarchy_stock_count": 0,
+        "missing_hierarchy_stock_codes": [],
+        "missing_hierarchy_sample": [],
+        "ambiguous_hierarchy_count": 22,
+        "ambiguous_hierarchy_sample": [
+          {
+            "stock_code": "001914",
+            "trade_date": "2026-06-24",
+            "path_count": 2
+          },
+          {
+            "stock_code": "001914",
+            "trade_date": "2026-06-25",
+            "path_count": 2
+          }
+        ],
+        "multi_membership_count": 22,
+        "parent_conflict_count": 0,
+        "parent_conflict_sample": [],
+        "invalid_membership_count": 0,
+        "interval_count": 16642,
+        "requested_start_date": "2026-06-24",
+        "requested_end_date": "2026-07-23",
+        "excluded_stock_codes": [
+          "302132",
+          "688047"
+        ],
+        "population_policy": "stock_master_history_v2",
+        "observation_table": "choice_sector_observation_v2",
+        "membership_table": "choice_sector_membership_v2"
+      }
+    },
+    {
+      "start_date": "2026-07-24",
+      "end_date": "2026-08-22",
+      "audit": {
+        "status": "passed",
+        "strict_ready": true,
+        "reason": null,
+        "taxonomy": "choice",
+        "source_id": "choice/sector",
+        "start_date": "2026-07-24",
+        "end_date": "2026-08-21",
+        "expected_trade_date_count": 21,
+        "industry_sector_count": 389,
+        "expected_observation_count": 8169,
+        "observed_observation_count": 8169,
+        "missing_observation_count": 0,
+        "missing_observation_sample": [],
+        "invalid_observation_count": 0,
+        "active_stock_count": 5547,
+        "expected_stock_date_count": 116281,
+        "observed_hierarchy_count": 116281,
+        "missing_hierarchy_count": 0,
+        "missing_hierarchy_stock_count": 0,
+        "missing_hierarchy_stock_codes": [],
+        "missing_hierarchy_sample": [],
+        "ambiguous_hierarchy_count": 21,
+        "ambiguous_hierarchy_sample": [
+          {
+            "stock_code": "001914",
+            "trade_date": "2026-07-24",
+            "path_count": 2
+          },
+          {
+            "stock_code": "001914",
+            "trade_date": "2026-07-27",
+            "path_count": 2
+          }
+        ],
+        "multi_membership_count": 21,
+        "parent_conflict_count": 0,
+        "parent_conflict_sample": [],
+        "invalid_membership_count": 0,
+        "interval_count": 16646,
+        "requested_start_date": "2026-07-24",
+        "requested_end_date": "2026-08-22",
+        "excluded_stock_codes": [
+          "302132",
+          "688047"
+        ],
+        "population_policy": "stock_master_history_v2",
+        "observation_table": "choice_sector_observation_v2",
+        "membership_table": "choice_sector_membership_v2"
+      }
+    },
+    {
+      "start_date": "2026-08-23",
+      "end_date": "2026-09-07",
+      "audit": {
+        "status": "passed",
+        "strict_ready": true,
+        "reason": null,
+        "taxonomy": "choice",
+        "source_id": "choice/sector",
+        "start_date": "2026-08-24",
+        "end_date": "2026-09-07",
+        "expected_trade_date_count": 11,
+        "industry_sector_count": 389,
+        "expected_observation_count": 4279,
+        "observed_observation_count": 4279,
+        "missing_observation_count": 0,
+        "missing_observation_sample": [],
+        "invalid_observation_count": 0,
+        "active_stock_count": 5556,
+        "expected_stock_date_count": 61031,
+        "observed_hierarchy_count": 61031,
+        "missing_hierarchy_count": 0,
+        "missing_hierarchy_stock_count": 0,
+        "missing_hierarchy_stock_codes": [],
+        "missing_hierarchy_sample": [],
+        "ambiguous_hierarchy_count": 11,
+        "ambiguous_hierarchy_sample": [
+          {
+            "stock_code": "001914",
+            "trade_date": "2026-08-24",
+            "path_count": 2
+          },
+          {
+            "stock_code": "001914",
+            "trade_date": "2026-08-25",
+            "path_count": 2
+          }
+        ],
+        "multi_membership_count": 11,
+        "parent_conflict_count": 0,
+        "parent_conflict_sample": [],
+        "invalid_membership_count": 0,
+        "interval_count": 16674,
+        "requested_start_date": "2026-08-23",
+        "requested_end_date": "2026-09-07",
+        "excluded_stock_codes": [
+          "302132",
+          "688047"
+        ],
+        "population_policy": "stock_master_history_v2",
+        "observation_table": "choice_sector_observation_v2",
+        "membership_table": "choice_sector_membership_v2"
+      }
+    }
+  ]
+}

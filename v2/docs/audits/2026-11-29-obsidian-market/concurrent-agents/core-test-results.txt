@@ -1,0 +1,82 @@
+Command: python tests/test_obsidian_market_locking.py
+test_equivalent_root_paths_share_one_reentrant_registry (__main__.ZoneLockTests.test_equivalent_root_paths_share_one_reentrant_registry) ... ok
+test_nested_zone_transactions_are_reentrant_and_bad_names_block (__main__.ZoneLockTests.test_nested_zone_transactions_are_reentrant_and_bad_names_block) ... ok
+test_second_process_waits_and_dead_holder_releases_os_lock (__main__.ZoneLockTests.test_second_process_waits_and_dead_holder_releases_os_lock) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 1.003s
+
+OK
+
+Command: python tests/test_obsidian_market_concurrency.py
+test_alternate_reject_cannot_terminate_partially_adopted_job (__main__.AdoptionConcurrencyTests.test_alternate_reject_cannot_terminate_partially_adopted_job) ... ok
+test_completed_job_cannot_stage_new_proposal (__main__.AdoptionConcurrencyTests.test_completed_job_cannot_stage_new_proposal) ... ok
+test_different_proposals_same_job_only_one_can_adopt (__main__.AdoptionConcurrencyTests.test_different_proposals_same_job_only_one_can_adopt) ... ok
+test_partial_adoption_already_excludes_alternate_proposal (__main__.AdoptionConcurrencyTests.test_partial_adoption_already_excludes_alternate_proposal) ... ok
+test_same_proposal_concurrent_accept_has_one_immutable_adoption (__main__.AdoptionConcurrencyTests.test_same_proposal_concurrent_accept_has_one_immutable_adoption) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 2.536s
+
+OK
+
+Command: python -m unittest discover -s tests -p test_obsidian_market_delivery.py -v
+test_collision_correction_different_reporting_and_partial_failure (test_obsidian_market_delivery.DeliveryScanTests.test_collision_correction_different_reporting_and_partial_failure) ... ok
+test_corrupt_completion_does_not_hide_pending_job (test_obsidian_market_delivery.DeliveryScanTests.test_corrupt_completion_does_not_hide_pending_job) ... ok
+test_job_persisted_before_state_failure_is_recovered (test_obsidian_market_delivery.DeliveryScanTests.test_job_persisted_before_state_failure_is_recovered) ... ok
+test_late_reference_requeues_dependent_only_once (test_obsidian_market_delivery.DeliveryScanTests.test_late_reference_requeues_dependent_only_once) ... ok
+test_non_object_metadata_and_bad_digest_are_isolated (test_obsidian_market_delivery.DeliveryScanTests.test_non_object_metadata_and_bad_digest_are_isolated) ... ok
+test_partial_stability_duplicate_and_output_not_scanned (test_obsidian_market_delivery.DeliveryScanTests.test_partial_stability_duplicate_and_output_not_scanned) ... ok
+test_pending_job_recovered_after_restart_and_explicitly_completed (test_obsidian_market_delivery.DeliveryScanTests.test_pending_job_recovered_after_restart_and_explicitly_completed) ... ok
+test_rejected_source_logs_are_opaque_and_exception_text_is_not_copied (test_obsidian_market_delivery.DeliveryScanTests.test_rejected_source_logs_are_opaque_and_exception_text_is_not_copied) ... ok
+test_reparse_ancestor_of_root_is_rejected_before_read (test_obsidian_market_delivery.DeliveryScanTests.test_reparse_ancestor_of_root_is_rejected_before_read) ... ok
+test_same_version_mutation_is_not_a_new_task (test_obsidian_market_delivery.DeliveryScanTests.test_same_version_mutation_is_not_a_new_task) ... ok
+test_source_fingerprint_and_body_use_one_snapshot (test_obsidian_market_delivery.DeliveryScanTests.test_source_fingerprint_and_body_use_one_snapshot) ... ok
+test_three_independent_files_and_idempotent_redelivery (test_obsidian_market_delivery.DeliveryScanTests.test_three_independent_files_and_idempotent_redelivery) ... ok
+test_traversal_rejected_before_read (test_obsidian_market_delivery.DeliveryScanTests.test_traversal_rejected_before_read) ... ok
+test_wrong_zone_tool_and_malformed_do_not_block_market (test_obsidian_market_delivery.DeliveryScanTests.test_wrong_zone_tool_and_malformed_do_not_block_market) ... ok
+test_zone_config_cannot_reclassify_input_as_pages_or_skills (test_obsidian_market_delivery.DeliveryScanTests.test_zone_config_cannot_reclassify_input_as_pages_or_skills) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 4.187s
+
+OK
+
+Command: python -m unittest discover -s tests -p test_obsidian_market_review.py -v
+test_changed_source_before_stage_and_missing_citation_rejected (test_obsidian_market_review.ReviewTests.test_changed_source_before_stage_and_missing_citation_rejected) ... ok
+test_changed_source_before_stage_is_rejected (test_obsidian_market_review.ReviewTests.test_changed_source_before_stage_is_rejected) ... ok
+test_context_changed_after_stage_blocks_accept (test_obsidian_market_review.ReviewTests.test_context_changed_after_stage_blocks_accept) ... ok
+test_context_changed_before_stage_rejected (test_obsidian_market_review.ReviewTests.test_context_changed_before_stage_rejected) ... ok
+test_crash_after_write_before_journal_update_recovers (test_obsidian_market_review.ReviewTests.test_crash_after_write_before_journal_update_recovers) ... ok
+test_hand_edit_blocks_only_pending_page_and_rollback (test_obsidian_market_review.ReviewTests.test_hand_edit_blocks_only_pending_page_and_rollback) ... ok
+test_new_version_after_job_before_stage_rejected (test_obsidian_market_review.ReviewTests.test_new_version_after_job_before_stage_rejected) ... ok
+test_proposal_tampering_rejected (test_obsidian_market_review.ReviewTests.test_proposal_tampering_rejected) ... ok
+test_rejection_persists_and_invalid_paths_block (test_obsidian_market_review.ReviewTests.test_rejection_persists_and_invalid_paths_block) ... ok
+test_retention_never_cleans_fulltext_or_without_deadline (test_obsidian_market_review.ReviewTests.test_retention_never_cleans_fulltext_or_without_deadline) ... ok
+test_rollback_recovers_both_crash_windows (test_obsidian_market_review.ReviewTests.test_rollback_recovers_both_crash_windows) ... ok
+test_rollback_recovery_preserves_handwriting (test_obsidian_market_review.ReviewTests.test_rollback_recovery_preserves_handwriting) ... ok
+test_selection_outside_proposal_rejected_before_read (test_obsidian_market_review.ReviewTests.test_selection_outside_proposal_rejected_before_read) ... ok
+test_source_change_and_new_correction_invalidate (test_obsidian_market_review.ReviewTests.test_source_change_and_new_correction_invalidate) ... ok
+test_stage_diff_and_partial_resume_preserve_handwriting (test_obsidian_market_review.ReviewTests.test_stage_diff_and_partial_resume_preserve_handwriting) ... ok
+test_stage_missing_journal_rechecks_target_and_source (test_obsidian_market_review.ReviewTests.test_stage_missing_journal_rechecks_target_and_source) ... ok
+test_stage_missing_journal_rejects_tampered_proposal (test_obsidian_market_review.ReviewTests.test_stage_missing_journal_rejects_tampered_proposal) ... ok
+test_stage_recovers_proposal_before_journal_crash (test_obsidian_market_review.ReviewTests.test_stage_recovers_proposal_before_journal_crash) ... ok
+test_symlink_blocked_before_read (test_obsidian_market_review.ReviewTests.test_symlink_blocked_before_read) ... ok
+
+----------------------------------------------------------------------
+Ran 19 tests in 5.690s
+
+OK
+
+Command: python tests/test_obsidian_market_recovery.py
+test_completed_job_not_reissued_and_traversal_not_read (__main__.RecoveryTests.test_completed_job_not_reissued_and_traversal_not_read) ... ok
+test_partial_resume_preserves_applied_mtime_and_later_handwriting (__main__.RecoveryTests.test_partial_resume_preserves_applied_mtime_and_later_handwriting) ... ok
+test_refresh_current_baseline_has_lineage_is_idempotent_and_needs_new_approval (__main__.RecoveryTests.test_refresh_current_baseline_has_lineage_is_idempotent_and_needs_new_approval) ... ok
+test_refresh_source_change_new_version_or_rules_change_rejected (__main__.RecoveryTests.test_refresh_source_change_new_version_or_rules_change_rejected) ... ok
+test_resume_requires_matching_exact_approval_and_rejects_path (__main__.RecoveryTests.test_resume_requires_matching_exact_approval_and_rejects_path) ... ok
+test_source_and_approval_symlinks_blocked_before_read (__main__.RecoveryTests.test_source_and_approval_symlinks_blocked_before_read) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 3.608s
+
+OK

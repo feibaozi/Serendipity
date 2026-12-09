@@ -1,0 +1,22 @@
+{
+  "zones": [
+    {
+      "name": "Serendipity",
+      "input": "入口区/Serendipity",
+      "content": "分区/Serendipity",
+      "pages": [
+        "长期页/市场/市场环境.md",
+        "长期页/资产/黄金.md",
+        "长期页/资产/国际原油.md",
+        "长期页/产业链/昇腾产业链.md"
+      ],
+      "skills": [
+        "skills/input/SKILL.md",
+        "skills/asset/SKILL.md",
+        "skills/chain/SKILL.md",
+        "skills/market/SKILL.md",
+        "skills/select-serendipity/SKILL.md"
+      ]
+    }
+  ]
+}

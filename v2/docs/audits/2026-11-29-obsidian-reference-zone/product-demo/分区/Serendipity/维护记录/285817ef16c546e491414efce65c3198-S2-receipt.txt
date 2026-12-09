@@ -1,0 +1,10 @@
+{
+  "item_id": "cdcd56d025f028710898b55f5ebc3c5abadda2cb33b3357f48921f9d09fcbd1e",
+  "proposal": "分区/Serendipity/审核/fb1cbcebb78bdbc9c2b6aac0b0bf698bad2b0612a4613ce2fd2d6b264113ff44.json",
+  "outcome": "updated",
+  "status": "completed",
+  "reason": "第二份明确独立采样、相同观察期及口径统计提供独立印证；保留两份原数及差异，不取平均或推断未来。",
+  "operations": {
+    "分区/Serendipity/长期页/市场/市场环境.md": "applied"
+  }
+}

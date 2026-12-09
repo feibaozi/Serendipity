@@ -1,0 +1,26 @@
+import sys,sqlite3
+from pathlib import Path
+from datetime import datetime,timezone
+PROJECT=Path(__file__).resolve().parents[2]
+sys.path[:0]=[str(PROJECT/'v2/backend'),str(PROJECT/'v2/backend/tests')]
+from conftest import isolated_v2_database
+from test_standard_news_daily import configured,executors
+from test_matching_network import world,subject,Encoder
+from app.news_policy.daily import run_daily_news
+from app.data_history.news import upsert_news_records
+
+def test_seed(configured,tmp_path):
+ conn,_=configured
+ conn.execute("DELETE FROM news_policy_raw_v2");conn.commit()
+ upsert_news_records([{'title':'合成摘要件','summary':'An event occurred.','published_at':'2026-09-01T09:00:00+08:00'}, {'title':'合成投递失败重试件','content':'An event occurred.','summary':'An event occurred.','published_at':'2026-09-01T09:00:00+08:00'}],source_id='fixture')
+ result=run_daily_news(conn,source_cutoff=datetime.now(timezone.utc),archive_root=tmp_path/'archive',executors=executors(),tagger=lambda _:[],encoder=Encoder())
+ assert result['status']=='complete',result
+ target=sqlite3.connect(PROJECT/'_tmp/reference-zone-build/ui-addon.db');conn.backup(target);target.close()
+ live=sqlite3.connect(PROJECT/'_tmp/reference-zone-build/product-ui.db')
+ live.execute('ATTACH DATABASE ? AS addon',(str(PROJECT/'_tmp/reference-zone-build/ui-addon.db'),))
+ for table, in conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"):
+  cols=[row[1] for row in conn.execute('PRAGMA table_info('+table+')')]
+  fields=','.join('"'+c+'"' for c in cols)
+  live.execute('INSERT OR IGNORE INTO main."'+table+'" ('+fields+') SELECT '+fields+' FROM addon."'+table+'"')
+ live.commit();live.close()
+ print('ADDON seeded summary and failure news')

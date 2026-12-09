@@ -1,0 +1,47 @@
+{
+  "kind": "fixed_stalled_owner_source",
+  "source_location": "_tmp/sop-stalled-owner-wire/legal-progress-red/test_first_stalled_review_wire0/workspace",
+  "source_operator": "fixture-owner",
+  "project": "6fd8983cb5a54fc8b400bbfecb5f74d1",
+  "version": "1e037d975985951f310582941a6eed671a49ba647ba0d3b21c2835b00f13a00d",
+  "source": {
+    "request_binding": "52e4c7dc581efa23c988af257d2a6fe9b38eff282b92fa0fcabd47a6e5bbb00e",
+    "stage": "task_action",
+    "terminal_result_binding": "243ee530de85d3840c78622dad9d8457ddcac566c74b5ff4ec39af795c858742",
+    "terminal_status": "hold"
+  },
+  "original_returned_model_tickets": 7,
+  "legacy_claim_binding": "e8efe2aef91bc95b587edd58e9426a5fd7c611453a74a8f9143bc6f335a61a43",
+  "legacy_ticket": "05eaab81eff6925477e221700e856e8ea241c0d8b790252ed004857572371150",
+  "journal_prefixes": {
+    "before_legacy_intake": {
+      "keep_through_rowid": 20
+    },
+    "before_legacy_claim": {
+      "keep_through_rowid": 19
+    }
+  },
+  "metadata_prefix": {
+    "before_legacy_send": {
+      "remove_grants_from_rowid": 6,
+      "first_removed_grant": "a2981c072dba4d138254952d7ef62280"
+    }
+  },
+  "synthetic_input": {
+    "rows": 31,
+    "generation": "test_research_lab_dialogue_u2.env: stock X, close=10, volume=100, factor=1; isolated synthetic calendar"
+  },
+  "files": {
+    "input.parquet": "7a1ea4b829f8d556f070575f995e0a63720c96b466129d7d7e6eb5213b7b5932",
+    "metadata.sqlite": "e7e92c8093db01b17d299fc69e5b517f6b83ee1eb184e652e8f31e667a0e3739",
+    "team-jobs.sqlite": "f88ae330dd56d16407ee6313577101eb92840b41c4cb64545fb8e316b7d8bcf7",
+    "team-review-1e037d975985951f310582941a6eed671a49ba647ba0d3b21c2835b00f13a00d.sqlite": "c86a95adc559ae297075334ee1839a4231705f31cb609082421b548e9a3fee90"
+  },
+  "excluded_files": [
+    "team-worker-job-4847c01a6b9f2f16655db8a9e382545961ad48b06b35c2aa18dd864a28b66161.sqlite",
+    "team-worker-maintenance-lock.sqlite"
+  ],
+  "credential_scan": "Earlier full SQLite JSON/text audit found no nonempty credential keys or bearer strings; no route secret/config file is included.",
+  "archive_sha256": "54e49363665cf4806c2d95d63cd0d234e35e011bff76bf4f779c45754fcac0db",
+  "legacy_claim_row_binding": "6eb293e7db0f4e8cffc4faaed6e0681df31431d2782d732d08523109f4bb19c2"
+}

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="380" viewBox="0 0 900 380"><rect width="900" height="380" fill="#fff"/><g font-family="sans-serif" fill="#222">
+<text x="40" y="30" font-size="20">黄金 近十年（年度抽样）：合成静态指数 v1</text>
+<text x="40" y="54" font-size="13">非真实行情；美元现货与人民币理论折算，首期=100；固定汇率，两线重合</text>
+<path d="M70 252.22 H810" stroke="#ddd"/>
+<text x="30" y="256.22" font-size="12">100</text>
+<path d="M70 229.44 H810" stroke="#ddd"/>
+<text x="30" y="233.44" font-size="12">110</text>
+<path d="M70 206.67 H810" stroke="#ddd"/>
+<text x="30" y="210.67" font-size="12">120</text>
+<path d="M70 183.89 H810" stroke="#ddd"/>
+<text x="30" y="187.89" font-size="12">130</text>
+<path d="M70 161.11 H810" stroke="#ddd"/>
+<text x="30" y="165.11" font-size="12">140</text>
+<path d="M70 138.33 H810" stroke="#ddd"/>
+<text x="30" y="142.33" font-size="12">150</text>
+<path d="M70 115.56 H810" stroke="#ddd"/>
+<text x="30" y="119.56" font-size="12">160</text>
+<path d="M70 92.78 H810" stroke="#ddd"/>
+<text x="30" y="96.78" font-size="12">170</text>
+<path d="M70 70.00 H810" stroke="#ddd"/>
+<text x="30" y="74.00" font-size="12">180</text>
+<polyline points="70.00,252.22 144.00,245.71 218.00,248.96 292.00,235.96 366.00,219.67 440.00,213.18 514.00,203.41 588.00,187.15 662.00,170.88 736.00,154.60 810.00,102.55" fill="none" stroke="#125b80" stroke-width="5"/>
+<polyline points="70.00,252.22 144.00,245.71 218.00,248.96 292.00,235.96 366.00,219.67 440.00,213.18 514.00,203.41 588.00,187.15 662.00,170.88 736.00,154.60 810.00,102.55" fill="none" stroke="#e09b28" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="70.00" y="300" text-anchor="middle" font-size="10">2016-10</text>
+<text x="144.00" y="300" text-anchor="middle" font-size="10">2017-10</text>
+<text x="218.00" y="300" text-anchor="middle" font-size="10">2018-10</text>
+<text x="292.00" y="300" text-anchor="middle" font-size="10">2019-10</text>
+<text x="366.00" y="300" text-anchor="middle" font-size="10">2020-10</text>
+<text x="440.00" y="300" text-anchor="middle" font-size="10">2021-10</text>
+<text x="514.00" y="300" text-anchor="middle" font-size="10">2022-10</text>
+<text x="588.00" y="300" text-anchor="middle" font-size="10">2023-10</text>
+<text x="662.00" y="300" text-anchor="middle" font-size="10">2024-10</text>
+<text x="736.00" y="300" text-anchor="middle" font-size="10">2025-10</text>
+<text x="810.00" y="300" text-anchor="middle" font-size="10">2026-10</text>
+<text x="40" y="330" font-size="13">蓝实线：美元指数；橙虚线：人民币指数。CSV：黄金合成行情-v1.csv</text>
+<text x="40" y="353" font-size="13">更新时间 2026-11-29；Asia/Shanghai；指标单位：指数；来源：本地合成 v1</text>
+</g></svg>

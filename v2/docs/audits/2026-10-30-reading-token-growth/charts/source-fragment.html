@@ -1,0 +1,72 @@
+<div id="reading-token-growth">
+  <h2>精读替代成本随规模增长的情景估算</h2>
+  <div class="reading-legend" aria-label="曲线图例"></div>
+  <section><h3>新增待判断新闻增多</h3><div class="text-small">每篇32个唯一候选；每日10份简卡更新</div><div data-panel="news"></div></section>
+  <section><h3>全局标准对象增多</h3><div class="text-small">情景：每日100篇，每篇2%的对象入围；不是实测召回规律</div><div data-panel="objects"></div></section>
+  <section><h3>关系材料增多引起的请求输入膨胀</h3><div class="text-small">压力情景：每日100篇×32候选；放大完整请求输入，输出暂固定；不含JEV</div><div data-panel="relations"></div></section>
+  <div class="text-small">总token含推理与缓存输入；按需假设为5%对象对各发起1个新问题。曲线是情景外推，不是费用或准确率承诺。</div>
+  <div class="tooltip" role="tooltip" hidden></div>
+</div>
+<style>
+#reading-token-growth{position:relative;color:var(--foreground)}
+#reading-token-growth section{margin:20px 0 26px}
+#reading-token-growth h3{margin-bottom:6px}
+#reading-token-growth .reading-legend{display:flex;flex-wrap:wrap;gap:8px 18px;margin:14px 0}
+#reading-token-growth .reading-legend button{display:inline-flex;align-items:center;gap:7px;background:transparent;border:0;padding:5px 0;color:var(--foreground);font:inherit}
+#reading-token-growth .reading-legend span{display:inline-block;width:22px;height:3px}
+#reading-token-growth .reading-chart{display:block;width:100%;overflow:visible}
+#reading-token-growth .reading-chart text{fill:var(--foreground);font-size:12px}
+#reading-token-growth .reading-chart .domain,#reading-token-growth .reading-chart .tick line{stroke:var(--border)}
+#reading-token-growth .tooltip{position:absolute;pointer-events:none;background:var(--popover);color:var(--popover-foreground);border:1px solid var(--border);padding:8px 10px;z-index:3;max-width:260px}
+#reading-token-growth .tip-row{display:flex;gap:14px;justify-content:space-between}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script>
+(function(){
+const root=document.getElementById('reading-token-growth');
+const c={oldI:15472.727954971857,oldO:2700.0431519699814,navI:2319.3333333333335,navO:2624.6666666666665,card:3498.76,query:3605};
+const series=[{id:'old',name:'原逐对象精读',color:'var(--viz-series-1)',dash:null},{id:'auto',name:'新方案·仅自动导航',color:'var(--viz-series-2)',dash:'5 3'},{id:'total',name:'新方案·含按需与简卡维护',color:'var(--viz-series-3)',dash:null}];
+const active=new Set(series.map(s=>s.id));
+const tooltip=root.querySelector('[role=tooltip]');
+const specs=[{id:'news',title:'待判断新闻（篇/日）',values:d3.range(0,501,10),args:x=>[x,32,1]},
+{id:'objects',title:'全局标准对象（个）',values:d3.range(100,2001,20),args:x=>[100,Math.ceil(x*.02),1]},
+{id:'relations',title:'完整请求输入长度（倍）',values:d3.range(10,51).map(x=>x/10),args:x=>[100,32,x]}];
+function calc(x,s){const[n,k,m]=s.args(x), batches=n*Math.ceil(k/8),auto=batches*(c.navI*m+c.navO);return {x,old:n*k*(c.oldI*m+c.oldO),auto,total:auto+n*k*.05*c.query+10*c.card};}
+const legend=d3.select(root.querySelector('.reading-legend'));
+series.forEach(s=>{const button=legend.append('button').attr('type','button').attr('aria-pressed','true').attr('class','cursor-interaction').on('click',function(){if(active.has(s.id)){if(active.size===1)return;active.delete(s.id);}else active.add(s.id);d3.select(this).attr('aria-pressed',String(active.has(s.id)));drawAll();});button.append('span').style('background',s.color);button.append('label').text(s.name);});
+function draw(s){
+ const host=root.querySelector('[data-panel='+s.id+']'),width=Math.max(300,host.getBoundingClientRect().width),height=280;
+ const margin={left:72,right:16,top:15,bottom:55}, narrow=width<440;
+ const data=s.values.map(x=>calc(x,s));
+ const x=d3.scaleLinear().domain(d3.extent(data,d=>d.x)).range([margin.left+2,width-margin.right-2]);
+ const ymax=d3.max(data,d=>d3.max(series.filter(t=>active.has(t.id)),t=>d[t.id]));
+ const y=d3.scaleLinear().domain([0,ymax*1.08]).nice(4).range([height-margin.bottom-2,margin.top+2]);
+ const svg=d3.select(host).selectAll('svg').data([null]).join('svg').attr('class','reading-chart').attr('viewBox',`0 0 ${width} ${height}`).attr('role','img').attr('aria-label',s.title+'：旧逐对象与新导航每日总token情景对比');
+ svg.selectAll('*').remove();
+ svg.append('title').text(s.title+'的token情景曲线');
+ svg.append('rect').attr('data-chart-frame','').attr('x',margin.left).attr('y',margin.top).attr('width',width-margin.left-margin.right).attr('height',height-margin.top-margin.bottom).attr('fill','none').attr('stroke','var(--border)');
+ svg.append('g').attr('transform',`translate(0,${height-margin.bottom})`).call(d3.axisBottom(x).ticks(narrow?3:5).tickFormat(s.id==='relations'?v=>v+'×':d3.format(',d')));
+ svg.append('g').attr('transform',`translate(${margin.left},0)`).call(d3.axisLeft(y).ticks(4).tickFormat(v=>d3.format('~g')(v/1e6)));
+ svg.append('text').attr('class','axis-title').attr('data-axis','x').attr('x',(margin.left+width-margin.right)/2).attr('y',height-9).attr('text-anchor','middle').text(s.title);
+ svg.append('text').attr('class','axis-title').attr('data-axis','y').attr('transform','rotate(-90)').attr('x',-(margin.top+height-margin.bottom)/2).attr('y',15).attr('text-anchor','middle').text('百万token / 日');
+ series.filter(t=>active.has(t.id)).forEach(t=>svg.append('path').datum(data).attr('data-series',t.id).attr('fill','none').attr('stroke',t.color).attr('stroke-width',2).attr('stroke-dasharray',t.dash).attr('d',d3.line().x(d=>x(d.x)).y(d=>y(d[t.id]))));
+ const guide=svg.append('line').attr('data-chart-hover-guide','').attr('y1',margin.top).attr('y2',height-margin.bottom).attr('stroke','var(--border)').style('display','none');
+ const markers=svg.append('g');
+ function show(event){const px=Math.max(x.range()[0],Math.min(x.range()[1],d3.pointer(event,svg.node())[0])),value=x.invert(px);
+ const index=d3.bisector(d=>d.x).center(data,value),left=data[Math.max(0,index-(data[index].x>value?1:0))],right=data[Math.min(data.length-1,index+(data[index].x<value?1:0))];
+ const ratio=right.x===left.x?0:(value-left.x)/(right.x-left.x);
+ const row={x:value};series.forEach(t=>row[t.id]=left[t.id]+ratio*(right[t.id]-left[t.id]));
+ guide.style('display',null).attr('x1',px).attr('x2',px);markers.selectAll('*').remove();
+ const visible=series.filter(t=>active.has(t.id));visible.forEach(t=>markers.append('circle').attr('data-chart-hover-marker',t.id).attr('cx',px).attr('cy',y(row[t.id])).attr('r',3).attr('fill',t.color));
+ tooltip.hidden=false;tooltip.innerHTML='<div>'+s.title+'：'+d3.format(s.id==='relations'?'.2f':',.0f')(value)+'</div>'+visible.map(t=>'<div class="tip-row"><span>'+t.name+'</span><span>'+d3.format(',.2f')(row[t.id]/1e6)+' 百万</span></div>').join('');
+ const rb=root.getBoundingClientRect(),sb=svg.node().getBoundingClientRect();tooltip.style.left=Math.max(0,Math.min(width-265,px+12))+'px';tooltip.style.top=(sb.top-rb.top+margin.top+8)+'px';
+ }
+ svg.append('rect').attr('data-chart-hit','').attr('data-chart-hover-overlay','cross-series').attr('x',margin.left).attr('y',margin.top).attr('width',width-margin.left-margin.right).attr('height',height-margin.top-margin.bottom).attr('fill','transparent').on('pointermove',show).on('pointerdown',show).on('pointerleave',()=>{tooltip.hidden=true;guide.style('display','none');markers.selectAll('*').remove();});
+ const labels=[...svg.node().querySelectorAll('.tick text,.axis-title')].map(n=>n.getBoundingClientRect());
+ svg.attr('data-label-count',labels.length).attr('data-ready','true');
+}
+function drawAll(){specs.forEach(draw);}
+new ResizeObserver(drawAll).observe(root);
+drawAll();
+})();
+</script>

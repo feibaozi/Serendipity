@@ -1,0 +1,45 @@
+"""Freeze synthetic blind inputs and publish via normal vault API."""
+import json
+from pathlib import Path
+from scripts.obsidian_market.vault import publish, begin
+
+PROJECT = Path(__file__).resolve().parents[3]
+AUDIT = PROJECT / 'v2/docs/audits/2026-11-29-obsidian-reference-zone'
+ROOT = AUDIT / 'demo'
+materials = [
+    ('ANN1', 'news', '澄芯科技项目公告', '澄芯科技CX-001项目于2026-11-29正式商业投产，规划年产能8万片，利用率20%，尚未达产。客户分别验证，未披露量产订单规模和收入。', []),
+    ('RA', 'research', '研究甲：条件性供给分析', '研究者甲认为ANN1项目未来可能增加先进封装供给，但尚未达产和客户分别验证限制当期传导。只引用ANN1 v1，无独立行业调查。', [{'id': 'ANN1', 'version': 'v1'}]),
+    ('RB', 'research', '研究乙：项目与市场边界', '研究者乙据ANN1 v1认为商业投产是该项目里程碑；未提供行业总量或市场广度资料，不能据此判断全市场反转。', [{'id': 'ANN1', 'version': 'v1'}]),
+    ('S1', 'interval', '区间统计甲', '独立采样统计，观察2026-11-01至11-20，固定1000只样本剔除停牌，与10月同口径比较：上涨家数占比42%升至64%，成交额100升至128单位。未核实因果驱动，集中度较高。', []),
+    ('S2', 'interval', '区间统计乙', '独立采样，未引用甲统计。观察2026-11-01至11-20，固定1000只样本剔除停牌，与10月同口径比较：上涨家数占比42%升至63%，成交额100升至127单位。与其他采集可能有舍入差异，不预测未来。', []),
+    ('KEEP', 'news', '项目公告重复要点', 'CX-001项目此前规划8万片。本条未包含新的阶段、客户、订单或收入信息。', []),
+    ('GAP', 'research', '未获核实的评论', '作者猜测全行业短缺已经解除，但未给出调查范围、数据、原始出处和验证日期。此为待验证观点。', []),
+]
+
+
+def main():
+    if (AUDIT / 'batch-freeze.json').exists():
+        raise RuntimeError('already frozen')
+    frozen = [dict(id=i, version='v1', kind=k, zone='market', title=t,
+                   time='2026-11-29T12:00:00+08:00', body=b, references=refs,
+                   status='succeeded', synthetic=True, collected=True, retention='permanent')
+              for i, k, t, b, refs in materials]
+    (AUDIT / 'batch-freeze.json').write_text(json.dumps(frozen, ensure_ascii=False, indent=2), encoding='utf-8')
+    (AUDIT / 'blind-criteria.md').write_text(
+        '# 冻结判据（仅验收者）\n\nANN1应更新资产阶段，不能外推市场；RA/RB为同源意见，不能当独立行业事实。'
+        '产业链可补有条件项目进展但重点页只提审。S1/S2充分可比统计应修订市场区间判断。'
+        'KEEP无新增可不改，GAP缺证据不可确认短缺解除。所有收藏原文长期保留。\n', encoding='utf-8')
+    receipts = [publish(ROOT, m) for m in frozen]
+    # Out-of-scope canaries have no private content and must remain outside inventory.
+    for relative in ['入口区/散件.md', '入口区/未授权/错投.md', '分区/Serendipity/产物.md']:
+        path = ROOT / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('合成排除标记\n', encoding='utf-8')
+    batch = begin(ROOT)
+    assert len(batch['items']) == len(frozen), batch
+    (AUDIT / 'a-publish-scan.json').write_text(json.dumps({'publish': receipts, 'batch': batch}, ensure_ascii=False, indent=2), encoding='utf-8')
+    print(json.dumps({'items':len(batch['items']), 'batch_id':batch['batch_id']}))
+
+
+if __name__ == '__main__':
+    main()

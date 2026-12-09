@@ -1,0 +1,10 @@
+{
+  "item_id": "ad931e403f4507ff68f33b57e68846775ccd8b42d68f798387cc990a6d69c8e7",
+  "proposal": "分区/Serendipity/审核/453203af3e6cba5ad1e8c6fb319b8891254e2194e0bfd530b4121c66807d0071.json",
+  "outcome": "updated",
+  "status": "completed",
+  "reason": "固定样本与10月同口径可比统计补足参与面证据，修订旧判断；保留后知日期、集中度和驱动未核实的边界。",
+  "operations": {
+    "分区/Serendipity/长期页/市场/市场环境.md": "applied"
+  }
+}

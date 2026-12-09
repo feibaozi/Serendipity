@@ -1,0 +1,456 @@
+{
+  "date": "2026-12-03",
+  "status": "candidate_only",
+  "files": [
+    {
+      "path": "v2/docs/releases/2026-12-03-web-clipper-candidate/README.md",
+      "sha256": "496e715eb8a261149e1512954ad613106fdeb9e61e55030af683da1e5d4ce0b5"
+    },
+    {
+      "path": "v2/docs/releases/2026-12-03-web-clipper-candidate/operations.md",
+      "sha256": "dd44b3fdd34b06797c1770fafb03327f2bb05060090dadb7336d6dce54d323ac"
+    },
+    {
+      "path": "v2/docs/releases/2026-12-03-web-clipper-candidate/readiness.md",
+      "sha256": "8e18fbdaa03d2e8d917c98389e53208de6a950fa0d4d85506b5f925e41a79917"
+    },
+    {
+      "path": "v2/docs/releases/2026-12-03-web-clipper-candidate/verification.md",
+      "sha256": "ae2854d2b43affea5fd4c626dd49ccfce74b6b450cf736b679cbcf31bb9d10d8"
+    },
+    {
+      "path": "v2/docs/releases/2026-12-03-web-clipper-candidate/skills/input/SKILL.md",
+      "sha256": "dcdcda711e4a40bf6c033afddde8bd586847553e014ec9ab5eddd1fb5584b474"
+    },
+    {
+      "path": "v2/docs/releases/2026-12-03-web-clipper-candidate/verify_candidate.py",
+      "sha256": "4411ebb1f972a7265153bf9bd8565a8f2b3ba5bcc7351d0abddd5d1690f75223"
+    },
+    {
+      "path": "scripts/obsidian_market/clipper.py",
+      "sha256": "fde469a106792bbc480771b6fa4eb87c62439d8c172674374dc5dc5836ce458e"
+    },
+    {
+      "path": "scripts/obsidian_market/delivery.py",
+      "sha256": "2a63bc005f1b563510ee3044e92fcffa9ed63a09c8d9d43d09b5662cce943329"
+    },
+    {
+      "path": "scripts/obsidian_market/vault.py",
+      "sha256": "f652a73c0dc1fcd0acc911c78b6a85aaad0ed79f604108e2e7193d087a6cd295"
+    },
+    {
+      "path": "v2/docs/releases/2026-12-03-web-clipper-candidate/日常收藏.md",
+      "sha256": "6c37c5d84b810e5dda8bba43f2995943ac3a7da2c602ec74bb15cb3c835a2391"
+    },
+    {
+      "path": "v2/docs/releases/2026-12-03-web-clipper-candidate/有限接入审批单.md",
+      "sha256": "b6153fde9eff18404c366bdc2b68ca6497afb790c6fb1211ac4173d3afde2b68"
+    },
+    {
+      "path": "v2/docs/releases/2026-12-03-web-clipper-candidate/formal-plan.json",
+      "sha256": "20a738d3a83ac8c63e61fe8d640a79762cc6be53ca6fb9c3da0303c5f5332b39"
+    },
+    {
+      "path": "v2/docs/releases/2026-12-03-web-clipper-candidate/部署差异.patch",
+      "sha256": "889bfb73fe8a38ece10f5ff09ca92a6d26219e6bbfd0f6222e900f4eb8c4d4b0"
+    },
+    {
+      "path": "v2/docs/releases/2026-12-03-web-clipper-candidate/prepare_plan.py",
+      "sha256": "362ff02a44d085340039b9eb90bbbc6d0d175c28f17b6bd63909ef2546ee6167"
+    },
+    {
+      "path": "scripts/obsidian_market/clipper_permit.py",
+      "sha256": "ca08cc890f5800b2f4e5ff31c646ec98fb3aaa26af13d502661b409b0af54df2"
+    }
+  ],
+  "evidence": [
+    {
+      "path": "v2/docs/audits/2026-12-02-clipper/回执.md",
+      "sha256": "7fdc3a13f62995eb573c827cfb79b45081bf30e005a6795deb401f4975262f8c"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-02-clipper/投递记录.json",
+      "sha256": "3c9a96ad4231b1dd1a677156047b84d780279b773adee1830f28b8190b267f66"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-02-clipper/阅读核验.json",
+      "sha256": "0fc391bc4016d4e917e13d9e760abe9c16837194763480a98c126ad0cdc70466"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-boundaries/回执.md",
+      "sha256": "5b913776f663def10832ee8abc7e75a91f7e985632ed606efe7f1ab26b0cc6ef"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-boundaries/程序核验.json",
+      "sha256": "701b6c81355f3b91969f37fa8d67c59b3151d242e5746668bdb53809cb3bb4ac"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-pdf-clipper/回执.md",
+      "sha256": "5946d2e9742d8a113b5227d9a35706fcec1532fcd37bcf414c6ce5bf7f8addc6"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-pdf-clipper/交付清单.json",
+      "sha256": "ff86a90000a3f79d2c6d6e6b57b704d3abece7cb7111e5bd52aa17bc6191a515"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-pdf-clipper/最终核验.json",
+      "sha256": "e6ddfd80d48826423e7b2faaeabd447457e9e3080197c68f890400bc0e31279c"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-pdf-clipper/PDF直接剪藏诊断.json",
+      "sha256": "5034ced3abc0c054e5564b4da7310d3ee4d4cfbc8a63f9c39ed540a16a1a96d4"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-pdf-clipper/Obsidian核验.json",
+      "sha256": "a51fa8e09e6d0b9ac7daedfa3c401521eae4a6aa1f9d64e86b2758de13c552ae"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-pdf-clipper/收藏说明实显.png",
+      "sha256": "4466fbdd028acc8e28dea8bb024355a99dc8a5c8792a39909ef28e4e7c6c1df6"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-pdf-clipper/PDF原句实显.png",
+      "sha256": "8a2b522379c1f9e7c35f5c3d91a6ff722725513038b28f43f1eb26af1a0cf6f9"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-pdf-clipper/PDF剪藏试点/分区/Serendipity/维护记录/f7167959bfe1485fac32818a06bf3935.json",
+      "sha256": "f5c02d12b5d9bbd4b1badfeff2da3b0e5d1841c7eaf8df868233a3f0e33dfeda"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-manual/回执.md",
+      "sha256": "2d7b4d436cf06a5a8ab8a2daa74374222cb1e590d8ebf6763008cff679cd0aa7"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-manual/程序核验.json",
+      "sha256": "ccaccfb0ba650b03c5eb4e518c8f8313a841d0a00c5141684be6ae6c8f1e6af2"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-manual/接手核验.json",
+      "sha256": "ae7326b4be76cb398c97ec2dc3007ab92a604b7b51ae89373940840fc32ef6a3"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-manual/verify_import.py",
+      "sha256": "1575c20d05afba4cea3d39f08f9d293c7ea35d5de70f7a35497517c2612d5fac"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-manual/verify_handoff.py",
+      "sha256": "2a10f2f3e90fca97cdb056eede472390c3153ca87a3fb577f19a8d9546183ba7"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-manual/最终手动试点/分区/Serendipity/维护记录/fb13b0487abb496684744d872ab5b6ee.json",
+      "sha256": "b7b83f3f028fee1c4c219e729c89d0c2bd81932a251ba7b3bca30174b7c38300"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-manual/最终手动试点/分区/Serendipity/维护记录/fb13b0487abb496684744d872ab5b6ee.md",
+      "sha256": "00cf6d1e7c387d51d3dc98d2af42e90ac4ffe5561b465a71265520624ed1099d"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-real-correction/回执.md",
+      "sha256": "065e68076fb9951d20e80251b9ba7c48c3f83db83dfcdd77cb096b2d6526427a"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-real-correction/下载记录.json",
+      "sha256": "5b47054b89d49001d9e8cab376d48068c0d36b24e7a069ab42b0170a9c399c76"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-real-correction/程序核验.json",
+      "sha256": "211577df67bea94a54f93b4afc19e99be745c7cef50b7776eddf934674a1eadd"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-real-correction/接手核验.json",
+      "sha256": "3b0f0bf9fc809508a838d8ebc248a4e8cfa3025f6ff96a19b8a7e7222c09977a"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-real-correction/verify_import.py",
+      "sha256": "f1ad62ad2bae08d78dc62d96133051c4e229bc06decbd54056f4a24d4ceb1aa4"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-real-correction/verify_handoff.py",
+      "sha256": "3d2822685010b0f4cf237ec86c79867c4f25b31fa541106afc96d4fc27432bbf"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-real-correction/日级更正试点/分区/Serendipity/维护记录/98ff4f87594148779af06feb51ab106c.json",
+      "sha256": "aa2524b7c1232795aa082416a0b254001e053ac5d3ff1be7b7f77d1e067b20bc"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-real-correction/日级更正试点/分区/Serendipity/维护记录/核验-98ff4f87594148779af06feb51ab106c.json",
+      "sha256": "eb9b5139610acd01d9b55edbd731d2801433048412dc3805820cf91d69ea1376"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-real-correction/日级更正试点/分区/Serendipity/维护记录/只读复核-98ff4f87594148779af06feb51ab106c.json",
+      "sha256": "b2a2c9e393f6d6c688c390fc44c6b2d4a5ba87297ae2ffeaea4e2a209993fada"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-positive/回执.md",
+      "sha256": "03983f740fa79ee9bf68d500083e2efe8519ec5cbfd7a0d4dced3012ada6f835"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-positive/冻结基线.json",
+      "sha256": "0ad604863ee15c04d8a7982200e8a667a1a8089fba2fa9c967cc49ef9e3f5b0a"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-positive/冻结判据.json",
+      "sha256": "a54c7964d15b39649603099ba11af075a128cc28d9d684a65ee28b07407233a2"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-positive/来源取得记录.json",
+      "sha256": "fdd821c060071d8994d21965518ab1b9d851acb687842539029bc45112d20f55"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-positive/来源核对.json",
+      "sha256": "efbd7e1fbda4c9ddf15a566b44639fb524f488df7dd0febe2ccbb16428283b47"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-positive/投递回执.json",
+      "sha256": "d10912f85738547da22b056ccd698d44f455a3622239d178162849d9f84f79d4"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-positive/开发验收.json",
+      "sha256": "0e05cc63ba746488d460b9d00b0c0581f2bb6d068c2e5604fed6035d1eaa9b1f"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-positive/语义复核.json",
+      "sha256": "b294a02f96cc7b571a5dab6c24631da38bbd491a57b60520ae58bf329ab4f79f"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-positive/prepare.py",
+      "sha256": "0105a4328cdfbc20eafe09f004c70f4f6a2716fdf65b107193f7c4dc2db8ad39"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-positive/verify_proposal.py",
+      "sha256": "1d362edf5b0d02678f65b8b1c7973e6aeb2852c601cb35ee0626a8452c1d185f"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-positive/隔离工作库/分区/Serendipity/维护记录/4335f152838c48dd9a33e0b34f5b7206-维护回执.md",
+      "sha256": "4131bca24ce34e68d59f71d6328f860087842dd10fb3f9fa4dcb010ebbd02e24"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-positive/隔离工作库/分区/Serendipity/维护记录/4335f152838c48dd9a33e0b34f5b7206-路径执行记录.json",
+      "sha256": "df728cd9299bc0d4f535cc06a5c6a04a35b397f0e38eff6260aedc23f013a1a2"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-positive/隔离工作库/分区/Serendipity/审核/89934c633b60e990f6f2d66264a1538abf35d23d12b2c978c43a7830b3dfbb8d.json",
+      "sha256": "7c29c4cc99f8d51ac77e1bc957192180edc528e3faece83be1a7cbef59e97a10"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-positive/隔离工作库/分区/Serendipity/审核/89934c633b60e990f6f2d66264a1538abf35d23d12b2c978c43a7830b3dfbb8d.md",
+      "sha256": "83ef65a4b03f9cbebfad2dc3dc95c05b4b2f7b7156824c21c0391e2b1809fa3a"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-copper-source-review/回执.md",
+      "sha256": "d9f321ddacb1faa287c34b606a167893ab1bbd031dcca47999f2c3d5036a3508"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-copper-source-review/最终核验.json",
+      "sha256": "45c69b39482dc4f2be77865500cb2d728751165ba5aaf835314eccb5a1548a88"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-copper-source-review/守卫核验.json",
+      "sha256": "0d8bea10afe59a873e3ddd1441f7785d76ba6ae7a700d90457b19015d1ad5849"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-copper-source-review/修订核验.json",
+      "sha256": "05484b67d41086d646c2a4ea08acaa696e735382a0c9a81f9967617bf7a5bd9f"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-copper-source-review/逐项来源核验.json",
+      "sha256": "0df299865d3bf73c89be7cfeacbf2c990fadb88d024e0ce098673f16d4020902"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-copper-source-review/逐项来源核验-v2.json",
+      "sha256": "6711c3046e8c056d14bbc13a65169d4ee61bd4cadd0947ad91c4afadfd8bfc81"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-copper-source-review/补充原件清单.json",
+      "sha256": "bbbd62eb58157e4941352ceb76cd662e237e112f8a6137e742cf46229f4e6dd2"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-copper-source-review/官方库存价格图-工具文本.md",
+      "sha256": "db47836230e6dc08aae84b1ae14cc7a7f783125904826534c566d767c8079d9a"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-copper-source-review/ZamStats第14页核验.png",
+      "sha256": "405e0957e3692e841b8fffa42a3fdb4cf07b6e22e72299e4091806e850b2c373"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-copper-source-review/revise.py",
+      "sha256": "c089afd65b8b210972314dc702789ffa4b93d1c044d29c3fc3cc9334b5439992"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-copper-source-review/verify_guards.py",
+      "sha256": "b77ab262f18aab80e3f48021d93a7f2728ac07b05ae22d72d1562757d94964dd"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-copper-source-review/finalize_revision.py",
+      "sha256": "60429ee0908e697f6fad9f426ce5b608c5002c70d028cec677b761aa061b6d41"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-positive/隔离工作库/分区/Serendipity/审核/2e4afeed471dea22b189902cebe28ecef03d2717db49f292df30af1d3355af29.json",
+      "sha256": "62d70f7e3e76cb3647c758351f507eda06a343c22a16a2a9d36eccfeb0ee974c"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-positive/隔离工作库/分区/Serendipity/审核/2e4afeed471dea22b189902cebe28ecef03d2717db49f292df30af1d3355af29.md",
+      "sha256": "3311a6b91d578d7a8d6ec6d80d3813a1530a496227001d951fb5cb69ccaab0d2"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-copper-adoption/授权与基准.json",
+      "sha256": "ecf9ce4db9da7ccf55efaa32c1726d632f1b5a8d95da0997d0a91d906c1a6bf3"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-copper-adoption/采纳核验.json",
+      "sha256": "227fe2c39e13af698de5f0911abe7ec818decece3277fc3665e8a91f35c02b08"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-copper-adoption/界面核验.json",
+      "sha256": "84dbf557a44dff8031d36a1f64d0bc18e57a41c3814acd4efd0faa9ef6cfce33"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-copper-adoption/回执.md",
+      "sha256": "7dd349f1fb193179bcd4aaad8835df6655e9d74d50f2031052092cc71c9286fb"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-copper-adoption/正文补证实显.png",
+      "sha256": "f837a2034a061cfc30e7f75702a9e7910e2c080807ebe2d372107c157f958dd0"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-copper-adoption/库存待核与价格边界.png",
+      "sha256": "097e4c0548a4bca34efefd63d81f8e552f10253d2e73cdd49c0634d186395b8a"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-copper-adoption/固定月报第14页实显.png",
+      "sha256": "4355af20fe31042ae2b51e33cc3db2f1156cf67132d0ca4d7ca14c3e4342ea28"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-copper-adoption/手写与历史实显.png",
+      "sha256": "ee9771d90f6fd5963d933a6d2501ec7dd96fee9eafb6f593274ada2ee3c753be"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-copper-adoption/adopt.py",
+      "sha256": "167cacbabc4ecf7b4d26d9d76b9e10bbfb5f93107a521905850256243e8cd1ba"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-copper-adoption/launch_ui.py",
+      "sha256": "126483b04dbb09f9f25b075ca67bb683ae34fbcbcd1ad890dc36671079bf10b0"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-copper-adoption/界面后核验.json",
+      "sha256": "63a83d75937504100472d16f9bc33e9054e25e42899c192ce5f3884f12c5c4e0"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-pdf-page-jump/冻结基线.json",
+      "sha256": "90a22a3e71d6130f23f94bd2fc3c5f562614978eeda2574c6ba6e27b1dc303cf"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-pdf-page-jump/链接修复.json",
+      "sha256": "3f785c40e2d3eea6b987cacdec93280d6d6f62810f202d12a246cc595f67ab9e"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-pdf-page-jump/诊断依据.json",
+      "sha256": "cc5d48e9fb6c9a2d8313294583eca9d8f17c9379cf82466b52d03f6de87de0ee"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-pdf-page-jump/界面核验.json",
+      "sha256": "386bfbe5b3db846ae5b5898234a68bf0714336b5df8c98557ff94ab9be2d578a"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-pdf-page-jump/界面后行尾对账.json",
+      "sha256": "ff705bd00c2b6d001ed9913917b77fbbef136cebb8ca6ee7cc06512956c8ef8f"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-pdf-page-jump/定向核验.json",
+      "sha256": "1edab7a9b8046f10983b3f290fc34434b78e6247d4761f8af3195dee2a5fa2f8"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-pdf-page-jump/回执.md",
+      "sha256": "1f3a9b02bd75c2109edbd43fbf1f5cd8a31cfc941880fe89c681d847019039be"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-pdf-page-jump/verify.py",
+      "sha256": "48a2c3cdb1338bfa403dc4021812bff77f1e59d6c957f3fc9b89bbd70fa85e17"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-pdf-page-jump/repair.py",
+      "sha256": "49bd103ec53512f37e9894bbbbb6c1a26759ba69800da8074a27998f6a2a90fb"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-pdf-page-jump/修复前跳到15页.png",
+      "sha256": "aa44868c56b0f9bfffe36c10e99b32b923ee3ba36e9eaeda1c4dfc9fe38df359"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-pdf-page-jump/诊断显式定位14页.png",
+      "sha256": "6fd7098322d541bfa92f135bb199f1c1db0eb7aa1a273140bd39300c7944e503"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-pdf-page-jump/正文链接稳定14页.png",
+      "sha256": "2c9b0e7fda8263f5213a8c1c1535f89db6d1ce3554d786d1748ce1a6fb698279"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-pdf-page-jump/30页历史后仍定位14页.png",
+      "sha256": "2c9b0e7fda8263f5213a8c1c1535f89db6d1ce3554d786d1748ce1a6fb698279"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-pdf-page-jump/冷启动首次加载14页.png",
+      "sha256": "2c9b0e7fda8263f5213a8c1c1535f89db6d1ce3554d786d1748ce1a6fb698279"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-pdf-page-jump/诊断页.md",
+      "sha256": "03e20d5211bd0f4e2998d21a224eebd57955e0183f9f31e20566b0362f74d974"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-pdf-page-jump/清理核验.json",
+      "sha256": "7c102f6984dc7d50f3e852fd0f67416c688ad5c90a418ff11bd1df38d8d810d6"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-browser-retry/回执.md",
+      "sha256": "80a355d6c765554f38bfb7fc9e8489510c0ff1cff3b7ad1f11c7b2f022ea3270"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-browser-retry/events.json",
+      "sha256": "8433d834673000d29cd58cd5322c6d7b805d0251079f74b163699c6b052f4ac9"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-browser-retry/first.md",
+      "sha256": "6a721478eeec4484705c6b7263ede56e2ce6d3af0ce578e41b49307b4fdeebe8"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-browser-retry/repeat.md",
+      "sha256": "6a721478eeec4484705c6b7263ede56e2ce6d3af0ce578e41b49307b4fdeebe8"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-browser-retry/corrected.md",
+      "sha256": "31caaf0338c1f74a965f6299b528974eaf3da18a89b38c946dbdad00dd4ad17b"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-browser-retry/bulletin.pdf",
+      "sha256": "0c8e02f72e73f27974684e793af4382029fbe8033b476eadc53a2462beb530ed"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-browser-retry/run.py",
+      "sha256": "412d159c74cfd415a80c160094ea1bb44be9d05032248b0694e6460fa352f387"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-deployment-plan/核验.json",
+      "sha256": "354711a99cea83808320dc9ee2184bd0fc396250a3febdd10764c918d2f37dd8"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-deployment-plan/回执.md",
+      "sha256": "0e8d383e36586e3f3c96131cb8a5b1b38a6782b0209b45618b3f77c183247c33"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-write-permit/verify.py",
+      "sha256": "ea0c1133ceef4ff2735f2743cd1d422841426df513f8578ee8da86167ef67258"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-write-permit/核验.json",
+      "sha256": "be4124590771efffc0e12cbbf75e232f94a6988fde6114fe98c58e2aa4593748"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-write-permit/permit.json",
+      "sha256": "db2b394cfa280359c20b3af1ac85e65c9b0cb0ffe08cded2c0a4340fd68bff82"
+    },
+    {
+      "path": "v2/docs/audits/2026-12-03-clipper-write-permit/回执.md",
+      "sha256": "debf2c39a0fd91b9ce4da5c88884cf0d1c80ea25dc648ac7e412c43ae9eb067c"
+    }
+  ]
+}

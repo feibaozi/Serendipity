@@ -1,0 +1,179 @@
+# LLM 任务注册表 — 13个核心任务 + 领域可扩展
+# 与 learning/05-个人投研平台设计方案.md §15.7 同步
+
+tasks:
+  L0a_domain_wizard:
+    label: "领域设计对话"
+    description: "多轮对话探询用户需求，生成领域YAML配置"
+    requirements:
+      context_min: 8000
+      reasoning: high
+      latency_max_ms: 15000
+      language: zh
+      output_format: yaml
+    estimated_daily_calls: 0
+
+  L0b_preview_chat:
+    label: "题材预览对话"
+    description: "数据注入式问答：基于实时数据回答用户问题"
+    requirements:
+      context_min: 4000
+      reasoning: low
+      latency_max_ms: 3000
+      language: zh
+      output_format: text
+    estimated_daily_calls: 5
+
+  L1_news_nlp:
+    label: "新闻NLP归因"
+    description: "每日200条新闻→题材归类+情感打分"
+    requirements:
+      context_min: 2000
+      reasoning: low
+      latency_max_ms: 3000
+      language: zh
+      output_format: json
+    estimated_daily_calls: 200
+
+  L2_anomaly_narrative:
+    label: "异动叙事生成"
+    description: "多异动信号触发时生成50-80字自然语言解释"
+    requirements:
+      context_min: 2000
+      reasoning: low
+      latency_max_ms: 5000
+      language: zh
+      output_format: text
+    estimated_daily_calls: 6
+
+  L3_international_mapping:
+    label: "国际信号→A股映射叙事"
+    description: "美股龙头异动→A股影响预判"
+    requirements:
+      context_min: 4000
+      reasoning: low
+      latency_max_ms: 5000
+      language: mixed
+      output_format: text
+    estimated_daily_calls: 1
+
+  L4_theme_naming:
+    label: "新题材命名"
+    description: "无法匹配的信号集群→4-8字新题材名称"
+    requirements:
+      context_min: 2000
+      reasoning: low
+      latency_max_ms: 5000
+      language: zh
+      output_format: text
+    estimated_daily_calls: 0.3
+
+  L5_daily_brief:
+    label: "每日速报生成"
+    description: "题材TOP10+异动列表+国际预判→Markdown速报"
+    requirements:
+      context_min: 8000
+      reasoning: medium
+      latency_max_ms: 10000
+      language: zh
+      output_format: markdown
+    estimated_daily_calls: 1
+
+  L5_daily_brief_comment:
+    label: "每日简报AI短评"
+    description: "基于每日简报事实生成结论、驱动、风险与后续观察"
+    requirements:
+      context_min: 6000
+      reasoning: medium
+      latency_max_ms: 10000
+      language: zh
+      output_format: markdown
+    estimated_daily_calls: 1
+
+  L5_research_event_report:
+    label: "研究事件AI复盘"
+    description: "基于研究事件解释、篮子结算和个股归因生成复盘报告"
+    requirements:
+      context_min: 8000
+      reasoning: medium
+      latency_max_ms: 10000
+      language: zh
+      output_format: markdown
+    estimated_daily_calls: 8
+
+  L5_governance_digest:
+    label: "????AI??"
+    description: "?????????????????????"
+    requirements:
+      context_min: 4000
+      reasoning: medium
+      latency_max_ms: 8000
+      language: zh
+      output_format: text
+    estimated_daily_calls: 8
+
+  L6_bottleneck_narrative:
+    label: "产业链瓶颈叙事"
+    description: "瓶颈分+供需+价格→100-150字逻辑链解释"
+    requirements:
+      context_min: 4000
+      reasoning: low
+      latency_max_ms: 5000
+      language: zh
+      output_format: text
+    estimated_daily_calls: 4
+
+  L7_supply_chain:
+    label: "全球供应链事件匹配"
+    description: "事件→因果推理→国内受益标的"
+    requirements:
+      context_min: 8000
+      reasoning: high
+      latency_max_ms: 10000
+      language: mixed
+      output_format: json
+    estimated_daily_calls: 0.3
+
+  L8_research_report:
+    label: "研报摘要解读"
+    description: "首次覆盖/评级上调→核心逻辑+上调原因+风险"
+    requirements:
+      context_min: 4000
+      reasoning: medium
+      latency_max_ms: 10000
+      language: zh
+      output_format: json
+    estimated_daily_calls: 10
+
+  L9_earnings_call:
+    label: "季报电话会亮点提取"
+    description: "万字电话会纪要→超预期原因+管理层指引+新增订单"
+    requirements:
+      context_min: 25000
+      reasoning: high
+      latency_max_ms: 30000
+      language: zh
+      output_format: json
+    estimated_daily_calls: 0
+
+  L10_backtest_attribution:
+    label: "回测异常归因"
+    description: "Q1跑输Q2→分析事件/时间段原因"
+    requirements:
+      context_min: 4000
+      reasoning: medium
+      latency_max_ms: 15000
+      language: zh
+      output_format: text
+    estimated_daily_calls: 0
+
+  L11_natural_language:
+    label: "用户自然语言查询"
+    description: "NL2Data查询"
+    requirements:
+      context_min: 4000
+      reasoning: low
+      latency_max_ms: 3000
+      language: zh
+      output_format: text
+    estimated_daily_calls: 3

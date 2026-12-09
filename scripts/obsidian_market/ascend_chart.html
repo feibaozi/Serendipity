@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><title>昇腾产业链</title>
+<style>
+:root{color-scheme:only light;background:white;color:#243445;font:14px/1.55 "Microsoft YaHei",sans-serif}
+body{margin:12px}header{display:flex;gap:12px;flex-wrap:wrap}select{font:inherit;padding:4px}
+#note,#status,small{color:#475766}article{border-left:3px solid #638184;padding:0 12px;margin:14px 0}
+h3{font-size:15px;margin:3px 0}a{color:#176276}.plot{height:210px}summary{cursor:pointer}
+</style>
+<header><label>查看 <select id="panel"></select></label><label id="range" hidden>区间 <select id="period"><option value="60">近 60 个交易日</option><option value="20">近 20 个交易日</option><option value="all">完整历史</option></select></label></header>
+<p id="note"></p><div id="view"></div><small id="status" role="status"></small>
+<script src="/echarts.js"></script><script>
+const panels=__PANELS__,panel=document.querySelector('#panel'),period=document.querySelector('#period'),view=document.querySelector('#view');
+for(const [key,label] of Object.entries(panels))panel.add(new Option(label,key));
+let charts=[],stamp='',request=0;
+function add(parent,tag,text){const el=document.createElement(tag);if(text)el.textContent=text;parent.append(el);return el;}
+function clear(){charts.forEach(c=>c.dispose());charts=[];view.replaceChildren();stamp='';}
+function plot(title,unit,categories,lines,type='line'){
+ const el=add(view,'div');el.className='plot';
+ const chart=echarts.init(el);charts.push(chart);
+ chart.setOption({backgroundColor:'#fff',animation:false,title:{text:title+' · '+unit,textStyle:{fontSize:13}},legend:{top:21,textStyle:{fontSize:11}},
+ grid:{top:54,left:66,right:20,bottom:38},tooltip:{trigger:'axis'},xAxis:{type:'category',data:categories},
+ yAxis:{type:'value',scale:type!=='bar'},series:Object.entries(lines).map(([name,data])=>({name,data,type,showSymbol:false,connectNulls:false}))});
+}
+function draw(key,d){
+ const version=key+d.revision+period.value;if(stamp===version)return;
+ clear();stamp=version;document.querySelector('#note').textContent=d.note;
+ document.querySelector('#status').textContent='截至 '+d.valid_latest_trade_date+' · 固定版本 '+d.revision.slice(0,12);
+ const daily=d.frequency==='daily';document.querySelector('#range').hidden=!daily;
+ const pts=daily && period.value!=='all'?d.points.slice(-Number(period.value)):d.points;
+ if(key==='asc-events'){
+  for(const p of pts){
+   const box=add(view,'article');add(box,'small',p.trade_date+' · '+p.节点+' · '+p.阶段);
+   add(box,'h3',p.事件);add(box,'span',p.主体+' · 来源发布日期 '+p.known+'　');
+   const link=add(box,'a','查看原文');link.href=p.url;link.target='_blank';link.rel='noopener';
+   if(p.records.length){const info=add(box,'details');add(info,'summary','同一事件的库内记录（'+p.records.length+' 条）');
+    for(const r of p.records)add(info,'p',r.published+' · '+r.source+' · '+r.title+'　['+r.table+' '+r.id+']');}
+  }
+  return;
+ }
+ if(key==='asc-mix'){
+  const p=pts.at(-1),names=['算力服务','算力与信息设备销售'];
+  add(view,'small','报告期 '+p.报告期+' · 公司中报公告日 '+p.trade_date+' · 两项收入仅为公司分部披露');
+  plot('公司产品收入','万元',names,{收入:names.map(k=>p[k+'收入'])},'bar');
+  plot('公司产品结构','%',names,{公司营收占比:names.map(k=>p[k+'占比']),毛利率:names.map(k=>p[k+'毛利率'])},'bar');return;
+ }
+ const labels=pts.map(p=>p.trade_date);
+ const lines=(fields,rebase=false)=>Object.fromEntries(fields.map(k=>[k,pts.map(p=>p[k]==null?null:
+  rebase?(pts[0][k]>0?100*(p[k]/pts[0][k]):null):p[k])]));
+ if(key==='asc-tym'||key==='asc-telecom'){
+  add(view,'small','最近报告期 '+pts.at(-1).报告期+' · 横轴为公告日');
+  plot('单季度经营','亿元',labels,lines(['营收','销售收现']));plot('期末余额','亿元',labels,lines(['应收账款']));return;
+ }
+ if(key==='asc-theme'){
+  plot('主题与基准','区间首日 = 100',labels,lines(['东方财富昇腾','同花顺昇腾','沪深300'],true));
+  plot('东方财富主题成交额','亿元',labels,lines(['成交额']));
+  const p=pts.at(-1);add(view,'small',p.trade_date+' 上涨 '+(p.上涨家数??'缺报')+' / 有效 '+(p.有效分母??'缺报')+' 家 · 当日快照 '+(p.快照成分??'缺报')+' 家');
+  plot('当日成分上涨占比','%',labels,lines(['上涨占比']));return;
+ }
+ plot('行业与基准','区间首日 = 100',labels,lines(['沪深300','半导体','计算机设备','通信设备','软件开发','IT服务Ⅱ'],true));
+}
+async function refresh(){const token=++request,key=panel.value;
+ try{const resp=await fetch('/data/'+key+'?window=all',{cache:'no-store',signal:AbortSignal.timeout(30000)});
+ if(!resp.ok)throw Error();const d=await resp.json();if(token===request)draw(key,d);}
+ catch{if(token===request){clear();document.querySelector('#note').textContent='数据不可用';document.querySelector('#status').textContent='';}}}
+panel.onchange=period.onchange=refresh;window.addEventListener('resize',()=>charts.forEach(c=>c.resize()));
+async function poll(){await refresh();setTimeout(poll,5000);}poll();
+</script></html>

@@ -1,0 +1,778 @@
+{
+  "objects": 126551,
+  "categories_MiB": {
+    "仅Codex检查点等引用": 3580.27,
+    "无上述引用": 10545.92,
+    "仅旧历史备份等引用": 247.98,
+    "分支历史引用": 103.44
+  },
+  "types_MiB": {
+    "blob": 14472.81,
+    "tree": 4.8,
+    "commit": 0.0
+  },
+  "temporary_MiB": 251.6,
+  "projects": [
+    {
+      "project": "[无法恢复项目路径]",
+      "exists": null,
+      "MiB": 10535.3,
+      "objects": 33279,
+      "categories_MiB": {
+        "无上述引用": 10535.3
+      }
+    },
+    {
+      "project": "Serendipity",
+      "exists": true,
+      "MiB": 1871.42,
+      "objects": 40489,
+      "categories_MiB": {
+        "仅Codex检查点等引用": 1865.07,
+        "无上述引用": 6.34
+      }
+    },
+    {
+      "project": "outputs",
+      "exists": false,
+      "MiB": 1583.57,
+      "objects": 7041,
+      "categories_MiB": {
+        "仅Codex检查点等引用": 1583.57
+      }
+    },
+    {
+      "project": "wardrobe-stylist",
+      "exists": true,
+      "MiB": 249.53,
+      "objects": 15775,
+      "categories_MiB": {
+        "仅旧历史备份等引用": 247.48,
+        "分支历史引用": 2.05
+      }
+    },
+    {
+      "project": "Serendipity | work",
+      "exists": null,
+      "MiB": 98.26,
+      "objects": 25,
+      "categories_MiB": {
+        "仅Codex检查点等引用": 98.26
+      }
+    },
+    {
+      "project": "thinkgarden",
+      "exists": true,
+      "MiB": 40.0,
+      "objects": 191,
+      "categories_MiB": {
+        "分支历史引用": 40.0
+      }
+    },
+    {
+      "project": "测试照片",
+      "exists": false,
+      "MiB": 22.08,
+      "objects": 8,
+      "categories_MiB": {
+        "分支历史引用": 22.08
+      }
+    },
+    {
+      "project": "work",
+      "exists": false,
+      "MiB": 19.3,
+      "objects": 3853,
+      "categories_MiB": {
+        "仅Codex检查点等引用": 19.3
+      }
+    },
+    {
+      "project": "[根目录文件]",
+      "exists": null,
+      "MiB": 16.4,
+      "objects": 17,
+      "categories_MiB": {
+        "仅Codex检查点等引用": 0.67,
+        "无上述引用": 0.0,
+        "分支历史引用": 15.73
+      }
+    },
+    {
+      "project": "clip-magic",
+      "exists": false,
+      "MiB": 9.24,
+      "objects": 1185,
+      "categories_MiB": {
+        "无上述引用": 2.21,
+        "分支历史引用": 7.03
+      }
+    },
+    {
+      "project": "clip-magic | wardrobe-stylist",
+      "exists": null,
+      "MiB": 8.35,
+      "objects": 2191,
+      "categories_MiB": {
+        "分支历史引用": 8.35
+      }
+    },
+    {
+      "project": "asquant",
+      "exists": true,
+      "MiB": 7.9,
+      "objects": 300,
+      "categories_MiB": {
+        "仅Codex检查点等引用": 0.28,
+        "无上述引用": 0.37,
+        "分支历史引用": 7.25
+      }
+    },
+    {
+      "project": "investment-dashboard",
+      "exists": true,
+      "MiB": 4.38,
+      "objects": 3488,
+      "categories_MiB": {
+        "仅Codex检查点等引用": 4.38
+      }
+    },
+    {
+      "project": ".tmp_mcp_ocr",
+      "exists": true,
+      "MiB": 3.13,
+      "objects": 67,
+      "categories_MiB": {
+        "仅Codex检查点等引用": 3.13
+      }
+    },
+    {
+      "project": "data",
+      "exists": true,
+      "MiB": 1.61,
+      "objects": 3,
+      "categories_MiB": {
+        "仅Codex检查点等引用": 1.61
+      }
+    },
+    {
+      "project": "data | work",
+      "exists": null,
+      "MiB": 1.07,
+      "objects": 2,
+      "categories_MiB": {
+        "仅Codex检查点等引用": 1.07
+      }
+    },
+    {
+      "project": "foodie_comparison",
+      "exists": false,
+      "MiB": 0.23,
+      "objects": 203,
+      "categories_MiB": {
+        "无上述引用": 0.0,
+        "分支历史引用": 0.23
+      }
+    },
+    {
+      "project": "learning",
+      "exists": true,
+      "MiB": 0.19,
+      "objects": 9,
+      "categories_MiB": {
+        "仅Codex检查点等引用": 0.19
+      }
+    },
+    {
+      "project": "tmp",
+      "exists": true,
+      "MiB": 0.14,
+      "objects": 1287,
+      "categories_MiB": {
+        "无上述引用": 0.13,
+        "仅Codex检查点等引用": 0.01
+      }
+    },
+    {
+      "project": "codebase-agent",
+      "exists": true,
+      "MiB": 0.1,
+      "objects": 70,
+      "categories_MiB": {
+        "分支历史引用": 0.1
+      }
+    },
+    {
+      "project": "my-interview-coach",
+      "exists": true,
+      "MiB": 0.1,
+      "objects": 55,
+      "categories_MiB": {
+        "分支历史引用": 0.1
+      }
+    },
+    {
+      "project": "ai-director",
+      "exists": true,
+      "MiB": 0.08,
+      "objects": 63,
+      "categories_MiB": {
+        "仅Codex检查点等引用": 0.0,
+        "分支历史引用": 0.08
+      }
+    },
+    {
+      "project": "calendar-widget",
+      "exists": true,
+      "MiB": 0.07,
+      "objects": 54,
+      "categories_MiB": {
+        "分支历史引用": 0.07
+      }
+    },
+    {
+      "project": "mood-radio",
+      "exists": true,
+      "MiB": 0.06,
+      "objects": 43,
+      "categories_MiB": {
+        "无上述引用": 0.0,
+        "分支历史引用": 0.05
+      }
+    },
+    {
+      "project": "zhizhan-workbench",
+      "exists": false,
+      "MiB": 0.06,
+      "objects": 65,
+      "categories_MiB": {
+        "分支历史引用": 0.06
+      }
+    },
+    {
+      "project": "wechat-doppelganger",
+      "exists": false,
+      "MiB": 0.05,
+      "objects": 34,
+      "categories_MiB": {
+        "分支历史引用": 0.05
+      }
+    },
+    {
+      "project": "dev-launcher",
+      "exists": true,
+      "MiB": 0.04,
+      "objects": 15,
+      "categories_MiB": {
+        "仅Codex检查点等引用": 0.04
+      }
+    },
+    {
+      "project": "deface",
+      "exists": true,
+      "MiB": 0.04,
+      "objects": 5,
+      "categories_MiB": {
+        "仅Codex检查点等引用": 0.04
+      }
+    },
+    {
+      "project": "后续方案",
+      "exists": true,
+      "MiB": 0.04,
+      "objects": 3,
+      "categories_MiB": {
+        "仅Codex检查点等引用": 0.04
+      }
+    },
+    {
+      "project": "poc_spreadsheet_work",
+      "exists": true,
+      "MiB": 0.03,
+      "objects": 3,
+      "categories_MiB": {
+        "仅Codex检查点等引用": 0.03
+      }
+    },
+    {
+      "project": "docs",
+      "exists": true,
+      "MiB": 0.02,
+      "objects": 2,
+      "categories_MiB": {
+        "仅Codex检查点等引用": 0.0,
+        "分支历史引用": 0.01
+      }
+    },
+    {
+      "project": ".pytest_basetemp",
+      "exists": false,
+      "MiB": 0.0,
+      "objects": 17,
+      "categories_MiB": {
+        "仅Codex检查点等引用": 0.0
+      }
+    },
+    {
+      "project": "rife",
+      "exists": true,
+      "MiB": 0.0,
+      "objects": 3,
+      "categories_MiB": {
+        "仅Codex检查点等引用": 0.0
+      }
+    },
+    {
+      "project": "Serendipity | tmp",
+      "exists": null,
+      "MiB": 0.0,
+      "objects": 3,
+      "categories_MiB": {
+        "仅Codex检查点等引用": 0.0
+      }
+    },
+    {
+      "project": ".claude",
+      "exists": true,
+      "MiB": 0.0,
+      "objects": 5,
+      "categories_MiB": {
+        "分支历史引用": 0.0
+      }
+    },
+    {
+      "project": "Serendipity | ai-director | asquant | clip-magic | foodie_comparison | investment-dashboard | tmp | wardrobe-stylist | wechat-doppelganger | work | zhizhan-workbench",
+      "exists": null,
+      "MiB": 0.0,
+      "objects": 1,
+      "categories_MiB": {
+        "分支历史引用": 0.0
+      }
+    },
+    {
+      "project": "calendar-widget | wardrobe-stylist",
+      "exists": null,
+      "MiB": 0.0,
+      "objects": 3,
+      "categories_MiB": {
+        "分支历史引用": 0.0
+      }
+    },
+    {
+      "project": "Serendipity | clip-magic | wardrobe-stylist",
+      "exists": null,
+      "MiB": 0.0,
+      "objects": 2,
+      "categories_MiB": {
+        "分支历史引用": 0.0
+      }
+    },
+    {
+      "project": "ai-director | clip-magic",
+      "exists": null,
+      "MiB": 0.0,
+      "objects": 1,
+      "categories_MiB": {
+        "分支历史引用": 0.0
+      }
+    },
+    {
+      "project": "mood-radio | thinkgarden | zhizhan-workbench",
+      "exists": null,
+      "MiB": 0.0,
+      "objects": 1,
+      "categories_MiB": {
+        "分支历史引用": 0.0
+      }
+    },
+    {
+      "project": "scripts",
+      "exists": true,
+      "MiB": 0.0,
+      "objects": 3,
+      "categories_MiB": {
+        "分支历史引用": 0.0
+      }
+    },
+    {
+      "project": "Serendipity | thinkgarden | tmp | wardrobe-stylist",
+      "exists": null,
+      "MiB": 0.0,
+      "objects": 1,
+      "categories_MiB": {
+        "分支历史引用": 0.0
+      }
+    },
+    {
+      "project": "thinkgarden | wardrobe-stylist",
+      "exists": null,
+      "MiB": 0.0,
+      "objects": 2,
+      "categories_MiB": {
+        "分支历史引用": 0.0
+      }
+    },
+    {
+      "project": "thinkgarden | zhizhan-workbench",
+      "exists": null,
+      "MiB": 0.0,
+      "objects": 1,
+      "categories_MiB": {
+        "分支历史引用": 0.0
+      }
+    }
+  ],
+  "largest": [
+    {
+      "project": "[无法恢复项目路径]",
+      "category": "无上述引用",
+      "stored_MiB": 1695.7762,
+      "original_MiB": 1695.6388,
+      "object": "97459320870ff9959cd70ed332454b3a7de85e11",
+      "paths": "",
+      "storage": "loose"
+    },
+    {
+      "project": "[无法恢复项目路径]",
+      "category": "无上述引用",
+      "stored_MiB": 1497.2424,
+      "original_MiB": 1497.5301,
+      "object": "fc11972641a2b0fa4178e308a2a7ee8e54eba6a2",
+      "paths": "",
+      "storage": "loose"
+    },
+    {
+      "project": "Serendipity",
+      "category": "仅Codex检查点等引用",
+      "stored_MiB": 1338.2346,
+      "original_MiB": 1666.0143,
+      "object": "dc48b66b6dcdf6a22d079cf5e4521094fd031772",
+      "paths": "Serendipity/_tmp/laya-lab-20261109/Qwen3.5-0.8B/model.safetensors-00001-of-00001.safetensors",
+      "storage": "loose"
+    },
+    {
+      "project": "[无法恢复项目路径]",
+      "category": "无上述引用",
+      "stored_MiB": 1248.4848,
+      "original_MiB": 1248.4358,
+      "object": "322c536c6acbb0f642de31b67d264f36b9229f27",
+      "paths": "",
+      "storage": "loose"
+    },
+    {
+      "project": "[无法恢复项目路径]",
+      "category": "无上述引用",
+      "stored_MiB": 1236.3524,
+      "original_MiB": 1236.3071,
+      "object": "8991dcf25db5a8b3ed38f18b26202bff7d85382b",
+      "paths": "",
+      "storage": "loose"
+    },
+    {
+      "project": "[无法恢复项目路径]",
+      "category": "无上述引用",
+      "stored_MiB": 1218.8982,
+      "original_MiB": 1218.7893,
+      "object": "11655525ca81e857252538b01d2100b514ebd937",
+      "paths": "",
+      "storage": "loose"
+    },
+    {
+      "project": "[无法恢复项目路径]",
+      "category": "无上述引用",
+      "stored_MiB": 743.4412,
+      "original_MiB": 743.25,
+      "object": "20f23af163bc6c28832e4bd04bd809b11bb20037",
+      "paths": "",
+      "storage": "loose"
+    },
+    {
+      "project": "[无法恢复项目路径]",
+      "category": "无上述引用",
+      "stored_MiB": 691.9227,
+      "original_MiB": 692.1868,
+      "object": "ab16c312974e00354d30eaf5149049a75a9cfdd3",
+      "paths": "",
+      "storage": "loose"
+    },
+    {
+      "project": "[无法恢复项目路径]",
+      "category": "无上述引用",
+      "stored_MiB": 570.4049,
+      "original_MiB": 570.5663,
+      "object": "617d9c447c0e7dfea5b765e293b22aeec9273b7e",
+      "paths": "",
+      "storage": "loose"
+    },
+    {
+      "project": "[无法恢复项目路径]",
+      "category": "无上述引用",
+      "stored_MiB": 289.338,
+      "original_MiB": 289.25,
+      "object": "4987eee6691fdfe53111c046aa80dd6004a77eb5",
+      "paths": "",
+      "storage": "loose"
+    },
+    {
+      "project": "[无法恢复项目路径]",
+      "category": "无上述引用",
+      "stored_MiB": 270.8323,
+      "original_MiB": 270.75,
+      "object": "262813004f209ee9744dec5d61b22e689ba4f74f",
+      "paths": "",
+      "storage": "loose"
+    },
+    {
+      "project": "[无法恢复项目路径]",
+      "category": "无上述引用",
+      "stored_MiB": 163.192,
+      "original_MiB": 163.4856,
+      "object": "12215a4a28866d76e504cbf2f03088ce151bf5b5",
+      "paths": "",
+      "storage": "loose"
+    },
+    {
+      "project": "[无法恢复项目路径]",
+      "category": "无上述引用",
+      "stored_MiB": 155.1811,
+      "original_MiB": 155.6214,
+      "object": "b3c37229bb10144c5997f8692c5881645a1487c7",
+      "paths": "",
+      "storage": "loose"
+    },
+    {
+      "project": "[无法恢复项目路径]",
+      "category": "无上述引用",
+      "stored_MiB": 142.0607,
+      "original_MiB": 142.0343,
+      "object": "cb384bfcd43a357b642ae1767152e075fa928744",
+      "paths": "",
+      "storage": "loose"
+    },
+    {
+      "project": "[无法恢复项目路径]",
+      "category": "无上述引用",
+      "stored_MiB": 94.5287,
+      "original_MiB": 94.5,
+      "object": "ded382c352c3a1c84dd427fb0120c245d4301758",
+      "paths": "",
+      "storage": "loose"
+    },
+    {
+      "project": "wardrobe-stylist",
+      "category": "仅旧历史备份等引用",
+      "stored_MiB": 83.5777,
+      "original_MiB": 191.9111,
+      "object": "07767ff8950eaeedf6302389fce697fb5eb989f0",
+      "paths": "wardrobe-stylist/node_modules/electron/dist/electron.exe",
+      "storage": "pack"
+    },
+    {
+      "project": "Serendipity | work",
+      "category": "仅Codex检查点等引用",
+      "stored_MiB": 80.7045,
+      "original_MiB": 81.0479,
+      "object": "4b84983d078d7a0016e05ca05cac1dcb44c890ff",
+      "paths": "Serendipity/.codex_tmp/choice_quantapi/EMQuantAPI_Python.zip | work/choice_api_2750/EMQuantAPI_Python.zip",
+      "storage": "loose"
+    },
+    {
+      "project": "Serendipity",
+      "category": "仅Codex检查点等引用",
+      "stored_MiB": 80.4316,
+      "original_MiB": 80.6885,
+      "object": "f2bb24f4b2d629fdaa271c2793956d8bf71ca2b9",
+      "paths": "Serendipity/v2/docs/test-baselines/2026-10-23-selected40/evidence.zip",
+      "storage": "loose"
+    },
+    {
+      "project": "Serendipity",
+      "category": "仅Codex检查点等引用",
+      "stored_MiB": 50.9516,
+      "original_MiB": 54.7731,
+      "object": "93375a78d0e91d912c320668cf089a42402a8904",
+      "paths": "Serendipity/_tmp/laya-lab-20261109/vega-model/engine.safetensors",
+      "storage": "loose"
+    },
+    {
+      "project": "outputs",
+      "category": "仅Codex检查点等引用",
+      "stored_MiB": 45.6596,
+      "original_MiB": 52.7913,
+      "object": "42f39aff5383c0a4192d519d0b1f6a5eff0f9e64",
+      "paths": "outputs/brokerage_asset_manager_20260825/direct_docs/huaqian_anyang1_contract.pdf",
+      "storage": "loose"
+    },
+    {
+      "project": "outputs",
+      "category": "仅Codex检查点等引用",
+      "stored_MiB": 39.2504,
+      "original_MiB": 47.5272,
+      "object": "6fc7cda964a9d3b2942d14bd05a41a6c25f8f89a",
+      "paths": "outputs/brokerage_asset_manager_20260825/direct_docs/caida11_contract.pdf",
+      "storage": "loose"
+    },
+    {
+      "project": "[无法恢复项目路径]",
+      "category": "无上述引用",
+      "stored_MiB": 37.6354,
+      "original_MiB": 37.6341,
+      "object": "ab0a0aec4d66ab23135e886eed84a9f7fae27fe3",
+      "paths": "",
+      "storage": "loose"
+    },
+    {
+      "project": "[无法恢复项目路径]",
+      "category": "无上述引用",
+      "stored_MiB": 37.6326,
+      "original_MiB": 37.6315,
+      "object": "d59955d2f41206d98af91337cc179725d65174ad",
+      "paths": "",
+      "storage": "loose"
+    },
+    {
+      "project": "outputs",
+      "category": "仅Codex检查点等引用",
+      "stored_MiB": 36.591,
+      "original_MiB": 42.7009,
+      "object": "9e9cffd831975f9d2088e03def9d7c0e80e7256a",
+      "paths": "outputs/brokerage_asset_manager_20260825/direct_docs/huaqian_jijiying16_contract.pdf",
+      "storage": "loose"
+    },
+    {
+      "project": "outputs",
+      "category": "仅Codex检查点等引用",
+      "stored_MiB": 26.6359,
+      "original_MiB": 33.1294,
+      "object": "ac5b474f3d511f9bbc81f15fa1daa6348697856d",
+      "paths": "outputs/brokerage_asset_manager_20260825/direct_docs/pacific_puredebt2_prospectus.pdf",
+      "storage": "loose"
+    },
+    {
+      "project": "outputs",
+      "category": "仅Codex检查点等引用",
+      "stored_MiB": 23.3781,
+      "original_MiB": 24.147,
+      "object": "2cc161e03fc6e7725e255ab124a5c2ecf2770e98",
+      "paths": "outputs/brokerage_asset_manager_20260825/direct_docs/cadat3_contract.pdf",
+      "storage": "loose"
+    },
+    {
+      "project": "outputs",
+      "category": "仅Codex检查点等引用",
+      "stored_MiB": 20.9113,
+      "original_MiB": 23.3951,
+      "object": "99883a1eded068415a1a981ef0c687c7c611d251",
+      "paths": "outputs/brokerage_asset_manager_20260826/pdfs/D50008_26_《国融证券国融安顺1号集合资产管理计划管理合同》.pdf",
+      "storage": "loose"
+    },
+    {
+      "project": "outputs",
+      "category": "仅Codex检查点等引用",
+      "stored_MiB": 20.4875,
+      "original_MiB": 21.7735,
+      "object": "7418fa7632d5c7cc865b2fcfb8d2803cd7261c96",
+      "paths": "outputs/brokerage_asset_manager_20260825/direct_docs/pacific_puredebt1_contract.pdf",
+      "storage": "loose"
+    },
+    {
+      "project": "outputs",
+      "category": "仅Codex检查点等引用",
+      "stored_MiB": 19.6945,
+      "original_MiB": 20.255,
+      "object": "acb171d4516d28449511db8aa0969151978a392f",
+      "paths": "outputs/brokerage_asset_manager_20260825/direct_docs/xibu_anyanghongli6m_contract.pdf",
+      "storage": "loose"
+    },
+    {
+      "project": "Serendipity",
+      "category": "仅Codex检查点等引用",
+      "stored_MiB": 19.6604,
+      "original_MiB": 154.2236,
+      "object": "a44cb059c3b701ae77fa9f63ff77b16376d7985e",
+      "paths": "Serendipity/_tmp/t4-development-e4-20261022/execution-report.json",
+      "storage": "loose"
+    }
+  ],
+  "refs": {
+    "refs/codex/turn-diffs/checkpoints/3a9f89b6856942c87cf544d85ed50e25/c384a59d4c50165f0202da72015198c9/1795820020731/d89dfa12-d3d1-45ff-ba81-3b6eb775945d": "e15fbfc14b8b57606503a8bcc2e7553ea8d6ef74",
+    "refs/codex/turn-diffs/checkpoints/6424880723b60f8cd3543c7d82e029f5/7bb2f8352d0132a755f50b96975b1036/1795735570455/4f1db1e3-0873-4f66-ba63-67e8ccc43f7d": "69fa1633ce50681ed807ac088133c1ba663608c3",
+    "refs/heads/main": "43f0d1998e184c38f6f21d3fcec654a41d694301",
+    "refs/original/refs/heads/main": "864a9722aa8df87d6cbeff842f5ad48481f0d5c3",
+    "refs/remotes/origin/main": "43f0d1998e184c38f6f21d3fcec654a41d694301"
+  },
+  "temp_files": [
+    [
+      "C:\\Users\\hexi\\Desktop\\VScode\\.git\\objects\\00\\tmp_obj_Fl4jj6",
+      98
+    ],
+    [
+      "C:\\Users\\hexi\\Desktop\\VScode\\.git\\objects\\17\\tmp_obj_ssyL0I",
+      8274
+    ],
+    [
+      "C:\\Users\\hexi\\Desktop\\VScode\\.git\\objects\\30\\tmp_obj_L2Ydvb",
+      0
+    ],
+    [
+      "C:\\Users\\hexi\\Desktop\\VScode\\.git\\objects\\4b\\tmp_obj_1XramR",
+      54935552
+    ],
+    [
+      "C:\\Users\\hexi\\Desktop\\VScode\\.git\\objects\\4b\\tmp_obj_2uTEkN",
+      9789440
+    ],
+    [
+      "C:\\Users\\hexi\\Desktop\\VScode\\.git\\objects\\4b\\tmp_obj_bm3s8Y",
+      12648448
+    ],
+    [
+      "C:\\Users\\hexi\\Desktop\\VScode\\.git\\objects\\4b\\tmp_obj_cv6QzY",
+      3334144
+    ],
+    [
+      "C:\\Users\\hexi\\Desktop\\VScode\\.git\\objects\\4b\\tmp_obj_GeWAuF",
+      76881920
+    ],
+    [
+      "C:\\Users\\hexi\\Desktop\\VScode\\.git\\objects\\4b\\tmp_obj_o7I8Dq",
+      56475648
+    ],
+    [
+      "C:\\Users\\hexi\\Desktop\\VScode\\.git\\objects\\4b\\tmp_obj_OkD1gZ",
+      14983168
+    ],
+    [
+      "C:\\Users\\hexi\\Desktop\\VScode\\.git\\objects\\4b\\tmp_obj_paXGec",
+      34766848
+    ],
+    [
+      "C:\\Users\\hexi\\Desktop\\VScode\\.git\\objects\\53\\tmp_obj_Fm6zvw",
+      1165
+    ],
+    [
+      "C:\\Users\\hexi\\Desktop\\VScode\\.git\\objects\\7f\\tmp_obj_3M0R5h",
+      114
+    ],
+    [
+      "C:\\Users\\hexi\\Desktop\\VScode\\.git\\objects\\93\\tmp_obj_w7zdjZ",
+      175
+    ],
+    [
+      "C:\\Users\\hexi\\Desktop\\VScode\\.git\\objects\\a3\\tmp_obj_OJcyiA",
+      112
+    ],
+    [
+      "C:\\Users\\hexi\\Desktop\\VScode\\.git\\objects\\aa\\tmp_obj_nTBCCQ",
+      0
+    ],
+    [
+      "C:\\Users\\hexi\\Desktop\\VScode\\.git\\objects\\b2\\tmp_obj_LnltDs",
+      115
+    ],
+    [
+      "C:\\Users\\hexi\\Desktop\\VScode\\.git\\objects\\fd\\tmp_obj_jeelss",
+      0
+    ]
+  ]
+}

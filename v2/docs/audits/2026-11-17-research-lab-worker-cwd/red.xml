@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="2" time="6.581" timestamp="2026-11-17T11:45:46.594161+08:00" hostname="LAPTOP-FFK54JBT"><testcase classname="v2.backend.tests.test_research_lab_worker_cwd" name="test_worker_directory_is_independent_of_parent[project]" time="0.410"><failure message="AssertionError: AssertionError: assert ('cwd' in {'env': {'ALLUSERSPROFILE': 'C:\\ProgramData', 'ALL_PROXY': 'http://127.0.0.1:7897', 'APPDATA': 'C:\\Users\\hexi\\AppD...d-red\\test_worker_directory_is_indep0\\runs\\73fb840363964fa8be359f286066064e\\worker.log' mode='w' encoding='utf-8'&gt;})&#10;assert 'failed' == 'succeeded'&#10;  &#10;  - succeeded&#10;  + failed">tmp_path = WindowsPath('C:/Users/hexi/Desktop/VScode/Serendipity/_tmp/research-lab/worker-cwd-red/test_worker_directory_is_indep0')
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x000001F5D8CCF6F0&gt;
+launch_from = 'project'
+
+    @pytest.mark.parametrize('launch_from', ['project', 'backend'])
+    def test_worker_directory_is_independent_of_parent(tmp_path, monkeypatch, launch_from):
+        backend = Path(execution.__file__).resolve().parents[2]
+        project = backend.parent.parent
+        monkeypatch.chdir(project if launch_from == 'project' else backend)
+        monkeypatch.setenv('PYTHONDONTWRITEBYTECODE', '1')
+        snapshot, spec = inputs(tmp_path)
+        popen = execution.subprocess.Popen
+        launches = []
+    
+        def checked_popen(command, **kwargs):
+            # Reject the unsafe dispatch before importing the root Streamlit app.
+            assert 'cwd' in kwargs and Path(kwargs['cwd']).resolve() == backend
+            assert command[1:3] == ['-m', 'app.research_lab.worker']
+            assert Path(kwargs['env']['PYTHONPATH']).resolve() == backend
+            launches.append(dict(parent_cwd=str(Path.cwd()), worker_cwd=str(kwargs['cwd'])))
+            return popen(command, **kwargs)
+    
+        monkeypatch.setattr(execution.subprocess, 'Popen', checked_popen)
+        result = execution.execute(snapshot, spec, tmp_path/'runs')
+&gt;       assert result['status'] == 'succeeded', result.get('error')
+E       AssertionError: AssertionError: assert ('cwd' in {'env': {'ALLUSERSPROFILE': 'C:\\ProgramData', 'ALL_PROXY': 'http://127.0.0.1:7897', 'APPDATA': 'C:\\Users\\hexi\\AppD...d-red\\test_worker_directory_is_indep0\\runs\\73fb840363964fa8be359f286066064e\\worker.log' mode='w' encoding='utf-8'&gt;})
+E       assert 'failed' == 'succeeded'
+E         
+E         - succeeded
+E         + failed
+
+C:\Users\hexi\Desktop\VScode\Serendipity\v2\backend\tests\test_research_lab_worker_cwd.py:29: AssertionError</failure></testcase><testcase classname="v2.backend.tests.test_research_lab_worker_cwd" name="test_worker_directory_is_independent_of_parent[backend]" time="0.046"><failure message="AssertionError: AssertionError: assert ('cwd' in {'env': {'ALLUSERSPROFILE': 'C:\\ProgramData', 'ALL_PROXY': 'http://127.0.0.1:7897', 'APPDATA': 'C:\\Users\\hexi\\AppD...d-red\\test_worker_directory_is_indep1\\runs\\c7c94eb9b5ff4572b91652275e06bc2c\\worker.log' mode='w' encoding='utf-8'&gt;})&#10;assert 'failed' == 'succeeded'&#10;  &#10;  - succeeded&#10;  + failed">tmp_path = WindowsPath('C:/Users/hexi/Desktop/VScode/Serendipity/_tmp/research-lab/worker-cwd-red/test_worker_directory_is_indep1')
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x000001F5D8FD5480&gt;
+launch_from = 'backend'
+
+    @pytest.mark.parametrize('launch_from', ['project', 'backend'])
+    def test_worker_directory_is_independent_of_parent(tmp_path, monkeypatch, launch_from):
+        backend = Path(execution.__file__).resolve().parents[2]
+        project = backend.parent.parent
+        monkeypatch.chdir(project if launch_from == 'project' else backend)
+        monkeypatch.setenv('PYTHONDONTWRITEBYTECODE', '1')
+        snapshot, spec = inputs(tmp_path)
+        popen = execution.subprocess.Popen
+        launches = []
+    
+        def checked_popen(command, **kwargs):
+            # Reject the unsafe dispatch before importing the root Streamlit app.
+            assert 'cwd' in kwargs and Path(kwargs['cwd']).resolve() == backend
+            assert command[1:3] == ['-m', 'app.research_lab.worker']
+            assert Path(kwargs['env']['PYTHONPATH']).resolve() == backend
+            launches.append(dict(parent_cwd=str(Path.cwd()), worker_cwd=str(kwargs['cwd'])))
+            return popen(command, **kwargs)
+    
+        monkeypatch.setattr(execution.subprocess, 'Popen', checked_popen)
+        result = execution.execute(snapshot, spec, tmp_path/'runs')
+&gt;       assert result['status'] == 'succeeded', result.get('error')
+E       AssertionError: AssertionError: assert ('cwd' in {'env': {'ALLUSERSPROFILE': 'C:\\ProgramData', 'ALL_PROXY': 'http://127.0.0.1:7897', 'APPDATA': 'C:\\Users\\hexi\\AppD...d-red\\test_worker_directory_is_indep1\\runs\\c7c94eb9b5ff4572b91652275e06bc2c\\worker.log' mode='w' encoding='utf-8'&gt;})
+E       assert 'failed' == 'succeeded'
+E         
+E         - succeeded
+E         + failed
+
+tests\test_research_lab_worker_cwd.py:29: AssertionError</failure></testcase></testsuite></testsuites>
