@@ -8900,3 +8900,42 @@ export function startQdcPlatformSync(payload: {
     qdc_market: qdcMarket,
   });
 }
+
+export interface QdcEodUpdateOptions {
+  domains?: string[];
+  target_date?: string;
+  include_news_import?: boolean;
+  news_sources?: string[];
+  news_limit?: number;
+  exclude_reposts?: boolean;
+  include_brief_check?: boolean;
+  brief_domain_id?: string;
+}
+
+export function startQdcEodUpdate(
+  payload: QdcEodUpdateOptions = {},
+): Promise<ApiResponse<PipelineRun>> {
+  const qdcEod: Record<string, unknown> = {
+    include_news_import: payload.include_news_import ?? true,
+    news_limit: payload.news_limit ?? 50,
+    exclude_reposts: payload.exclude_reposts ?? true,
+    include_brief_check: payload.include_brief_check ?? true,
+  };
+  if (payload.domains && payload.domains.length > 0) {
+    qdcEod.domains = payload.domains;
+  }
+  if (payload.target_date && payload.target_date.trim()) {
+    qdcEod.target_date = payload.target_date.trim();
+  }
+  if (payload.news_sources && payload.news_sources.length > 0) {
+    qdcEod.news_sources = payload.news_sources;
+  }
+  if (payload.brief_domain_id && payload.brief_domain_id.trim()) {
+    qdcEod.brief_domain_id = payload.brief_domain_id.trim();
+  }
+  return postJson<ApiResponse<PipelineRun>>('/api/v2/scheduler/runs', {
+    profile: 'qdc_eod_update',
+    tasks: ['qdc_eod_update'],
+    qdc_eod: qdcEod,
+  });
+}

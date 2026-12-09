@@ -5,6 +5,7 @@ from typing import Any
 from fastapi import APIRouter, BackgroundTasks, Query
 from pydantic import BaseModel, Field
 from app.platform_data.daily_update import DailyUpdateSettings
+from app.platform_data.eod_update import QdcEodUpdateSettings
 from app.platform_data.sync_engine import QdcMarketSyncSettings
 
 from app.scheduler.runs import (
@@ -53,13 +54,14 @@ from app.market_discovery.snapshots import (
 class PipelineRunRequest(BaseModel):
     qdc_daily: DailyUpdateSettings | None = None
     qdc_market: QdcMarketSyncSettings | None = None
+    qdc_eod: QdcEodUpdateSettings | None = None
     symbols: list[str] = Field(default_factory=list, max_length=5000)
     full_market: bool = False
     start_date: str | None = None
     end_date: str | None = None
     batch_size: int = Field(default=20, ge=1, le=500)
     max_retries: int = Field(default=1, ge=0, le=3)
-    profile: str = Field(default="legacy", pattern="^(legacy|core_daily|analysis_snapshot|daily_closeout|historical_replay|historical_theme_v2_batch|historical_analysis_materialization_batch|market_discovery|qdc_platform_sync)$")
+    profile: str = Field(default="legacy", pattern="^(legacy|core_daily|analysis_snapshot|daily_closeout|historical_replay|historical_theme_v2_batch|historical_analysis_materialization_batch|market_discovery|qdc_platform_sync|qdc_eod_update)$")
     tasks: list[str] = Field(default_factory=lambda: list(DEFAULT_TASKS), max_length=12)
     theme_domain_ids: list[str] = Field(default_factory=list, max_length=100)
     text_observation_mode: str | None = Field(default=None, pattern="^(daily|historical)$")
@@ -574,6 +576,7 @@ def create_scheduler_run(
             symbols=request.symbols,
             qdc_daily=request.qdc_daily.model_dump(mode='json') if request.qdc_daily else None,
             qdc_market=request.qdc_market.model_dump(mode='json') if request.qdc_market else None,
+            qdc_eod=request.qdc_eod.model_dump(mode='json') if request.qdc_eod else None,
             full_market=request.full_market,
             start_date=request.start_date,
             end_date=request.end_date,

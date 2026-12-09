@@ -14,6 +14,7 @@ from typing import Any
 
 from app.data_history.jobs import create_stock_daily_job, execute_stock_daily_job, get_stock_daily_job
 from app.platform_data.daily_update import run_daily_update
+from app.platform_data.eod_update import run_qdc_eod_update
 from app.platform_data.sync_engine import run_qdc_platform_sync
 from app.data_history.stock_basic import get_stock_basic_quality, upsert_stock_basic_records
 from app.data_history.stock_daily import get_stock_daily_quality
@@ -158,8 +159,9 @@ ALLOWED_TASKS = set(DEFAULT_TASKS) | set(OPTIONAL_MARKET_UNIVERSE_TASKS) | set(O
 ALLOWED_TASKS.add(STANDARD_NEWS_REMATCH_TASK)
 ALLOWED_TASKS.add('qdc_daily_publish')
 ALLOWED_TASKS.add('qdc_platform_sync')
+ALLOWED_TASKS.add('qdc_eod_update')
 ALLOWED_TASKS.update(DOMAIN_CREATION_TASKS)
-PIPELINE_PROFILES = {"legacy", "core_daily", "analysis_snapshot", "daily_closeout", "historical_replay", "historical_theme_v2_batch", "historical_analysis_materialization_batch", "market_discovery", "qdc_platform_sync"}
+PIPELINE_PROFILES = {"legacy", "core_daily", "analysis_snapshot", "daily_closeout", "historical_replay", "historical_theme_v2_batch", "historical_analysis_materialization_batch", "market_discovery", "qdc_platform_sync", "qdc_eod_update"}
 AUTOMATIC_SOURCE_RETRY_PROFILES = {"core_daily", "daily_closeout"}
 PIPELINE_PROFILES.add("domain_creation")
 AUTOMATIC_SOURCE_RETRY_ROUNDS = 1
@@ -199,6 +201,8 @@ def _resolve_pipeline_tasks(
         return list(MARKET_DISCOVERY_TASKS)
     if normalized_profile == "qdc_platform_sync":
         return ["qdc_platform_sync"]
+    if normalized_profile == "qdc_eod_update":
+        return ["qdc_eod_update"]
     if normalized_profile == "daily_closeout":
         return list(DAILY_CLOSEOUT_TASKS)
 
@@ -343,6 +347,7 @@ def create_daily_run(
     symbols: list[str],
     qdc_daily: dict[str, Any] | None = None,
     qdc_market: dict[str, Any] | None = None,
+    qdc_eod: dict[str, Any] | None = None,
     full_market: bool = False,
     start_date: str | None = None,
     end_date: str | None = None,
@@ -460,6 +465,9 @@ def create_daily_run(
     if 'qdc_platform_sync' in tasks:
         from app.platform_data.sync_engine import QdcMarketSyncSettings
         qdc_market = QdcMarketSyncSettings.model_validate(qdc_market or {}).model_dump(mode='json')
+    if 'qdc_eod_update' in tasks:
+        from app.platform_data.eod_update import QdcEodUpdateSettings
+        qdc_eod = QdcEodUpdateSettings.model_validate(qdc_eod or {}).model_dump(mode='json')
     if normalized_profile != "domain_creation" and any(task in DOMAIN_CREATION_TASKS for task in tasks):
         raise ValueError("domain_creation_tasks_require_domain_creation_profile")
     if "stock_daily_update" in tasks and not symbols and not full_market:
@@ -527,6 +535,7 @@ def create_daily_run(
         "symbols": symbols,
         "qdc_daily": qdc_daily,
         "qdc_market": qdc_market,
+        "qdc_eod": qdc_eod,
         "full_market": full_market,
         "start_date": start_date,
         "end_date": end_date,
@@ -627,6 +636,7 @@ def create_daily_run(
                 else "historical_analysis_materialization_batch" if normalized_profile == "historical_analysis_materialization_batch"
                 else "market_discovery_anomaly_snapshot" if normalized_profile == "market_discovery"
                 else "qdc_platform_sync" if normalized_profile == "qdc_platform_sync"
+                else "qdc_eod_update" if normalized_profile == "qdc_eod_update"
                 else "daily_data_refresh",
                 _utc_now(),
                 json.dumps(tasks),
@@ -3354,6 +3364,7 @@ def execute_daily_run(run_id: str) -> None:
         handlers = {
             'qdc_daily_publish': lambda: run_daily_update(config),
             'qdc_platform_sync': lambda: run_qdc_platform_sync(config),
+            'qdc_eod_update': lambda: run_qdc_eod_update(config),
             OBJECT_IDENTITY_TASK: lambda: _run_domain_object_identity_initialize(config),
             OBJECT_PROFILE_TASK: lambda: _run_domain_object_profile_build(config),
             OBJECT_GRAPH_TASK: lambda: _run_domain_object_graph_complete(config),
