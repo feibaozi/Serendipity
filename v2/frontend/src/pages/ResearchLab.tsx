@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
+  Archive,
   ArrowLeft,
   CheckCircle2,
   Clock,
@@ -11,28 +13,41 @@ import {
   FileText,
   Lock,
   Moon,
+  Plus,
   RefreshCw,
+  Send,
   ShieldCheck,
   Sparkles,
   Sun,
+  X,
 } from 'lucide-react';
 import { labArtifactUrl, readLab, type HistoryAsset, type HistoryDetail } from '../api/researchLab';
 import {
+  closeSingleAgentSession,
+  createSingleAgentSession,
+  executeSingleAgentPlan,
   fetchSingleAgentCatalogue,
+  fetchSingleAgentRuntimeStatus,
   fetchSingleAgentSession,
   fetchSingleAgentSessions,
+  fetchSingleAgentTurnStatus,
+  postSingleAgentMessage,
   singleAgentArtifactUrl,
   type SingleAgentCatalogue,
+  type SingleAgentRuntimeStatus,
   type SingleAgentSessionDetail,
   type SingleAgentSessionSummary,
+  type SingleAgentTurnStatus,
 } from '../api/singleAgent';
 import {
   BorderBeam,
   FluidTabs,
   MagicCard,
   NumberTicker,
+  ShimmerButton,
   ThinkingOrbs,
   cn,
+  toast,
 } from '../components/ui';
 import { useTheme } from '../features/theme/ThemeProvider';
 import './researchLab.css';
@@ -54,6 +69,30 @@ const phaseLabels: Record<string, string> = {
   delivered: '已交付（未结项）',
   failed: '执行失败',
 };
+
+const RESEARCH_TEMPLATES = [
+  {
+    id: 'moutai-vwap',
+    title: '核查 600519 除权前后成交额与 VWAP',
+    summary: '基于 QDC 日线核查除权窗成交额（元）与成交均价区间一致性',
+    prompt:
+      '请基于已发布的 qdc.stock_daily 数据，核查 600519.XSHG 在 2026-06-15 至 2026-07-15 除权前后的成交额（amount_yuan）、后复权收益率与日内 VWAP 是否稳定落入 [low, high] 区间，先探索口径再提交 submit_plan。',
+  },
+  {
+    id: 'sector-pullback',
+    title: '验证高热度东财板块缩量回踩胜率',
+    summary: '检验强势板块首波拉升后缩量回踩 5 日的后续收益分布与样本量边界',
+    prompt:
+      '请先核查本地 QDC 发布目录的覆盖范围，设计一项严格的统计验证方案：对近期涨幅居前的代表性样本股在放量上涨后出现连续缩量回踩时的 T+5 / T+10 后复权收益进行对照检验，给出样本数与限制条件，等待人工审批后再计算。',
+  },
+  {
+    id: 'hs300-volume',
+    title: '对比 000300 成分股放量突破超额收益',
+    summary: '核查放量突破 20 日均量后的 10 日相对基准超额收益与换手特征',
+    prompt:
+      '请基于 QDC 只读目录，研究代表性大盘样本在单日成交量突破 20 日均量 1.8 倍且收阳后的 5/10/20 日后复权超额收益表现，说明数据覆盖边界与样本偏差，形成可复现方法并提交 submit_plan。',
+  },
+];
 
 type LabView = 'sessions' | 'catalogue' | 'legacy_history';
 
@@ -183,19 +222,27 @@ function buildAgentLogNodes(detail: SingleAgentSessionDetail): AgentLogNode[] {
     {
       id: 'delivery',
       title: '5. 复核、研究正文交付与结项权',
-      status: s.delivered || Boolean(detail.answer) ? 'done' : s.reviewed ? 'active' : 'pending',
-      badge: s.closed ? '已结项' : s.delivered ? '已交付（保留用户结项权）' : s.reviewed ? '已复核' : '待交付',
-      detail: detail.answer
-        ? `已产出研究交付正文（${detail.answer.length.toLocaleString('zh-CN')} 字符），等待用户审阅或归档。`
-        : '尚无最终交付正文；结项权限永久归属研究负责人。',
+      status: s.closed || s.delivered || Boolean(detail.answer) ? 'done' : s.reviewed ? 'active' : 'pending',
+      badge: s.closed ? '已人工结项' : s.delivered ? '已交付（保留用户结项权）' : s.reviewed ? '已复核' : '待交付',
+      detail: s.closed
+        ? `已由人工确认结项${s.closed_at ? `（${s.closed_at.replace('T', ' ').slice(0, 19)}）` : ''}，保留全部只读历史与不可变成果。`
+        : detail.answer
+          ? `已产出研究交付正文（${detail.answer.length.toLocaleString('zh-CN')} 字符），等待用户审阅或归档。`
+          : '尚无最终交付正文；结项权限永久归属研究负责人。',
     },
   ];
 }
 
 export default function ResearchLab() {
   const { theme, toggleTheme, reducedMotion } = useTheme();
-  const initialParams = new URLSearchParams(location.search);
+  const initialParams = useMemo(() => new URLSearchParams(location.search), []);
+  const prefillTitle = initialParams.get('prefill_title') || '';
+  const prefillPrompt = initialParams.get('prefill_prompt') || '';
+  const prefillSource = initialParams.get('prefill_source') || '';
+  const hasPrefill = Boolean(prefillTitle || prefillPrompt || initialParams.get('action') === 'new');
+
   const [view, setView] = useState<LabView>(initialParams.has('asset') ? 'legacy_history' : 'sessions');
+  const [runtimeStatus, setRuntimeStatus] = useState<SingleAgentRuntimeStatus | null>(null);
   const [sessions, setSessions] = useState<SingleAgentSessionSummary[] | null>(null);
   const [selectedSession, setSelectedSession] = useState(initialParams.get('session') || '');
   const [sessionDetail, setSessionDetail] = useState<SingleAgentSessionDetail | null>(null);
@@ -203,6 +250,25 @@ export default function ResearchLab() {
   const [detailError, setDetailError] = useState('');
   const [catalogue, setCatalogue] = useState<SingleAgentCatalogue | null>(null);
   const [catalogueError, setCatalogueError] = useState('');
+
+  // Package P0: New Research & Multi-turn Composer & Human Closure states
+  const [creatingNew, setCreatingNew] = useState(hasPrefill && !initialParams.has('asset'));
+  const [newTitle, setNewTitle] = useState(prefillTitle);
+  const [newSessionId, setNewSessionId] = useState('');
+  const [newQuestion, setNewQuestion] = useState(prefillPrompt);
+  const [selectedModel, setSelectedModel] = useState('deepseek-flash');
+  const [submittingNew, setSubmittingNew] = useState(false);
+
+  const [composerText, setComposerText] = useState('');
+  const [submittingMessage, setSubmittingMessage] = useState(false);
+  const [liveTurnStatus, setLiveTurnStatus] = useState<SingleAgentTurnStatus | null>(null);
+
+  const [closeModalOpen, setCloseModalOpen] = useState(false);
+  const [closeNote, setCloseNote] = useState('');
+  const [closingSession, setClosingSession] = useState(false);
+
+  const [approveChecked, setApproveChecked] = useState(false);
+  const [executingPlan, setExecutingPlan] = useState(false);
 
   // Optional legacy sealed multi-agent history (never fetched unless user switches to legacy_history tab)
   const [assets, setAssets] = useState<HistoryAsset[] | null>(null);
@@ -212,6 +278,24 @@ export default function ResearchLab() {
   const [historyError, setHistoryError] = useState('');
   const [revision, setRevision] = useState(0);
 
+  const prevTurnStateRef = useRef<string | null>(null);
+
+  // Read-only runtime status probe (0 LLM)
+  useEffect(() => {
+    const c = new AbortController();
+    fetchSingleAgentRuntimeStatus(c.signal)
+      .then((res) => {
+        if (!c.signal.aborted) {
+          setRuntimeStatus(res);
+          if (res.supported_models.length && !res.supported_models.includes(selectedModel)) {
+            setSelectedModel(res.supported_models[0]);
+          }
+        }
+      })
+      .catch(() => undefined);
+    return () => c.abort();
+  }, [revision]);
+
   useEffect(() => {
     if (view !== 'sessions') return;
     const c = new AbortController();
@@ -220,28 +304,68 @@ export default function ResearchLab() {
       .then((res) => {
         if (c.signal.aborted) return;
         setSessions(res.items);
-        setSelectedSession((prev) => prev || res.items[0]?.session_id || '');
+        if (!creatingNew) {
+          setSelectedSession((prev) => prev || res.items[0]?.session_id || '');
+        }
       })
       .catch((err) => {
         if (!c.signal.aborted) setSessionError(String(err));
       });
     return () => c.abort();
-  }, [view, revision]);
+  }, [view, revision, creatingNew]);
 
   useEffect(() => {
-    if (view !== 'sessions' || !selectedSession) return;
+    if (view !== 'sessions' || !selectedSession || creatingNew) return;
     const c = new AbortController();
     setDetailError('');
-    setSessionDetail(null);
+    setApproveChecked(false);
     fetchSingleAgentSession(selectedSession, c.signal)
       .then((res) => {
-        if (!c.signal.aborted) setSessionDetail(res);
+        if (!c.signal.aborted) {
+          setSessionDetail(res);
+          setLiveTurnStatus(res.turn_status ?? null);
+          prevTurnStateRef.current = res.turn_status?.status ?? 'idle';
+        }
       })
       .catch((err) => {
         if (!c.signal.aborted) setDetailError(String(err));
       });
     return () => c.abort();
-  }, [view, selectedSession, revision]);
+  }, [view, selectedSession, revision, creatingNew]);
+
+  // Poll turn-status while a research turn is running
+  const activeTurnStatus = liveTurnStatus ?? sessionDetail?.turn_status ?? null;
+  const isTurnRunning = activeTurnStatus?.status === 'running';
+
+  useEffect(() => {
+    if (view !== 'sessions' || !selectedSession || creatingNew || !isTurnRunning) return;
+    let active = true;
+    const timer = window.setInterval(async () => {
+      try {
+        const nextStatus = await fetchSingleAgentTurnStatus(selectedSession);
+        if (!active) return;
+        setLiveTurnStatus(nextStatus);
+        if (nextStatus.status !== 'running') {
+          window.clearInterval(timer);
+          if (prevTurnStateRef.current === 'running') {
+            if (nextStatus.status === 'succeeded') {
+              toast.success(`会话 ${selectedSession} 研究轮次已完成`);
+            } else if (nextStatus.status === 'failed') {
+              toast.error(nextStatus.error_summary || '研究轮次执行失败');
+            }
+          }
+          prevTurnStateRef.current = nextStatus.status;
+          setRevision((v) => v + 1);
+        }
+      } catch {
+        // Ignore transient poll errors
+      }
+    }, 2000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [view, selectedSession, creatingNew, isTurnRunning]);
 
   useEffect(() => {
     if (view !== 'catalogue') return;
@@ -288,14 +412,115 @@ export default function ResearchLab() {
   }, [view, selectedAsset, revision]);
 
   function chooseSession(id: string) {
+    setCreatingNew(false);
     setSelectedSession(id);
     history.pushState(null, '', `?${new URLSearchParams({ tool: 'research-lab', session: id })}`);
+  }
+
+  function openNewResearchPanel() {
+    setView('sessions');
+    setCreatingNew(true);
   }
 
   function chooseAsset(id: string) {
     setSelectedAsset(id);
     setAssetTab('report');
     history.pushState(null, '', `?${new URLSearchParams({ tool: 'research-lab', asset: id })}`);
+  }
+
+  async function handleCreateSession() {
+    const q = newQuestion.trim();
+    if (!q) {
+      toast.error('请先填写研究问题描述');
+      return;
+    }
+    setSubmittingNew(true);
+    try {
+      const res = await createSingleAgentSession({
+        session_id: newSessionId.trim() || undefined,
+        question: q,
+        model: selectedModel,
+        confirm_paid_llm: true,
+        context_meta: {
+          title: newTitle.trim() || undefined,
+          source: prefillSource || 'manual',
+        },
+      });
+      toast.info(`已启动新研究会话 ${res.session_id}，正在后台运行…`);
+      prevTurnStateRef.current = 'running';
+      setLiveTurnStatus(res.turn_status);
+      setCreatingNew(false);
+      setNewQuestion('');
+      setNewTitle('');
+      setNewSessionId('');
+      setSelectedSession(res.session_id);
+      history.pushState(null, '', `?${new URLSearchParams({ tool: 'research-lab', session: res.session_id })}`);
+      setRevision((v) => v + 1);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSubmittingNew(false);
+    }
+  }
+
+  async function handleSendFollowUp() {
+    const text = composerText.trim();
+    if (!selectedSession || !text) return;
+    setSubmittingMessage(true);
+    try {
+      const res = await postSingleAgentMessage(selectedSession, {
+        text,
+        model: selectedModel,
+        confirm_paid_llm: true,
+      });
+      toast.info('已提交追问轮次，正在独立 .venv 后台研究…');
+      prevTurnStateRef.current = 'running';
+      setLiveTurnStatus(res.turn_status);
+      setComposerText('');
+      setRevision((v) => v + 1);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSubmittingMessage(false);
+    }
+  }
+
+  async function handleConfirmClose() {
+    if (!selectedSession) return;
+    setClosingSession(true);
+    try {
+      await closeSingleAgentSession(selectedSession, {
+        confirmed: true,
+        note: closeNote.trim() || undefined,
+      });
+      toast.success(`会话 ${selectedSession} 已完成人工结项，历史与成果保持只读可用`);
+      setCloseModalOpen(false);
+      setCloseNote('');
+      setRevision((v) => v + 1);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+    } finally {
+      setClosingSession(false);
+    }
+  }
+
+  async function handleApproveExecute() {
+    if (!selectedSession || !sessionDetail?.plan?.plan_id || !approveChecked) return;
+    setExecutingPlan(true);
+    try {
+      await executeSingleAgentPlan(selectedSession, {
+        plan_id: sessionDetail.plan.plan_id,
+        approved: true,
+        start: true,
+      });
+      toast.success('已批准并完成无网 Docker 容器执行');
+      setApproveChecked(false);
+      setRevision((v) => v + 1);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+    } finally {
+      setExecutingPlan(false);
+    }
   }
 
   const finding = assetDetail?.bundle.findings[0];
@@ -311,10 +536,12 @@ export default function ResearchLab() {
   );
 
   const isRunningSession =
-    sessionDetail?.summary.phase === 'running' || sessionDetail?.execution?.state === 'running';
+    isTurnRunning || sessionDetail?.summary.phase === 'running' || sessionDetail?.execution?.state === 'running';
   const isAwaitingApproval =
     sessionDetail?.summary.phase === 'awaiting_approval'
     || Boolean(sessionDetail?.plan && !sessionDetail?.execution?.approved);
+  const isSessionClosed = Boolean(sessionDetail?.summary.closed);
+  const canSubmitLlm = Boolean(runtimeStatus?.venv_available) && !runtimeStatus?.busy && !isTurnRunning;
 
   return (
     <main className="rl-page" data-page="single-agent-lab">
@@ -326,7 +553,7 @@ export default function ResearchLab() {
           <h1>单 Agent 量化研究实验室</h1>
           <span className="rl-readonly">
             {view === 'sessions'
-              ? '单 Agent 只读 / 人工审批门控'
+              ? '受控 .venv 桥接 / 人工审批门控'
               : view === 'catalogue'
                 ? 'QDC 已发布日线目录'
                 : '封存历史资产（ADR-15）'}
@@ -452,6 +679,38 @@ export default function ResearchLab() {
         ) : (
           <div className="rl-layout">
             <aside className="rl-assets" aria-label="单 Agent 会话列表">
+              <div className="rl-sidebar-top">
+                <ShimmerButton
+                  type="button"
+                  className="rl-new-btn"
+                  onClick={openNewResearchPanel}
+                  data-action="new-research"
+                >
+                  <Plus size={15} />
+                  <span>+ 新建研究</span>
+                </ShimmerButton>
+                <div
+                  className={cn(
+                    'rl-runtime-pill',
+                    runtimeStatus?.venv_available ? 'is-ok' : 'is-warn',
+                  )}
+                  data-panel="venv-runtime-badge"
+                  title="独立 .venv 研究运行环探测状态（只读，0 LLM）"
+                >
+                  <span className="inline-flex items-center gap-1.5 truncate">
+                    <span className="rl-runtime-dot" aria-hidden="true" />
+                    <span className="truncate">
+                      {runtimeStatus
+                        ? runtimeStatus.venv_available
+                          ? `运行环就绪 · ${runtimeStatus.venv_label}`
+                          : runtimeStatus.venv_label
+                        : '探测 .venv…'}
+                    </span>
+                  </span>
+                  {runtimeStatus?.busy && <span className="shrink-0">运行中</span>}
+                </div>
+              </div>
+
               <h2>
                 <span>单 Agent 会话</span>
                 <span className="tabular">{sessions.length}</span>
@@ -462,14 +721,20 @@ export default function ResearchLab() {
                     key={item.session_id}
                     type="button"
                     onClick={() => chooseSession(item.session_id)}
-                    aria-pressed={selectedSession === item.session_id}
+                    aria-pressed={!creatingNew && selectedSession === item.session_id}
                   >
                     <span className="rl-asset-title">
                       <FileText size={15} className="shrink-0" />
                       <span className="truncate">{item.session_id}</span>
                     </span>
                     <div className="flex items-center justify-between gap-2 w-full">
-                      <span>{phaseLabels[item.phase] || item.phase}</span>
+                      <span>
+                        {item.closed
+                          ? '已结项'
+                          : item.turn_state === 'running'
+                            ? '对话运行中'
+                            : phaseLabels[item.phase] || item.phase}
+                      </span>
                       <span className="tabular">
                         {item.artifact_count > 0 ? `成果 ${item.artifact_count}` : item.plan_id ? '有计划' : '探索'}
                       </span>
@@ -482,15 +747,152 @@ export default function ResearchLab() {
             </aside>
 
             <section className="rl-detail">
-              {detailError ? (
+              {creatingNew ? (
+                <div className="space-y-4 max-w-4xl" data-panel="new-research-panel">
+                  <MagicCard className="rounded-2xl p-5 sm:p-6">
+                    <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+                      <div>
+                        <h2 className="text-lg font-semibold m-0 flex items-center gap-2" style={{ color: 'var(--fg-primary)' }}>
+                          <Sparkles size={18} style={{ color: 'var(--accent)' }} />
+                          新建单 Agent 量化研究会话
+                        </h2>
+                        <p className="text-xs mt-1 mb-0" style={{ color: 'var(--fg-muted)' }}>
+                          受控桥接独立 .venv 执行研究探索与方法设计；正式无网 Docker 计算仍须人工审阅 submit_plan 并明确勾选批准。
+                        </p>
+                      </div>
+                      {prefillSource && (
+                        <span className="rl-badge-accent">
+                          来源预填：{prefillSource}（仅预填，未自动提交）
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="mb-4">
+                      <span className="text-xs font-semibold block mb-2" style={{ color: 'var(--fg-secondary)' }}>
+                        快速研究命题模板（点击填入输入框，不自动消耗额度）
+                      </span>
+                      <div className="rl-template-grid">
+                        {RESEARCH_TEMPLATES.map((tpl) => (
+                          <button
+                            key={tpl.id}
+                            type="button"
+                            className="rl-template-card"
+                            data-template={tpl.id}
+                            onClick={() => {
+                              setNewTitle(tpl.title);
+                              setNewQuestion(tpl.prompt);
+                            }}
+                          >
+                            <strong>{tpl.title}</strong>
+                            <span>{tpl.summary}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+                      <label className="block space-y-1">
+                        <span className="text-xs font-medium" style={{ color: 'var(--fg-secondary)' }}>
+                          命题标题（可选）
+                        </span>
+                        <input
+                          type="text"
+                          className="rl-input"
+                          value={newTitle}
+                          onChange={(e) => setNewTitle(e.target.value)}
+                          placeholder="例如：茅台除权窗成交额与 VWAP 核查"
+                        />
+                      </label>
+                      <label className="block space-y-1">
+                        <span className="text-xs font-medium" style={{ color: 'var(--fg-secondary)' }}>
+                          自定义会话 ID（可选，仅 ASCII 字母/数字/连字符）
+                        </span>
+                        <input
+                          type="text"
+                          className="rl-input"
+                          value={newSessionId}
+                          onChange={(e) => setNewSessionId(e.target.value)}
+                          placeholder="留空自动生成 lab-YYYYMMDD-..."
+                        />
+                      </label>
+                    </div>
+
+                    <label className="block space-y-1 mb-3">
+                      <span className="text-xs font-medium" style={{ color: 'var(--fg-secondary)' }}>
+                        研究问题描述 *
+                      </span>
+                      <textarea
+                        className="rl-textarea"
+                        rows={5}
+                        value={newQuestion}
+                        onChange={(e) => setNewQuestion(e.target.value)}
+                        placeholder="请输入明确的研究问题、标的/板块范围、时间区间与期望检验指标…"
+                        onKeyDown={(e) => {
+                          if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && canSubmitLlm && newQuestion.trim()) {
+                            e.preventDefault();
+                            void handleCreateSession();
+                          }
+                        }}
+                      />
+                    </label>
+
+                    <div className="rl-composer-footer">
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <label className="inline-flex items-center gap-2 text-xs" style={{ color: 'var(--fg-secondary)' }}>
+                          <span>模型档位</span>
+                          <select
+                            className="rl-select w-auto py-1.5"
+                            value={selectedModel}
+                            onChange={(e) => setSelectedModel(e.target.value)}
+                          >
+                            {(runtimeStatus?.supported_models ?? ['deepseek-flash', 'deepseek-v4-pro']).map((m) => (
+                              <option key={m} value={m}>{m}</option>
+                            ))}
+                          </select>
+                        </label>
+                        <span className="rl-llm-notice">
+                          <AlertTriangle size={13} />
+                          将调用外部模型（显式人工确认）
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        {selectedSession && (
+                          <button
+                            type="button"
+                            className="rl-close-btn"
+                            onClick={() => setCreatingNew(false)}
+                          >
+                            取消
+                          </button>
+                        )}
+                        <ShimmerButton
+                          type="button"
+                          disabled={submittingNew || !canSubmitLlm || !newQuestion.trim()}
+                          onClick={() => void handleCreateSession()}
+                        >
+                          <Send size={14} />
+                          <span>{submittingNew ? '启动中…' : '启动单 Agent 研究'}</span>
+                        </ShimmerButton>
+                      </div>
+                    </div>
+
+                    {!runtimeStatus?.venv_available && (
+                      <p className="text-xs mt-3 mb-0" style={{ color: 'var(--gold)' }}>
+                        当前未检测到独立 .venv Python 运行环，无法发起新对话；你仍可浏览左侧全部历史会话与成果。
+                      </p>
+                    )}
+                  </MagicCard>
+                </div>
+              ) : detailError ? (
                 <p role="alert" className="rl-message">{detailError}</p>
               ) : !selectedSession ? (
-                <p className="rl-empty">请从左侧选择一个单 Agent 研究会话</p>
+                <p className="rl-empty">请从左侧选择一个单 Agent 研究会话，或点击「+ 新建研究」发起新命题</p>
               ) : !sessionDetail ? (
                 <p className="rl-message" role="status">加载会话详情…</p>
               ) : (
                 <div className="space-y-4 max-w-5xl">
-                  {/* Top Hero: ThinkingOrbs + Session Summary + Context Meter */}
+                  {/* Top Hero: ThinkingOrbs + Session Summary + Context Meter + Human Closure */}
                   <MagicCard className="rounded-2xl p-4 sm:p-5">
                     <div className="flex flex-wrap items-center justify-between gap-4">
                       <div className="flex items-center gap-3.5 min-w-0">
@@ -507,9 +909,22 @@ export default function ResearchLab() {
                             <span className={isAwaitingApproval ? 'rl-badge-warn' : 'rl-badge-accent'}>
                               {phaseLabels[sessionDetail.summary.phase] || sessionDetail.summary.phase}
                             </span>
-                            <span className="rl-badge-muted">
-                              {sessionDetail.summary.closed ? '已结项' : '开放中（保留用户结项权）'}
+                            <span className={isSessionClosed ? 'rl-badge-ok' : 'rl-badge-muted'}>
+                              {isSessionClosed ? '已人工结项' : '开放中（保留用户结项权）'}
                             </span>
+                            {!isSessionClosed && (
+                              <button
+                                type="button"
+                                className="rl-close-btn"
+                                data-action="close-session"
+                                disabled={isTurnRunning}
+                                onClick={() => setCloseModalOpen(true)}
+                                title="人工结项后将阻断后续发言，永久保留只读历史与成果下载"
+                              >
+                                <Archive size={13} />
+                                <span>人工结项</span>
+                              </button>
+                            )}
                           </div>
                           <p className="text-xs mt-1.5 mb-0 tabular" style={{ color: 'var(--fg-muted)' }}>
                             {sessionDetail.summary.plan_id
@@ -517,6 +932,12 @@ export default function ResearchLab() {
                               : '尚未冻结 plan_id · '}
                             最近更新：{sessionDetail.summary.updated_at.replace('T', ' ').slice(0, 19)}
                           </p>
+                          {isSessionClosed && (
+                            <p className="text-xs mt-1 mb-0" style={{ color: 'var(--down)' }}>
+                              结项时间：{sessionDetail.summary.closed_at?.replace('T', ' ').slice(0, 19) || '已记录'}
+                              {sessionDetail.summary.closure_note ? ` · 备注：${sessionDetail.summary.closure_note}` : ''}
+                            </p>
+                          )}
                         </div>
                       </div>
 
@@ -528,6 +949,27 @@ export default function ResearchLab() {
                       />
                     </div>
                   </MagicCard>
+
+                  {/* Live turn status banner */}
+                  {activeTurnStatus && (activeTurnStatus.status === 'running' || activeTurnStatus.status === 'failed') && (
+                    <div
+                      className={cn(
+                        'rl-turn-banner',
+                        activeTurnStatus.status === 'running' ? 'is-running' : 'is-failed',
+                      )}
+                      role="status"
+                      data-panel="turn-status-banner"
+                    >
+                      <span className="font-medium">
+                        {activeTurnStatus.status === 'running'
+                          ? `独立 .venv 正在执行研究轮次（模型：${activeTurnStatus.model || 'default'}），每 2 秒自动同步状态…`
+                          : `最近一次研究轮次失败（exit=${activeTurnStatus.exit_code ?? -1}）：${activeTurnStatus.error_summary || '请稍后重试'}`}
+                      </span>
+                      <span className="text-xs tabular opacity-80">
+                        turn_id: {activeTurnStatus.turn_id || '-'}
+                      </span>
+                    </div>
+                  )}
 
                   {/* beUI Approval Card wrapped in Libraries.dev BorderBeam */}
                   <BorderBeam active={isAwaitingApproval || isRunningSession} className="w-full">
@@ -625,6 +1067,27 @@ export default function ResearchLab() {
                               </details>
                             )}
                           </div>
+
+                          {sessionDetail.summary.phase === 'awaiting_approval' && !isSessionClosed && (
+                            <div className="rl-approval-gate" data-panel="human-approval-gate">
+                              <label className="rl-approval-check">
+                                <input
+                                  type="checkbox"
+                                  checked={approveChecked}
+                                  onChange={(e) => setApproveChecked(e.target.checked)}
+                                />
+                                <span>我已审阅此版计划输入与源码快照，同意并明确授权启动无网 Docker 正式计算</span>
+                              </label>
+                              <ShimmerButton
+                                type="button"
+                                disabled={!approveChecked || executingPlan}
+                                onClick={() => void handleApproveExecute()}
+                              >
+                                <ShieldCheck size={14} />
+                                <span>{executingPlan ? '启动计算中…' : '批准并启动容器计算'}</span>
+                              </ShimmerButton>
+                            </div>
+                          )}
                         </div>
                       ) : (
                         <p className="text-xs m-0" style={{ color: 'var(--fg-muted)' }}>
@@ -714,6 +1177,67 @@ export default function ResearchLab() {
                       </pre>
                     </MagicCard>
                   )}
+
+                  {/* Multi-turn Research Dialogue Composer */}
+                  <MagicCard className="rounded-2xl p-4 sm:p-5" data-panel="single-agent-composer">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                      <h3 className="text-sm font-semibold m-0 flex items-center gap-2" style={{ color: 'var(--fg-primary)' }}>
+                        <Send size={15} style={{ color: 'var(--accent)' }} />
+                        多轮研究对话 Composer
+                      </h3>
+                      <span className="text-[11px]" style={{ color: 'var(--fg-muted)' }}>
+                        支持 Ctrl+Enter 发送 · 修订方法后须重新人工审批
+                      </span>
+                    </div>
+                    {isSessionClosed ? (
+                      <p className="text-xs m-0 py-2" style={{ color: 'var(--fg-muted)' }}>
+                        该会话已由人工结项，追问输入框已锁定；你仍可随时查看历史交付正文并下载不可变成果。
+                      </p>
+                    ) : (
+                      <>
+                        <textarea
+                          className="rl-textarea"
+                          rows={3}
+                          value={composerText}
+                          disabled={isTurnRunning || submittingMessage || !runtimeStatus?.venv_available}
+                          onChange={(e) => setComposerText(e.target.value)}
+                          placeholder="输入追问指令、补充研究约束或要求调整方法假设…"
+                          onKeyDown={(e) => {
+                            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && canSubmitLlm && composerText.trim()) {
+                              e.preventDefault();
+                              void handleSendFollowUp();
+                            }
+                          }}
+                        />
+                        <div className="rl-composer-footer">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <select
+                              className="rl-select w-auto py-1.5"
+                              value={selectedModel}
+                              onChange={(e) => setSelectedModel(e.target.value)}
+                              aria-label="选择研究模型"
+                            >
+                              {(runtimeStatus?.supported_models ?? ['deepseek-flash', 'deepseek-v4-pro']).map((m) => (
+                                <option key={m} value={m}>{m}</option>
+                              ))}
+                            </select>
+                            <span className="rl-llm-notice">
+                              <AlertTriangle size={13} />
+                              将调用外部模型
+                            </span>
+                          </div>
+                          <ShimmerButton
+                            type="button"
+                            disabled={submittingMessage || !canSubmitLlm || !composerText.trim()}
+                            onClick={() => void handleSendFollowUp()}
+                          >
+                            <Send size={14} />
+                            <span>{isTurnRunning ? '轮次运行中…' : submittingMessage ? '提交中…' : '发送追问'}</span>
+                          </ShimmerButton>
+                        </div>
+                      </>
+                    )}
+                  </MagicCard>
                 </div>
               )}
             </section>
@@ -786,6 +1310,69 @@ export default function ResearchLab() {
             </section>
           </div>
         )
+      )}
+
+      {/* Human Closure Confirmation Modal */}
+      {closeModalOpen && (
+        <div
+          className="rl-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="确认人工结项"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !closingSession) setCloseModalOpen(false);
+          }}
+        >
+          <div className="rl-modal-card">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <h3 className="text-base font-semibold m-0 flex items-center gap-2" style={{ color: 'var(--fg-primary)' }}>
+                <Archive size={16} style={{ color: 'var(--gold)' }} />
+                确认人工结项：{selectedSession}
+              </h3>
+              <button
+                type="button"
+                className="rl-icon-btn"
+                aria-label="关闭弹窗"
+                onClick={() => setCloseModalOpen(false)}
+              >
+                <X size={15} />
+              </button>
+            </div>
+            <p className="text-xs leading-relaxed mt-0 mb-3" style={{ color: 'var(--fg-secondary)' }}>
+              结项后将写入不可逆的 <code>closure.json</code> 并阻断该会话的后续追问与执行，同时完整保留所有计划、交付正文与不可变成果下载。
+            </p>
+            <label className="block space-y-1 mb-4">
+              <span className="text-xs font-medium" style={{ color: 'var(--fg-secondary)' }}>
+                结项备注（可选）
+              </span>
+              <textarea
+                className="rl-textarea"
+                rows={3}
+                value={closeNote}
+                onChange={(e) => setCloseNote(e.target.value)}
+                placeholder="例如：成果已人工核验通过，结论归档"
+              />
+            </label>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                className="rl-close-btn"
+                disabled={closingSession}
+                onClick={() => setCloseModalOpen(false)}
+              >
+                取消
+              </button>
+              <ShimmerButton
+                type="button"
+                disabled={closingSession}
+                onClick={() => void handleConfirmClose()}
+              >
+                <CheckCircle2 size={14} />
+                <span>{closingSession ? '结项中…' : '确认永久结项'}</span>
+              </ShimmerButton>
+            </div>
+          </div>
+        </div>
       )}
     </main>
   );

@@ -22,7 +22,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from app.db.connection import get_project_root
-from app.research_lab import single_agent_dataset
+from app.research_lab import single_agent_bridge, single_agent_dataset
 from app.research_lab.planning import seal
 from app.research_lab.single_agent_facts import plan_facts
 
@@ -69,7 +69,15 @@ def _read_verified_plan(directory: Path) -> dict[str, Any]:
 
 def _read_session_state(directory: Path) -> dict[str, Any]:
     """Pure read-only state derivation matching single_agent_state.current_state without docker/deepagents."""
-    state: dict[str, Any] = {"phase": "research", "reviewed": False, "delivered": False, "closed": False}
+    closure = single_agent_bridge.read_closure(directory)
+    state: dict[str, Any] = {
+        "phase": "research",
+        "reviewed": False,
+        "delivered": False,
+        "closed": bool(closure and closure.get("closed")),
+        "closed_at": closure.get("closed_at") if closure else None,
+        "closure_note": closure.get("note") if closure else None,
+    }
     plan = _safe_json(directory / "plan.json")
     if plan is None or not plan.get("plan_id"):
         return state
@@ -111,11 +119,19 @@ def _read_session_state(directory: Path) -> dict[str, Any]:
 def _session_summary(directory: Path) -> dict[str, Any]:
     state = _read_session_state(directory)
     plan = _safe_json(directory / "plan.json")
+    session_meta = _safe_json(directory / "session_meta.json")
+    turn_status = single_agent_bridge.read_turn_status(directory)
     plan_id = (plan or {}).get("plan_id") or state.get("plan_id")
     execution = _safe_json(directory / f"execution-{plan_id}.json") if plan_id else None
     stat = directory.stat()
     updated_ts = stat.st_mtime
-    for fname in ("current.json", "plan.json", f"execution-{plan_id}.json" if plan_id else ""):
+    for fname in (
+        "current.json",
+        "plan.json",
+        "turn_status.json",
+        "closure.json",
+        f"execution-{plan_id}.json" if plan_id else "",
+    ):
         if fname and (directory / fname).is_file():
             updated_ts = max(updated_ts, (directory / fname).stat().st_mtime)
     return {
@@ -125,11 +141,20 @@ def _session_summary(directory: Path) -> dict[str, Any]:
         "reviewed": bool(state.get("reviewed")),
         "delivered": bool(state.get("delivered")),
         "closed": bool(state.get("closed")),
-        "research_purpose": (plan or {}).get("research_purpose"),
+        "closed_at": state.get("closed_at"),
+        "closure_note": state.get("closure_note"),
+        "turn_state": turn_status.get("status", "idle"),
+        "research_purpose": (plan or {}).get("research_purpose") or (session_meta or {}).get("title"),
         "artifact_count": len((execution or {}).get("artifacts") or []),
         "execution_state": (execution or {}).get("state"),
         "updated_at": datetime.fromtimestamp(updated_ts, tz=timezone.utc).isoformat(),
     }
+
+
+@router.get("/runtime-status")
+def single_agent_runtime_status() -> dict[str, Any]:
+    """Read-only probe of the isolated .venv research runtime and active turn lock (0 LLM)."""
+    return {"ok": True, "data": single_agent_bridge.get_runtime_status()}
 
 
 @router.get("/catalogue")
@@ -187,6 +212,8 @@ def get_single_agent_session(session_id: str) -> dict[str, Any]:
     execution = _safe_json(directory / f"execution-{plan_id}.json") if plan_id else None
     review = _safe_json(directory / f"review-{plan_id}.json") if plan_id else None
     current = _safe_json(directory / "current.json")
+    turn_status = single_agent_bridge.read_turn_status(directory)
+    closure = single_agent_bridge.read_closure(directory)
     return {
         "ok": True,
         "data": {
@@ -196,6 +223,8 @@ def get_single_agent_session(session_id: str) -> dict[str, Any]:
             "review": review,
             "answer": (current or {}).get("answer"),
             "delivered_execution": (current or {}).get("delivered_execution"),
+            "turn_status": turn_status,
+            "closure": closure,
         },
     }
 
@@ -226,6 +255,97 @@ def download_single_agent_artifact(session_id: str, filename: str):
     return FileResponse(target, filename=target.name, media_type="application/octet-stream")
 
 
+class CreateSessionRequest(BaseModel):
+    session_id: str | None = None
+    question: str = Field(min_length=1)
+    model: str | None = None
+    confirm_paid_llm: bool = False
+    context_meta: dict[str, Any] | None = None
+
+
+class SendMessageRequest(BaseModel):
+    text: str = Field(min_length=1)
+    model: str | None = None
+    confirm_paid_llm: bool = False
+
+
+class CloseSessionRequest(BaseModel):
+    confirmed: bool = False
+    note: str | None = None
+
+
+@router.post("/sessions", status_code=202)
+def create_single_agent_session(body: CreateSessionRequest) -> dict[str, Any]:
+    """Start a new single-agent research session via the controlled .venv bridge (requires confirm_paid_llm=true)."""
+    if body.confirm_paid_llm is not True:
+        raise HTTPException(
+            status_code=403,
+            detail="Explicit confirm_paid_llm=true is required before invoking external LLM",
+        )
+    try:
+        session_id, turn_status = single_agent_bridge.start_turn(
+            prompt_text=body.question,
+            is_new_session=True,
+            session_id=body.session_id,
+            model=body.model,
+            context_meta=body.context_meta,
+        )
+    except single_agent_bridge.VenvUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except (single_agent_bridge.TurnBusyError, FileExistsError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"ok": True, "data": {"session_id": session_id, "turn_status": turn_status}}
+
+
+@router.post("/sessions/{session_id}/messages", status_code=202)
+def post_single_agent_message(session_id: str, body: SendMessageRequest) -> dict[str, Any]:
+    """Send a follow-up message to an existing open single-agent session via the controlled .venv bridge."""
+    if body.confirm_paid_llm is not True:
+        raise HTTPException(
+            status_code=403,
+            detail="Explicit confirm_paid_llm=true is required before invoking external LLM",
+        )
+    _session_dir(session_id)
+    try:
+        resolved_id, turn_status = single_agent_bridge.start_turn(
+            prompt_text=body.text,
+            is_new_session=False,
+            session_id=session_id,
+            model=body.model,
+        )
+    except single_agent_bridge.VenvUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (single_agent_bridge.TurnBusyError, single_agent_bridge.SessionClosedError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"ok": True, "data": {"session_id": resolved_id, "turn_status": turn_status}}
+
+
+@router.get("/sessions/{session_id}/turn-status")
+def get_single_agent_turn_status(session_id: str) -> dict[str, Any]:
+    """Read-only poll of the latest turn status for a single-agent session."""
+    directory = _session_dir(session_id)
+    return {"ok": True, "data": single_agent_bridge.read_turn_status(directory)}
+
+
+@router.post("/sessions/{session_id}/close")
+def close_single_agent_session(session_id: str, body: CloseSessionRequest) -> dict[str, Any]:
+    """Explicit human closure of a single-agent session; blocks future messages while preserving artifacts."""
+    if body.confirmed is not True:
+        raise HTTPException(status_code=403, detail="Explicit confirmed=true is required to close session")
+    directory = _session_dir(session_id)
+    try:
+        closure = single_agent_bridge.close_session(directory, note=body.note)
+    except single_agent_bridge.TurnBusyError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {"ok": True, "data": closure}
+
+
 class ExecutePlanRequest(BaseModel):
     plan_id: str = Field(pattern=r"^[a-f0-9]{64}$")
     approved: bool
@@ -238,6 +358,8 @@ def execute_single_agent_plan(session_id: str, body: ExecutePlanRequest) -> dict
     if body.approved is not True or body.start is not True:
         raise HTTPException(status_code=403, detail="Approve this plan and explicitly authorize start")
     directory = _session_dir(session_id)
+    if single_agent_bridge.read_closure(directory) is not None:
+        raise HTTPException(status_code=409, detail="Session is closed")
     if not (directory / "plan.json").is_file():
         raise HTTPException(status_code=404, detail="No submitted plan")
     try:
