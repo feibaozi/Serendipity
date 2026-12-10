@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, Check, CheckCircle2, ChevronDown, Layers3, ListChecks, Pause, Play, RefreshCw, Send, ShieldAlert, ShieldCheck, Sparkles, X } from 'lucide-react';
+import { Activity, Check, CheckCircle2, ChevronDown, Flame, LayoutGrid, Layers3, ListChecks, Pause, Play, RefreshCw, Send, ShieldAlert, ShieldCheck, Sparkles, X } from 'lucide-react';
 import {
   createMarketDiscoveryAnomalyRun,
   createMarketDiscoveryCandidate,
   createMarketDiscoveryJointCandidate,
+  createQdcBoardCandidate,
   fetchMarketDiscoveryAnomalySnapshots,
   fetchMarketDiscoveryCandidate,
   fetchMarketDiscoveryCandidateCollaboration,
@@ -12,6 +13,7 @@ import {
   fetchMarketDiscoveryReadiness,
   fetchMarketDiscoveryCandidateValidation,
   fetchMarketDiscoveryCandidates,
+  fetchQdcSectorRotation,
   fetchQdcWatermarks,
   fetchSchedulerRun,
   governMarketDiscoveryCandidate,
@@ -26,9 +28,13 @@ import {
   type MarketDiscoveryAnomalySnapshot,
   type MarketDiscoveryAnomalySnapshotList,
   type PipelineRun,
+  type QdcRotationSortKey,
+  type QdcSectorRotationData,
 } from '../api/client';
 import { DomainCreationWorkbench } from './DomainCreationWorkbench';
 import { EastmoneySectorWorkbench } from './discovery/EastmoneySectorWorkbench';
+import { SectorRotationHeatmap } from './discovery/SectorRotationHeatmap';
+import { FluidTabs } from './ui';
 import { useMarketDiscoveryBoardState } from '../features/discovery/useMarketDiscoveryBoardState';
 
 const FACTOR_LABELS: Record<string, string> = {
@@ -497,6 +503,16 @@ export function MarketDiscoveryPanel({ section = 'radar' }: { section?: MarketDi
   const [readiness, setReadiness] = useState<MarketDiscoveryReadiness | null>(null);
   const [readinessLoading, setReadinessLoading] = useState(false);
   const [readinessMessage, setReadinessMessage] = useState<string | null>(null);
+  const [radarTab, setRadarTab] = useState<'treemap' | 'rotation'>('treemap');
+  const [rotationData, setRotationData] = useState<QdcSectorRotationData | null>(null);
+  const [rotationLoading, setRotationLoading] = useState(false);
+  const [rotationError, setRotationError] = useState<string | null>(null);
+  const [rotationSortBy, setRotationSortBy] = useState<QdcRotationSortKey>('ret_1d');
+  const [selectedQdcBoardCodes, setSelectedQdcBoardCodes] = useState<string[]>([]);
+  const [qdcCandidateCreating, setQdcCandidateCreating] = useState(false);
+  const [qdcCandidateFeedback, setQdcCandidateFeedback] = useState<{ text: string; candidateId?: string; isError?: boolean } | null>(null);
+  const [focusedBoardCode, setFocusedBoardCode] = useState<string>('');
+  const [choiceDiagLoaded, setChoiceDiagLoaded] = useState(false);
   const {
     publishedBoardReadiness,
     setPublishedBoardReadiness,
@@ -520,34 +536,59 @@ export function MarketDiscoveryPanel({ section = 'radar' }: { section?: MarketDi
     && readiness?.sector_scope.sector_source_id === CHOICE_SECTOR_SOURCE_ID;
   const canScan = choiceScope && readiness?.can_compute_base_anomaly;
 
-  const loadSnapshots = useCallback(() => {
+  const loadQdcPrimaryData = useCallback(() => {
     if (!tradeDate) return;
-    setLoading(true);
-    setError(null);
-    setReadinessLoading(true);
-    setReadinessMessage(null);
     setPublishedBoardMessage(null);
-    setSnapshotList(null);
-    setSelectedSnapshot(null);
+    setRotationLoading(true);
+    setRotationError(null);
     const request = ++scopeRequest.current;
     Promise.allSettled([
-      fetchMarketDiscoveryReadiness({ tradeDate, sectorType, sectorSourceId: CHOICE_SECTOR_SOURCE_ID }),
       fetchMarketDiscoveryReadiness({ tradeDate, sectorType, sectorSourceId: 'eastmoney' }),
+      fetchQdcSectorRotation({ tradeDate, sectorType, limit: 120, sortBy: rotationSortBy }),
     ])
-      .then(async ([scopeResult, publishedResult]) => {
+      .then(([publishedResult, rotationResult]) => {
         if (request !== scopeRequest.current) return;
         if (publishedResult.status === 'fulfilled' && publishedResult.value.ok && publishedResult.value.data) {
           setPublishedBoardReadiness(publishedResult.value.data);
           setPublishedBoardMessage(null);
         } else {
           setPublishedBoardReadiness(null);
-          setPublishedBoardMessage(publishedResult.status === 'rejected'
-            ? 'QDC 已发布板块读取失败'
-            : publishedResult.value.error || 'QDC 已发布板块读取失败');
+          setPublishedBoardMessage(
+            publishedResult.status === 'rejected'
+              ? 'QDC 已发布板块读取失败'
+              : publishedResult.value.error || 'QDC 已发布板块读取失败',
+          );
         }
-        if (scopeResult.status === 'rejected') throw scopeResult.reason;
-        const scope = scopeResult.value;
-        if (!scope.ok || !scope.data) throw new Error(scope.error || '读取就绪检查失败');
+        if (rotationResult.status === 'fulfilled' && rotationResult.value.ok && rotationResult.value.data) {
+          setRotationData(rotationResult.value.data);
+          setRotationError(null);
+        } else {
+          setRotationData(null);
+          setRotationError(
+            rotationResult.status === 'rejected'
+              ? 'QDC 板块轮动矩阵读取失败'
+              : rotationResult.value.error || 'QDC 板块轮动矩阵读取失败',
+          );
+        }
+      })
+      .finally(() => {
+        if (request !== scopeRequest.current) return;
+        setRotationLoading(false);
+      });
+  }, [rotationSortBy, sectorType, setPublishedBoardMessage, setPublishedBoardReadiness, tradeDate]);
+
+  const loadChoiceSnapshots = useCallback(() => {
+    if (!tradeDate) return;
+    setLoading(true);
+    setError(null);
+    setReadinessLoading(true);
+    setReadinessMessage(null);
+    setSnapshotList(null);
+    setSelectedSnapshot(null);
+    setChoiceDiagLoaded(true);
+    fetchMarketDiscoveryReadiness({ tradeDate, sectorType, sectorSourceId: CHOICE_SECTOR_SOURCE_ID })
+      .then(async (scope) => {
+        if (!scope.ok || !scope.data) throw new Error(scope.error || '读取 Choice 就绪检查失败');
         setReadiness(scope.data);
         if (scope.data.sector_scope.sector_source_id !== CHOICE_SECTOR_SOURCE_ID) {
           setRun(null);
@@ -557,28 +598,68 @@ export function MarketDiscoveryPanel({ section = 'radar' }: { section?: MarketDi
           return;
         }
         const result = await fetchMarketDiscoveryAnomalySnapshots({
-          tradeDate, sectorType, profileId, limit: sectorLimit,
+          tradeDate,
+          sectorType,
+          profileId,
+          limit: sectorLimit,
           sectorSourceId: CHOICE_SECTOR_SOURCE_ID,
         });
-        if (request !== scopeRequest.current) return;
         if (!result.ok || !result.data) throw new Error(result.error || '读取异动快照失败');
         setSnapshotList(result.data);
-        setSelectedSnapshot((current) => current ? result.data!.snapshots.find((item) => item.snapshot_id === current.snapshot_id) ?? null : null);
+        setSelectedSnapshot((current) =>
+          current ? result.data!.snapshots.find((item) => item.snapshot_id === current.snapshot_id) ?? null : null,
+        );
       })
       .catch((err: Error) => {
-        if (request !== scopeRequest.current) return;
         setReadiness(null);
         setReadinessMessage(err.message);
         setError(err.message);
       })
       .finally(() => {
-        if (request !== scopeRequest.current) return;
         setLoading(false);
         setReadinessLoading(false);
       });
   }, [profileId, sectorLimit, sectorType, tradeDate]);
 
-  useEffect(() => { if (section === 'radar') loadSnapshots(); }, [loadSnapshots, section]);
+  const loadSnapshots = loadChoiceSnapshots;
+
+  useEffect(() => {
+    if (section === 'radar') loadQdcPrimaryData();
+  }, [loadQdcPrimaryData, section]);
+
+  function toggleQdcBoardSelection(boardCode: string) {
+    setSelectedQdcBoardCodes((current) => {
+      if (current.includes(boardCode)) return current.filter((c) => c !== boardCode);
+      if (current.length >= 3) return current;
+      return [...current, boardCode];
+    });
+    setQdcCandidateFeedback(null);
+  }
+
+  function createCandidateFromQdcSelection(overrideCodes?: string[]) {
+    const codes = (overrideCodes && overrideCodes.length > 0 ? overrideCodes : selectedQdcBoardCodes).slice(0, 3);
+    if (!tradeDate || codes.length === 0) return;
+    setQdcCandidateCreating(true);
+    setQdcCandidateFeedback(null);
+    createQdcBoardCandidate({ tradeDate, boardCodes: codes })
+      .then((result) => {
+        if (!result.ok || !result.data) throw new Error(result.error || '生成 QDC 东财反向发现候选失败');
+        setQdcCandidateFeedback({
+          text: `已生成候选草稿「${result.data.candidate_name}」（${codes.join(' + ')}），已入库可前往「候选协同」审阅。`,
+          candidateId: result.data.candidate_id,
+          isError: false,
+        });
+        setSelectedQdcBoardCodes([]);
+        loadCandidates();
+      })
+      .catch((err: Error) => {
+        setQdcCandidateFeedback({
+          text: `生成失败：${err.message}`,
+          isError: true,
+        });
+      })
+      .finally(() => setQdcCandidateCreating(false));
+  }
 
   const loadCandidates = useCallback(() => {
     if (!tradeDate) return;
@@ -854,47 +935,125 @@ export function MarketDiscoveryPanel({ section = 'radar' }: { section?: MarketDi
       {section === 'radar' ? <div className="market-discovery-controls">
         <label>交易日<input type="date" value={tradeDate} onChange={(event) => setTradeDate(event.target.value)} /></label>
         <label>板块类型<select value={sectorType} onChange={(event) => setSectorType(event.target.value as typeof sectorType)}><option value="all">全部板块</option><option value="industry">行业</option><option value="concept">概念</option></select></label>
-        <span className="market-discovery-source-badge">数据口径 · {readiness?.sector_scope.sector_source_id ?? '正在核对发布范围'}</span>
-        <label>观察风格<select value={profileId} onChange={(event) => setProfileId(event.target.value)}><option value="market_confirmation">市场确认</option><option value="capital_driven">资金驱动</option><option value="industrial_spread">产业扩散</option><option value="conservative">保守确认</option></select></label>
-        <label>扫描上限<input type="number" min="1" max="5000" value={sectorLimit} onChange={(event) => setSectorLimit(Math.max(1, Math.min(5000, Number(event.target.value) || 1)))} /></label>
-        <button type="button" className="quiet-button" disabled={readinessLoading || !tradeDate} onClick={checkCurrentInput}><ShieldCheck size={15} />{readinessLoading ? '检查中' : '检查当前输入'}</button>
-        <button type="button" className="primary-button" disabled={loading || ['queued', 'running'].includes(run?.status ?? '') || !canScan} onClick={startRun}><Play size={15} />开始扫描</button>
-        <button type="button" className="quiet-button" disabled={loading} onClick={() => { loadSnapshots(); loadCandidates(); }}><RefreshCw size={15} />刷新结果</button>
+        <span className="market-discovery-source-badge">一等源 · QDC 东财 {publishedBoardReadiness?.sector_scope.sector_count ?? rotationData?.total_boards ?? 1094} 板块（0 外部请求）</span>
+        <button type="button" className="quiet-button" disabled={rotationLoading || !tradeDate} onClick={() => { loadQdcPrimaryData(); loadCandidates(); }}><RefreshCw size={15} />刷新 QDC 板块</button>
+        <a href="?view=discovery&section=candidates" className="quiet-button" style={{ textDecoration: 'none' }}><ListChecks size={15} />候选协同 ({candidateList.length})</a>
       </div> : <div className="market-discovery-controls market-discovery-candidate-controls">
         <label>候选日期<input type="date" value={tradeDate} onChange={(event) => setTradeDate(event.target.value)} /></label>
-        <span className="market-discovery-source-badge">候选来源 · 已保存异动快照</span>
+        <span className="market-discovery-source-badge">候选来源 · QDC 东财板块 / 异动快照</span>
         <button type="button" className="quiet-button" disabled={loading} onClick={() => loadCandidates()}><RefreshCw size={15} />刷新候选</button>
       </div>}
 
       {section === 'radar' && <>
-      {(publishedBoardReadiness || publishedBoardMessage) && <section className={`market-discovery-readiness market-discovery-readiness-${publishedBoardReadiness?.status ?? 'error'}`}>
+      <section className={`market-discovery-readiness market-discovery-readiness-${publishedBoardReadiness?.status ?? 'passed'}`}>
         <div className="market-discovery-readiness-head">
           <div>
-            <strong><ShieldCheck size={15} />东财 1,094 板块发现工作台（QDC 一等源）</strong>
-            <span>{tradeDate} · 东财已发布数据（共 {publishedBoardReadiness?.sector_scope.sector_count ?? 0} 个板块 · 0 外部行情请求）</span>
+            <strong><ShieldCheck size={15} />东财 1,094 板块原生异动 &amp; 资金轮动雷达（QDC 一等源）</strong>
+            <span>{tradeDate} · 纯读 qdc_market.sqlite（共 {publishedBoardReadiness?.sector_scope.sector_count ?? rotationData?.total_boards ?? 0} 个板块 · 0 外部行情请求）</span>
           </div>
-          {publishedBoardReadiness && <b>{statusLabel(publishedBoardReadiness.status)}</b>}
+          <FluidTabs<'treemap' | 'rotation'>
+            options={[
+              { id: 'treemap', label: '面积热力图 & 成员', icon: <LayoutGrid size={13} /> },
+              { id: 'rotation', label: '多周期资金轮动矩阵', icon: <Flame size={13} /> },
+            ]}
+            value={radarTab}
+            onChange={setRadarTab}
+            ariaLabel="QDC 东财发现视图切换"
+            layoutId="qdc-discovery-radar-tab"
+          />
         </div>
+
+        {qdcCandidateFeedback && (
+          <div
+            className={`rounded-lg px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2 ${qdcCandidateFeedback.isError ? 'quality-error' : ''}`}
+            style={{
+              background: qdcCandidateFeedback.isError ? 'var(--down-bg)' : 'var(--accent-soft)',
+              border: '1px solid var(--border-subtle)',
+              color: qdcCandidateFeedback.isError ? 'var(--down)' : 'var(--fg-primary)',
+            }}
+          >
+            <span>{qdcCandidateFeedback.text}</span>
+            {!qdcCandidateFeedback.isError && (
+              <a
+                href="?view=discovery&section=candidates"
+                className="quiet-button compact"
+                style={{ textDecoration: 'none' }}
+              >
+                前往候选协同审阅 →
+              </a>
+            )}
+          </div>
+        )}
+
         {publishedBoardMessage && <p className="quality-error">{publishedBoardMessage}</p>}
-        {publishedBoardReadiness && publishedBoardReadiness.sectors.some((sector) => sector.observation) && (() => {
-          const allObs = publishedBoardReadiness.sectors
-            .map((sector) => sector.observation)
-            .filter((row): row is NonNullable<typeof row> => row !== undefined);
-          return (
-            <EastmoneySectorWorkbench
-              tradeDate={tradeDate}
-              rows={allObs}
-              boardSearch={boardSearch}
-              onBoardSearchChange={setBoardSearch}
-              boardDisplayLimit={boardDisplayLimit}
-              onBoardDisplayLimitChange={setBoardDisplayLimit}
-              boardMemberDetails={boardMemberDetails}
-              boardMemberLoading={boardMemberLoading}
-              onLoadBoardMemberDetails={loadBoardMemberDetails}
-            />
-          );
-        })()}
-      </section>}
+
+        {radarTab === 'treemap' ? (
+          publishedBoardReadiness && publishedBoardReadiness.sectors.some((sector) => sector.observation) ? (() => {
+            const allObs = publishedBoardReadiness.sectors
+              .map((sector) => sector.observation)
+              .filter((row): row is NonNullable<typeof row> => row !== undefined);
+            return (
+              <EastmoneySectorWorkbench
+                tradeDate={tradeDate}
+                rows={allObs}
+                boardSearch={boardSearch}
+                onBoardSearchChange={setBoardSearch}
+                boardDisplayLimit={boardDisplayLimit}
+                onBoardDisplayLimitChange={setBoardDisplayLimit}
+                boardMemberDetails={boardMemberDetails}
+                boardMemberLoading={boardMemberLoading}
+                onLoadBoardMemberDetails={loadBoardMemberDetails}
+                selectedForCandidate={selectedQdcBoardCodes}
+                onToggleCandidateBoard={toggleQdcBoardSelection}
+                onCreateCandidateFromBoards={(codes) => createCandidateFromQdcSelection(codes)}
+                creatingCandidate={qdcCandidateCreating}
+                externalSelectedBoardCode={focusedBoardCode}
+              />
+            );
+          })() : (
+            <div className="p-6 text-center text-xs" style={{ color: 'var(--fg-muted)' }}>
+              {rotationLoading ? '正在加载 QDC 东财已发布板块…' : '当前交易日暂无 QDC 东财已发布板块观测数据。'}
+            </div>
+          )
+        ) : (
+          <SectorRotationHeatmap
+            data={rotationData}
+            loading={rotationLoading}
+            error={rotationError}
+            sortBy={rotationSortBy}
+            onSortByChange={setRotationSortBy}
+            selectedBoardCodes={selectedQdcBoardCodes}
+            onToggleBoardCode={toggleQdcBoardSelection}
+            onCreateCandidate={() => createCandidateFromQdcSelection()}
+            creatingCandidate={qdcCandidateCreating}
+            onSelectBoardForDetail={(boardCode) => {
+              setFocusedBoardCode(boardCode);
+              setRadarTab('treemap');
+            }}
+          />
+        )}
+      </section>
+
+      <details
+        className="market-discovery-legacy-choice rounded-xl border p-3"
+        style={{ borderColor: 'var(--border-subtle)', background: 'var(--surface-1)' }}
+        onToggle={(event) => {
+          if ((event.currentTarget as HTMLDetailsElement).open && !choiceDiagLoaded && tradeDate) {
+            loadChoiceSnapshots();
+          }
+        }}
+      >
+        <summary className="cursor-pointer select-none text-xs font-semibold flex items-center justify-between" style={{ color: 'var(--fg-secondary)' }}>
+          <span>可选源（Choice）扫描与历史参数对比（低频诊断）</span>
+          <span className="font-mono text-[11px]" style={{ color: 'var(--fg-muted)' }}>默认折叠 · 按需加载</span>
+        </summary>
+        <div className="mt-3 space-y-3">
+          <div className="market-discovery-controls">
+            <label>观察风格<select value={profileId} onChange={(event) => setProfileId(event.target.value)}><option value="market_confirmation">市场确认</option><option value="capital_driven">资金驱动</option><option value="industrial_spread">产业扩散</option><option value="conservative">保守确认</option></select></label>
+            <label>扫描上限<input type="number" min="1" max="5000" value={sectorLimit} onChange={(event) => setSectorLimit(Math.max(1, Math.min(5000, Number(event.target.value) || 1)))} /></label>
+            <button type="button" className="quiet-button" disabled={readinessLoading || !tradeDate} onClick={checkCurrentInput}><ShieldCheck size={15} />{readinessLoading ? '检查中' : '检查 Choice 输入'}</button>
+            <button type="button" className="primary-button" disabled={loading || ['queued', 'running'].includes(run?.status ?? '') || !canScan} onClick={startRun}><Play size={15} />开始 Choice 扫描</button>
+          </div>
 
       {(readiness || readinessMessage) && <section className={`market-discovery-readiness market-discovery-readiness-${readiness?.status ?? 'error'}`}>
         <div className="market-discovery-readiness-head">
@@ -971,20 +1130,20 @@ export function MarketDiscoveryPanel({ section = 'radar' }: { section?: MarketDi
           </>}
         </div>
       </section>
-      </>}
 
-      {section === 'radar' && <>
       {error && <div className="error-banner"><ShieldAlert size={16} />{error}</div>}
-      {!snapshotList?.snapshots.length && !loading && <div className="market-discovery-empty"><CheckCircle2 size={18} /><span>当前条件暂无已保存快照。请确认交易日已经完成板块目录、历史成分和日行情入库后再扫描。</span></div>}
+      {!snapshotList?.snapshots.length && !loading && <div className="market-discovery-empty"><CheckCircle2 size={18} /><span>当前条件暂无 Choice 已保存快照；主发现能力已切换至上方 QDC 东财 1,094 板块引擎。</span></div>}
       <div className="market-discovery-results">
         <div className="market-discovery-list-head">
-          <div><strong>异动排名</strong><span>{snapshotList?.trade_date ?? tradeDate} · {snapshotList?.sector_type === 'all' ? '行业 + 概念' : snapshotList?.sector_type} · 显示前 {snapshotList?.snapshots.length ?? 0} / 共 {snapshotList?.count ?? 0}</span></div>
+          <div><strong>Choice 异动排名（可选源）</strong><span>{snapshotList?.trade_date ?? tradeDate} · {snapshotList?.sector_type === 'all' ? '行业 + 概念' : snapshotList?.sector_type} · 显示前 {snapshotList?.snapshots.length ?? 0} / 共 {snapshotList?.count ?? 0}</span></div>
           <div className="market-discovery-selection-actions"><span>已选 {selectedSnapshotIds.length} 条</span><button type="button" className="quiet-button compact" disabled={selectedSnapshotIds.length < 2 || jointCandidateLoading} onClick={createJointCandidate}><ListChecks size={14} />{jointCandidateLoading ? '合并中' : '生成联合候选'}</button></div>
         </div>
         {selectedSnapshot && <SnapshotDetail snapshot={selectedSnapshot} candidate={candidates[selectedSnapshot.snapshot_id]} candidateLoading={candidateLoading} candidateMessage={candidateMessage} onCreateCandidate={createCandidate} onClose={() => setSelectedSnapshot(null)} />}
         {snapshotList?.snapshots.map((snapshot, index) => <AnomalyRow key={snapshot.snapshot_id} rank={index + 1} snapshot={snapshot} selected={selectedSnapshotIds.includes(snapshot.snapshot_id)} onSelect={(item) => { setSelectedSnapshot(item); setCandidateMessage(null); }} onToggleSelect={toggleSnapshotSelection} />)}
       </div>
       {jointCandidateMessage && <p className="market-discovery-muted market-discovery-joint-message">{jointCandidateMessage}</p>}
+        </div>
+      </details>
       </>}
       {section === 'candidates' && error && <div className="error-banner"><ShieldAlert size={16} />{error}</div>}
       {section === 'candidates' && <section className="market-discovery-candidate-list">

@@ -5,11 +5,13 @@ from pydantic import BaseModel
 
 from app.market_discovery.anomaly import calculate_sector_anomaly
 from app.market_discovery.candidates import (
+    create_candidate_from_qdc_boards,
     create_candidate_from_snapshot,
     create_candidate_from_snapshots,
     get_candidate_draft,
     list_candidate_drafts,
 )
+from app.platform_data.query_facade import get_qdc_sector_rotation
 from app.market_discovery.candidate_validation import validate_candidate
 from app.market_discovery.collaboration import (
     get_candidate_collaboration,
@@ -58,6 +60,12 @@ class MarketDiscoveryCandidateRequest(BaseModel):
 
 class MarketDiscoveryJointCandidateRequest(BaseModel):
     snapshot_ids: list[str]
+
+
+class MarketDiscoveryQdcCandidateRequest(BaseModel):
+    trade_date: str
+    board_codes: list[str]
+    note: str | None = None
 
 
 class MarketDiscoveryCandidateChatRequest(BaseModel):
@@ -317,3 +325,40 @@ def get_market_discovery_anomaly_run(run_id: str) -> MarketDiscoveryResponse:
     if run is None:
         raise HTTPException(status_code=404, detail="Anomaly run not found")
     return MarketDiscoveryResponse(ok=True, data=run, error=None)
+
+
+@router.get("/qdc-sector-rotation", response_model=MarketDiscoveryResponse)
+def get_market_discovery_qdc_sector_rotation(
+    trade_date: str | None = Query(default=None, min_length=8, max_length=10),
+    sector_type: str = Query(default="all", pattern="^(all|industry|concept)$"),
+    limit: int = Query(default=100, ge=1, le=1500),
+    sort_by: str = Query(
+        default="ret_1d",
+        pattern="^(ret_1d|ret_5d|ret_10d|ret_20d|excess_1d|excess_5d|main_net_amount_1d|main_net_amount_5d|advance_ratio_pct)$",
+    ),
+) -> MarketDiscoveryResponse:
+    try:
+        data = get_qdc_sector_rotation(
+            trade_date=trade_date,
+            sector_type=sector_type,
+            limit=limit,
+            sort_by=sort_by,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return MarketDiscoveryResponse(ok=True, data=data, error=None)
+
+
+@router.post("/qdc-candidates", response_model=MarketDiscoveryResponse)
+def create_market_discovery_qdc_candidate(
+    request: MarketDiscoveryQdcCandidateRequest,
+) -> MarketDiscoveryResponse:
+    try:
+        data = create_candidate_from_qdc_boards(
+            trade_date=request.trade_date,
+            board_codes=request.board_codes,
+            note=request.note,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return MarketDiscoveryResponse(ok=True, data=data, error=None)

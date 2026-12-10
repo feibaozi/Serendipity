@@ -33,6 +33,9 @@ from app.platform_data.queries.market_cross_section import (
     get_market_cross_section,
     get_tradable_universe,
 )
+from app.platform_data.queries.sector_rotation import (
+    get_qdc_sector_rotation,
+)
 from app.platform_data.queries.stock_series import (
     get_backtest_price_grid,
     get_stock_daily,
@@ -63,6 +66,7 @@ __all__ = [
     "get_market_cross_section",
     "get_open_trade_days",
     "get_overseas_daily",
+    "get_qdc_sector_rotation",
     "get_qdc_watermarks_overview",
     "get_source_observed_days",
     "get_stock_daily",

@@ -81,6 +81,11 @@ def _load_stock_names(codes: list[str]) -> dict[str, str]:
     placeholders = ",".join("?" for _ in normalized_codes)
     conn = get_conn()
     try:
+        has_table = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='stock_basic_v2'"
+        ).fetchone()
+        if not has_table:
+            return {}
         rows = conn.execute(
             f"""
             SELECT stock_code, stock_name, quality_status, fetched_at
@@ -129,6 +134,11 @@ def _load_sector_member_codes(
     init_db()
     conn = get_conn()
     try:
+        has_table = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='choice_sector_membership_v2'"
+        ).fetchone()
+        if not has_table:
+            return []
         rows = conn.execute(
             f"""
             SELECT stock_code

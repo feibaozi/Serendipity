@@ -21,6 +21,7 @@ import {
   RotateCcw,
   Search,
   ShieldAlert,
+  Sparkles,
   Table2,
 } from 'lucide-react';
 import type { PublishedBoardMemberObservation } from '../../api/client';
@@ -40,6 +41,11 @@ interface EastmoneySectorWorkbenchProps {
   boardMemberDetails: Record<string, PublishedBoardMemberObservation[]>;
   boardMemberLoading: string | null;
   onLoadBoardMemberDetails: (boardCode: string) => Promise<void> | void;
+  selectedForCandidate?: string[];
+  onToggleCandidateBoard?: (boardCode: string) => void;
+  onCreateCandidateFromBoards?: (boardCodes: string[]) => void;
+  creatingCandidate?: boolean;
+  externalSelectedBoardCode?: string;
 }
 
 type LeftViewMode = 'both' | 'treemap' | 'table';
@@ -101,6 +107,11 @@ export function EastmoneySectorWorkbench({
   boardMemberDetails,
   boardMemberLoading,
   onLoadBoardMemberDetails,
+  selectedForCandidate = [],
+  onToggleCandidateBoard,
+  onCreateCandidateFromBoards,
+  creatingCandidate = false,
+  externalSelectedBoardCode,
 }: EastmoneySectorWorkbenchProps) {
   const { reducedMotion } = useTheme();
   const [isDesktop, setIsDesktop] = useState<boolean>(() =>
@@ -151,6 +162,13 @@ export function EastmoneySectorWorkbench({
     (boardSearch.trim() ? 1 : 0) +
     (classFilter !== 'all' ? 1 : 0) +
     (pctFilter !== 'all' ? 1 : 0);
+
+  // Sync when parent focuses a board from rotation heatmap
+  useEffect(() => {
+    if (!externalSelectedBoardCode) return;
+    setSelectedBoardCode(externalSelectedBoardCode);
+    void onLoadBoardMemberDetails(externalSelectedBoardCode);
+  }, [externalSelectedBoardCode, onLoadBoardMemberDetails]);
 
   // Auto-select top active board so the right pane is immediately rich and informative
   useEffect(() => {
@@ -830,12 +848,51 @@ export function EastmoneySectorWorkbench({
             </div>
           </div>
 
-          <div
-            className="pt-2 border-t flex items-center justify-between text-[11px] font-mono"
-            style={{ borderColor: 'var(--border-subtle)', color: 'var(--fg-muted)' }}
-          >
-            <span>共加载 {sortedMembers.length} 条观测成员</span>
-            <span>0 外部请求 · QDC 只读</span>
+          <div className="pt-2 border-t space-y-2" style={{ borderColor: 'var(--border-subtle)' }}>
+            {onCreateCandidateFromBoards && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                {onToggleCandidateBoard && (
+                  <label className="inline-flex items-center gap-1.5 text-xs cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={selectedForCandidate.includes(selectedBoard.board_code)}
+                      disabled={
+                        !selectedForCandidate.includes(selectedBoard.board_code) &&
+                        selectedForCandidate.length >= 3
+                      }
+                      onChange={() => onToggleCandidateBoard(selectedBoard.board_code)}
+                    />
+                    <span>加入联合候选（已选 {selectedForCandidate.length}/3）</span>
+                  </label>
+                )}
+                <button
+                  type="button"
+                  className="primary-button compact inline-flex items-center gap-1.5"
+                  disabled={creatingCandidate}
+                  onClick={() =>
+                    onCreateCandidateFromBoards(
+                      selectedForCandidate.length > 0
+                        ? selectedForCandidate
+                        : [selectedBoard.board_code],
+                    )
+                  }
+                >
+                  <Sparkles size={13} />
+                  {creatingCandidate
+                    ? '生成中…'
+                    : selectedForCandidate.length > 1
+                      ? `生成联合候选 (${selectedForCandidate.length})`
+                      : '生成反向发现候选'}
+                </button>
+              </div>
+            )}
+            <div
+              className="flex items-center justify-between text-[11px] font-mono"
+              style={{ color: 'var(--fg-muted)' }}
+            >
+              <span>共加载 {sortedMembers.length} 条观测成员</span>
+              <span>0 外部请求 · QDC 只读</span>
+            </div>
           </div>
         </>
       ) : (

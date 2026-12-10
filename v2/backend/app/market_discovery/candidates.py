@@ -785,3 +785,212 @@ def get_candidate_draft(candidate_id: str) -> dict[str, Any] | None:
     finally:
         conn.close()
     return _decode_row(row) if row else None
+
+
+def create_candidate_from_qdc_boards(
+    *,
+    trade_date: str,
+    board_codes: list[str],
+    note: str | None = None,
+    store_path: str | None = None,
+) -> dict[str, Any]:
+    """Create a reverse-discovery candidate draft directly from 1-3 QDC Eastmoney boards (zero Choice dependency)."""
+    from app.platform_data.query_facade import get_board_observations, get_qdc_sector_rotation
+
+    trigger_date = _normalize_date(trade_date)
+    cleaned_codes: list[str] = []
+    for raw in board_codes:
+        code = _text(raw).upper()
+        if code and code not in cleaned_codes:
+            cleaned_codes.append(code)
+    if not cleaned_codes:
+        raise ValueError("At least one Eastmoney board_code is required")
+    if len(cleaned_codes) > 3:
+        raise ValueError("At most 3 Eastmoney boards can be merged into one candidate")
+
+    rotation = get_qdc_sector_rotation(
+        trade_date=trigger_date,
+        sector_type="all",
+        limit=1500,
+        store_path=store_path,
+    )
+    rotation_by_code = {item["board_code"]: item for item in (rotation.get("items") or [])}
+
+    board_entries: list[dict[str, Any]] = []
+    related_codes: list[str] = []
+    seen_stocks: set[str] = set()
+    for code in cleaned_codes:
+        obs_list = get_board_observations(
+            trigger_date,
+            system="eastmoney",
+            board_code=code,
+            include_members=True,
+            store_path=store_path,
+        )
+        obs = obs_list[0] if obs_list else None
+        rot = rotation_by_code.get(code)
+        if obs is None and rot is None:
+            raise ValueError(f"Eastmoney board not found on {trigger_date}: {code}")
+        name = _text((rot or {}).get("name")) or _text((obs or {}).get("name")) or code
+        classification = _text((rot or {}).get("classification")) or _text((obs or {}).get("classification")) or "concept"
+        cls_lower = classification.lower()
+        sector_type = "industry" if ("industry" in cls_lower or "行业" in cls_lower) else "concept"
+        board_entries.append(
+            {
+                "board_code": code,
+                "name": name,
+                "sector_type": sector_type,
+                "classification": classification,
+                "ret_1d": (rot or {}).get("ret_1d"),
+                "ret_5d": (rot or {}).get("ret_5d"),
+                "advance_ratio_pct": (rot or {}).get("advance_ratio_pct"),
+                "main_net_amount_1d": (rot or {}).get("main_net_amount_1d"),
+                "observed_member_count": (rot or {}).get("observed_member_count")
+                if rot is not None
+                else ((obs or {}).get("observed_member_count") or 0),
+                "top_leaders": (rot or {}).get("top_leaders") or [],
+            }
+        )
+        for leader in (rot or {}).get("top_leaders") or []:
+            sym = _text(leader.get("symbol"))
+            if sym and sym not in seen_stocks:
+                seen_stocks.add(sym)
+                related_codes.append(sym)
+        for mem in ((obs or {}).get("members") or [])[:25]:
+            sym = _text(mem)
+            if sym and sym not in seen_stocks:
+                seen_stocks.add(sym)
+                related_codes.append(sym)
+            if len(related_codes) >= 30:
+                break
+
+    primary = board_entries[0]
+    is_joint = len(board_entries) > 1
+    candidate_type = "candidate_chain" if is_joint else "candidate_theme"
+    joined_names = " + ".join(entry["name"] for entry in board_entries)
+    candidate_name = f"{joined_names} 联合候选" if is_joint else f"{joined_names}（东财）"
+
+    source_snapshot_ids = [f"qdc-em:{trigger_date}:{entry['board_code']}" for entry in board_entries]
+    key_material = f"qdc-em|{trigger_date}|{','.join(cleaned_codes)}|{candidate_type}|{CANDIDATE_RULE_VERSION}"
+    candidate_id = f"mdc-{hashlib.sha256(key_material.encode('utf-8')).hexdigest()[:24]}"
+
+    ret1_vals = [float(e["ret_1d"]) for e in board_entries if e.get("ret_1d") is not None]
+    adv_vals = [float(e["advance_ratio_pct"]) for e in board_entries if e.get("advance_ratio_pct") is not None]
+    avg_ret1 = sum(ret1_vals) / len(ret1_vals) if ret1_vals else None
+    avg_adv = sum(adv_vals) / len(adv_vals) if adv_vals else None
+
+    if avg_ret1 is not None or avg_adv is not None:
+        base_score = 55.0 + (max(-5.0, min(10.0, avg_ret1 or 0.0)) * 3.0) + (((avg_adv or 50.0) - 50.0) * 0.2)
+        candidate_score: float | None = round(max(45.0, min(95.0, base_score)), 2)
+    else:
+        candidate_score = None
+    diffusion_score = round(avg_adv, 2) if avg_adv is not None else None
+
+    source_sectors = [
+        {
+            "snapshot_id": f"qdc-em:{trigger_date}:{entry['board_code']}",
+            "sector_id": f"eastmoney:{entry['board_code']}",
+            "sector_type": entry["sector_type"],
+            "sector_code": entry["board_code"],
+            "sector_name": entry["name"],
+            "sector_source_id": "eastmoney",
+            "anomaly_score": candidate_score,
+            "capital_score": None,
+            "ret_1d": entry["ret_1d"],
+            "ret_5d": entry["ret_5d"],
+            "main_net_amount_1d": entry["main_net_amount_1d"],
+            "observed_member_count": entry["observed_member_count"],
+            "expected_member_count": None,
+        }
+        for entry in board_entries
+    ]
+
+    chain_bundle = build_candidate_chain(
+        candidate_id=candidate_id,
+        candidate_name=candidate_name,
+        trigger_date=trigger_date,
+        source_sectors=source_sectors,
+        domain_matches=[],
+        related_stock_codes=related_codes[:30],
+    )
+    chain_refs = chain_bundle["chain_generation"]["source_refs"]
+
+    missing_items = ["expected_member_count_unknown_adr02"]
+    if not related_codes:
+        missing_items.append("observed_member_stocks_empty")
+
+    draft: dict[str, Any] = {
+        "candidate_id": candidate_id,
+        "candidate_type": candidate_type,
+        "candidate_name": candidate_name,
+        "trigger_date": trigger_date,
+        "sector_id": f"eastmoney:{primary['board_code']}",
+        "sector_type": primary["sector_type"],
+        "sector_code": primary["board_code"],
+        "sector_source_id": "eastmoney",
+        "domain_id": None,
+        "status": "draft",
+        "candidate_version": 1,
+        "candidate_score": candidate_score,
+        "diffusion_score": diffusion_score,
+        "preheat_score": None,
+        "source_snapshot_id": source_snapshot_ids[0],
+        "source_snapshot_ids": source_snapshot_ids,
+        "candidate": {
+            "schema_version": "market_discovery_candidate_v1",
+            "candidate_mode": "joint" if is_joint else "single",
+            "candidate_type": candidate_type,
+            "candidate_name": candidate_name,
+            "trigger_date": trigger_date,
+            "source_sector": source_sectors[0],
+            "source_sectors": source_sectors,
+            "source_snapshot_ids": source_snapshot_ids,
+            "domain_matches": [],
+            "related_stock_codes": related_codes[:30],
+            "user_note": _text(note) or None,
+            "scores": {
+                "candidate_score": {"score": candidate_score, "method": "qdc_eastmoney_rotation_v1"},
+                "diffusion_score": {"score": diffusion_score, "method": "observed_member_advance_ratio"},
+                "preheat_score": None,
+                "preheat_status": "not_applicable",
+            },
+            "unknowns": missing_items,
+            **chain_bundle,
+        },
+        "evidence": {
+            "source_refs": _unique_items(
+                [
+                    {
+                        "table": "qdc_market.board_daily",
+                        "method": "read_only_qdc_eastmoney_rotation",
+                        "selection_rule": f"trade_day={trigger_date},boards={','.join(cleaned_codes)}",
+                    },
+                    *chain_refs,
+                ],
+                ("table", "method", "selection_rule"),
+            ),
+            "attribution_evidence": [],
+            "future_data_used": False,
+        },
+        "validation": {
+            "status": "pending_review",
+            "eligible": True,
+            "blocking_reasons": [],
+            "missing_items": missing_items,
+            "candidate_rule_version": CANDIDATE_RULE_VERSION,
+            "diffusion_rule_version": DIFFUSION_RULE_VERSION,
+            "preheat_status": "not_applicable",
+            "chain_generation_rule_version": chain_bundle["chain_generation"]["rule_version"],
+            "formal_readiness": chain_bundle["formal_readiness"],
+        },
+        "chain_generation": chain_bundle["chain_generation"],
+        "formal_readiness": chain_bundle["formal_readiness"],
+        "missing_items": missing_items,
+        "blocking_reasons": [],
+        "future_data_used": False,
+        "writes_performed": False,
+    }
+    write_result = persist_candidate_draft(draft)
+    draft["writes_performed"] = True
+    draft["write_action"] = write_result["write_action"]
+    return draft
