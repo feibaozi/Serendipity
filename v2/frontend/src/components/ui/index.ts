@@ -17,3 +17,4 @@ export {
 } from './CommandPalette';
 export { FloatingDock, type FloatingDockItem, type FloatingDockProps } from './FloatingDock';
 export { ToastProvider, toast } from './ToastProvider';
+export { SlideOverDrawer, type SlideOverDrawerProps } from './SlideOverDrawer';

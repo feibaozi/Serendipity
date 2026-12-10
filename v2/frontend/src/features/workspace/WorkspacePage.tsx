@@ -1,16 +1,13 @@
 import { ArrowUpRight } from 'lucide-react';
-import { useState } from 'react';
 
 type PageContext = Record<string, any>;
 
 export function WorkspacePage({ components, context }: { components: PageContext; context: PageContext }) {
-  const [marketDetailsOpen, setMarketDetailsOpen] = useState(false);
   const {
     MarketEnvironmentPanel,
     MarketSnapshotPanel,
     FactEvidencePanel,
     DailyResearchBriefPanel,
-    SharedMarketImpacts,
   } = components;
   const {
     section,
@@ -63,6 +60,27 @@ export function WorkspacePage({ components, context }: { components: PageContext
     syncResearchUrl('admin', researchFilters, undefined, 'overview');
   };
 
+  const openNewsCenter = () => {
+    setView('admin');
+    setSection('evidence');
+    syncResearchUrl('admin', researchFilters, undefined, 'evidence');
+  };
+
+  const publicEnvironmentContent = (
+    <div className="space-y-4">
+      <MarketEnvironmentPanel data={marketEnvironment} />
+      <MarketSnapshotPanel
+        snapshot={snapshot}
+        evidence={marketEvidence}
+        evidenceDetail={marketEvidenceDetail}
+        evidenceSaving={marketEvidenceSaving}
+        onPickStock={pickStock}
+        onPersistEvidence={saveMarketEvidence}
+      />
+      <FactEvidencePanel title="公共事实依据" tradeDate={dailyBrief?.trade_date} />
+    </div>
+  );
+
   const dailyBriefZone = (
     <section className="workspace-domain-zone" aria-labelledby="workspace-domain-title">
       <div className="workspace-zone-inner">
@@ -71,7 +89,7 @@ export function WorkspacePage({ components, context }: { components: PageContext
             <span className="workspace-zone-kicker">今日投研驾驶舱</span>
             <h2 id="workspace-domain-title">今日研究简报 · 当前领域</h2>
           </div>
-          <span className="workspace-zone-meta">情绪温度计 · 全市场宽度 · 文本溯源 · 题材与动作</span>
+          <span className="workspace-zone-meta">30 秒首屏驾驶舱 · 文本溯源抽屉 · 统一分区深读</span>
         </div>
         <DailyResearchBriefPanel
           brief={dailyBrief}
@@ -101,6 +119,8 @@ export function WorkspacePage({ components, context }: { components: PageContext
           onOpenResearchEvent={openResearchEvent}
           onOpenDiscovery={openDiscovery}
           onOpenAdmin={openAdmin}
+          onOpenNewsCenter={openNewsCenter}
+          publicEnvironmentSlot={section === 'overview' ? publicEnvironmentContent : undefined}
         />
         {section === 'domain' && (
           <div className="workspace-research-link">
@@ -131,56 +151,16 @@ export function WorkspacePage({ components, context }: { components: PageContext
             <span className="workspace-zone-kicker">公共市场层</span>
             <h2 id="workspace-public-title">全市场环境拆解与公共快照</h2>
           </div>
-          <span className="workspace-zone-meta">五维因子拆解 · 宏观共享 · 市场快照 · 强势板块</span>
+          <span className="workspace-zone-meta">五维因子拆解 · 市场快照 · 公共事实依据</span>
         </div>
-        <MarketEnvironmentPanel data={marketEnvironment} />
-        <SharedMarketImpacts />
-        {section === 'overview' ? (
-          <details
-            className="workspace-market-details"
-            open={marketDetailsOpen}
-            onToggle={(event) => setMarketDetailsOpen(event.currentTarget.open)}
-          >
-            <summary>市场快照与事实依据</summary>
-            {marketDetailsOpen && (
-              <>
-                <MarketSnapshotPanel
-                  snapshot={snapshot}
-                  evidence={marketEvidence}
-                  evidenceDetail={marketEvidenceDetail}
-                  evidenceSaving={marketEvidenceSaving}
-                  onPickStock={pickStock}
-                  onPersistEvidence={saveMarketEvidence}
-                />
-                <FactEvidencePanel title="公共事实依据" tradeDate={dailyBrief?.trade_date} />
-              </>
-            )}
-          </details>
-        ) : (
-          <>
-            <MarketSnapshotPanel
-              snapshot={snapshot}
-              evidence={marketEvidence}
-              evidenceDetail={marketEvidenceDetail}
-              evidenceSaving={marketEvidenceSaving}
-              onPickStock={pickStock}
-              onPersistEvidence={saveMarketEvidence}
-            />
-            <FactEvidencePanel title="公共事实依据" tradeDate={dailyBrief?.trade_date} />
-          </>
-        )}
+        {publicEnvironmentContent}
       </div>
     </section>
   );
 
   return (
     <>
-      {section === 'overview' && (
-        <>
-          {dailyBriefZone}
-          {publicMarketZone}
-        </>
-      )}
+      {section === 'overview' && dailyBriefZone}
       {section === 'market' && publicMarketZone}
       {section === 'domain' && dailyBriefZone}
     </>
