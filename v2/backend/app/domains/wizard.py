@@ -11,7 +11,7 @@ import yaml
 from app.domains.creation import build_prompt_context
 from app.llm.runtime import friendly_error, load_shared_router
 from app.object_graph.creation import IDENTITY_GENERATION_RULES
-from core.graph.standards import CHAIN_INPUT_RULES
+from app.shared.graph.standards import CHAIN_INPUT_RULES
 
 
 MAX_HISTORY_MESSAGES = 12
@@ -80,7 +80,7 @@ def _load_prompt_helpers():
     project_root = Path(__file__).resolve().parents[4]
     if str(project_root) not in sys.path:
         sys.path.insert(0, str(project_root))
-    from core.llm.prompts.domain_wizard import (
+    from app.shared.llm.prompts.domain_wizard import (
         build_domain_wizard_messages,
         extract_json_from_response,
         extract_yaml_from_response,

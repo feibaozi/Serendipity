@@ -5,7 +5,7 @@ import json
 import time
 from uuid import uuid4
 from contextvars import copy_context
-from core.llm.observation import packet as observation_packet, emit, parent_activity, WorkerPoolObserver, register_resource
+from app.shared.llm.observation import packet as observation_packet, emit, parent_activity, WorkerPoolObserver, register_resource
 
 from app.news_policy.local_channels import LocalChannels
 from app.news_policy.model_transport import RateGate
@@ -148,7 +148,7 @@ class JevScreening:
                 owner=parent_activity.get()
                 activity_token=parent_activity.set(call_id)
                 try:
-                    from core.llm.observation import attempt
+                    from app.shared.llm.observation import attempt
                     with attempt('screening',digest(sorted(request['task_keys'])),call_id):
                         result=self._fetch(self.client,body)
                     emit(call_id,'screening_packet',result['status'],parent_activity_id=owner)
@@ -192,7 +192,7 @@ class JevScreening:
                     for i,key in enumerate(request['task_keys']):
                         if result['status']=='succeeded': store.finish(key,owned[key],answers[f'q{i}'])
                         else: store.finish(key,owned[key],error=result['error'])
-                    from core.llm.observation import transition
+                    from app.shared.llm.observation import transition
                     transition('resolved' if result['status']=='succeeded' else 'hold',stage='screening',
                                work_key=digest(sorted(request['task_keys'])),attempt_id=call_id,scope='branch',
                                reason_code='screening_'+result['status'])

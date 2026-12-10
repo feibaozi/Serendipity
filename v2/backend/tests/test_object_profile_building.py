@@ -257,7 +257,7 @@ def test_research_preferences_and_proxy_numbers_are_not_sent_as_business_materia
 
 
 def test_format_reanswer_uses_a_distinct_router_cache_key(subject, runtime, monkeypatch):
-    from core.llm.task_router import LLMTask
+    from app.shared.llm.task_router import LLMTask
     captured = []
     class Router:
         def run_task(self, task):

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 
-from core.llm.task_router import LLMTask
+from app.shared.llm.task_router import LLMTask
 
 from app.knowledge.knowledge_summary import (
     accept_knowledge_summary_patch,

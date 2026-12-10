@@ -1,6 +1,6 @@
 """Explicit official DeepSeek candidate route; no provider fallback or JEV substitution."""
 import json
-from core.llm.observation import send
+from app.shared.llm.observation import send
 
 from app.news_policy.model_transport import account_pool, numbered_keys, settings, ModelTransportError
 from app.news_policy.screening_executor import JevScreening
@@ -73,32 +73,48 @@ class DeepSeekScreeningClient:
 
     def post(self, body):
         from openai import OpenAI
-        with self.lock:
-            excluded = set(self.disabled)
-        if len(excluded) == len(self.keys):
-            raise ModelTransportError('deepseek_screening', [{'error_type': 'all_keys_exhausted'}])
-        with self.pool.lease(timeout=600, excluded=excluded) as account:
-            try:
-                with OpenAI(api_key=self.keys[int(account)], base_url='https://api.deepseek.com/v1',
-                            max_retries=0, timeout=120) as client:
-                    response = send(client.chat.completions.create,model='deepseek-flash', temperature=0,
-                        max_tokens=max(256, 32 * len(body['questions'])),
-                        extra_body={'thinking': {'type': 'disabled'}}, response_format={'type': 'json_object'},
-                        messages=[{'role': 'system', 'content': body['prompt']},
-                                  {'role': 'user', 'content': body['state']}])
-            except Exception as error:
-                status = getattr(error, 'status_code', None)
-                if status in {401, 402, 403}:
-                    with self.lock:
-                        self.disabled.add(account)
-                raise ModelTransportError('deepseek_screening',
-                    [{'key_slot': int(account)+1, 'http_status': status, 'error_type': type(error).__name__}]) from None
-        choice = response.choices[0]
-        return {'body': {'raw': choice.message.content, 'model': response.model,
-                        'finish_reason': choice.finish_reason,
-                        'reasoning_content': getattr(choice.message, 'reasoning_content', None)},
-                'execution': {'provider': 'deepseek_official_screening', 'account_id': account,
-                              'usage': response.usage.model_dump() if response.usage else None}}
+        attempts = []
+        while True:
+            with self.lock:
+                excluded = set(self.disabled)
+            if len(excluded) >= len(self.keys):
+                raise ModelTransportError(
+                    'deepseek_screening',
+                    attempts or [{'error_type': 'all_keys_exhausted'}],
+                )
+            with self.pool.lease(timeout=600, excluded=excluded) as account:
+                try:
+                    with OpenAI(api_key=self.keys[int(account)], base_url='https://api.deepseek.com/v1',
+                                max_retries=0, timeout=120) as client:
+                        response = send(client.chat.completions.create, model='deepseek-flash', temperature=0,
+                            max_tokens=max(256, 32 * len(body['questions'])),
+                            extra_body={'thinking': {'type': 'disabled'}}, response_format={'type': 'json_object'},
+                            messages=[{'role': 'system', 'content': body['prompt']},
+                                      {'role': 'user', 'content': body['state']}])
+                except Exception as error:
+                    status = getattr(error, 'status_code', None)
+                    attempt = {'key_slot': int(account) + 1, 'http_status': status, 'error_type': type(error).__name__}
+                    attempts.append(attempt)
+                    if status == 402:
+                        with self.lock:
+                            self.disabled.add(account)
+                            remaining = len(self.keys) - len(self.disabled)
+                        if remaining > 0:
+                            continue
+                        raise ModelTransportError('deepseek_screening', attempts) from None
+                    if status in {401, 403}:
+                        with self.lock:
+                            self.disabled.add(account)
+                    raise ModelTransportError('deepseek_screening', attempts) from None
+            choice = response.choices[0]
+            execution = {'provider': 'deepseek_official_screening', 'account_id': account,
+                         'usage': response.usage.model_dump() if response.usage else None}
+            if attempts:
+                execution['attempts'] = attempts
+            return {'body': {'raw': choice.message.content, 'model': response.model,
+                             'finish_reason': choice.finish_reason,
+                             'reasoning_content': getattr(choice.message, 'reasoning_content', None)},
+                    'execution': execution}
 
     def __enter__(self):
         return self

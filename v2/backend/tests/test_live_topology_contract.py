@@ -5,7 +5,7 @@ import socket
 import sqlite3
 
 import pytest
-from core.llm.observation import bind,phase,send,register_sources,WorkerPoolObserver,CapacityObserver
+from app.shared.llm.observation import bind,phase,send,register_sources,WorkerPoolObserver,CapacityObserver
 from app.news_policy.account_pool import AccountPool,AccountLimit
 from app.news_policy.live_snapshot import ArticleObserver,read_snapshot
 
@@ -79,7 +79,7 @@ def test_unknown_capacity_and_metadata_secret_filter(tmp_path):
 
 
 def test_generic_slot_registers_its_actual_capacity_and_rate(tmp_path):
-    from core.llm.key_pool import KeySlot
+    from app.shared.llm.key_pool import KeySlot
     obs=ArticleObserver(tmp_path/'obs','batch',[])
     slot=KeySlot('fixture-slot','fixture-model',max_concurrency=3,requests_per_minute=17)
     try:
@@ -137,7 +137,7 @@ def test_shared_worker_queue_slot_and_nested_stage(tmp_path):
 
 
 def test_worker_failure_releases_context_without_changing_exception(tmp_path):
-    from core.llm.observation import parent_activity,resource
+    from app.shared.llm.observation import parent_activity,resource
     obs=ArticleObserver(tmp_path/'obs','batch',[])
     worker=WorkerPoolObserver('fixture',1)
     try:

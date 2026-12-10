@@ -87,7 +87,7 @@ def test_stage_preserves_input_configuration_and_observation_time():
 def test_generation_prompt_only_contains_current_weight_contract():
     from app.domains.wizard import _load_prompt_helpers
     _load_prompt_helpers()
-    from core.llm.prompts.domain_wizard import SYSTEM_PROMPT
+    from app.shared.llm.prompts.domain_wizard import SYSTEM_PROMPT
 
     assert "weight_catalyst" not in SYSTEM_PROMPT
     assert "\nscoring_overrides:\n" not in SYSTEM_PROMPT

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Literal
 
 from app.data_sources.audit import persist_audit_run, recommended_config_with_recent_success, run_audit, write_audit_artifacts
@@ -13,7 +13,7 @@ TERMINAL_STATUSES = {"succeeded", "failed"}
 
 
 def _utc_now() -> str:
-    return datetime.utcnow().isoformat()
+    return datetime.now(timezone.utc).isoformat()
 
 
 def _row_to_job(row) -> dict | None:

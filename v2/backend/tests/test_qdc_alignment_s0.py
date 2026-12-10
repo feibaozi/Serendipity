@@ -98,6 +98,11 @@ def test_sealed_multi_agent_opt_in_restores_all_routes_and_lifespan(monkeypatch,
     monkeypatch.setattr(main_module, "local_reviewer_lifespan", fake_reviewer)
     monkeypatch.setattr(main_module, "team_worker_lifespan", fake_worker)
 
+    from app.api.research_lab import router as research_lab_router
+    from app.api.research_result_dialogue import router as research_result_dialogue_router
+    from app.api.research_team_alignment import router as research_team_alignment_router
+    from app.api.research_team_inbox import router as research_team_inbox_router
+
     app = main_module.create_app()
     multi_agent_routes = [
         route
@@ -107,10 +112,10 @@ def test_sealed_multi_agent_opt_in_restores_all_routes_and_lifespan(monkeypatch,
     expected_count = sum(
         len(router.routes)
         for router in (
-            main_module.research_lab_router,
-            main_module.research_team_inbox_router,
-            main_module.research_team_alignment_router,
-            main_module.research_result_dialogue_router,
+            research_lab_router,
+            research_team_inbox_router,
+            research_team_alignment_router,
+            research_result_dialogue_router,
         )
     )
     assert len(multi_agent_routes) == expected_count
@@ -122,6 +127,52 @@ def test_sealed_multi_agent_opt_in_restores_all_routes_and_lifespan(monkeypatch,
 
     _run_sync_coro(_run_lifespan())
     assert called == {"reviewer": True, "worker": True}
+
+
+def test_sealed_multi_agent_lazy_load_in_fresh_process():
+    import os
+    import subprocess
+    import sys
+
+    backend_dir = Path(__file__).resolve().parents[1]
+    base_env = dict(os.environ)
+    base_env.pop("SERENDIPITY_ENABLE_SEALED_MULTI_AGENT", None)
+
+    probe_default = (
+        "import sys; from app.main import create_app; "
+        "app = create_app(); "
+        "assert 'app.api.research_team_worker' not in sys.modules, 'worker eagerly imported'; "
+        "assert 'app.research_lab.team_dispatch' not in sys.modules, 'team_dispatch eagerly imported'; "
+        "assert 'app.api.research_lab' not in sys.modules, 'research_lab eagerly imported'; "
+        "assert not any(getattr(r, 'path', '').startswith('/api/v2/research-lab') for r in app.routes)"
+    )
+    res_default = subprocess.run(
+        [sys.executable, "-c", probe_default],
+        cwd=str(backend_dir),
+        env=base_env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res_default.returncode == 0, res_default.stderr
+
+    opt_in_env = {**base_env, "SERENDIPITY_ENABLE_SEALED_MULTI_AGENT": "1"}
+    probe_opt_in = (
+        "import sys; from app.main import create_app; "
+        "app = create_app(); "
+        "routes = [getattr(r, 'path', '') for r in app.routes if getattr(r, 'path', '').startswith('/api/v2/research-lab')]; "
+        "assert len(routes) >= 100, f'expected >=100 sealed routes, got {len(routes)}'; "
+        "assert 'app.api.research_lab' in sys.modules"
+    )
+    res_opt_in = subprocess.run(
+        [sys.executable, "-c", probe_opt_in],
+        cwd=str(backend_dir),
+        env=opt_in_env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res_opt_in.returncode == 0, res_opt_in.stderr
 
 
 def test_dual_db_paths_env_override_and_default_fallback(monkeypatch, tmp_path):

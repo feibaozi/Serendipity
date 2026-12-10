@@ -437,7 +437,7 @@ def test_domain_creation_stage_order_and_pin(world, monkeypatch):
 def test_both_creation_origins_generate_yaml_then_identity_aware_chain(monkeypatch, mode, creation_stock_registry):
     from app.domains import wizard
     from app.object_graph.creation import IDENTITY_GENERATION_RULES
-    from core.llm.prompts.domain_wizard import extract_json_from_response, extract_yaml_from_response
+    from app.shared.llm.prompts.domain_wizard import extract_json_from_response, extract_yaml_from_response
     yaml_text, chain_text = api_draft()
     calls = []
 

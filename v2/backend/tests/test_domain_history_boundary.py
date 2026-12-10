@@ -6,9 +6,9 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from app.domains import catalog
+from app.domains.configuration import validate_domain_draft
+from app.shared.domain.domain_loader import DomainLoader
 from app.signals import historical_replay_readiness
-from core.domain.domain_creation_gate import DomainCreationGate
-from core.domain.domain_loader import DomainLoader
 
 
 def test_configured_domains_have_explicit_history_boundaries():
@@ -35,16 +35,15 @@ def test_domain_loader_rejects_missing_history(tmp_path: Path):
 
 
 def test_creation_gate_reports_missing_history_before_save():
-    result = DomainCreationGate().validate(
+    result = validate_domain_draft(
         domain_id="demo",
-        yaml_data={"domain": {"id": "demo"}, "chains": ["chains/demo.json"]},
-        chain_data=None,
+        domain_yaml="domain:\n  id: demo\n  name: Demo\nchains:\n  - chains/demo.json\n",
+        chain_json='{"chain_id":"demo","layers":[{"layer":0,"name":"root","nodes":[{"id":"root","name":"Root","parent":null}]}]}',
     )
 
-    codes = {issue.code for issue in result.issues}
-    assert result.passed is False
+    codes = {issue["code"] for issue in result["issues"]}
+    assert result["passed"] is False
     assert "DOMAIN_HISTORY_MISSING" in codes
-    assert "MISSING_CHAIN_JSON" in codes
 
 
 def test_history_layer_blocks_before_config_effective_date(monkeypatch):

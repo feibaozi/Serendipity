@@ -35,7 +35,7 @@ def get_profile(conn, news_id, *, as_of=None):
     return _record(row)
 
 
-from core.llm.observation import observed, attempt, transition
+from app.shared.llm.observation import observed, attempt, transition
 
 
 @observed('source')

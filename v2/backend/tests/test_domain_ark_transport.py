@@ -5,7 +5,7 @@ from app.domains import configuration  # Establish the shared project import roo
 
 
 def test_ark_messages_preserves_system_and_conversation(monkeypatch):
-    from core.llm.ark_messages import call_ark_messages
+    from app.shared.llm.ark_messages import call_ark_messages
     captured = {}
 
     class Session:
@@ -23,7 +23,7 @@ def test_ark_messages_preserves_system_and_conversation(monkeypatch):
                     'content': [{'type': 'text', 'text': '{"ok":true}'}],
                     'usage': {'input_tokens': 10, 'output_tokens': 5}}
 
-    monkeypatch.setattr('core.llm.ark_messages.requests.Session', Session)
+    monkeypatch.setattr('app.shared.llm.ark_messages.requests.Session', Session)
     config = {'ARK_READING_API_KEY': 'test-key', 'ARK_READING_MODEL': 'deployment',
               'ARK_READING_MESSAGES_URL': 'https://ark.cn-beijing.volces.com/api/compatible/v1/messages'}
     result = call_ark_messages(config, [{'role': 'system', 'content': 'one'},
@@ -39,8 +39,8 @@ def test_ark_messages_preserves_system_and_conversation(monkeypatch):
 
 
 def test_ark_missing_configuration_never_sends(monkeypatch):
-    from core.llm.ark_messages import call_ark_messages
-    monkeypatch.setattr('core.llm.ark_messages.requests.Session', lambda: pytest.fail('must not send'))
+    from app.shared.llm.ark_messages import call_ark_messages
+    monkeypatch.setattr('app.shared.llm.ark_messages.requests.Session', lambda: pytest.fail('must not send'))
     with pytest.raises(ValueError, match='configuration_required'):
         call_ark_messages({}, [], max_tokens=100)
 
@@ -48,7 +48,7 @@ def test_ark_missing_configuration_never_sends(monkeypatch):
 @pytest.mark.parametrize(('reason', 'expected'), [('max_tokens', 'max_tokens'),
     ('tool_use', 'tool_use'), ('untrusted arbitrary content', 'unknown')])
 def test_ark_incomplete_response_reports_safe_end_reason(monkeypatch, reason, expected):
-    from core.llm.ark_messages import call_ark_messages
+    from app.shared.llm.ark_messages import call_ark_messages
 
     class Reply:
         status_code = 200
@@ -62,7 +62,7 @@ def test_ark_incomplete_response_reports_safe_end_reason(monkeypatch, reason, ex
         def __exit__(self, *_): pass
         def post(self, *args, **kwargs): return Reply()
 
-    monkeypatch.setattr('core.llm.ark_messages.requests.Session', Session)
+    monkeypatch.setattr('app.shared.llm.ark_messages.requests.Session', Session)
     config = {'ARK_READING_API_KEY': 'test-key', 'ARK_READING_MODEL': 'deployment',
               'ARK_READING_MESSAGES_URL': 'https://ark.cn-beijing.volces.com/api/compatible/v1/messages'}
     with pytest.raises(ValueError, match='ark_incomplete_response:status=200:stop_reason=' + expected):
@@ -70,8 +70,8 @@ def test_ark_incomplete_response_reports_safe_end_reason(monkeypatch, reason, ex
 
 
 def test_domain_route_uses_explicit_ark_slot_not_news_fallback(monkeypatch):
-    from core.llm.llm_gateway import LLMGateway
-    from core.llm.key_pool import KeyPool
+    from app.shared.llm.llm_gateway import LLMGateway
+    from app.shared.llm.key_pool import KeyPool
     from app.db.connection import get_project_root
     monkeypatch.setenv('ARK_READING_API_KEY', 'test-key')
     gateway = LLMGateway(str(get_project_root() / 'config/llm_routing.yaml'))
@@ -83,8 +83,8 @@ def test_domain_route_uses_explicit_ark_slot_not_news_fallback(monkeypatch):
 
 @pytest.mark.parametrize('task', ['object_identity_resolve_v1', 'object_profile_extract_v1', 'object_relation_proposal_v1'])
 def test_creation_tasks_share_explicit_ark_route(monkeypatch, task):
-    from core.llm.llm_gateway import LLMGateway
-    from core.llm.key_pool import KeyPool
+    from app.shared.llm.llm_gateway import LLMGateway
+    from app.shared.llm.key_pool import KeyPool
     from app.db.connection import get_project_root
     monkeypatch.setenv('ARK_READING_API_KEY', 'test-key')
     gateway = LLMGateway(str(get_project_root() / 'config/llm_routing.yaml'))
@@ -95,7 +95,7 @@ def test_creation_tasks_share_explicit_ark_route(monkeypatch, task):
 
 
 def test_gateway_ark_uses_existing_credentials_and_bounded_json_request(monkeypatch):
-    from core.llm.llm_gateway import LLMGateway
+    from app.shared.llm.llm_gateway import LLMGateway
     from app.db.connection import get_project_root
     gateway = LLMGateway(str(get_project_root() / 'config/llm_routing.yaml'))
     calls = []
@@ -107,7 +107,7 @@ def test_gateway_ark_uses_existing_credentials_and_bounded_json_request(monkeypa
         return {'raw': '{"ok":true}', 'model': 'deployment',
                 'usage': {'input_tokens': 10, 'output_tokens': 5}}
 
-    monkeypatch.setattr('core.llm.ark_messages.call_ark_messages', reply)
+    monkeypatch.setattr('app.shared.llm.ark_messages.call_ark_messages', reply)
     assert gateway._call_model('ark-deepseek', [{'role': 'user', 'content': 'test'}],
         0.3, max_tokens=40000, response_format={'type': 'json_object'}) == '{"ok":true}'
     assert calls == [{'max_tokens': 32768, 'response_format': {'type': 'json_object'}, 'temperature': 0.3}]

@@ -8,8 +8,8 @@ def load_shared_router():
     project_root = Path(__file__).resolve().parents[4]
     if str(project_root) not in sys.path:
         sys.path.insert(0, str(project_root))
-    from core.llm.llm_gateway import LLMGateway
-    from core.llm.task_router import LLMTask, llm_error_label
+    from app.shared.llm.llm_gateway import LLMGateway
+    from app.shared.llm.task_router import LLMTask, llm_error_label
     from app.llm.task_router import V2LLMTaskRouter
 
     config_path = project_root / "config" / "llm_routing.yaml"

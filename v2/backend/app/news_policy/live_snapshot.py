@@ -247,7 +247,7 @@ def read_snapshot(path, now=None):
 @contextmanager
 def observe_batch(path, batch_id, stage):
     """Observe one existing sequential task, retaining only this batch's recorded states."""
-    from core.llm.observation import bind, phase
+    from app.shared.llm.observation import bind, phase
     observer=None
     try:
         observer=ArticleObserver(path,batch_id,[],resume=True)

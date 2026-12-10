@@ -7,7 +7,7 @@ import uuid
 import psutil
 import math
 from app.scheduler.reading import read_rows
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from pathlib import Path
 from typing import Any
@@ -244,7 +244,7 @@ SCHEDULE_RULES = [
 
 
 def _utc_now() -> str:
-    return datetime.utcnow().isoformat()
+    return datetime.now(timezone.utc).isoformat()
 
 
 STALE_RUN_ERROR = "执行进程已退出或PID已被复用，已标记为失败；重试前请确认原任务范围。"

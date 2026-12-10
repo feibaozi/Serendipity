@@ -5,7 +5,7 @@ from typing import Any, Callable
 from app.data_history.datahubco_news_import import import_datahubco_news_incremental
 from app.data_sources.datahubco_news_client import DatahubcoNewsError, datahubco_news_settings
 from app.data_sources.tushare_relay_client import TushareRelayError, tushare_relay_settings
-from core.llm.observation import emit, current, bind, register_sources
+from app.shared.llm.observation import emit, current, bind, register_sources
 
 
 def configured_news_sources():

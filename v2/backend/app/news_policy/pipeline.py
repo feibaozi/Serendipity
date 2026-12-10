@@ -27,7 +27,7 @@ def get_route(conn, route_key, *, as_of=None):
     return result
 
 
-from core.llm.observation import observed, emit
+from app.shared.llm.observation import observed, emit
 
 
 @observed('recall')

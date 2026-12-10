@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from typing import Any, Callable
 
 from app.db.connection import get_conn, init_db
@@ -44,7 +44,7 @@ def _snapshot_id(trade_date: str, sector_id: str, rule_version: str, profile_id:
 
 
 def _now() -> str:
-    return datetime.utcnow().isoformat()
+    return datetime.now(timezone.utc).isoformat()
 
 
 def _json(value: Any) -> str:

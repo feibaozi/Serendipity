@@ -82,7 +82,7 @@ def _read_pair(conn, news_id, oid, source_hash):
             'disposition': 'related' if groups else 'unknown' if row['label'] in answer['unknown'] else 'excluded'}
 
 
-from core.llm.observation import observed, attempt as observe_attempt, transition
+from app.shared.llm.observation import observed, attempt as observe_attempt, transition
 
 
 @observed('navigation')

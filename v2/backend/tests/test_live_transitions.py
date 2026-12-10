@@ -2,7 +2,7 @@
 import pytest
 import requests
 from app.news_policy.live_snapshot import ArticleObserver, read_snapshot
-from core.llm.observation import bind, attempt, transition, send
+from app.shared.llm.observation import bind, attempt, transition, send
 from test_news_event_profile_store import news, ensure, good
 from test_article_navigation import screened, reply, configured, world, subject
 

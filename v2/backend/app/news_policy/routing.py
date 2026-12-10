@@ -11,7 +11,7 @@ from app.news_policy.market_drivers import NewsSnapshot, make_packet
 from app.news_policy.event_profile import retrieval_inputs, traversal_source, traversal_events
 from app.news_policy.event_profile_store import ensure_profile
 from app.news_policy.traversal import Network
-from core.llm.observation import emit, phase, attempt, transition
+from app.shared.llm.observation import emit, phase, attempt, transition
 
 
 def dispatch_channels(conn, *, news, catalog, driver_ids, proposed_driver_keys,
@@ -72,7 +72,7 @@ def dispatch_channels(conn, *, news, catalog, driver_ids, proposed_driver_keys,
                 target_result['status'] in {'complete','not_applicable'}}
 
 
-from core.llm.observation import observed
+from app.shared.llm.observation import observed
 
 
 @observed('shared')

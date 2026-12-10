@@ -10,7 +10,7 @@ from app.db.connection import get_conn, init_db
 from app.domains.catalog import load_domain_chain
 from app.domains.configuration import validate_domain_draft
 from app.market_universe.sector_source_contract import resolve_business_sector_source
-from core.graph.standards import (
+from app.shared.graph.standards import (
     MAPPING_SCOPE_A_SHARE,
     MAPPING_SCOPE_NON_A_SHARE_REFERENCE,
     MAPPING_SCOPE_OVERSEAS_REFERENCE,

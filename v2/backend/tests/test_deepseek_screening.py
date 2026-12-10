@@ -133,3 +133,112 @@ def test_deepseek_keeps_first_reference_for_identical_views(world):
     assert all(local_input(state, key) == evidence[key] for key in packets)
     single = {'q0': packets['q0']}
     assert DeepSeekScreening._body(items[:1])['state'] == make_body(single, {'q0': evidence['q0']})['state']
+
+
+def test_deepseek_screening_client_rotates_on_402_and_skips_disabled_slot(monkeypatch):
+    import openai
+    import app.news_policy.model_transport as transport
+
+    transport._POOLS.clear()
+    calls = []
+
+    class InsufficientBalance(Exception):
+        status_code = 402
+
+    class SDK:
+        def __init__(self, **kwargs):
+            self.key = kwargs['api_key']
+            self.chat = SimpleNamespace(completions=self)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            pass
+
+        def create(self, **kwargs):
+            calls.append(self.key)
+            if self.key == 'slot-exhausted':
+                raise InsufficientBalance('balance depleted')
+            return SimpleNamespace(
+                model='deepseek-flash',
+                usage=None,
+                choices=[SimpleNamespace(finish_reason='stop', message=SimpleNamespace(content='{"q0":"include"}'))],
+            )
+
+    monkeypatch.setattr(openai, 'OpenAI', SDK)
+    client = DeepSeekScreeningClient(keys=['slot-exhausted', 'slot-healthy'])
+    body = {'questions': {'q0': None}, 'state': '{}', 'prompt': 'rules'}
+
+    first = client.post(body)
+    assert validate_response(first['body'], {'q0': None}) == {'q0': {'decision': 'include'}}
+    assert first['execution']['account_id'] == '1'
+    assert first['execution']['attempts'][0]['http_status'] == 402
+    assert '0' in client.disabled
+    assert not client.unavailable
+
+    second = client.post(body)
+    assert second['execution']['account_id'] == '1'
+    assert calls == ['slot-exhausted', 'slot-healthy', 'slot-healthy']
+
+
+def test_deepseek_screening_client_raises_when_all_slots_402_and_does_not_retry_500(monkeypatch):
+    import openai
+    import app.news_policy.model_transport as transport
+
+    transport._POOLS.clear()
+
+    class HttpErr(Exception):
+        def __init__(self, code):
+            self.status_code = code
+
+    calls = []
+
+    class All402SDK:
+        def __init__(self, **kwargs):
+            self.key = kwargs['api_key']
+            self.chat = SimpleNamespace(completions=self)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            pass
+
+        def create(self, **kwargs):
+            calls.append(self.key)
+            raise HttpErr(402)
+
+    monkeypatch.setattr(openai, 'OpenAI', All402SDK)
+    client = DeepSeekScreeningClient(keys=['k1', 'k2'])
+    body = {'questions': {'q0': None}, 'state': '{}', 'prompt': 'rules'}
+    with pytest.raises(transport.ModelTransportError) as err:
+        client.post(body)
+    assert calls == ['k1', 'k2']
+    assert client.unavailable
+    assert len(err.value.execution['attempts']) == 2
+
+    transport._POOLS.clear()
+    calls_500 = []
+
+    class Server500SDK:
+        def __init__(self, **kwargs):
+            self.key = kwargs['api_key']
+            self.chat = SimpleNamespace(completions=self)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            pass
+
+        def create(self, **kwargs):
+            calls_500.append(self.key)
+            raise HttpErr(500)
+
+    monkeypatch.setattr(openai, 'OpenAI', Server500SDK)
+    client2 = DeepSeekScreeningClient(keys=['k1', 'k2'])
+    with pytest.raises(transport.ModelTransportError):
+        client2.post(body)
+    assert calls_500 == ['k1']
+    assert not client2.disabled

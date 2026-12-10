@@ -385,7 +385,7 @@ def test_domain_wizard_chat_generates_chain_in_second_stage(monkeypatch):
 
 def test_domain_wizard_repairs_flat_layers_into_canonical_grouped_layers(monkeypatch):
     from app.domains import wizard
-    from core.llm.prompts.domain_wizard import extract_json_from_response, extract_yaml_from_response
+    from app.shared.llm.prompts.domain_wizard import extract_json_from_response, extract_yaml_from_response
 
     domain_yaml, valid_chain_json = _draft()
     valid_chain = json.loads(valid_chain_json)
@@ -446,7 +446,7 @@ def test_domain_wizard_repairs_flat_layers_into_canonical_grouped_layers(monkeyp
 
 def test_domain_wizard_retries_when_model_keeps_all_nodes_at_layer_one(monkeypatch):
     from app.domains import wizard
-    from core.llm.prompts.domain_wizard import extract_json_from_response, extract_yaml_from_response
+    from app.shared.llm.prompts.domain_wizard import extract_json_from_response, extract_yaml_from_response
 
     domain_yaml, valid_chain_json = _draft()
     valid_chain = json.loads(valid_chain_json)
@@ -508,7 +508,7 @@ def test_domain_wizard_retries_when_model_keeps_all_nodes_at_layer_one(monkeypat
 
 def test_domain_wizard_ignores_tool_call_dict_and_uses_json_chain_stage(monkeypatch):
     from app.domains import wizard
-    from core.llm.prompts.domain_wizard import extract_json_from_response, extract_yaml_from_response
+    from app.shared.llm.prompts.domain_wizard import extract_json_from_response, extract_yaml_from_response
 
     captured = {"tasks": []}
 
@@ -575,7 +575,7 @@ domain:
 
 def test_domain_wizard_repairs_chain_quality_before_auto_fill(monkeypatch):
     from app.domains import wizard
-    from core.llm.prompts.domain_wizard import extract_json_from_response, extract_yaml_from_response
+    from app.shared.llm.prompts.domain_wizard import extract_json_from_response, extract_yaml_from_response
 
     domain_yaml, valid_chain_json = _draft()
     invalid_chain = json.loads(valid_chain_json)
@@ -636,7 +636,7 @@ def test_domain_wizard_repairs_chain_quality_before_auto_fill(monkeypatch):
 
 def test_domain_wizard_manual_repair_receives_editor_draft(monkeypatch):
     from app.domains import wizard
-    from core.llm.prompts.domain_wizard import extract_json_from_response, extract_yaml_from_response
+    from app.shared.llm.prompts.domain_wizard import extract_json_from_response, extract_yaml_from_response
 
     domain_yaml, valid_chain_json = _draft()
     invalid_chain = json.loads(valid_chain_json)

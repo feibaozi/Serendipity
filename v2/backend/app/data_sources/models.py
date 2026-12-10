@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Literal
 
@@ -52,7 +52,7 @@ class AuditItemResult(BaseModel):
     error_message: str | None = None
     sample: dict[str, Any] = Field(default_factory=dict)
     recommendation: Recommendation = "manual_review"
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 class AuditRunResult(BaseModel):

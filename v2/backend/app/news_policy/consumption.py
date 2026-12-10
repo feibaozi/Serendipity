@@ -73,7 +73,7 @@ def get_receipt(conn,run_key,*,as_of=None):
     return result
 
 
-from core.llm.observation import observed
+from app.shared.llm.observation import observed
 
 
 @observed('consumption')

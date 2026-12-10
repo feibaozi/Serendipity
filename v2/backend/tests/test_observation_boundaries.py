@@ -1,8 +1,8 @@
 import threading
 import pytest
 import app
-from core.llm.observation import bind,send,capacity,CapacityObserver,packet
-from core.llm.key_pool import KeySlot
+from app.shared.llm.observation import bind,send,capacity,CapacityObserver,packet
+from app.shared.llm.key_pool import KeySlot
 from app.news_policy.live_snapshot import ArticleObserver,read_snapshot
 
 

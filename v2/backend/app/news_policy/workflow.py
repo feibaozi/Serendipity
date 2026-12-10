@@ -4,7 +4,7 @@ from contextlib import closing
 import sqlite3
 import threading
 from contextvars import copy_context
-from core.llm.observation import bind, WorkerPoolObserver
+from app.shared.llm.observation import bind, WorkerPoolObserver
 from uuid import uuid4
 
 from app.news_policy.screening_executor import JevScreening
@@ -145,7 +145,7 @@ class NewsWorkflow:
                         result = future.result()
                     except Exception:
                         observe(news_id, 'failed')
-                        from core.llm.observation import transition
+                        from app.shared.llm.observation import transition
                         with bind(self.observer,news_id):
                             transition('hold',stage='processing_batch',work_key=news_id,
                                        attempt_id=uuid4().hex,scope='batch',reason_code='article_worker_exception_stops_batch')

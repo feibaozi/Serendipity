@@ -12,7 +12,7 @@ from app.db.connection import get_conn, init_db
 from app.domains.catalog import flatten_chain_nodes, get_domain_history_metadata, load_domain_chain
 from app.evidence.facts import get_fact_coverage_summary
 from app.signals.historical_replay_readiness import _load_universe_scope
-from core.graph.standards import (
+from app.shared.graph.standards import (
     MAPPING_SCOPE_A_SHARE,
     MAPPING_SCOPE_VALUES,
     has_reference_evidence,

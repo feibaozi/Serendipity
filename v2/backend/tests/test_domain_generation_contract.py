@@ -61,8 +61,8 @@ def test_generation_binds_exchange_from_exact_name_and_code_not_model_suffix():
 
 def test_common_prompts_share_scope_and_unit_contract():
     from app.domains.wizard import _CANONICAL_CHAIN_SCHEMA_RULES
-    from core.graph.standards import CHAIN_INPUT_RULES
-    from core.llm.prompts.domain_wizard import SYSTEM_PROMPT
+    from app.shared.graph.standards import CHAIN_INPUT_RULES
+    from app.shared.llm.prompts.domain_wizard import SYSTEM_PROMPT
     assert CHAIN_INPUT_RULES in _CANONICAL_CHAIN_SCHEMA_RULES
     assert CHAIN_INPUT_RULES in SYSTEM_PROMPT
     assert 'stocks.overseas' in CHAIN_INPUT_RULES
@@ -76,7 +76,7 @@ def test_common_prompts_share_scope_and_unit_contract():
     ('non_a_share_reference', {'non_a_share': ['supplier']}, [], True),
 ])
 def test_scope_specific_reference_fields(scope, stocks, suppliers, expected):
-    from core.graph.standards import has_reference_evidence
+    from app.shared.graph.standards import has_reference_evidence
     assert has_reference_evidence({'stocks': stocks, 'key_suppliers': suppliers}, scope) is expected
 
 
@@ -103,7 +103,7 @@ def test_candidate_export_is_exact_name_only():
 
 def test_invalid_json_gets_one_format_reply_not_quality_retry():
     from app.domains.wizard import _run_chain_json_stage
-    from core.llm.prompts.domain_wizard import extract_json_from_response
+    from app.shared.llm.prompts.domain_wizard import extract_json_from_response
     replies = iter(['{"chain_id":"demo_domain",', '{"chain_id":"demo_domain","layers":[{"layer":0,"nodes":[{"id":"root"}]}]}'])
     tasks = []
 

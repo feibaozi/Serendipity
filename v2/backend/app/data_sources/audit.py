@@ -3,7 +3,7 @@ from __future__ import annotations
 import csv
 import json
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Iterable, Literal
 
@@ -92,10 +92,10 @@ def run_audit(
     probe_fn: ProbeFn | None = None,
     mode: AuditMode = "full",
 ) -> AuditRunResult:
-    started_at = datetime.utcnow()
+    started_at = datetime.now(timezone.utc)
     active_probe = probe_fn or run_probe
     items = [active_probe(spec) for spec in _selected_specs(categories, mode=mode)]
-    finished_at = datetime.utcnow()
+    finished_at = datetime.now(timezone.utc)
     return AuditRunResult(
         run_id=str(uuid.uuid4()),
         started_at=started_at,

@@ -21,14 +21,14 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from app.db.connection import get_project_root
-from core.graph.standards import (
+from app.shared.graph.standards import (
     MAPPING_SCOPE_A_SHARE,
     MAPPING_SCOPE_VALUES,
     has_reference_evidence,
     normalize_chain_structure,
     resolve_mapping_scope,
 )
-from core.stock.stock_resolver import normalize_a_share_mapping_chain
+from app.shared.stock.stock_resolver import normalize_a_share_mapping_chain
 
 
 DOMAIN_ID_PATTERN = re.compile(r"^[a-z][a-z0-9_]{2,63}$")

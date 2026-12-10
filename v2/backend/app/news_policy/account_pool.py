@@ -5,7 +5,7 @@ from dataclasses import dataclass
 import threading
 import time
 from uuid import uuid4
-from core.llm.observation import emit, resource, register_resource
+from app.shared.llm.observation import emit, resource, register_resource
 
 
 @dataclass(frozen=True)

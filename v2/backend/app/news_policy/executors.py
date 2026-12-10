@@ -4,7 +4,7 @@ from contextlib import ExitStack
 import threading
 from uuid import uuid4
 from pathlib import Path
-from core.llm.observation import current, bind
+from app.shared.llm.observation import current, bind
 from app.news_policy.live_snapshot import ArticleObserver
 
 from app.db.connection import get_project_root
@@ -119,7 +119,7 @@ def run_configured_daily_news(conn, *, source_cutoff, archive_root, news_ids=Non
                     observation_batch_id or 'direct-'+uuid4().hex,[],resume=True)
         except Exception:
             pass
-        from core.llm.observation import phase, emit
+        from app.shared.llm.observation import phase, emit
         with bind(observer,None), phase('processing_batch'):
             result=_run_configured(conn,source_cutoff=source_cutoff,archive_root=archive_root,news_ids=news_ids,
                                   rematch_current_graph=rematch_current_graph,

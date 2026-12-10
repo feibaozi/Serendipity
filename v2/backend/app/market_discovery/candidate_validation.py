@@ -6,7 +6,7 @@ from typing import Any
 
 from app.db.connection import get_conn, init_db
 from app.market_discovery.candidates import get_candidate_draft
-from core.graph.standards import (
+from app.shared.graph.standards import (
     MAPPING_SCOPE_A_SHARE,
     MAPPING_SCOPE_VALUES,
     has_reference_evidence,

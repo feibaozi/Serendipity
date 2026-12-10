@@ -9,7 +9,7 @@ import numpy as np
 from app.news_policy.embeddings import MODEL_REVISION, news_embedder
 from app.news_policy.event_profile import retrieval_inputs
 from app.object_graph.views import active_sources, retrieval_facets
-from core.llm.observation import emit
+from app.shared.llm.observation import emit
 
 
 def _pattern(term):

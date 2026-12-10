@@ -8,9 +8,9 @@ _PROJECT_ROOT = Path(__file__).resolve().parents[4]
 if str(_PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(_PROJECT_ROOT))
 
-from core.llm.key_pool import KeyPool
-from core.llm.llm_gateway import LLMGateway, get_gateway
-from core.llm.task_router import (
+from app.shared.llm.key_pool import KeyPool
+from app.shared.llm.llm_gateway import LLMGateway, get_gateway
+from app.shared.llm.task_router import (
     LLMTask,
     LLMTaskRouter,
     classify_llm_error,

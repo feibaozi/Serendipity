@@ -4,7 +4,7 @@ from app.news_policy.live_snapshot import ArticleObserver
 from app.news_policy.routing import _dispatch_shared
 from app.news_policy.event_profile_store import ensure_profile
 from app.news_policy.driver_eligibility import ensure_eligibility
-from core.llm.observation import bind
+from app.shared.llm.observation import bind
 from test_profiled_news_dispatch import world
 from test_driver_eligibility import response
 

@@ -108,7 +108,7 @@ def _input(conn, news_id, catalog, driver_ids):
     return task
 
 
-from core.llm.observation import observed, attempt, transition
+from app.shared.llm.observation import observed, attempt, transition
 
 
 @observed('shared_eligibility')

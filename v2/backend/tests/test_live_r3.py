@@ -4,7 +4,7 @@ from importlib import import_module
 import threading
 
 from app.news_policy.live_snapshot import ArticleObserver, observe_batch, read_snapshot
-from core.llm.observation import bind, emit
+from app.shared.llm.observation import bind, emit
 from test_news_batch import world, setup, call
 
 

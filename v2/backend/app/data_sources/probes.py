@@ -1367,7 +1367,7 @@ def _llm_json_worker(output_queue) -> None:
         root = _project_root()
         if str(root) not in sys.path:
             sys.path.insert(0, str(root))
-        from core.llm.task_router import LLMTask, get_task_router
+        from app.shared.llm.task_router import LLMTask, get_task_router
 
         task = LLMTask(
             task_type="L0b_v2_data_source_audit_smoke",

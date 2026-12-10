@@ -34,7 +34,7 @@ def test_account_slots_context_and_nonblocking_writer(tmp_path, monkeypatch):
     from concurrent.futures import ThreadPoolExecutor
     from app.news_policy import live_snapshot
     from app.news_policy.account_pool import AccountPool,AccountLimit
-    from core.llm.observation import bind,phase
+    from app.shared.llm.observation import bind,phase
     entered=threading.Event();release=threading.Event()
     def slow(*args):
         entered.set();release.wait(2);return False

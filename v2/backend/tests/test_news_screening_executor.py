@@ -15,7 +15,7 @@ def module():
 
 
 def test_packet_observation_is_propagated_to_io_thread(world):
-    from core.llm.observation import bind,send
+    from app.shared.llm.observation import bind,send
     class Sink:
         def __init__(self):self.events=[]
         def activity(self,*a,**k):self.events.append((a,k))

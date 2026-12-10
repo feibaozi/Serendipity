@@ -22,16 +22,14 @@ from app.api.object_graph import router as object_graph_router
 from app.api.workbench import router as workbench_router
 from app.api.overseas_facts import router as overseas_facts_router
 from app.api.research import router as research_router
-from app.api.research_lab import router as research_lab_router
-from app.api.research_team_inbox import router as research_team_inbox_router
-from app.api.research_team_alignment import router as research_team_alignment_router
-from app.api.research_result_dialogue import router as research_result_dialogue_router
-from app.api.research_team_worker import lifespan as team_worker_lifespan
-from app.api.research_team_local_reviewer import mounted as local_reviewer_lifespan
 from app.api.stocks import router as stocks_router
 from app.api.scores import router as scores_router
 from app.api.signals import router as signals_router
 from app.api.scheduler import router as scheduler_router
+
+# Lazy-loaded only when SERENDIPITY_ENABLE_SEALED_MULTI_AGENT=1 (kept overridable for tests)
+local_reviewer_lifespan = None
+team_worker_lifespan = None
 
 
 class UTF8JSONResponse(JSONResponse):
@@ -40,10 +38,16 @@ class UTF8JSONResponse(JSONResponse):
 
 @asynccontextmanager
 async def research_lifespan(app):
-    with local_reviewer_lifespan(app) as dedicated:
+    reviewer_fn = local_reviewer_lifespan
+    if reviewer_fn is None:
+        from app.api.research_team_local_reviewer import mounted as reviewer_fn
+    worker_fn = team_worker_lifespan
+    if worker_fn is None:
+        from app.api.research_team_worker import lifespan as worker_fn
+    with reviewer_fn(app) as dedicated:
         # None is the team worker's queue-only context: its inline inbox hook
         # receives no reviewer. The real app retains reviewer status for GET.
-        async with team_worker_lifespan(None if dedicated else app):
+        async with worker_fn(None if dedicated else app):
             try:
                 yield
             finally:
@@ -104,6 +108,11 @@ def create_app() -> FastAPI:
     from app.api.single_agent import router as single_agent_router
     app.include_router(single_agent_router, prefix="/api/v2")
     if enable_sealed_multi_agent:
+        from app.api.research_lab import router as research_lab_router
+        from app.api.research_team_inbox import router as research_team_inbox_router
+        from app.api.research_team_alignment import router as research_team_alignment_router
+        from app.api.research_result_dialogue import router as research_result_dialogue_router
+
         app.include_router(research_lab_router, prefix="/api/v2")
         app.include_router(research_team_inbox_router, prefix="/api/v2")
         app.include_router(research_team_alignment_router, prefix="/api/v2")

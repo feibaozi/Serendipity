@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 import json
 from contextlib import closing
-from core.llm.observation import current, bind, emit, phase
+from app.shared.llm.observation import current, bind, emit, phase
 
 from app.data_history.news_archive import archive_news_records
 from app.evidence.eligibility import evidence_timestamp

@@ -5,7 +5,7 @@ import pytest
 
 from app.db import connection as v2_connection
 from app.llm.task_router import V2LLMTaskRouter
-from core.llm.task_router import LLMTask
+from app.shared.llm.task_router import LLMTask
 
 
 class FakeGateway:

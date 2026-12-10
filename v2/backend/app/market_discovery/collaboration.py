@@ -5,7 +5,7 @@ import json
 import re
 import sys
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 
 from app.db.connection import get_conn, init_db
@@ -48,7 +48,7 @@ def _json_load(value: Any, fallback: Any) -> Any:
 
 
 def _now() -> str:
-    return datetime.utcnow().isoformat()
+    return datetime.now(timezone.utc).isoformat()
 
 
 def _candidate_payload(candidate: dict[str, Any]) -> dict[str, Any]:
@@ -167,7 +167,7 @@ def _load_json_extractor():
     project_root = Path(__file__).resolve().parents[4]
     if str(project_root) not in sys.path:
         sys.path.insert(0, str(project_root))
-    from core.llm.prompts.domain_wizard import extract_json_from_response
+    from app.shared.llm.prompts.domain_wizard import extract_json_from_response
 
     return extract_json_from_response
 

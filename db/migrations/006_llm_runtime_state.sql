@@ -1,5 +1,0 @@
-CREATE TABLE IF NOT EXISTS llm_runtime_state (
-    scope VARCHAR(80) PRIMARY KEY,
-    signature VARCHAR(120) NOT NULL,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);

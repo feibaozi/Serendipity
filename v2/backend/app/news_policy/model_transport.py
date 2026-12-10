@@ -1,6 +1,6 @@
 """Bounded model I/O only. Storage, retries and semantic acceptance belong to callers."""
 import json
-from core.llm.observation import send, transition
+from app.shared.llm.observation import send, transition
 import math
 import os
 import re
@@ -47,7 +47,7 @@ class RateGate:
 
 ARK_CAPACITY = 8
 ARK_SLOTS = threading.BoundedSemaphore(ARK_CAPACITY)
-from core.llm.observation import capacity, CapacityObserver
+from app.shared.llm.observation import capacity, CapacityObserver
 ARK_OBSERVER = CapacityObserver('ark',ARK_CAPACITY,provider='volcengine_ark')
 _POOLS, _POOL_LOCK = {}, threading.Lock()
 
@@ -316,7 +316,7 @@ class GenerativeTransport:
                     'usage':result.usage.model_dump() if result.usage else None}
 
         def ark(task):
-            from core.llm.ark_messages import call_ark_messages
+            from app.shared.llm.ark_messages import call_ark_messages
             return call_ark_messages(config, _messages(task),
                 max_tokens=16384, response_format={'type': 'json_object'})
         def primary_unavailable():

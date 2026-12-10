@@ -167,7 +167,7 @@ def _review_with_llm(case: dict[str, Any], source_result: dict[str, Any]) -> dic
         project_root = Path(__file__).resolve().parents[4]
         if str(project_root) not in sys.path:
             sys.path.insert(0, str(project_root))
-        from core.llm.task_router import LLMTask, get_task_router
+        from app.shared.llm.task_router import LLMTask, get_task_router
 
         result = get_task_router().run_task(
             LLMTask(

@@ -8,10 +8,10 @@ from openai.types.chat import ChatCompletion
 
 from app.llm.task_router import V2LLMTaskRouter  # Establish the shared import root.
 from app.db.connection import get_conn
-from core.llm.cost_tracker import CostTracker
-from core.llm.key_pool import KeyPool, KeySlot
-from core.llm.llm_gateway import LLMGateway
-from core.llm.task_router import LLMTask
+from app.shared.llm.cost_tracker import CostTracker
+from app.shared.llm.key_pool import KeyPool, KeySlot
+from app.shared.llm.llm_gateway import LLMGateway
+from app.shared.llm.task_router import LLMTask
 
 
 TEXT = '## 复盘结论\n事实有限，仅依据已有保存记录进行复盘，不将未结算周期视为已经验证的结果。\n## 主要驱动\n仅依据已有记录。\n## 贡献个股\n已有两股。\n## 风险与数据缺口\n周期不足。\n## 后续观察\n查看结算。'
@@ -62,7 +62,7 @@ def test_structured_gateway_keeps_empty_response_usage_and_disables_sdk_retry(mo
     gateway.get_task_temperature = lambda *_: .1
     gateway._cost_month = 0
     gateway.cost_tracker = CostTracker()
-    monkeypatch.setattr('core.llm.llm_gateway.check_compatibility',lambda *_: [])
+    monkeypatch.setattr('app.shared.llm.llm_gateway.check_compatibility',lambda *_: [])
     reply = gateway.call_model_response('fixture',task().messages,task_id=task().task_type,max_tokens=budget)
     assert captured['max_retries'] == 0
     assert captured['request']['max_tokens'] == budget
@@ -160,7 +160,7 @@ def test_report_ignores_unvalidated_old_router_cache():
 def test_saved_report_is_the_only_success_cache_and_repeated_call_uses_no_model(monkeypatch):
     from app.db.connection import init_db
     from app.research import event_report
-    from core.llm.task_router import llm_error_label
+    from app.shared.llm.task_router import llm_error_label
     init_db()
     with get_conn() as conn:
         conn.execute("""INSERT INTO research_event_v2

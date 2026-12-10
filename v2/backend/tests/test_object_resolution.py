@@ -426,7 +426,7 @@ def test_missing_and_unknown_nodes_do_not_invoke_llm(world, monkeypatch):
 def test_model_adapter_binds_distinct_prompt_and_routing_without_provider_request(world, monkeypatch):
     from app.llm.prompts import get_prompt_contract
     from app.object_graph import resolution
-    from core.llm.task_router import LLMTask
+    from app.shared.llm.task_router import LLMTask
 
     _, draft = world
     captured = []
