@@ -133,45 +133,34 @@ def test_sealed_multi_agent_lazy_load_in_fresh_process():
     import subprocess
     import sys
 
-    backend_dir = Path(__file__).resolve().parents[1]
+    from app.db.connection import get_project_root
+
+    backend_dir = get_project_root() / "v2" / "backend"
     base_env = dict(os.environ)
     base_env.pop("SERENDIPITY_ENABLE_SEALED_MULTI_AGENT", None)
 
-    probe_default = (
-        "import sys; from app.main import create_app; "
-        "app = create_app(); "
+    probe = (
+        "import os, sys; from app.main import create_app; "
+        "app0 = create_app(); "
         "assert 'app.api.research_team_worker' not in sys.modules, 'worker eagerly imported'; "
         "assert 'app.research_lab.team_dispatch' not in sys.modules, 'team_dispatch eagerly imported'; "
         "assert 'app.api.research_lab' not in sys.modules, 'research_lab eagerly imported'; "
-        "assert not any(getattr(r, 'path', '').startswith('/api/v2/research-lab') for r in app.routes)"
+        "assert not any(getattr(r, 'path', '').startswith('/api/v2/research-lab') for r in app0.routes); "
+        "os.environ['SERENDIPITY_ENABLE_SEALED_MULTI_AGENT'] = '1'; "
+        "app1 = create_app(); "
+        "routes = [getattr(r, 'path', '') for r in app1.routes if getattr(r, 'path', '').startswith('/api/v2/research-lab')]; "
+        "assert len(routes) >= 100, f'expected >=100 sealed routes, got {len(routes)}'; "
+        "assert 'app.api.research_lab' in sys.modules"
     )
-    res_default = subprocess.run(
-        [sys.executable, "-c", probe_default],
+    res = subprocess.run(
+        [sys.executable, "-c", probe],
         cwd=str(backend_dir),
         env=base_env,
         capture_output=True,
         text=True,
         check=False,
     )
-    assert res_default.returncode == 0, res_default.stderr
-
-    opt_in_env = {**base_env, "SERENDIPITY_ENABLE_SEALED_MULTI_AGENT": "1"}
-    probe_opt_in = (
-        "import sys; from app.main import create_app; "
-        "app = create_app(); "
-        "routes = [getattr(r, 'path', '') for r in app.routes if getattr(r, 'path', '').startswith('/api/v2/research-lab')]; "
-        "assert len(routes) >= 100, f'expected >=100 sealed routes, got {len(routes)}'; "
-        "assert 'app.api.research_lab' in sys.modules"
-    )
-    res_opt_in = subprocess.run(
-        [sys.executable, "-c", probe_opt_in],
-        cwd=str(backend_dir),
-        env=opt_in_env,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert res_opt_in.returncode == 0, res_opt_in.stderr
+    assert res.returncode == 0, res.stderr
 
 
 def test_dual_db_paths_env_override_and_default_fallback(monkeypatch, tmp_path):

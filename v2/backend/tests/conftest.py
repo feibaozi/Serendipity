@@ -11,6 +11,10 @@ if backend_root_str in sys.path:
     sys.path.remove(backend_root_str)
 sys.path.insert(0, backend_root_str)
 
+LEGACY_TESTS_ROOT = str(Path(__file__).resolve().parent / "legacy")
+if LEGACY_TESTS_ROOT not in sys.path:
+    sys.path.append(LEGACY_TESTS_ROOT)
+
 loaded_app = sys.modules.get("app")
 if loaded_app is not None:
     loaded_file = getattr(loaded_app, "__file__", "") or ""

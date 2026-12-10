@@ -1,0 +1,5 @@
+-- Serendipity V2 schema has been split in Package D3:
+--   1. Core active application tables (63 tables, loaded by default in init_db()):
+--      v2/db/schema_app_core.sql
+--   2. Legacy & sealed compatibility tables (74 tables + 1 view, opt-in only):
+--      v2/db/schema_legacy_compat.sql

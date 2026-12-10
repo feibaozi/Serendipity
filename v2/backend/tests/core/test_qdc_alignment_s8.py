@@ -199,8 +199,10 @@ def test_s8_single_agent_api_readonly_and_approval_gate(
 
 
 def test_s8_research_runtime_readme_updated():
+    from app.db.connection import get_project_root
+
     readme = (
-        Path(__file__).resolve().parents[1] / "research-runtime" / "README.md"
+        get_project_root() / "v2" / "backend" / "research-runtime" / "README.md"
     ).read_text(encoding="utf-8")
     assert "have no host mounts" not in readme
     assert "model_accessible=false" not in readme

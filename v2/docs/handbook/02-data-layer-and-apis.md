@@ -1,7 +1,7 @@
 # 02 · 数据层架构、铺设标准、接口清单与特殊情况处理
 
 > **文档角色**：全站数据架构、存储契约、后端完整 API 清单、核心实体关系图谱及异常处理标准  
-> **核对日期**：2026-12-10（包 D0 + 包 D1 瘦身还债第一阶段收口；基于统一双库 `qdc_market.sqlite` + `serendipity_app.sqlite` 及最新 `main.py`/`api/`/`platform_data/` 源码核实）
+> **核对日期**：2026-12-10（包 D0–D4 全阶段瘦身还债收口，里程碑 `v2.1-slim-clean`；基于统一双库 `qdc_market.sqlite` + `serendipity_app.sqlite`、分离 Schema `schema_app_core.sql` / `schema_legacy_compat.sql` 及最新 `platform_data/{sync,queries}` / `scheduler/qdc_runs` 源码核实）
 
 ---
 
@@ -12,8 +12,8 @@ Serendipity V2 已完成 **“D 盘统一双库（`qdc_market.sqlite` 市场事�
 | 存储载体 | 实际路径 / 定位 | 规模与表数 | 读写归属与并发特征 | 核心职责 |
 |---|---|---|---|---|
 | **本地 QDC 源目录** | `D:\数据\QDCData`（可通过 `SERENDIPITY_QDC_ROOT` 覆盖） | 多市场 Parquet 分卷 + `数据字典.json` + `.sku.json` | **平台全程只读**（由外部下载器维护） | 统一市场原始观测源；读取前后均核对大小、mtime 与全文件 SHA-256 |
-| **QDC 统一市场事实库（正式生效）** | `D:\数据\SerendipityDATAbase\qdc_market.sqlite`（经 `SERENDIPITY_MARKET_DB` 配置；旧 `*-pilot.sqlite` 保留只读留痕） | `platform_data/market_store.py` 统一 **9 核心域**（2026 全年 `6,050,032` 修订行 + 内容寻址板块成员表，约 1.56 GB） | 写路径单写者短事务 `BEGIN IMMEDIATE`（`sync_engine.py` / `qdc_platform_sync`）；读路径强制 SQLite URI `?mode=ro` + `PRAGMA query_only=ON`（`query_facade.py`） | 不可变发布批次（`dataset_publication`）、Append-Only 修订、产品指针（`product_pointer`）、证券身份/日历/复权/ST/停牌/股票日线（含已实证 `amount_yuan` 元口径）/指数/涨跌停/东财板块/估值主力/当前财务/海外宏观 |
-| **V2 精简业务应用库（正式生效）** | `D:\数据\SerendipityDATAbase\serendipity_app.sqlite`（经 `SERENDIPITY_APP_DB` 配置，约 1.60 GB；原 `data/serendipity_v2.db` 40.1 GB 保留只读回滚基线） | 28 张白名单业务表（三层外键 `73,275` 行）+ 6 张动态路由/QDC 新闻辅助表 | `PRAGMA journal_mode=WAL`、`PRAGMA foreign_keys=ON` | 全局标准对象图谱（`revision 3`）、新文本筛选/轻导航/QDC 新闻双分支状态、研究事件/结算、回测、调度与审计 |
+| **QDC 统一市场事实库（正式生效）** | `D:\数据\SerendipityDATAbase\qdc_market.sqlite`（经 `SERENDIPITY_MARKET_DB` 配置；旧 `*-pilot.sqlite` 保留只读留痕） | `platform_data/market_store.py` 统一 **9 核心域**（2026 全年 `6,050,032` 修订行 + 内容寻址板块成员表，约 1.56 GB） | 写路径单写者短事务 `BEGIN IMMEDIATE`（`platform_data/sync/` 7 子模块，经 `sync_engine.py` 兼容重导出）；读路径强制 SQLite URI `?mode=ro` + `PRAGMA query_only=ON`（`platform_data/queries/` 6 子模块，经 `query_facade.py` 兼容重导出）；调度封装位于 `scheduler/qdc_runs.py` | 不可变发布批次（`dataset_publication`）、Append-Only 修订、产品指针（`product_pointer`）、证券身份/日历/复权/ST/停牌/股票日线（含已实证 `amount_yuan` 元口径）/指数/涨跌停/东财板块/估值主力/当前财务/海外宏观 |
+| **V2 精简业务应用库（正式生效）** | `D:\数据\SerendipityDATAbase\serendipity_app.sqlite`（经 `SERENDIPITY_APP_DB` 配置，约 1.60 GB；原 `data/serendipity_v2.db` 40.1 GB 保留只读回滚基线） | 默认 `init_db()` 加载 `v2/db/schema_app_core.sql`（**63 张核心表**：含 28 张 S2 白名单表 + 35 张活跃运行表）；`v2/db/schema_legacy_compat.sql`（**74 张兼容表 + 1 视图**）仅开启 `SERENDIPITY_ENABLE_SEALED_MULTI_AGENT=1` 或 `SERENDIPITY_INCLUDE_LEGACY_SCHEMA=1` 时按需加载，永不对既有库执行 `DROP TABLE` | `PRAGMA journal_mode=WAL`、`PRAGMA foreign_keys=ON` | 全局标准对象图谱（`revision 3`）、新文本筛选/轻导航/QDC 新闻双分支状态、研究事件/结算、回测、调度与审计 |
 | **实时观测独立库** | `news_observation.sqlite3`（`news_policy/live_snapshot.py`） | 1 张 `snapshots` 表 | 写入方维护，可视化工作台只读（永不初始化） | 承接实时流水线光点与 1024 条环形状态转移事件，隔离主库写锁 |
 | **研究实验室独立存储** | `data/single_agent/<session>/`（及已封存历史 `research_lab` SQLite） | 单 Agent 以 JSON + Parquet + SQLite checkpoint | 强会话隔离；开发容器仅挂 `/context:ro`、`/results:ro`、`/library:rw`（零 `/inputs`）；正式无网容器仅只读挂载本次派生副本 `/inputs` | 单 Agent 逻辑选材元数据（接入 `qdc_market.sqlite`）、不可变输入副本、方法代码快照、审批执行记录与成果文件 |
 
@@ -66,7 +66,7 @@ erDiagram
     }
 ```
 
-### 2.2 V2 主库核心业务域图谱（`v2/db/schema.sql` 137 表 + 1 视图）
+### 2.2 V2 主库核心业务域图谱（`schema_app_core.sql` 63 核心表 + `schema_legacy_compat.sql` 74 兼容表/1 视图）
 
 ```mermaid
 flowchart LR
