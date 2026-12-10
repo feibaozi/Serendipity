@@ -35,7 +35,7 @@
 3. 然后读 **[01-project-overview.md](01-project-overview.md)** 与 **[03-end-to-end-flows.md](03-end-to-end-flows.md)**（掌握产品目标、架构分层与 5 条端到端链路断点）；
 4. 动工前按需精读 **[02-data-layer-and-apis.md](02-data-layer-and-apis.md)**、**[04-decisions-and-glossary.md](04-decisions-and-glossary.md)** 及对应 **`modules/*.md`**。
 
-### 全套文档总目（18 份）
+### 全套文档总目（19 份）
 
 | 序号 | 文档 | 核心职责 | 更新频率 |
 |---|---|---|---|
@@ -48,7 +48,8 @@
 | 06 | [06-operations-and-guardrails.md](06-operations-and-guardrails.md) | 双 Python 环境与多端口拓扑、环境变量清单、LLM 路由配置、运维脚本、安全红线与人工授权关口 | 环境或权限变化时 |
 | 07 | [07-qdc-database-and-module-alignment-blueprint.md](07-qdc-database-and-module-alignment-blueprint.md) | **第一阶段顶层蓝图**：QDC 统一双库 v2 设计、本地实测盘点、各业务模块对齐改造与 Phase 0–4 路线图 | 阶段评审与演进时 |
 | 08 | [08-qdc-alignment-construction-sop.md](08-qdc-alignment-construction-sop.md) | **第一阶段施工 SOP（S0–S9 已收口）**：精确施工动作、28 表选择性迁移拓扑、权限关口 G1–G5、通过判据与回滚规范 | 归档参考 |
-| 09 | [09-slimming-and-debt-repayment-sop.md](09-slimming-and-debt-repayment-sop.md) | **当前有效施工 SOP（包 D0–D4）**：V1 遗产清除与 14 模块依赖内迁、旧知识库补丁与旧多源下线、前端三大单体拆分、Schema 与后端解耦、测试分级提速 | 仅规则或判据变更时 |
+| 09 | [09-slimming-and-debt-repayment-sop.md](09-slimming-and-debt-repayment-sop.md) | **第二阶段施工 SOP（D0–D4 已收口 `v2.1-slim-clean`）**：V1 遗产清除、旧知识库补丁与旧多源下线、前端三大单体拆分、Schema 与后端解耦、测试分级提速 | 归档参考 |
+| 10 | [10-frontend-ui-productization-sop.md](10-frontend-ui-productization-sop.md) | **当前有效施工 SOP（包 U0–U5）**：渐进接入 Tailwind v4 + Motion + TradingView K 线 + Treemap/拖拽分栏 + 产业链光束 + 回测热力日历 + 双主题产品级 UI 翻新 | 仅规则或判据变更时 |
 | M1 | [modules/01-market-tracking.md](modules/01-market-tracking.md) | 市场跟踪、机会发现与每日简报（含第 29 轮简报日期控件与板块越界根因） | 模块设计/缺口变动时 |
 | M2 | [modules/02-domain-and-graph.md](modules/02-domain-and-graph.md) | 领域配置、正向/反向统一创建与全局标准对象/产业链研究图谱 | 模块设计/缺口变动时 |
 | M3 | [modules/03-news-and-events.md](modules/03-news-and-events.md) | 新闻采集、时间守卫、多通道筛选、轻导航/按需精读与宏观共享解释 | 模块设计/缺口变动时 |
