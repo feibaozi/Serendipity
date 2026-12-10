@@ -76,11 +76,13 @@ export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null) {
   const [backtestIndustryCurveError, setBacktestIndustryCurveError] = useState<string | null>(null);
   const [backtestLoading, setBacktestLoading] = useState(false);
   const [backtestError, setBacktestError] = useState<string | null>(null);
-  const [backtestEntryDate, setBacktestEntryDate] = useState('2026-06-15');
-  const [backtestEndDate, setBacktestEndDate] = useState('2026-07-15');
+  const initialParams = new URLSearchParams(window.location.search);
+  const [backtestEntryDate, setBacktestEntryDate] = useState(initialParams.get('entry_date') || '2026-06-15');
+  const [backtestEndDate, setBacktestEndDate] = useState(initialParams.get('end_date') || '2026-07-15');
   const [backtestPricingMode, setBacktestPricingMode] = useState<'hfq' | 'raw'>('hfq');
   const [backtestBenchmarkCode, setBacktestBenchmarkCode] = useState('000300.XSHG');
-  const [backtestSymbolsText, setBacktestSymbolsText] = useState('600519,000001');
+  const [backtestSymbolsText, setBacktestSymbolsText] = useState(initialParams.get('symbols') || '600519,000001');
+  const [backtestRebalanceFrequency, setBacktestRebalanceFrequency] = useState<'buy_and_hold' | 'weekly' | 'monthly'>('buy_and_hold');
   const [backtestCostModel, setBacktestCostModel] = useState<'zero' | 'simple_bps_v1'>('zero');
   const [backtestBuyCostBps, setBacktestBuyCostBps] = useState(0);
   const [backtestSellCostBps, setBacktestSellCostBps] = useState(0);
@@ -475,6 +477,7 @@ export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null) {
       pricing_mode: resolvedPricingMode,
       benchmark_code: backtestBenchmarkCode,
       symbols: parsedBacktestSymbols(),
+      rebalance_frequency: backtestRebalanceFrequency,
       cost_model: backtestCostModel,
       buy_cost_bps: backtestCostModel === 'simple_bps_v1' ? backtestBuyCostBps : 0,
       sell_cost_bps: backtestCostModel === 'simple_bps_v1' ? backtestSellCostBps : 0,
@@ -598,6 +601,11 @@ export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null) {
       onSymbolsTextChange: (value: string) => {
         setBacktestSymbolsText(value);
         setBacktestReadiness(null);
+        clearBacktestCostResult();
+      },
+      rebalanceFrequency: backtestRebalanceFrequency,
+      onRebalanceFrequencyChange: (value: 'buy_and_hold' | 'weekly' | 'monthly') => {
+        setBacktestRebalanceFrequency(value);
         clearBacktestCostResult();
       },
       endDate: backtestEndDate,

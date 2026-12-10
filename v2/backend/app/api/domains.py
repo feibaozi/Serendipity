@@ -143,6 +143,18 @@ def domains() -> DomainResponse:
     return DomainResponse(ok=True, data=list_domains(), error=None)
 
 
+@router.get("/{domain_id}/qdc-coverage", response_model=DomainResponse)
+def domain_qdc_coverage(domain_id: str) -> DomainResponse:
+    """Read-only verification of domain constituent coverage in qdc_market.sqlite (0 writes, 0 fetches)."""
+    from app.backtests.basket_resolver import get_domain_qdc_coverage
+
+    try:
+        result = get_domain_qdc_coverage(domain_id)
+    except (FileNotFoundError, ValueError) as exc:
+        return DomainResponse(ok=False, data=None, error=str(exc))
+    return DomainResponse(ok=True, data=result, error=None)
+
+
 @router.get("/{domain_id}/initialization-status", response_model=DomainResponse)
 def domain_initialization_status(domain_id: str) -> DomainResponse:
     try:

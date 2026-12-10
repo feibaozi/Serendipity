@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+from typing import Literal
+
 from fastapi import APIRouter, BackgroundTasks, Query
 from pydantic import BaseModel, Field
 
+from app.backtests.basket_resolver import resolve_backtest_basket
 from app.backtests.readiness import get_backtest_readiness
 from app.backtests.benchmark import (
     DEFAULT_BENCHMARK_CODE,
@@ -79,6 +82,20 @@ class StaticBacktestRequest(BaseModel):
     pricing_mode: str | None = Field(default=None, pattern="^(hfq|raw)$")
     benchmark_code: str | None = Field(default=None, max_length=40)
     symbols: list[str] | None = Field(default=None)
+    rebalance_frequency: Literal["buy_and_hold", "weekly", "monthly"] = "buy_and_hold"
+
+
+class ResolveBasketRequest(BaseModel):
+    source_type: Literal["eastmoney_board", "domain_theme"]
+    entry_date: str | None = Field(default=None, max_length=20)
+    board_code: str | None = Field(default=None, max_length=40)
+    domain_id: str | None = Field(default=None, max_length=80)
+    theme_id: str | None = Field(default=None, max_length=120)
+    exclude_st: bool = True
+    pe_ttm_max: float | None = Field(default=None, gt=0)
+    roe_min: float | None = None
+    main_net_ratio_min: float | None = None
+    max_symbols: int = Field(default=30, ge=1, le=200)
 
 
 class BenchmarkDailyWriteRequest(BaseModel):
@@ -320,6 +337,16 @@ def backtest_daily_bulk_backfill_retry(
         return BacktestResponse(ok=False, data=None, error=str(exc))
     background_tasks.add_task(execute_bulk_daily_backfill_job, str(job.get("job_id") or ""))
     return BacktestResponse(ok=True, data=job, error=None)
+
+
+@router.post("/resolve-basket", response_model=BacktestResponse)
+def backtest_resolve_basket(request: ResolveBasketRequest) -> BacktestResponse:
+    """Read-only basket resolver from Eastmoney board or domain theme with optional QDC rule filters."""
+    try:
+        data = resolve_backtest_basket(**request.model_dump())
+    except (FileNotFoundError, ValueError) as exc:
+        return BacktestResponse(ok=False, data=None, error=str(exc))
+    return BacktestResponse(ok=True, data=data, error=None)
 
 
 @router.post("/static", response_model=BacktestResponse)

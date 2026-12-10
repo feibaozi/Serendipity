@@ -1,4 +1,5 @@
 import { Suspense, useState } from 'react';
+import { Network } from 'lucide-react';
 import { DomainTextEvidence } from '../../components/DomainTextEvidence';
 
 type PageContext = Record<string, any>;
@@ -57,6 +58,18 @@ export function DomainPage({ components, context }: { components: PageContext; c
           <DomainConfigPanel selectedDomain={selectedDomain} onSaved={handleDomainConfigSaved} />
         </Suspense>
       ) : <>
+        {selectedDomain && (section === 'monitor' || section === 'themes') && (
+          <div className="flex flex-wrap items-center justify-end gap-2 mb-2">
+            <a
+              href={`/?tool=visual-workbench&domain_id=${encodeURIComponent(selectedDomain)}`}
+              className="quiet-button inline-flex items-center gap-1.5"
+              data-action="open-domain-in-workbench"
+            >
+              <Network size={14} />
+              <span>在图谱工作台打开本领域</span>
+            </a>
+          </div>
+        )}
         {section === 'monitor' && <>
           <DataState loading={loading.domain} error={domainError}>
             <DomainOverviewPanel overview={overview} />

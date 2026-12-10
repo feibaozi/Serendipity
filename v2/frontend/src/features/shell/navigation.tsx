@@ -19,7 +19,7 @@ import type { StockResearchContext } from '../research/useStockResearchState';
 import { FluidTabs } from '../../components/ui/FluidTabs';
 import { numberValue, textValue } from '../../utils/display';
 
-export type ViewKey = 'workspace' | 'domain' | 'research' | 'discovery' | 'backtest' | 'admin';
+export type ViewKey = 'workspace' | 'discovery' | 'domain' | 'stock' | 'research' | 'backtest' | 'admin';
 export type SectionKey =
   | 'overview'
   | 'market'
@@ -44,9 +44,10 @@ export type BriefCatalystTarget = DailyResearchBrief['comparison']['catalysts'][
 
 export const viewLabels: Record<ViewKey, string> = {
   workspace: '今日工作台',
-  domain: '领域研究',
-  research: '研究跟踪',
   discovery: '市场发现',
+  domain: '领域研究',
+  stock: '个股研究',
+  research: '研究跟踪',
   backtest: '回测复盘',
   admin: '系统管理',
 };
@@ -57,21 +58,23 @@ export const sectionOptions: Record<ViewKey, SectionOption[]> = {
     { id: 'market', label: '市场状态', icon: <Activity size={15} /> },
     { id: 'domain', label: '领域观察', icon: <Network size={15} /> },
   ],
+  discovery: [
+    { id: 'radar', label: '异动雷达', icon: <Activity size={15} /> },
+    { id: 'candidates', label: '候选协同', icon: <Target size={15} /> },
+  ],
   domain: [
     { id: 'monitor', label: '领域监控', icon: <Network size={15} /> },
     { id: 'themes', label: '题材详情', icon: <Target size={15} /> },
     { id: 'config', label: '领域配置', icon: <SlidersHorizontal size={15} /> },
   ],
+  stock: [
+    { id: 'profile', label: '个股画像与K线', icon: <Target size={15} /> },
+    { id: 'signals', label: '信号可执行性', icon: <Activity size={15} /> },
+  ],
   research: [
     { id: 'projects', label: '研究项目', icon: <CalendarClock size={15} /> },
     { id: 'settlement', label: '结算处理', icon: <RefreshCw size={15} /> },
     { id: 'comparison', label: '横向比较', icon: <BarChart3 size={15} /> },
-    { id: 'profile', label: '个股研究', icon: <Target size={15} /> },
-    { id: 'signals', label: '信号归因', icon: <Activity size={15} /> },
-  ],
-  discovery: [
-    { id: 'radar', label: '异动雷达', icon: <Activity size={15} /> },
-    { id: 'candidates', label: '候选协同', icon: <Target size={15} /> },
   ],
   backtest: [
     { id: 'run', label: '回测运行', icon: <Play size={15} /> },
@@ -83,14 +86,19 @@ export const sectionOptions: Record<ViewKey, SectionOption[]> = {
 
 export const defaultSections: Record<ViewKey, SectionKey> = {
   workspace: 'overview',
-  domain: 'monitor',
-  research: 'projects',
   discovery: 'radar',
+  domain: 'monitor',
+  stock: 'profile',
+  research: 'projects',
   backtest: 'run',
   admin: 'overview',
 };
 
 export function normalizeSection(view: ViewKey, value: string | null | undefined): SectionKey {
+  // Preserve 100% backward compatibility with legacy ?view=research&section=profile|signals URLs
+  if (view === 'research' && (value === 'profile' || value === 'signals')) {
+    return value;
+  }
   const options = sectionOptions[view];
   if (!value || !options.some((option) => option.id === value)) return defaultSections[view];
   return value as SectionKey;
@@ -207,7 +215,8 @@ export function readResearchFiltersFromUrl(): ResearchFilterState {
 }
 
 export function readStockResearchContextFromUrl(): StockResearchContext | null {
-  if (researchViewFromUrl() !== 'research') return null;
+  const v = researchViewFromUrl();
+  if (v !== 'research' && v !== 'stock') return null;
   const filters = readResearchFiltersFromUrl();
   const params = new URLSearchParams(window.location.search);
   if (!filters.domainId && !filters.themeId && !filters.actionLabel && !filters.snapshotDate && !params.get('cohort_key')) return null;

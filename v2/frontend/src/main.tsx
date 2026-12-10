@@ -7,6 +7,7 @@ import {
   Database,
   LineChart,
   Network,
+  Target,
 } from 'lucide-react';
 import {
   createSchedulerRun,
@@ -272,7 +273,7 @@ function App() {
     const normalized = normalizeSection(view, nextSection);
     setSection(normalized);
     const stockContext =
-      view === 'research' && (normalized === 'profile' || normalized === 'signals')
+      (view === 'stock' || (view === 'research' && (normalized === 'profile' || normalized === 'signals')))
         ? (stockState.stockResearchContext ?? undefined)
         : undefined;
     syncResearchUrl(view, researchFilters, stockContext, normalized);
@@ -340,9 +341,9 @@ function App() {
     stockState.setStockObservationDate(nextObservationDate);
     researchState.setSelectedResearchEvent('');
     setResearchFilters(nextFilters);
-    setView('research');
+    setView('stock');
     setSection('profile');
-    syncResearchUrl('research', nextFilters, undefined, 'profile');
+    syncResearchUrl('stock', nextFilters, undefined, 'profile');
     stockState.loadStock(candidate.stock_code, undefined, nextObservationDate, '');
   }
 
@@ -373,7 +374,9 @@ function App() {
     stockState.setStockSearchCandidates([]);
     stockState.setStockSearchError(null);
     stockState.setStockError(null);
-    setView('research');
+    setView('stock');
+    setSection('profile');
+    syncResearchUrl('stock', researchFilters, context ?? undefined, 'profile');
     stockState.loadStock(symbol, context?.domainId, nextObservationDate, context?.themeId || '');
   }
 
@@ -596,9 +599,10 @@ function App() {
             {(Object.keys(viewLabels) as ViewKey[]).map((key) => (
               <button className={view === key ? 'active' : ''} key={key} type="button" onClick={() => changeView(key)}>
                 {key === 'workspace' && <BarChart3 size={18} />}
-                {key === 'domain' && <Network size={18} />}
-                {key === 'research' && <CalendarClock size={18} />}
                 {key === 'discovery' && <Activity size={18} />}
+                {key === 'domain' && <Network size={18} />}
+                {key === 'stock' && <Target size={18} />}
+                {key === 'research' && <CalendarClock size={18} />}
                 {key === 'backtest' && <LineChart size={18} />}
                 {key === 'admin' && <Database size={18} />}
                 {viewLabels[key]}
@@ -633,11 +637,13 @@ function App() {
               contextDate={
                 view === 'backtest'
                   ? backtestEndDate
-                  : view === 'research'
-                    ? section === 'profile' || section === 'signals'
-                      ? stockState.stockResearchContext?.snapshotDate || stockState.stockObservationDate
-                      : stockState.stockResearchContext?.snapshotDate ||
-                        researchFilters.snapshotDate ||
+                  : view === 'stock'
+                    ? stockState.stockResearchContext?.snapshotDate || stockState.stockObservationDate
+                    : view === 'research'
+                      ? section === 'profile' || section === 'signals'
+                        ? stockState.stockResearchContext?.snapshotDate || stockState.stockObservationDate
+                        : stockState.stockResearchContext?.snapshotDate ||
+                          researchFilters.snapshotDate ||
                         researchState.researchEventDate ||
                         briefState.dailyBriefDate
                     : briefState.dailyBriefDate
@@ -702,10 +708,10 @@ function App() {
               <StandardObjectResearch objectId={objectResearch.id} asOf={objectResearch.asOf} />
             )}
 
-            {view === 'research' && !isObjectResearch && (
+            {(view === 'stock' || (view === 'research' && !isObjectResearch)) && (
               <StockResearchView
                 context={{
-                  section,
+                  section: view === 'stock' && section !== 'signals' ? 'profile' : section,
                   domains,
                   themes: domainState.themes,
                   chainOpportunities: domainState.chainOpportunities,

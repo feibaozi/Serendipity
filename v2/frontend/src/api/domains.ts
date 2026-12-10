@@ -85,6 +85,25 @@ export interface DomainInitializationStatus {
   metrics: Record<string, number>;
 }
 
+export interface DomainQdcCoverage {
+  domain_id: string;
+  store_ready: boolean;
+  total_stocks: number;
+  daily_covered_count: number;
+  daily_coverage_pct: number;
+  financial_covered_count: number;
+  financial_coverage_pct: number;
+  latest_trade_day: string | null;
+  latest_report_period: string | null;
+  missing_daily: string[];
+  missing_financial: string[];
+  source_note: string;
+}
+
+export function fetchDomainQdcCoverage(domainId: string): Promise<ApiResponse<DomainQdcCoverage>> {
+  return getJson<ApiResponse<DomainQdcCoverage>>(`/api/v2/domains/${encodeURIComponent(domainId)}/qdc-coverage`);
+}
+
 export interface DomainWizardMessage {
   role: 'user' | 'assistant';
   content: string;

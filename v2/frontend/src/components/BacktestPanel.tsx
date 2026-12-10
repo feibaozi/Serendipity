@@ -1,9 +1,30 @@
-import { lazy, Suspense, useMemo } from 'react';
-import { AlertTriangle, CheckCircle2, LineChart, Play, RefreshCw } from 'lucide-react';
-import type { BacktestAnalytics, BacktestBenchmarkCoverage, BacktestBulkDailyBackfillJob, BacktestIndustryAttribution, BacktestIndustryCurve, BacktestLimitFactCoverage, BacktestOrderFactCollection, BacktestOrderSourceProbe, BacktestReadiness, BacktestRun, BacktestRunSummary, HistoricalResearchEventLinkage, HistoricalScoringLinkageReplay, PipelineRun, UniverseCoverage, UniverseScope } from '../api/client';
-import { MagicCard, NumberTicker, ShimmerButton } from './ui';
+import { lazy, Suspense, useMemo, useState } from 'react';
+import { AlertTriangle, CheckCircle2, Filter, LineChart, Play, RefreshCw } from 'lucide-react';
+import {
+  resolveBacktestBasket,
+  type BacktestAnalytics,
+  type BacktestBenchmarkCoverage,
+  type BacktestBulkDailyBackfillJob,
+  type BacktestIndustryAttribution,
+  type BacktestIndustryCurve,
+  type BacktestLimitFactCoverage,
+  type BacktestOrderFactCollection,
+  type BacktestOrderSourceProbe,
+  type BacktestReadiness,
+  type BacktestRebalanceFrequency,
+  type BacktestRun,
+  type BacktestRunSummary,
+  type HistoricalResearchEventLinkage,
+  type HistoricalScoringLinkageReplay,
+  type PipelineRun,
+  type ResolveBasketResult,
+  type UniverseCoverage,
+  type UniverseScope,
+} from '../api/client';
+import { MagicCard, NumberTicker, ShimmerButton, toast } from './ui';
 import { ReturnsCalendar } from './backtest/ReturnsCalendar';
 
+const BacktestEquityChart = lazy(() => import('./backtest/BacktestEquityChart'));
 const BacktestAnalyticsPanel = lazy(() => import('./BacktestAnalyticsPanel').then((module) => ({ default: module.BacktestAnalyticsPanel })));
 const BacktestIndustryAttributionPanel = lazy(() => import('./BacktestIndustryAttributionPanel').then((module) => ({ default: module.BacktestIndustryAttributionPanel })));
 const BacktestIndustryCurvePanel = lazy(() => import('./BacktestIndustryCurvePanel').then((module) => ({ default: module.BacktestIndustryCurvePanel })));
@@ -24,44 +45,6 @@ function policyLabel(value: unknown, fallback = '-') {
 
 function dateLabel(value: string | null | undefined) {
   return value || '-';
-}
-
-function EquityCurve({ run }: { run: BacktestRun }) {
-  const points = run.equity_curve ?? [];
-  if (!points.length) {
-    return <p className="muted">暂无净值曲线数据。</p>;
-  }
-  const values = points.map((point) => Number(point.portfolio_value)).filter(Number.isFinite);
-  const min = Math.min(...values, 1);
-  const max = Math.max(...values, 1);
-  const span = Math.max(max - min, 0.0001);
-  const width = 680;
-  const height = 170;
-  const polyline = points.map((point, index) => {
-    const x = points.length === 1 ? width / 2 : (index / (points.length - 1)) * width;
-    const y = height - ((Number(point.portfolio_value) - min) / span) * (height - 24) - 12;
-    return `${x.toFixed(1)},${y.toFixed(1)}`;
-  }).join(' ');
-
-  return (
-    <div className="backtest-curve-wrap">
-      <svg className="backtest-curve" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="组合净值曲线">
-        <line x1="0" x2={width} y1={height - 12} y2={height - 12} className="backtest-curve-axis" />
-        <line x1="0" x2={width} y1={height / 2} y2={height / 2} className="backtest-curve-grid" />
-        <polyline points={polyline} className="backtest-curve-line" />
-        {points.map((point, index) => {
-          const x = points.length === 1 ? width / 2 : (index / (points.length - 1)) * width;
-          const y = height - ((Number(point.portfolio_value) - min) / span) * (height - 24) - 12;
-          return <circle key={point.trade_date} cx={x} cy={y} r="3.5" className="backtest-curve-dot" />;
-        })}
-      </svg>
-      <div className="backtest-curve-labels">
-        <span>{points[0].trade_date}</span>
-        <strong>净值 {numberValue(points[points.length - 1].portfolio_value, 4)}</strong>
-        <span>{points[points.length - 1].trade_date}</span>
-      </div>
-    </div>
-  );
 }
 
 export function BacktestPanel({
@@ -116,6 +99,8 @@ export function BacktestPanel({
   onBenchmarkCodeChange,
   symbolsText = '',
   onSymbolsTextChange,
+  rebalanceFrequency = 'buy_and_hold',
+  onRebalanceFrequencyChange,
   endDate,
   costModel,
   buyCostBps,
@@ -185,6 +170,8 @@ export function BacktestPanel({
   onBenchmarkCodeChange?: (value: string) => void;
   symbolsText?: string;
   onSymbolsTextChange?: (value: string) => void;
+  rebalanceFrequency?: BacktestRebalanceFrequency;
+  onRebalanceFrequencyChange?: (value: BacktestRebalanceFrequency) => void;
   endDate: string;
   costModel: 'zero' | 'simple_bps_v1';
   buyCostBps: number;
@@ -213,6 +200,48 @@ export function BacktestPanel({
   onRun: () => void;
   section: 'run' | 'result' | 'attribution';
 }) {
+  const [basketSourceType, setBasketSourceType] = useState<'eastmoney_board' | 'domain_theme'>('eastmoney_board');
+  const [basketBoardCode, setBasketBoardCode] = useState('BK0145.DC');
+  const [basketDomainId, setBasketDomainId] = useState('ai_server');
+  const [basketExcludeSt, setBasketExcludeSt] = useState(true);
+  const [basketPeMax, setBasketPeMax] = useState('');
+  const [basketRoeMin, setBasketRoeMin] = useState('');
+  const [basketMaxSymbols, setBasketMaxSymbols] = useState(15);
+  const [basketResolving, setBasketResolving] = useState(false);
+  const [basketResult, setBasketResult] = useState<ResolveBasketResult | null>(null);
+  const [basketError, setBasketError] = useState<string | null>(null);
+
+  async function handleResolveBasket() {
+    setBasketResolving(true);
+    setBasketError(null);
+    try {
+      const resp = await resolveBacktestBasket({
+        source_type: basketSourceType,
+        entry_date: entryDate || undefined,
+        board_code: basketSourceType === 'eastmoney_board' ? basketBoardCode.trim() : undefined,
+        domain_id: basketSourceType === 'domain_theme' ? basketDomainId.trim() : undefined,
+        exclude_st: basketExcludeSt,
+        pe_ttm_max: basketPeMax.trim() ? Number(basketPeMax) : undefined,
+        roe_min: basketRoeMin.trim() ? Number(basketRoeMin) : undefined,
+        max_symbols: basketMaxSymbols,
+      });
+      if (!resp.ok || !resp.data) {
+        throw new Error(resp.error || '篮子解析失败');
+      }
+      setBasketResult(resp.data);
+      if (resp.data.symbols.length && onSymbolsTextChange) {
+        onSymbolsTextChange(resp.data.symbols.join(','));
+        toast.success(`已从 QDC 导入 ${resp.data.symbols.length} 只标的至回测篮子`);
+      } else {
+        toast.info('当前筛选条件下未命中标的，请适当放宽条件');
+      }
+    } catch (err) {
+      setBasketError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBasketResolving(false);
+    }
+  }
+
   const snapshotId = scope?.universe_snapshot_id || (entryDate ? `qdc_universe:${entryDate}` : '');
   const snapshotDate = String(scope?.snapshot?.as_of_date ?? entryDate ?? '');
   const snapshotOptions = [...(coverage?.backtest_snapshots ?? coverage?.snapshots ?? [])]
@@ -509,12 +538,25 @@ export function BacktestPanel({
         </label>
         <label>
           <span>执行约束</span>
-          <select aria-label="执行约束" value={executionConstraintModel} onChange={(event) => onExecutionConstraintModelChange(event.target.value as 'valuation_only' | 'a_share_fact_check_v1' | 'a_share_fact_check_v2')}>
+          <select aria-label="执行约束" value={executionConstraintModel === 'a_share_fact_check_v1' ? 'a_share_fact_check_v2' : executionConstraintModel} onChange={(event) => onExecutionConstraintModelChange(event.target.value as 'valuation_only' | 'a_share_fact_check_v2')}>
             <option value="a_share_fact_check_v2">A 股约束检查 v2 (QDC真实事实)</option>
-            <option value="a_share_fact_check_v1">A 股约束检查 v1</option>
             <option value="valuation_only">估值口径</option>
           </select>
         </label>
+        {onRebalanceFrequencyChange && (
+          <label>
+            <span>调仓频率</span>
+            <select
+              aria-label="调仓频率"
+              value={rebalanceFrequency}
+              onChange={(event) => onRebalanceFrequencyChange(event.target.value as BacktestRebalanceFrequency)}
+            >
+              <option value="buy_and_hold">买入持有（默认）</option>
+              <option value="weekly">每周等权再平衡</option>
+              <option value="monthly">每月等权再平衡</option>
+            </select>
+          </label>
+        )}
         {onSymbolsTextChange && (
           <label>
             <span>组合标的（逗号分隔，留空全市场）</span>
@@ -536,6 +578,111 @@ export function BacktestPanel({
           {loading ? '执行中' : '执行新回测'}
         </ShimmerButton>
       </div>
+
+      {/* Package P2: Quick QDC Basket Resolver (Eastmoney board / Domain theme + rule filters) */}
+      <details className="surface-2-card rounded-xl p-3" data-panel="backtest-basket-resolver">
+        <summary className="cursor-pointer text-xs font-semibold flex items-center gap-1.5" style={{ color: 'var(--accent)' }}>
+          <Filter size={13} />
+          快速导入篮子（按东财板块 / 领域题材 + 可选 QDC 规则过滤，只读 0 外部抓取）
+        </summary>
+        <div className="mt-3 space-y-2.5 text-xs">
+          <div className="flex flex-wrap items-end gap-2.5">
+            <label className="flex flex-col gap-1">
+              <span style={{ color: 'var(--fg-muted)' }}>篮子来源</span>
+              <select
+                value={basketSourceType}
+                onChange={(e) => setBasketSourceType(e.target.value as 'eastmoney_board' | 'domain_theme')}
+                className="rounded-lg border px-2 py-1"
+              >
+                <option value="eastmoney_board">东财板块（qdc_market）</option>
+                <option value="domain_theme">领域配置成分</option>
+              </select>
+            </label>
+            {basketSourceType === 'eastmoney_board' ? (
+              <label className="flex flex-col gap-1">
+                <span style={{ color: 'var(--fg-muted)' }}>东财板块代码</span>
+                <input
+                  type="text"
+                  value={basketBoardCode}
+                  onChange={(e) => setBasketBoardCode(e.target.value)}
+                  placeholder="如 BK0145.DC"
+                  className="rounded-lg border px-2 py-1 w-32"
+                />
+              </label>
+            ) : (
+              <label className="flex flex-col gap-1">
+                <span style={{ color: 'var(--fg-muted)' }}>领域 ID</span>
+                <input
+                  type="text"
+                  value={basketDomainId}
+                  onChange={(e) => setBasketDomainId(e.target.value)}
+                  placeholder="如 ai_server"
+                  className="rounded-lg border px-2 py-1 w-36"
+                />
+              </label>
+            )}
+            <label className="flex flex-col gap-1">
+              <span style={{ color: 'var(--fg-muted)' }}>PE_TTM 上限</span>
+              <input
+                type="number"
+                min="1"
+                step="1"
+                value={basketPeMax}
+                onChange={(e) => setBasketPeMax(e.target.value)}
+                placeholder="不限"
+                className="rounded-lg border px-2 py-1 w-24"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span style={{ color: 'var(--fg-muted)' }}>ROE 下限 (%)</span>
+              <input
+                type="number"
+                step="1"
+                value={basketRoeMin}
+                onChange={(e) => setBasketRoeMin(e.target.value)}
+                placeholder="不限"
+                className="rounded-lg border px-2 py-1 w-24"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span style={{ color: 'var(--fg-muted)' }}>最多标的数</span>
+              <input
+                type="number"
+                min="1"
+                max="100"
+                value={basketMaxSymbols}
+                onChange={(e) => setBasketMaxSymbols(Number(e.target.value) || 15)}
+                className="rounded-lg border px-2 py-1 w-20"
+              />
+            </label>
+            <label className="inline-flex items-center gap-1.5 pb-1 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={basketExcludeSt}
+                onChange={(e) => setBasketExcludeSt(e.target.checked)}
+              />
+              <span>剔除 ST</span>
+            </label>
+            <button
+              type="button"
+              className="quiet-button"
+              data-action="resolve-basket"
+              disabled={basketResolving}
+              onClick={() => void handleResolveBasket()}
+            >
+              <RefreshCw size={13} className={basketResolving ? 'animate-spin' : ''} />
+              <span>{basketResolving ? '解析中…' : '解析并填入标的'}</span>
+            </button>
+          </div>
+          {basketError && <p className="quality-error m-0">{basketError}</p>}
+          {basketResult && (
+            <p className="m-0 tabular" style={{ color: 'var(--fg-secondary)' }}>
+              候选 {basketResult.candidate_count} 只 → 入选 <strong>{basketResult.selected_count}</strong> 只（剔除 {basketResult.excluded_count} 只）· {basketResult.revision_boundary}
+            </p>
+          )}
+        </div>
+      </details>
+
       {costModel === 'simple_bps_v1' ? (
         <div className="backtest-cost-controls">
           <label>
@@ -556,34 +703,6 @@ export function BacktestPanel({
         <p className="backtest-cost-note">当前为零成本口径；不会扣除交易费用或滑点。</p>
       )}
 
-      <div className="backtest-fact-panel">
-        <div>
-          <strong>涨跌停观察事实</strong>
-          <small>
-            {limitFactCoverage
-              ? `${limitFactCoverage.coverage_pct.toFixed(2)}% 日期覆盖 · ${limitFactCoverage.event_count.toLocaleString()} 条事件 · ${limitFactCoverage.status}`
-              : '尚未抓取当前回测区间的 Tushare limit_list_d 事实。'}
-          </small>
-        </div>
-        <button
-          type="button"
-          className="quiet-button"
-          disabled={!snapshotId || limitFactLoading}
-          onClick={onRefreshLimitFacts}
-          title="抓取并保存当前区间的涨跌停观察事实"
-        >
-          <RefreshCw size={14} />
-          {limitFactLoading ? '抓取中' : '抓取事实'}
-        </button>
-      </div>
-      {limitFactCoverage && (limitFactCoverage.missing_dates.length > 0 || limitFactCoverage.failed_dates.length > 0) && (
-        <p className="quality-coverage-note">
-          <AlertTriangle size={14} />
-          缺失日期 {limitFactCoverage.missing_dates.length} 个，接口失败 {limitFactCoverage.failed_dates.length} 个；A 股约束仍保持部分状态。
-        </p>
-      )}
-      {limitFactError && <p className="quality-coverage-note"><AlertTriangle size={14} />{limitFactError}</p>}
-
       {viewingHistoricalRun && (
         <div className="backtest-history-note">
           <strong>当前正在查看已保存的历史回测</strong>
@@ -591,9 +710,6 @@ export function BacktestPanel({
         </div>
       )}
 
-      {!snapshotId && (
-        <p className="quality-coverage-note"><AlertTriangle size={14} />请先在数据源页面选择一个已完成的 BACKTEST_A 宇宙快照。</p>
-      )}
       {error && <p className="quality-error">{error}</p>}
       {readiness && (
         <div className={'backtest-entry-gate ' + (ready ? 'backtest-entry-gate-ready' : 'backtest-entry-gate-blocked')}>
@@ -604,30 +720,6 @@ export function BacktestPanel({
           </div>
         </div>
       )}
-
-      {blocked && readiness?.blocking_reasons.some((reason) =>
-        ['entry_price_coverage_incomplete', 'range_price_coverage_incomplete', 'valuation_source_date_coverage_incomplete', 'valuation_anchor_coverage_incomplete'].includes(reason)
-      ) && (
-        <div className="backtest-backfill-action">
-          <div>
-            <strong>日行情覆盖不足</strong>
-            <small>按交易日从 Tushare 批量补齐当前宇宙的缺口；任务会保留每个交易日的成功、部分成功和失败记录，不会覆盖已保存的回测结果。</small>
-          </div>
-          <button type="button" className="quiet-button" disabled={bulkBackfillLoading || !snapshotId} onClick={onStartBulkBackfill}>
-            <RefreshCw size={14} />
-            {bulkBackfillLoading ? '回填任务运行中' : '补齐日行情'}
-          </button>
-        </div>
-      )}
-      {bulkBackfillJob && (
-        <div className="backtest-backfill-status">
-          <span>日行情回填：{bulkBackfillJob.status}</span>
-          <span>{bulkBackfillJob.processed_count} / {bulkBackfillJob.total_count} 个交易日</span>
-          <span>写入 {bulkBackfillJob.rows_written.toLocaleString()} 行</span>
-          {bulkBackfillJob.failed_count > 0 && <span>失败 {bulkBackfillJob.failed_count} 个日期</span>}
-        </div>
-      )}
-      {bulkBackfillError && <p className="quality-coverage-note"><AlertTriangle size={14} />{bulkBackfillError}</p>}
 
       <div className={'backtest-benchmark-gate ' + (benchmarkCoverage?.strict_ready ? 'backtest-benchmark-ready' : 'backtest-benchmark-pending')}>
         <div>
@@ -704,13 +796,36 @@ export function BacktestPanel({
             </div>
           )}
           {section !== 'attribution' && (
-            <ReturnsCalendar
-              run={run}
-              analytics={analytics}
-              activePricingMode={pricingMode}
-              onPricingModeSelect={onQuickSwitchPricingMode || onPricingModeChange}
-              switchingPricingMode={loading}
-            />
+            <>
+              <Suspense fallback={<div className="magic-card rounded-2xl p-6 text-xs text-center" style={{ minHeight: 320, color: 'var(--fg-muted)' }}>正在加载 lightweight-charts 三合一交互净值图…</div>}>
+                <BacktestEquityChart
+                  points={run.equity_curve ?? []}
+                  benchmarkPoints={(analytics?.series as Record<string, unknown> | undefined)?.benchmark_curve as Array<{ trade_date: string; benchmark_value?: number | null; benchmark_nav?: number | null; close?: number | null }> | undefined}
+                  benchmarkLabel={String(summary?.benchmark_code || benchmarkCode || '000300.XSHG')}
+                  pricingMode={String(summary?.pricing_mode || pricingMode || 'hfq')}
+                  rebalanceFrequency={String(summary?.rebalance_frequency || rebalanceFrequency || 'buy_and_hold')}
+                />
+              </Suspense>
+              {Boolean((summary as Record<string, unknown> | undefined)?.rebalance_summary) && (() => {
+                const rb = (summary as Record<string, unknown>).rebalance_summary as Record<string, unknown>;
+                return (
+                  <div className="surface-2-card rounded-xl px-3.5 py-2.5 text-xs flex flex-wrap items-center gap-4 tabular" data-panel="backtest-rebalance-summary">
+                    <strong>定期再平衡摘要（{String(rb.rebalance_frequency)}）</strong>
+                    <span>调仓次数 {Number(rb.rebalance_date_count ?? 0)}</span>
+                    <span>累计换手 {((Number(rb.total_turnover ?? 0)) * 100).toFixed(2)}%</span>
+                    <span>受阻订单 {Number(rb.blocked_order_count ?? 0)} 笔</span>
+                    <span style={{ color: 'var(--fg-muted)' }}>0 未来数据 · 真实涨跌停/停牌拦截</span>
+                  </div>
+                );
+              })()}
+              <ReturnsCalendar
+                run={run}
+                analytics={analytics}
+                activePricingMode={pricingMode}
+                onPricingModeSelect={onQuickSwitchPricingMode || onPricingModeChange}
+                switchingPricingMode={loading}
+              />
+            </>
           )}
           {section !== 'attribution' && analytics && <Suspense fallback={<p className="muted">正在加载量化分析图表…</p>}><BacktestAnalyticsPanel analytics={analytics} /></Suspense>}
           {section === 'attribution' && <Suspense fallback={null}>
@@ -729,17 +844,8 @@ export function BacktestPanel({
               onRefresh={onRefreshIndustryCurve}
             />
           </Suspense>}
-          {section !== 'attribution' && !analytics && (
-          <div className="backtest-curve-card">
-            <div className="quality-job-head">
-              <div><strong>逐交易日净值</strong><small className="muted">真实收盘价与估值层沿用前收分开显示</small></div>
-              <span>{run.equity_curve.length} 个交易日</span>
-            </div>
-            <EquityCurve run={run} />
-          </div>
-          )}
           {section !== 'attribution' && !analytics && analyticsLoading && <p className="muted">正在加载量化分析指标…</p>}
-          {section !== 'attribution' && !analytics && analyticsError && <p className="quality-coverage-note"><AlertTriangle size={14} />分析层暂不可用，已保留基础净值曲线：{analyticsError}</p>}
+          {section !== 'attribution' && !analytics && analyticsError && <p className="quality-coverage-note"><AlertTriangle size={14} />分析层暂不可用，已保留交互净值图：{analyticsError}</p>}
           {section !== 'attribution' && <details className="backtest-readiness-details" open={run.execution_constraint_model === 'a_share_fact_check_v2'}>
             <summary>查看执行口径与质量说明</summary>
             <div className="backtest-policy-grid">

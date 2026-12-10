@@ -53,6 +53,8 @@ SUPPORTED_EXECUTION_CONSTRAINT_MODELS = {
     A_SHARE_FACT_CHECK_CONSTRAINT_MODEL,
     A_SHARE_FACT_CHECK_V2_CONSTRAINT_MODEL,
 }
+REBALANCE_FREQUENCY_DEFAULT = "buy_and_hold"
+SUPPORTED_REBALANCE_FREQUENCIES = {"buy_and_hold", "weekly", "monthly"}
 
 
 def _now() -> str:
@@ -889,6 +891,354 @@ def _build_simple_bps_valuation(
     return positions, curve, summary
 
 
+def _select_rebalance_dates(open_dates: list[str], frequency: str) -> set[str]:
+    """Identify periodic rebalance trigger dates strictly from calendar structure (zero future data)."""
+    if frequency not in {"weekly", "monthly"} or len(open_dates) <= 1:
+        return set()
+    triggers: set[str] = set()
+    prev_bucket: tuple[int, int] | None = None
+    for idx, d in enumerate(open_dates):
+        dt = datetime.strptime(d[:10], "%Y-%m-%d")
+        if frequency == "weekly":
+            iso = dt.isocalendar()
+            bucket = (int(iso[0]), int(iso[1]))
+        else:
+            bucket = (dt.year, dt.month)
+        if idx > 0 and prev_bucket is not None and bucket != prev_bucket:
+            triggers.add(d)
+        prev_bucket = bucket
+    return triggers
+
+
+def _build_rebalanced_valuation(
+    members: list[dict[str, Any]],
+    open_dates: list[str],
+    prices: dict[tuple[str, str], dict[str, Any]],
+    *,
+    rebalance_frequency: str,
+    cost_model: str = COST_MODEL,
+    buy_cost_bps: float = 0.0,
+    sell_cost_bps: float = 0.0,
+    slippage_bps: float = 0.0,
+    enforce_v2_constraints: bool = False,
+    qdc_limit_status: dict[tuple[str, str], dict[str, Any]] | None = None,
+    qdc_suspensions: dict[tuple[str, str], bool] | None = None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
+    """Equal-weight periodic rebalancing valuation with real A-share limit/suspension blocking."""
+    limit_map = qdc_limit_status or {}
+    susp_map = qdc_suspensions or {}
+    rebalance_dates = _select_rebalance_dates(open_dates, rebalance_frequency)
+    buy_rate = float(buy_cost_bps) / 10000.0 if cost_model == SIMPLE_BPS_COST_MODEL else 0.0
+    sell_rate = float(sell_cost_bps) / 10000.0 if cost_model == SIMPLE_BPS_COST_MODEL else 0.0
+    slip_rate = float(slippage_bps) / 10000.0 if cost_model == SIMPLE_BPS_COST_MODEL else 0.0
+
+    weight = 1.0 / len(members)
+    state: dict[str, dict[str, Any]] = {
+        str(m["stock_code"]): {
+            "member": m,
+            "target_weight": weight,
+            "units": 0.0,
+            "actual_entry_date": None,
+            "raw_entry_price": None,
+            "execution_entry_price": None,
+            "entry_quality_status": None,
+            "entry_source_id": None,
+            "last_close": None,
+            "last_close_date": None,
+            "entry_cost_total": 0.0,
+            "rebalance_cost_total": 0.0,
+        }
+        for m in members
+    }
+
+    cash = 1.0
+    curve: list[dict[str, Any]] = []
+    previous_value = 1.0
+    total_turnover = 0.0
+    rebalance_cost_total = 0.0
+    entry_cost_total = 0.0
+    blocked_orders: list[dict[str, Any]] = []
+    executed_rebalance_dates: list[str] = []
+
+    for day_idx, trade_date in enumerate(open_dates):
+        # 1. Initial entry for unentered members on first available open
+        for code, item in state.items():
+            if item["actual_entry_date"] is not None:
+                continue
+            row = prices.get((code, trade_date))
+            if not row or row.get("open") is None:
+                continue
+            if enforce_v2_constraints:
+                lim = limit_map.get((code, trade_date)) or {}
+                is_susp = bool(susp_map.get((code, trade_date))) or str(lim.get("trading_state") or "").lower() in {"suspended", "halted"}
+                if is_susp or bool(lim.get("close_limit_up")):
+                    blocked_orders.append({
+                        "trade_date": trade_date,
+                        "stock_code": code,
+                        "side": "buy",
+                        "phase": "initial_entry",
+                        "reason": "suspended" if is_susp else "limit_up",
+                    })
+                    continue
+            alloc = min(cash, weight)
+            if alloc <= 1e-12:
+                continue
+            raw_open = float(row["open"])
+            exec_open = raw_open * (1.0 + slip_rate)
+            cost_denom = exec_open * (1.0 + buy_rate)
+            units = alloc / cost_denom
+            fee = units * exec_open * buy_rate
+            slip = units * (exec_open - raw_open)
+            item["units"] = units
+            item["actual_entry_date"] = trade_date
+            item["raw_entry_price"] = raw_open
+            item["execution_entry_price"] = exec_open
+            item["entry_quality_status"] = str(row.get("quality_status") or "passed")
+            item["entry_source_id"] = row.get("source_id")
+            item["entry_cost_total"] = fee + slip
+            entry_cost_total += fee + slip
+            cash -= alloc
+
+        # 2. Periodic equal-weight rebalance at open of trigger dates (only using current day facts)
+        if trade_date in rebalance_dates and day_idx > 0:
+            active_codes = [c for c, it in state.items() if it["actual_entry_date"] is not None]
+            if active_codes:
+                executed_rebalance_dates.append(trade_date)
+                # Value portfolio at current day's open (or last close if suspended/missing)
+                open_marks: dict[str, float] = {}
+                for c in active_codes:
+                    row = prices.get((c, trade_date))
+                    px = row.get("open") if row and row.get("open") is not None else (
+                        row.get("close") if row and row.get("close") is not None else state[c]["last_close"]
+                    )
+                    open_marks[c] = float(px) if px is not None else float(state[c]["raw_entry_price"] or 1.0)
+                total_nav_open = cash + sum(state[c]["units"] * open_marks[c] for c in active_codes)
+                target_val = total_nav_open / len(active_codes)
+
+                # Pass A: Sells first to free cash
+                for c in active_codes:
+                    cur_val = state[c]["units"] * open_marks[c]
+                    diff = cur_val - target_val
+                    if diff <= 1e-6:
+                        continue
+                    row = prices.get((c, trade_date))
+                    lim = limit_map.get((c, trade_date)) or {}
+                    is_susp = (row is None) or bool(susp_map.get((c, trade_date))) or str(lim.get("trading_state") or "").lower() in {"suspended", "halted"}
+                    is_lim_down = bool(lim.get("close_limit_down"))
+                    if enforce_v2_constraints and (is_susp or is_lim_down):
+                        blocked_orders.append({
+                            "trade_date": trade_date,
+                            "stock_code": c,
+                            "side": "sell",
+                            "phase": "rebalance",
+                            "reason": "suspended" if is_susp else "limit_down",
+                        })
+                        continue
+                    if row is None or (row.get("open") is None and row.get("close") is None):
+                        continue
+                    px = float(row["open"] if row.get("open") is not None else row["close"])
+                    sell_units = min(state[c]["units"], diff / px)
+                    gross_proceeds = sell_units * px
+                    exec_px = px * (1.0 - slip_rate)
+                    slip = gross_proceeds - sell_units * exec_px
+                    fee = sell_units * exec_px * sell_rate
+                    net_proceeds = gross_proceeds - slip - fee
+                    state[c]["units"] -= sell_units
+                    state[c]["rebalance_cost_total"] += slip + fee
+                    cash += net_proceeds
+                    total_turnover += gross_proceeds / max(total_nav_open, 1e-9)
+                    rebalance_cost_total += slip + fee
+
+                # Pass B: Buys using available cash
+                buy_needs: list[tuple[str, float]] = []
+                for c in active_codes:
+                    cur_val = state[c]["units"] * open_marks[c]
+                    need = target_val - cur_val
+                    if need > 1e-6:
+                        buy_needs.append((c, need))
+                total_need = sum(n for _, n in buy_needs)
+                scale = min(1.0, cash / total_need) if total_need > 1e-9 else 0.0
+                for c, need in buy_needs:
+                    spend = min(cash, need * scale)
+                    if spend <= 1e-6:
+                        continue
+                    row = prices.get((c, trade_date))
+                    lim = limit_map.get((c, trade_date)) or {}
+                    is_susp = (row is None) or bool(susp_map.get((c, trade_date))) or str(lim.get("trading_state") or "").lower() in {"suspended", "halted"}
+                    is_lim_up = bool(lim.get("close_limit_up"))
+                    if enforce_v2_constraints and (is_susp or is_lim_up):
+                        blocked_orders.append({
+                            "trade_date": trade_date,
+                            "stock_code": c,
+                            "side": "buy",
+                            "phase": "rebalance",
+                            "reason": "suspended" if is_susp else "limit_up",
+                        })
+                        continue
+                    if row is None or (row.get("open") is None and row.get("close") is None):
+                        continue
+                    px = float(row["open"] if row.get("open") is not None else row["close"])
+                    exec_px = px * (1.0 + slip_rate)
+                    buy_units = spend / (exec_px * (1.0 + buy_rate))
+                    fee = buy_units * exec_px * buy_rate
+                    slip = buy_units * (exec_px - px)
+                    state[c]["units"] += buy_units
+                    state[c]["rebalance_cost_total"] += slip + fee
+                    cash -= spend
+                    total_turnover += spend / max(total_nav_open, 1e-9)
+                    rebalance_cost_total += slip + fee
+
+        # 3. End-of-day mark-to-market
+        invested_value = 0.0
+        actual_price_count = 0
+        stale_mark_count = 0
+        delayed_entry_count = 0
+        for code, item in state.items():
+            if item["actual_entry_date"] is None:
+                delayed_entry_count += 1
+                continue
+            row = prices.get((code, trade_date))
+            close_val = row.get("close") if row else None
+            if close_val is not None:
+                item["last_close"] = float(close_val)
+                item["last_close_date"] = trade_date
+                actual_price_count += 1
+            elif item["last_close"] is not None:
+                stale_mark_count += 1
+            else:
+                item["last_close"] = float(item["raw_entry_price"])
+                item["last_close_date"] = trade_date
+                stale_mark_count += 1
+            invested_value += item["units"] * float(item["last_close"])
+
+        portfolio_value = cash + invested_value
+        curve.append(
+            {
+                "trade_date": trade_date,
+                "portfolio_value": portfolio_value,
+                "cash_value": cash,
+                "invested_value": invested_value,
+                "daily_return_pct": (portfolio_value / previous_value - 1.0) * 100.0,
+                "actual_price_count": actual_price_count,
+                "stale_mark_count": stale_mark_count,
+                "delayed_entry_count": delayed_entry_count,
+                "unrealized_position_count": stale_mark_count,
+                "quality_status": "partial" if stale_mark_count else "passed",
+            }
+        )
+        previous_value = portfolio_value
+
+    final_date = open_dates[-1]
+    positions: list[dict[str, Any]] = []
+    exit_cost_total = 0.0
+    final_invested_net = 0.0
+    for code, item in state.items():
+        if item["actual_entry_date"] is None:
+            continue
+        final_row = prices.get((code, final_date))
+        final_close = final_row.get("close") if final_row else None
+        is_stale = final_close is None
+        raw_exit = float(final_close) if final_close is not None else float(item["last_close"])
+        exit_date = final_date if not is_stale else item["last_close_date"]
+        gross_exit = item["units"] * raw_exit
+        if is_stale:
+            exit_cost = 0.0
+            exec_exit = raw_exit
+            net_exit = gross_exit
+        else:
+            exec_exit = raw_exit * (1.0 - slip_rate)
+            slip = gross_exit - item["units"] * exec_exit
+            fee = item["units"] * exec_exit * sell_rate
+            exit_cost = slip + fee
+            net_exit = gross_exit - exit_cost
+        exit_cost_total += exit_cost
+        final_invested_net += net_exit
+        raw_entry = float(item["raw_entry_price"])
+        gross_ret = (raw_exit / raw_entry - 1.0) * 100.0
+        source_ids = {str(item["entry_source_id"] or "")}
+        if final_row and final_row.get("source_id"):
+            source_ids.add(str(final_row["source_id"]))
+        positions.append(
+            {
+                "stock_code": code,
+                "canonical_name": item["member"].get("canonical_name"),
+                "weight": item["target_weight"],
+                "entry_price": raw_entry,
+                "exit_price": raw_exit,
+                "entry_close": raw_entry,
+                "exit_close": raw_exit,
+                "execution_entry_price": item["execution_entry_price"],
+                "execution_exit_price": exec_exit,
+                "return_pct": gross_ret,
+                "gross_return_pct": gross_ret,
+                "net_return_pct": gross_ret,
+                "entry_cost_value": item["entry_cost_total"],
+                "exit_cost_value": exit_cost,
+                "entry_quality_status": item["entry_quality_status"],
+                "exit_quality_status": str(final_row.get("quality_status") if final_row else "stale_mark"),
+                "source_ids": sorted(source_ids - {""}),
+                "actual_entry_date": item["actual_entry_date"],
+                "actual_exit_date": exit_date,
+                "entry_valuation_method": f"periodic_rebalance_{rebalance_frequency}",
+                "exit_valuation_method": "actual_close" if not is_stale else "carry_forward_last_close",
+                "is_stale_mark": int(is_stale),
+                "is_realizable": int(not is_stale),
+            }
+        )
+
+    net_final_value = cash + final_invested_net
+    if curve:
+        curve[-1]["invested_value"] = final_invested_net
+        curve[-1]["portfolio_value"] = net_final_value
+        curve[-1]["daily_return_pct"] = (
+            net_final_value / (curve[-2]["portfolio_value"] if len(curve) > 1 else 1.0) - 1.0
+        ) * 100.0
+
+    total_cost_value = entry_cost_total + rebalance_cost_total + exit_cost_total
+    gross_final_approx = net_final_value + total_cost_value
+    rebalance_summary = {
+        "rebalance_frequency": rebalance_frequency,
+        "rebalance_date_count": len(executed_rebalance_dates),
+        "rebalance_dates": executed_rebalance_dates,
+        "total_turnover": round(total_turnover, 6),
+        "rebalance_cost_value": round(rebalance_cost_total, 6),
+        "blocked_order_count": len(blocked_orders),
+        "blocked_orders": blocked_orders[:50],
+        "future_data_used": False,
+    }
+    cost_summary = {
+        "cost_model": cost_model,
+        "buy_cost_bps": float(buy_cost_bps),
+        "sell_cost_bps": float(sell_cost_bps),
+        "slippage_bps": float(slippage_bps),
+        "total_cost_value": total_cost_value,
+        "gross_return_pct": (gross_final_approx - 1.0) * 100.0,
+        "net_return_pct": (net_final_value - 1.0) * 100.0,
+        "cost_impact_pct": total_cost_value * 100.0,
+    }
+    summary = {
+        "initial_capital": 1.0,
+        "final_portfolio_value": net_final_value,
+        "final_cash_value": cash,
+        "final_invested_value": final_invested_net,
+        "gross_return_pct": (gross_final_approx - 1.0) * 100.0,
+        "net_return_pct": (net_final_value - 1.0) * 100.0,
+        "mean_stock_return_pct": sum(p["return_pct"] for p in positions) / len(positions) if positions else 0.0,
+        "winner_count": sum(p["return_pct"] > 0 for p in positions),
+        "loser_count": sum(p["return_pct"] < 0 for p in positions),
+        "flat_count": sum(p["return_pct"] == 0 for p in positions),
+        "stale_mark_position_count": sum(p["is_stale_mark"] for p in positions),
+        "delayed_entry_count": sum(p["actual_entry_date"] != open_dates[0] for p in positions),
+        "unentered_member_count": len(members) - len(positions),
+        "weighting": f"equal_weight_{rebalance_frequency}",
+        "rebalance_frequency": rebalance_frequency,
+        "rebalance_summary": rebalance_summary,
+        "cost_model": cost_model,
+        "cost_summary": cost_summary,
+    }
+    return positions, curve, summary
+
+
 def _build_v1_valuation(
     members: list[dict[str, Any]],
     open_dates: list[str],
@@ -930,6 +1280,7 @@ def execute_static_backtest(
     pricing_mode: str | None = None,
     benchmark_code: str | None = None,
     symbols: list[str] | None = None,
+    rebalance_frequency: str = REBALANCE_FREQUENCY_DEFAULT,
 ) -> dict[str, Any]:
     """Run one V1 static basket and persist an auditable result.
 
@@ -975,6 +1326,13 @@ def execute_static_backtest(
             "ok": False,
             "data": None,
             "error": f"Unsupported execution_constraint_model: {effective_constraint_model}",
+        }
+    effective_rebalance = (rebalance_frequency or REBALANCE_FREQUENCY_DEFAULT).strip().lower()
+    if effective_rebalance not in SUPPORTED_REBALANCE_FREQUENCIES:
+        return {
+            "ok": False,
+            "data": None,
+            "error": f"Unsupported rebalance_frequency: {effective_rebalance}",
         }
     readiness = get_backtest_readiness(
         universe_snapshot_id,
@@ -1043,15 +1401,31 @@ def execute_static_backtest(
     if not members:
         return {"ok": False, "data": None, "error": "Executable basket is empty"}
 
-    positions, curve, summary = _build_v1_valuation(
-        members,
-        open_dates,
-        prices,
-        cost_model=cost_model,
-        buy_cost_bps=buy_cost_bps,
-        sell_cost_bps=sell_cost_bps,
-        slippage_bps=slippage_bps,
-    )
+    if effective_rebalance == REBALANCE_FREQUENCY_DEFAULT:
+        positions, curve, summary = _build_v1_valuation(
+            members,
+            open_dates,
+            prices,
+            cost_model=cost_model,
+            buy_cost_bps=buy_cost_bps,
+            sell_cost_bps=sell_cost_bps,
+            slippage_bps=slippage_bps,
+        )
+        summary["rebalance_frequency"] = REBALANCE_FREQUENCY_DEFAULT
+    else:
+        positions, curve, summary = _build_rebalanced_valuation(
+            members,
+            open_dates,
+            prices,
+            rebalance_frequency=effective_rebalance,
+            cost_model=cost_model,
+            buy_cost_bps=buy_cost_bps,
+            sell_cost_bps=sell_cost_bps,
+            slippage_bps=slippage_bps,
+            enforce_v2_constraints=(effective_constraint_model == A_SHARE_FACT_CHECK_V2_CONSTRAINT_MODEL),
+            qdc_limit_status=qdc_limit_status,
+            qdc_suspensions=qdc_suspensions,
+        )
     positions, curve, constraint_summary = _apply_execution_constraints(
         positions,
         curve,
@@ -1135,6 +1509,7 @@ def execute_static_backtest(
         "settlement_policy": SETTLEMENT_POLICY,
         "max_settlement_days": MAX_SETTLEMENT_DAYS,
         "pricing_mode": effective_pricing_mode,
+        "rebalance_frequency": effective_rebalance,
         "cost_model": cost_model,
         "cost_parameters": {
             "buy_cost_bps": float(buy_cost_bps),

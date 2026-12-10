@@ -4,20 +4,15 @@ import { AlertTriangle, Bot, CheckCircle2, Eye, Info, Play, RefreshCw, Save, Sen
 import {
   DomainConfigValidationResult,
   DomainCreationOriginType,
+  DomainQdcCoverage,
   DomainResearchPreferences,
   DomainInitializationStatus,
   DomainWizardMessage,
-  CoverageGapJob,
-  HistoricalJob,
   PipelineRun,
-  createFinancialCoverageGapJob,
   createDomainInitializationRun,
-  createStockDailyJob,
   fetchDomainInitializationStatus,
-  fetchCoverageGapJobs,
-  fetchStockDailyJob,
+  fetchDomainQdcCoverage,
   fetchSchedulerRun,
-  runCoverageGapJob,
   previewDomainConfig,
   saveDomainConfig,
   sendDomainWizardChat,
@@ -62,15 +57,6 @@ function metricValue(key: string, value: number | string): string {
   return key.endsWith('_pct') ? `${value}%` : String(value);
 }
 
-function dataJobStatusLabel(status: string): string {
-  if (status === 'queued') return '排队中';
-  if (status === 'running') return '运行中';
-  if (status === 'succeeded') return '已完成';
-  if (status === 'partial') return '部分完成';
-  if (status === 'failed') return '失败';
-  return status || '未知';
-}
-
 export function DomainConfigPanel({ selectedDomain, onSaved, mode = 'direct', initialDomainId = '', sourceCandidateId = '', sourceFacts = {} }: DomainConfigPanelProps) {
   const [domainId, setDomainId] = useState(initialDomainId);
   const [savedDomainId, setSavedDomainId] = useState('');
@@ -101,9 +87,6 @@ export function DomainConfigPanel({ selectedDomain, onSaved, mode = 'direct', in
   const [initializationError, setInitializationError] = useState<string | null>(null);
   const [initializationRun, setInitializationRun] = useState<PipelineRun | null>(null);
   const [initializationRunLoading, setInitializationRunLoading] = useState(false);
-  const [stockDailyJob, setStockDailyJob] = useState<HistoricalJob | null>(null);
-  const [financialJob, setFinancialJob] = useState<CoverageGapJob | null>(null);
-  const [dataRefillLoading, setDataRefillLoading] = useState<'stock_daily' | 'financial' | null>(null);
   const initializationScope = useRef(0);
   const initializationStatusRequest = useRef(0);
 
@@ -124,16 +107,12 @@ export function DomainConfigPanel({ selectedDomain, onSaved, mode = 'direct', in
     setInitializationRunLoading(false);
     if (!effectiveDomainId) {
       setInitializationRun(null);
-      setStockDailyJob(null);
-      setFinancialJob(null);
       setInitializationStatus(null);
       setInitializationError(null);
       setInitializationLoading(false);
       return;
     }
     setInitializationRun(null);
-    setStockDailyJob(null);
-    setFinancialJob(null);
     refreshInitializationStatus();
     return () => {
       initializationScope.current += 1;
@@ -236,77 +215,23 @@ export function DomainConfigPanel({ selectedDomain, onSaved, mode = 'direct', in
     };
   }
 
-  function startStockDailyRefill() {
-    const symbols = initializationStatus?.stock_codes ?? [];
-    if (!symbols.length || dataRefillLoading || ['queued', 'running'].includes(stockDailyJob?.status ?? '')) return;
-    setDataRefillLoading('stock_daily');
-    setInitializationError(null);
-    createStockDailyJob({ symbols, batchSize: 20, maxRetries: 1 })
-      .then((response) => {
-        if (!response.ok || !response.data) {
-          setInitializationError(response.error || '个股行情补齐任务创建失败');
-          return;
-        }
-        setStockDailyJob(response.data);
-      })
-      .catch((requestError) => setInitializationError(requestError instanceof Error ? requestError.message : '个股行情补齐任务创建失败'))
-      .finally(() => setDataRefillLoading(null));
-  }
+  const [qdcCoverage, setQdcCoverage] = useState<DomainQdcCoverage | null>(null);
+  const [qdcCoverageLoading, setQdcCoverageLoading] = useState(false);
 
-  function startFinancialRefill() {
-    const symbols = initializationStatus?.stock_codes ?? [];
-    if (!symbols.length || dataRefillLoading || ['queued', 'running'].includes(financialJob?.status ?? '')) return;
-    setDataRefillLoading('financial');
-    setInitializationError(null);
-    createFinancialCoverageGapJob({ stockCodes: symbols, maxSymbols: symbols.length, maxRetries: 1 })
-      .then((response) => {
-        if (!response.ok || !response.data) {
-          setInitializationError(response.error || '财务数据补齐任务创建失败');
-          return;
-        }
-        setFinancialJob(response.data);
-        return runCoverageGapJob(response.data.job_id).then((runResponse) => {
-          if (!runResponse.ok || !runResponse.data) {
-            setInitializationError(runResponse.error || '财务数据补齐任务启动失败');
-            return;
-          }
-          setFinancialJob(runResponse.data);
-        });
+  function refreshQdcCoverage(targetId: string) {
+    if (!targetId) return;
+    setQdcCoverageLoading(true);
+    fetchDomainQdcCoverage(targetId)
+      .then((res) => {
+        if (res.ok && res.data) setQdcCoverage(res.data);
       })
-      .catch((requestError) => setInitializationError(requestError instanceof Error ? requestError.message : '财务数据补齐任务创建失败'))
-      .finally(() => setDataRefillLoading(null));
+      .catch(() => undefined)
+      .finally(() => setQdcCoverageLoading(false));
   }
 
   useEffect(() => {
-    const jobId = stockDailyJob?.job_id;
-    if (!jobId || !['queued', 'running'].includes(stockDailyJob?.status ?? '')) return undefined;
-    const timer = window.setInterval(() => {
-      fetchStockDailyJob(jobId)
-        .then((response) => {
-          if (!response.data) return;
-          setStockDailyJob(response.data);
-          if (!['queued', 'running'].includes(response.data.status)) refreshInitializationStatus();
-        })
-        .catch((requestError) => setInitializationError(requestError instanceof Error ? requestError.message : '行情补齐任务状态读取失败'));
-    }, 2500);
-    return () => window.clearInterval(timer);
-  }, [stockDailyJob?.job_id, stockDailyJob?.status]);
-
-  useEffect(() => {
-    const jobId = financialJob?.job_id;
-    if (!jobId || !['queued', 'running'].includes(financialJob?.status ?? '')) return undefined;
-    const timer = window.setInterval(() => {
-      fetchCoverageGapJobs(100)
-        .then((response) => {
-          const next = response.data?.jobs.find((job) => job.job_id === jobId);
-          if (!next) return;
-          setFinancialJob(next);
-          if (!['queued', 'running'].includes(next.status)) refreshInitializationStatus();
-        })
-        .catch((requestError) => setInitializationError(requestError instanceof Error ? requestError.message : '财务补齐任务状态读取失败'));
-    }, 2500);
-    return () => window.clearInterval(timer);
-  }, [financialJob?.job_id, financialJob?.status]);
+    if (effectiveDomainId) refreshQdcCoverage(effectiveDomainId);
+  }, [effectiveDomainId]);
 
   async function sendWizardMessage(rawMessage: string) {
     const content = rawMessage.trim();
@@ -514,38 +439,33 @@ export function DomainConfigPanel({ selectedDomain, onSaved, mode = 'direct', in
               {(initializationStatus.deferred_steps?.length ?? 0) > 0 && (
                 <p className="domain-initialization-deferred"><Info size={14} />后置待办：{initializationStatus.deferred_steps?.join('、')}</p>
               )}
-              <div className="domain-initialization-data-actions">
+              <div className="domain-initialization-data-actions" data-panel="domain-qdc-coverage-card">
                 <div>
-                  <strong>基础数据补齐</strong>
-                  <small>按当前领域产业链中的 {initializationStatus.stock_codes.length} 只 A 股执行；任务结果会回写到上方验收进度。</small>
+                  <strong>QDC 双库成分覆盖核验卡（只读）</strong>
+                  <small>
+                    {qdcCoverage
+                      ? `日线覆盖 ${qdcCoverage.daily_covered_count}/${qdcCoverage.total_stocks}（${qdcCoverage.daily_coverage_pct.toFixed(1)}%，最新日 ${qdcCoverage.latest_trade_day || '-'}） · 财报覆盖 ${qdcCoverage.financial_covered_count}/${qdcCoverage.total_stocks}（${qdcCoverage.financial_coverage_pct.toFixed(1)}%，最新报告期 ${qdcCoverage.latest_report_period || '-'}）`
+                      : '只读核验本地 qdc_market.sqlite 成分股日线与财报覆盖（0 写库、0 外部抓取）。'}
+                  </small>
+                  {qdcCoverage && (qdcCoverage.missing_daily.length > 0 || qdcCoverage.missing_financial.length > 0) && (
+                    <small className="block mt-1" style={{ color: 'var(--gold)' }}>
+                      {qdcCoverage.missing_daily.length > 0 ? `缺日线：${qdcCoverage.missing_daily.slice(0, 8).join('、')} ` : ''}
+                      {qdcCoverage.missing_financial.length > 0 ? `缺财报：${qdcCoverage.missing_financial.slice(0, 8).join('、')}` : ''}
+                    </small>
+                  )}
                 </div>
                 <div className="domain-initialization-data-buttons">
                   <button
                     type="button"
                     className="quiet-button"
-                    onClick={startStockDailyRefill}
-                    disabled={!initializationStatus.stock_codes.length || dataRefillLoading !== null || initializationLoading || ['queued', 'running'].includes(stockDailyJob?.status ?? '') || ['queued', 'running'].includes(financialJob?.status ?? '')}
+                    onClick={() => refreshQdcCoverage(effectiveDomainId)}
+                    disabled={qdcCoverageLoading || !effectiveDomainId}
                   >
-                    <RefreshCw size={14} />
-                    {dataRefillLoading === 'stock_daily' ? '创建中' : '补齐个股行情'}
-                  </button>
-                  <button
-                    type="button"
-                    className="quiet-button"
-                    onClick={startFinancialRefill}
-                    disabled={!initializationStatus.stock_codes.length || dataRefillLoading !== null || initializationLoading || ['queued', 'running'].includes(stockDailyJob?.status ?? '') || ['queued', 'running'].includes(financialJob?.status ?? '')}
-                  >
-                    <RefreshCw size={14} />
-                    {dataRefillLoading === 'financial' ? '创建中' : '补齐财务数据'}
+                    <RefreshCw size={14} className={qdcCoverageLoading ? 'animate-spin' : ''} />
+                    {qdcCoverageLoading ? '核验中…' : '只读核验 QDC 覆盖'}
                   </button>
                 </div>
               </div>
-              {(stockDailyJob || financialJob) && (
-                <div className="domain-initialization-data-jobs">
-                  {stockDailyJob && <small>行情任务：{dataJobStatusLabel(stockDailyJob.status)} · {stockDailyJob.processed_count}/{stockDailyJob.total_count} 只 · 已写入 {stockDailyJob.rows_written} 行</small>}
-                  {financialJob && <small>财务任务：{dataJobStatusLabel(financialJob.status)} · {financialJob.processed_count}/{financialJob.total_count} 只 · 已写入 {financialJob.rows_written} 行</small>}
-                </div>
-              )}
             </>
           )}
           {initializationRun && (() => {

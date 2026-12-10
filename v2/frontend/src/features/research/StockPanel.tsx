@@ -282,11 +282,6 @@ export function StockPanel({ nodeOptions, chainNodeId, onChainNodeChange, symbol
             产品暂停推进，保留最后可信发布：{textValue(dailyProduct.pause_reason)}
           </p> : null}
           <SourceBadges sources={profile?.source_summary} />
-          <div className="scope-inline-meta">
-            <strong>{'\u5b87\u5b99\u4f5c\u7528\u57df'}</strong>
-            <span>{universeScopeStatusLabel(score?.scope_status ?? undefined)}</span>
-            <small>{score?.universe_snapshot_id ?? 'scope_missing'}</small>
-          </div>
         </article>
         {financialBoundary?.is_boundary && (
           <article className="panel stock-boundary-panel" aria-label="个股财务数据边界">
@@ -370,85 +365,81 @@ export function StockPanel({ nodeOptions, chainNodeId, onChainNodeChange, symbol
             loadWhenMissing={false}
           />
         )}
-        <article className="panel stock-fact-score-panel">
-          <div className="panel-title split">
-            <span>
-              <CheckCircle2 size={18} />
-              <h2>事实融合评分</h2>
-            </span>
-            <span className="panel-title-note">{factScore?.score.score_version ?? '未计算'}</span>
-          </div>
-          {factScore?.score ? (
-            <>
-              <div className="metric-grid four">
-                <Metric label="事实融合分" value={numberValue(factScore.score.total_score, 1)} />
-                <Metric label="评级" value={textValue(factScore.score.rating)} />
-                <Metric label="质量" value={textValue(factScore.score.source_quality?.quality_status ?? factScore.score.quality_status, '-')} />
-                <Metric label="事实日" value={textValue(factScore.fact_evidence?.trade_date ?? factScore.score.trade_date, '-')} />
+        <details className="panel" data-panel="legacy-rules-reference">
+          <summary className="cursor-pointer font-semibold text-sm py-1" style={{ color: 'var(--fg-secondary)' }}>
+            历史规则兼容参考（事实因子明细 / 保存证据链 / L4 研究适配分）
+          </summary>
+          <div className="space-y-4 mt-3">
+            <article className="panel stock-fact-score-panel">
+              <div className="panel-title split">
+                <span>
+                  <CheckCircle2 size={18} />
+                  <h2>事实融合评分因子明细</h2>
+                </span>
+                <span className="panel-title-note">{factScore?.score.score_version ?? '未计算'}</span>
               </div>
-              {factScore.score.formula && <p className="panel-copy"><b>计算公式：</b>{factScore.score.formula}</p>}
-              {factScore.score.methodology && <p className="panel-copy"><b>口径：</b>{factScore.score.methodology}</p>}
-              <FactCoverageSummaryPanel
-                summary={(factScore.score.source_quality?.fact_coverage as FactCoverageSummary | undefined) ?? null}
-                title="评分使用的事实覆盖"
-              />
-              <FactorTable factors={factScore.score.factors ?? []} />
-              {factScore.score.missing_items?.length ? (
-                <p className="quality-coverage-note">缺失因子：{factScore.score.missing_items.join('、')}。公司行动与海外事实目前只作为上下文证据，不改变总分。</p>
+              {factScore?.score ? (
+                <>
+                  {factScore.score.formula && <p className="panel-copy"><b>计算公式：</b>{factScore.score.formula}</p>}
+                  {factScore.score.methodology && <p className="panel-copy"><b>口径：</b>{factScore.score.methodology}</p>}
+                  <FactCoverageSummaryPanel
+                    summary={(factScore.score.source_quality?.fact_coverage as FactCoverageSummary | undefined) ?? null}
+                    title="评分使用的事实覆盖"
+                  />
+                  <FactorTable factors={factScore.score.factors ?? []} />
+                  {factScore.score.missing_items?.length ? (
+                    <p className="quality-coverage-note">缺失因子：{factScore.score.missing_items.join('、')}。</p>
+                  ) : null}
+                </>
               ) : (
-                <p className="quality-coverage-note">当前版本只使用有明确规则的历史事实；公司行动与海外事实已保留在上下文中，待映射和变化窗口完善后再参与评分。</p>
+                <p className="muted">事实融合评分明细暂不可用。</p>
               )}
-            </>
-          ) : (
-            <p className="muted">事实融合评分暂不可用。</p>
-          )}
-        </article>
-        <article className="panel">
-          <div className="panel-title split">
-            <span>
-              <ShieldCheck size={18} />
-              <h2>评分解释</h2>
-            </span>
-            <div className="action-row">
-              <button type="button" disabled={!score || score.score.total_score == null || evidenceSaving} onClick={onPersistEvidence}>
-                <Database size={15} />
-                {evidenceSaving ? '保存中' : '保存证据链'}
-              </button>
-            </div>
-          </div>
-          <FactorTable factors={score?.score.factors ?? []} />
-          <EvidencePanel
-            summary={evidence}
-            detail={evidenceDetail}
-            title="证据明细"
-            emptyText="保存证据链后可查看每个因子的来源与贡献。"
-          />
-        </article>
-        <article className="panel stock-alpha-panel">
-          <div className="panel-title split">
-            <span>
-              <Activity size={18} />
-              <h2>研究适配分（规则）</h2>
-            </span>
-            <span className="panel-title-note">L4 · {alphaScore?.score.score_version ?? '未计算'}</span>
-          </div>
-          {alphaScore ? (
-            <>
-              <div className="metric-grid four">
-                <Metric label="研究适配分" value={numberValue(alphaScore.score.total_score, 1)} />
-                <Metric label="评级" value={textValue(alphaScore.score.rating)} />
-                <Metric label="质量" value={textValue(alphaScore.score.source_quality?.quality_status, '-')} />
-                <Metric label="产业链节点" value={textValue(alphaScore.context?.chain_node_name, '未匹配')} />
+            </article>
+            <article className="panel">
+              <div className="panel-title split">
+                <span>
+                  <ShieldCheck size={18} />
+                  <h2>评分解释（保存证据链）</h2>
+                </span>
+                <div className="action-row">
+                  <button type="button" disabled={!score || score.score.total_score == null || evidenceSaving} onClick={onPersistEvidence}>
+                    <Database size={15} />
+                    {evidenceSaving ? '保存中' : '保存证据链'}
+                  </button>
+                </div>
               </div>
-              <FactorTable factors={alphaScore.score.factors ?? []} />
-              {alphaScore.score.missing_items?.length ? (
-                <p className="quality-coverage-note">缺失项：{alphaScore.score.missing_items.join('、')}。当前分数只适合研究排序，不等同于交易信号。</p>
-              ) : null}
-            </>
-          ) : (
-            <p className="muted">请选择已映射的研究节点，且确保当日输入可用。</p>
-          )}
-        </article>
+              <FactorTable factors={score?.score.factors ?? []} />
+              <EvidencePanel
+                summary={evidence}
+                detail={evidenceDetail}
+                title="证据明细"
+                emptyText="保存证据链后可查看每个因子的来源与贡献。"
+              />
+            </article>
+            <article className="panel stock-alpha-panel">
+              <div className="panel-title split">
+                <span>
+                  <Activity size={18} />
+                  <h2>研究适配分（L4 兼容规则）</h2>
+                </span>
+                <span className="panel-title-note">L4 · {alphaScore?.score.score_version ?? '未计算'}</span>
+              </div>
+              {alphaScore ? (
+                <>
+                  <div className="metric-grid four">
+                    <Metric label="研究适配分" value={numberValue(alphaScore.score.total_score, 1)} />
+                    <Metric label="评级" value={textValue(alphaScore.score.rating)} />
+                    <Metric label="质量" value={textValue(alphaScore.score.source_quality?.quality_status, '-')} />
+                    <Metric label="产业链节点" value={textValue(alphaScore.context?.chain_node_name, '未匹配')} />
+                  </div>
+                  <FactorTable factors={alphaScore.score.factors ?? []} />
+                </>
+              ) : (
+                <p className="muted">请选择已映射的研究节点，且确保当日输入可用。</p>
+              )}
+            </article>
+          </div>
+        </details>
         </>}
         {section === 'signals' && <article className="panel stock-signal-panel">
           <div className="panel-title split">

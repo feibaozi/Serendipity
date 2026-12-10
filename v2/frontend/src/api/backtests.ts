@@ -498,6 +498,50 @@ export function fetchBacktestOrderSourceProbe(): Promise<ApiResponse<BacktestOrd
   return getJson<ApiResponse<BacktestOrderSourceProbe>>('/api/v2/backtests/execution-facts/orders/source-probe');
 }
 
+export type BacktestRebalanceFrequency = 'buy_and_hold' | 'weekly' | 'monthly';
+
+export interface ResolvedBasketItem {
+  stock_code: string;
+  instrument_id?: string;
+  name: string;
+  is_st?: boolean;
+  trade_day?: string | null;
+  close?: number | null;
+  amount_yuan?: number | null;
+  pe_ttm?: number | null;
+  weighted_roe_pct?: number | null;
+  main_net_ratio?: number | null;
+  reasons?: string[];
+}
+
+export interface ResolveBasketResult {
+  source_type: 'eastmoney_board' | 'domain_theme';
+  entry_date: string;
+  source_meta: Record<string, unknown>;
+  symbols: string[];
+  selected_count: number;
+  candidate_count: number;
+  excluded_count: number;
+  selected_items: ResolvedBasketItem[];
+  excluded_items: ResolvedBasketItem[];
+  revision_boundary: string;
+}
+
+export function resolveBacktestBasket(payload: {
+  source_type: 'eastmoney_board' | 'domain_theme';
+  entry_date?: string | null;
+  board_code?: string | null;
+  domain_id?: string | null;
+  theme_id?: string | null;
+  exclude_st?: boolean;
+  pe_ttm_max?: number | null;
+  roe_min?: number | null;
+  main_net_ratio_min?: number | null;
+  max_symbols?: number;
+}): Promise<ApiResponse<ResolveBasketResult>> {
+  return postJson<ApiResponse<ResolveBasketResult>>('/api/v2/backtests/resolve-basket', payload);
+}
+
 export function executeStaticBacktest(payload: {
   universe_snapshot_id?: string | null;
   entry_date?: string | null;
@@ -506,6 +550,7 @@ export function executeStaticBacktest(payload: {
   pricing_mode?: 'hfq' | 'raw';
   benchmark_code?: string;
   symbols?: string[] | null;
+  rebalance_frequency?: BacktestRebalanceFrequency;
   cost_model?: 'zero' | 'simple_bps_v1';
   buy_cost_bps?: number;
   sell_cost_bps?: number;

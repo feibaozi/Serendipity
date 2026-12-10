@@ -12,6 +12,7 @@ import {
   Search,
   Sparkles,
   Sun,
+  Target,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -303,7 +304,8 @@ export function TerminalOverlays({
     { id: 'workspace', label: '今日工作台', icon: <BarChart3 size={17} />, active: view === 'workspace', onClick: () => onNavigateView('workspace') },
     { id: 'discovery', label: '市场发现', icon: <Activity size={17} />, active: view === 'discovery', onClick: () => onNavigateView('discovery') },
     { id: 'domain', label: '领域研究', icon: <Network size={17} />, active: view === 'domain', onClick: () => onNavigateView('domain') },
-    { id: 'research', label: '研究与个股', icon: <CalendarClock size={17} />, active: view === 'research', onClick: () => onNavigateView('research') },
+    { id: 'stock', label: '个股研究', icon: <Target size={17} />, active: view === 'stock', onClick: () => onNavigateView('stock') },
+    { id: 'research', label: '研究跟踪', icon: <CalendarClock size={17} />, active: view === 'research', onClick: () => onNavigateView('research') },
     { id: 'backtest', label: '回测复盘', icon: <LineChart size={17} />, active: view === 'backtest', onClick: () => onNavigateView('backtest') },
     { id: 'admin', label: '系统管理', icon: <Database size={17} />, active: view === 'admin', onClick: () => onNavigateView('admin') },
     { id: 'lab', label: '单 Agent 实验室', icon: <FlaskConical size={17} />, dividerBefore: true, onClick: () => { window.location.href = '/?tool=research-lab'; } },
