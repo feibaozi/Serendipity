@@ -201,7 +201,10 @@ export function BacktestPanel({
   section: 'run' | 'result' | 'attribution';
 }) {
   const [basketSourceType, setBasketSourceType] = useState<'eastmoney_board' | 'domain_theme'>('eastmoney_board');
-  const [basketBoardCode, setBasketBoardCode] = useState('BK0145.DC');
+  const [basketBoardCode, setBasketBoardCode] = useState(() => {
+    if (typeof window === 'undefined') return 'BK0145.DC';
+    return new URLSearchParams(window.location.search).get('board_code')?.trim() || 'BK0145.DC';
+  });
   const [basketDomainId, setBasketDomainId] = useState('ai_server');
   const [basketExcludeSt, setBasketExcludeSt] = useState(true);
   const [basketPeMax, setBasketPeMax] = useState('');

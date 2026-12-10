@@ -15,7 +15,7 @@ import {
   type NewsInboxData,
   type NewsInboxItem,
 } from '../../api/client';
-import { MagicCard, ShimmerButton, toast } from '../ui';
+import { MagicCard, ResearchActionBar, ShimmerButton, toast } from '../ui';
 
 const MAX_SELECT = 5;
 
@@ -280,6 +280,25 @@ export function NewsInboxPanel() {
                         available_date: {item.available_date || '缺失'}
                       </span>
                       <span>news_id: {item.news_id.slice(0, 14)}</span>
+                    </div>
+                    <div className="pt-1">
+                      <ResearchActionBar
+                        compact
+                        payload={{
+                          kind: 'news',
+                          title: item.title,
+                          sourceSurface: '新闻情报 · 收件箱',
+                          tradeDate: item.available_date || undefined,
+                          availableDate: item.available_date || undefined,
+                          summary: item.summary || undefined,
+                          facts: [
+                            { label: '来源', value: item.source_id },
+                            { label: 'available_date', value: item.available_date || '缺失' },
+                            { label: '盘中可用性', value: item.intraday_usable ? '可用' : '仅盘后研究（intraday_usable=False）' },
+                          ],
+                          citations: [`${item.source_id} · news_id=${item.news_id} · ${item.time_scope_notice || '盘后研究口径'}`],
+                        }}
+                      />
                     </div>
                   </div>
                 </div>

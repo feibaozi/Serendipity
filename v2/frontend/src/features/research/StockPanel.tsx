@@ -33,6 +33,7 @@ import type {
 import type { StockDailyBarInput } from '../../components/charts/TradingViewKlineChart';
 import { EvidencePanel } from '../../components/EvidencePanel';
 import { FactEvidencePanel } from '../../components/FactEvidencePanel';
+import { ResearchActionBar } from '../../components/ui';
 import { StockRadarCard } from '../../components/research/StockRadarCard';
 import { StandardObjectImpacts } from '../../components/StandardObjectImpacts';
 import { StandardTargetImpacts } from '../../components/StandardTargetImpacts';
@@ -258,6 +259,22 @@ export function StockPanel({ nodeOptions, chainNodeId, onChainNodeChange, symbol
               <span className="muted">{textValue(profile?.symbol)}</span>
               <h2>{textValue(identity.stock_name, textValue(quote.stock_name, symbol))}</h2>
             </div>
+            <ResearchActionBar
+              compact
+              payload={{
+                kind: 'stock',
+                title: `${textValue(identity.stock_name, symbol)} (${textValue(profile?.symbol, symbol)})`,
+                sourceSurface: '个股研究 · QDC 五维事实',
+                tradeDate: observationDate || undefined,
+                domainId: researchContext?.domainId || undefined,
+                symbols: [textValue(profile?.symbol, symbol)],
+                facts: [
+                  { label: '股票代码', value: textValue(profile?.symbol, symbol) },
+                  { label: '证据观察日', value: observationDate || '最新交易日' },
+                  ...(factScore?.score != null ? [{ label: 'QDC 事实分', value: String(factScore.score) }] : []),
+                ],
+              }}
+            />
             <div className="score-large">
               <span>个股事实评分</span>
               <strong>{numberValue(score?.score.total_score, 1)}</strong>

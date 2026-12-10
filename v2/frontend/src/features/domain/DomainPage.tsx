@@ -1,6 +1,7 @@
 import { Suspense, useState } from 'react';
 import { Network } from 'lucide-react';
 import { DomainTextEvidence } from '../../components/DomainTextEvidence';
+import { ResearchActionBar } from '../../components/ui';
 
 type PageContext = Record<string, any>;
 
@@ -59,7 +60,22 @@ export function DomainPage({ components, context }: { components: PageContext; c
         </Suspense>
       ) : <>
         {selectedDomain && (section === 'monitor' || section === 'themes') && (
-          <div className="flex flex-wrap items-center justify-end gap-2 mb-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <ResearchActionBar
+              compact
+              payload={{
+                kind: 'theme',
+                title: themeDetail?.theme?.name || overview?.domain?.name || selectedDomain,
+                sourceSurface: section === 'themes' ? '领域研究 · 题材详情' : '领域研究 · 领域监控',
+                tradeDate: dailyBrief?.trade_date || undefined,
+                domainId: selectedDomain,
+                objectId: selectedTheme || undefined,
+                symbols: Array.isArray(themeDetail?.top_stocks)
+                  ? themeDetail.top_stocks.slice(0, 10).map((s: any) => String(s.stock_code || s.symbol || '')).filter(Boolean)
+                  : [],
+                summary: `研究领域 ${selectedDomain}${selectedTheme ? ` · 题材 ${themeDetail?.theme?.name || selectedTheme}` : ''}`,
+              }}
+            />
             <a
               href={`/?tool=visual-workbench&domain_id=${encodeURIComponent(selectedDomain)}`}
               className="quiet-button inline-flex items-center gap-1.5"

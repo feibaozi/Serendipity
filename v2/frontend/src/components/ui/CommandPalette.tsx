@@ -10,6 +10,8 @@ import {
   LineChart,
   Moon,
   Network,
+  Newspaper,
+  Plus,
   Search,
   Sparkles,
   Sun,
@@ -175,6 +177,8 @@ export function CommandPalette({
                     {item.id === 'workspace' && <BarChart3 size={15} />}
                     {item.id === 'discovery' && <Activity size={15} />}
                     {item.id === 'domain' && <Network size={15} />}
+                    {item.id === 'stock' && <Target size={15} />}
+                    {item.id === 'news' && <Newspaper size={15} />}
                     {item.id === 'research' && <CalendarClock size={15} />}
                     {item.id === 'backtest' && <LineChart size={15} />}
                     {item.id === 'admin' && <Database size={15} />}
@@ -205,6 +209,20 @@ export function CommandPalette({
                   <span>打开单 Agent 量化研究实验室</span>
                 </span>
                 <span className="text-xs font-mono opacity-70">?tool=research-lab</span>
+              </Command.Item>
+              <Command.Item
+                value="新建研究 新建单agent研究 new research session 命题"
+                onSelect={() =>
+                  runAndClose(() => {
+                    window.location.href = '/?tool=research-lab&action=new';
+                  })
+                }
+              >
+                <span className="flex items-center gap-2">
+                  <Plus size={15} />
+                  <span>新建单 Agent 研究会话</span>
+                </span>
+                <span className="text-xs font-mono opacity-70">?tool=research-lab&amp;action=new</span>
               </Command.Item>
             </Command.Group>
 

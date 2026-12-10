@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import type { Trace } from '../components/workbench/WorkflowView';
 import { readWorkbench, type ArticleRecord, type WorkbenchGraph } from '../api/workbench';
-import { FluidTabs, MagicCard } from '../components/ui';
+import { FluidTabs, MagicCard, ResearchActionBar } from '../components/ui';
 import { useTheme } from '../features/theme/ThemeProvider';
 import { impactMarks, directionNames } from '../components/workbench/semantics';
 import { nodeColor } from '../components/workbench/layout';
@@ -814,6 +814,26 @@ export default function VisualWorkbench() {
                           <p className="text-xs leading-relaxed m-0" style={{ color: 'var(--fg-secondary)' }}>
                             {node.definition || '暂无对象定义说明。'}
                           </p>
+
+                          <div data-slot="workbench-action-bar" className="pt-1">
+                            <ResearchActionBar
+                              compact
+                              payload={{
+                                kind: 'object',
+                                title: node.name,
+                                sourceSurface: '图谱工作台 · 对象详情',
+                                domainId: domain || undefined,
+                                objectId: node.object_id || node.id,
+                                symbols: /^\d{6}/.test(node.id) ? [node.id] : [],
+                                summary: node.definition || undefined,
+                                facts: [
+                                  { label: '对象 ID', value: node.object_id || node.id },
+                                  { label: '对象类型', value: node.kind },
+                                  ...(domain ? [{ label: '当前领域', value: domain }] : []),
+                                ],
+                              }}
+                            />
+                          </div>
 
                           {view === 'chain' && (
                             <p className="text-xs m-0 font-mono" style={{ color: 'var(--fg-muted)' }}>

@@ -136,9 +136,9 @@ flowchart LR
 
 ---
 
-## 四、后端有效 API 路由清单（204 个默认活跃路由 + 1 隐藏路由）
+## 四、后端有效 API 路由清单（206 个默认活跃路由 + 1 隐藏路由）
 
-所有活跃业务接口由 `v2/backend/app/main.py` 挂载于 `/api/v2`（**21 个活跃路由模块，共 204 条默认路由**；较包 D1 前 387 条净减 **183 条退役路由**）。封存多 Agent 的 4 个路由模块（112 条路由）已于包 D0 改为条件内真正懒加载，默认 `SERENDIPITY_ENABLE_SEALED_MULTI_AGENT=0` 下既不挂载也不加载任何封存模块。
+所有活跃业务接口由 `v2/backend/app/main.py` 挂载于 `/api/v2`（**21 个活跃路由模块，共 206 条默认路由**；较包 D1 前 387 条净减 **181 条退役路由**）。封存多 Agent 的 4 个路由模块（112 条路由）已于包 D0 改为条件内真正懒加载，默认 `SERENDIPITY_ENABLE_SEALED_MULTI_AGENT=0` 下既不挂载也不加载任何封存模块。
 
 ### 4.1 主平台活跃路由模块全量清册
 
@@ -149,7 +149,7 @@ flowchart LR
 | `data_history.py` | `/history` | 7 | `GET /qdc-watermarks`、`GET /quality/sector-daily/system`、`GET /quality/gap-jobs`、`POST /quality/financial-gap-jobs`、`POST /quality/gap-jobs/{job_id}/run`、`POST /jobs/stock-daily`、`GET /jobs/stock-daily/{job_id}` | 仅保留 QDC 水位别名、系统板块日线质量与领域配置页补数作业 7 条活跃路由（已下线 61 条旧多源巡检/补数路由） |
 | `market.py` | `/market` | 3 | `GET /snapshot`, `GET/POST /snapshot/evidence` | 盘面快照（直连 `qdc_market.sqlite`） |
 | `market_universe.py` | `/universe` | 8 | `GET /scope`、`GET/POST /sectors/source-audit`、`POST /sectors/full-audit`、`GET /sectors/quality/overview`、`GET /sectors/crosswalk`、`GET /sectors/choice-industry-boundaries`、`GET /sectors/choice-catalog` | 仅保留宇宙作用域、全市场板块与口径对照 8 条活跃路由（已下线 64 条旧宇宙补数/主数据扫描路由） |
-| `market_discovery.py` | `/market-discovery` | 16 | `GET /readiness`（东财默认一等源 + Choice 可选）, `GET /anomalies`, `POST /anomaly-runs`, `GET /anomaly-snapshots*`, `GET /historical-evaluation*`, `GET/POST /candidates*` | 异动雷达与反向发现 |
+| `market_discovery.py` | `/market-discovery` | 18 | `GET /readiness`（东财默认一等源 + Choice 可选）, `GET /qdc-sector-rotation`（纯读 `qdc_market.sqlite` 东财 1,094 板块 1D/5D/10D/20D 涨幅与相对沪深300超额、上涨扩散度、1D/5D 主力净流入及 Top 3 领涨股，实测 `<500ms`、严格遵循 ADR-02）, `POST /qdc-candidates`（支持 1–3 个 QDC 东财板块直出反向发现候选草稿并接入候选协同与领域向导，0 Choice 依赖）, `GET /anomalies`, `POST /anomaly-runs`, `GET /anomaly-snapshots*`, `GET /historical-evaluation*`, `GET/POST /candidates*` | QDC 东财原生异动轮动雷达与反向发现 |
 | `domains.py` | `/domains` | 18 | `POST /config/{chat,preview,save}`, `GET ""`, `GET /{id}/qdc-coverage`（只读核验 `qdc_market.sqlite` 日线与财报覆盖，0 写库）, `GET/POST /{id}/initialization*`, `GET /{id}/{overview,themes,chain-opportunities*}`, `GET/POST /{id}/themes/{tid}/{score-snapshots,stage-history,evidence}` | 领域配置统一创建、QDC 只读成分覆盖核验与题材/产业链机会只读与快照 |
 | `stocks.py` | `/stocks` | 3 | `GET /search`, `GET /{symbol}/profile`, `GET /{symbol}/evaluation` | 个股评价核心入口（`stock_fact_rule_v3` 直连 `qdc_market.sqlite` 5 域） |
 | `scores.py` | `/scores` | 6 | `GET/POST /market-environment`, `GET /stocks/{symbol}/{fact-score,context-score}`, `GET/POST /stocks/{symbol}/evidence` | 市场环境与个股事实分/研究适配分 |

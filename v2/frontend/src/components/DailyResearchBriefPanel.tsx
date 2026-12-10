@@ -18,7 +18,7 @@ import { ThemeReviewContextPanel } from './ThemeReviewContextPanel';
 import { SentimentGaugeCard } from './brief/SentimentGaugeCard';
 import { BreadthDistributionCard } from './brief/BreadthDistributionCard';
 import { TurnoverWatermarkCard } from './brief/TurnoverWatermarkCard';
-import { FluidTabs, NumberTicker, ShimmerButton, toast, type FluidTabOption } from './ui';
+import { FluidTabs, NumberTicker, ResearchActionBar, ShimmerButton, toast, type FluidTabOption } from './ui';
 
 
 const actionLabels: Record<string, string> = {
@@ -417,6 +417,38 @@ export function DailyResearchBriefPanel({
         <p className="muted">{loading ? '正在汇总市场、题材、产业链与个股动作信号…' : '当前没有可用的每日决策事实。'}</p>
       ) : brief && (
         <>
+          <div
+            className="rounded-xl border px-3 py-2 flex flex-wrap items-center justify-between gap-2"
+            style={{ background: 'var(--surface-1)', borderColor: 'var(--border-subtle)' }}
+          >
+            <span className="text-xs font-semibold" style={{ color: 'var(--fg-secondary)' }}>
+              研究动作总线 · {topTheme ? `核心题材「${topTheme.theme_name}」` : `交易日 ${brief.trade_date}`}
+            </span>
+            <ResearchActionBar
+              compact
+              payload={{
+                kind: topTheme ? 'theme' : 'sector',
+                title: topTheme
+                  ? `${topTheme.theme_name}（${brief.trade_date} 简报）`
+                  : `每日投研简报 · ${brief.trade_date}`,
+                sourceSurface: '今日工作台 · 每日投研简报',
+                tradeDate: brief.trade_date,
+                domainId: brief.domain_id || undefined,
+                objectId: topTheme?.theme_id || undefined,
+                symbols: primarySignal?.stock_code ? [primarySignal.stock_code] : [],
+                summary: explanation?.summary || undefined,
+                facts: [
+                  { label: '交易日', value: brief.trade_date },
+                  ...(brief.market.environment?.regime_label
+                    ? [{ label: '市场环境', value: `${brief.market.environment.regime_label} (${brief.market.environment.total_score ?? '—'})` }]
+                    : []),
+                  ...(topTheme
+                    ? [{ label: 'Top 题材', value: `${topTheme.theme_name} (${topTheme.total_score ?? '—'})` }]
+                    : []),
+                ],
+              }}
+            />
+          </div>
           {/* Hero 12-Col MagicCard Bento: Sentiment Gauge + Real Breadth Distribution + Turnover/Watermarks */}
           <section
             className="grid grid-cols-1 lg:grid-cols-12 gap-4"

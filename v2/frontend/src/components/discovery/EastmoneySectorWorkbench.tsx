@@ -26,7 +26,7 @@ import {
 } from 'lucide-react';
 import type { PublishedBoardMemberObservation } from '../../api/client';
 import { useTheme } from '../../features/theme/ThemeProvider';
-import { FluidTabs, MagicCard } from '../ui';
+import { FluidTabs, MagicCard, ResearchActionBar } from '../ui';
 import type { EastmoneyBoardRow } from './SectorTreemapPanel';
 
 const SectorTreemapPanel = lazy(() => import('./SectorTreemapPanel'));
@@ -769,6 +769,26 @@ export function EastmoneySectorWorkbench({
                 ADR-02 诚实口径：<code>expected_member_count=NULL</code>、<code>member_ranking_ready=False</code>，以下为「仅已观测成员统计」，不代表全体历史成分排名。
               </span>
             </div>
+
+            <ResearchActionBar
+              compact
+              payload={{
+                kind: 'sector',
+                title: `${selectedBoard.name || selectedBoard.board_code}（${selectedBoard.board_code}）`,
+                sourceSurface: '市场发现 · 东财板块工作台',
+                tradeDate,
+                boardCode: selectedBoard.board_code,
+                symbols: sortedMembers.slice(0, 12).map((m) => m.symbol),
+                summary: `东财板块 ${selectedBoard.name || selectedBoard.board_code}，${tradeDate} 涨跌幅 ${formatPct(selectedBoard.pct_change)}，成交额 ${formatAmount(selectedBoard.amount)}，已观测成员 ${selectedBoard.observed_member_count} 只。`,
+                facts: [
+                  { label: '板块代码', value: selectedBoard.board_code },
+                  { label: '涨跌幅', value: formatPct(selectedBoard.pct_change) },
+                  { label: '板块成交额', value: formatAmount(selectedBoard.amount) },
+                  { label: '观测成员主力净额', value: selectedMainflowSum != null ? formatAmount(selectedMainflowSum) : '—' },
+                ],
+                citations: [`QDC qdc_market.sqlite · pub ${selectedBoard.publication_id} · ADR-02 expected_member_count=NULL`],
+              }}
+            />
 
             {/* Observed Members Capital Table */}
             <div
