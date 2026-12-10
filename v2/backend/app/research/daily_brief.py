@@ -1838,6 +1838,7 @@ def build_daily_research_brief(
             sector_observations_unavailable_reason = str(exc)
 
     qdc_watermarks = None
+    recent_breadth_series: list[dict[str, Any]] | None = None
     from app.db.connection import get_market_db_path
 
     if get_market_db_path(configured_only=True) is not None:
@@ -1857,6 +1858,24 @@ def build_daily_research_brief(
             }
         except (OSError, ValueError):
             qdc_watermarks = None
+        if breadth is not None:
+            try:
+                from app.data_history.market_breadth import derive_market_breadth_history_from_qdc
+
+                hist = derive_market_breadth_history_from_qdc(effective_date, lookback_sessions=14)
+                if hist:
+                    recent_breadth_series = [
+                        {
+                            "trade_date": row.get("trade_date"),
+                            "amount": row.get("amount"),
+                            "amount_unit": row.get("amount_unit"),
+                            "up_count": row.get("up_count"),
+                            "down_count": row.get("down_count"),
+                        }
+                        for row in reversed(hist)
+                    ]
+            except (OSError, ValueError):
+                recent_breadth_series = None
 
     return {
         "ok": True,
@@ -1878,6 +1897,7 @@ def build_daily_research_brief(
                 "quality_status": market_status,
                 "environment": environment,
                 "breadth": breadth,
+                "recent_breadth_series": recent_breadth_series,
                 "sector_observations": sector_observations,
                 "sector_observations_status": sector_observations_status,
                 "sector_observations_unavailable_reason": sector_observations_unavailable_reason,

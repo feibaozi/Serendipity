@@ -1430,8 +1430,9 @@
 
 .daily-brief-panel {
   margin-bottom: 16px;
-  border-top: 3px solid #276f78;
-  background: #fff;
+  border-top: 3px solid var(--accent);
+  border-radius: 16px;
+  background: var(--surface-1);
 }
 
 .daily-brief-head {
@@ -1448,7 +1449,7 @@
 
 .daily-brief-head p {
   margin: 5px 0 0;
-  color: #687b8b;
+  color: var(--fg-muted);
   font-size: 12px;
 }
 
@@ -1456,31 +1457,30 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin-top: 10px;
-  color: #687b8b;
+  color: var(--fg-muted);
   font-size: 12px;
 }
 
 .daily-brief-date-filter input {
   min-height: 32px;
-  border: 1px solid #cad6db;
-  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
   padding: 4px 8px;
-  color: #20313d;
-  background: #fff;
+  color: var(--fg-primary);
+  background: var(--surface-1-solid);
   font: inherit;
 }
 
 .daily-brief-date-filter input:focus {
-  outline: 2px solid rgba(39, 111, 120, 0.35);
+  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
   outline-offset: 1px;
 }
 
 .daily-brief-kicker {
-  color: #276f78;
+  color: var(--accent);
   font-size: 10px;
   font-weight: 900;
-  letter-spacing: 0;
+  letter-spacing: 0.04em;
 }
 
 .daily-brief-metrics {
@@ -1521,10 +1521,10 @@
 
 .daily-brief-text-evidence {
   margin-top: 10px;
-  padding: 12px;
-  border: 1px solid #d8e5e2;
-  border-left: 4px solid #7b6b3d;
-  background: #fffdf6;
+  padding: 14px;
+  border: 1px solid var(--border-subtle);
+  border-left: 4px solid var(--gold);
+  background: var(--surface-1);
 }
 
 .daily-brief-text-evidence-head {

@@ -1,5 +1,4 @@
-import React from 'react';
-import { Activity, BarChart3, CalendarClock, Database, LineChart, RefreshCw, ShieldCheck, Target } from 'lucide-react';
+import { Activity, BarChart3, Database, LineChart, RefreshCw, ShieldCheck, Target } from 'lucide-react';
 import type {
   CatalystEvent,
   CatalystEventData,
@@ -10,8 +9,9 @@ import type {
   StockEvidenceData,
 } from '../../api/client';
 import { EvidencePanel } from '../../components/EvidencePanel';
-import { historyDate, numberValue, textValue } from '../../utils/display';
-import { Metric, SourceBadges, compactNumber, percentValue, scoreWeightMeta } from '../shell/navigation';
+import { MagicCard } from '../../components/ui';
+import { numberValue, textValue } from '../../utils/display';
+import { Metric, SourceBadges, compactNumber } from '../shell/navigation';
 
 export function MarketSnapshotPanel({ snapshot, evidence, evidenceDetail, evidenceSaving, onPickStock, onPersistEvidence }: {
   snapshot: MarketSnapshot | null;
@@ -31,7 +31,7 @@ export function MarketSnapshotPanel({ snapshot, evidence, evidenceDetail, eviden
   const sectorSourceId = snapshot?.sector_source_id === 'choice/sector' ? 'Choice 固定目录' : '系统默认口径';
   return (
     <section className="work-grid">
-      <article className="panel hero-panel">
+      <MagicCard as="article" className="panel hero-panel">
         <div className="panel-title split">
           <span>
             <BarChart3 size={18} />
@@ -68,14 +68,14 @@ export function MarketSnapshotPanel({ snapshot, evidence, evidenceDetail, eviden
           className="market-evidence-list"
           contributionMeta="provider"
         />
-      </article>
+      </MagicCard>
 
-      <article className="panel">
+      <MagicCard as="article" className="panel">
         <div className="panel-title">
           <LineChart size={18} />
           <h2>强势板块</h2>
         </div>
-        <div className="rank-list">
+        <div className="rank-list tabular">
           {sectors.slice(0, 6).map((sector, index) => (
             <div className="rank-row" key={`${sector.sector_name}-${index}`}>
               <span>{index + 1}</span>
@@ -85,14 +85,14 @@ export function MarketSnapshotPanel({ snapshot, evidence, evidenceDetail, eviden
           ))}
           {!sectors.length && <p className="muted">暂无板块快照</p>}
         </div>
-      </article>
+      </MagicCard>
 
-      <article className="panel">
+      <MagicCard as="article" className="panel">
         <div className="panel-title">
           <Target size={18} />
           <h2>关注标的</h2>
         </div>
-        <div className="quote-list">
+        <div className="quote-list tabular">
           {quotes.map((quote, index) => (
             <button className="quote-row" key={`${quote.stock_code}-${index}`} type="button" onClick={() => onPickStock(textValue(quote.stock_code, ''))}>
               <span>{textValue(quote.stock_name)}</span>
@@ -102,7 +102,7 @@ export function MarketSnapshotPanel({ snapshot, evidence, evidenceDetail, eviden
           ))}
           {!quotes.length && <p className="muted">暂无实时行情</p>}
         </div>
-      </article>
+      </MagicCard>
     </section>
   );
 }
@@ -213,7 +213,7 @@ export function MarketEnvironmentPanel({ data }: { data: MarketEnvironmentData |
   const factors = latest?.factor_breakdown ?? [];
   const missingCount = factors.filter((factor) => factor.missing).length;
   return (
-    <article className="panel market-environment-panel">
+    <MagicCard as="article" className="panel market-environment-panel">
       <div className="panel-title split">
         <span>
           <ShieldCheck size={18} />
@@ -269,7 +269,7 @@ export function MarketEnvironmentPanel({ data }: { data: MarketEnvironmentData |
           </p>
         </>
       )}
-    </article>
+    </MagicCard>
   );
 }
 

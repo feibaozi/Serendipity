@@ -1117,6 +1117,13 @@ export interface DailyResearchBrief {
     quality_status: string;
     environment: DailyBriefMarketEnvironment | null;
     breadth: DailyBriefMarketBreadth | null;
+    recent_breadth_series?: Array<{
+      trade_date: string;
+      amount?: number | null;
+      amount_unit?: string | null;
+      up_count?: number | null;
+      down_count?: number | null;
+    }> | null;
     sector_observations?: Array<{
       system: string;
       board_code: string;

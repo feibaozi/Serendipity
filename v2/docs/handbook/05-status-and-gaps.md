@@ -1,7 +1,7 @@
 # 05 · 当前真实状态、缺口与优先级总台账（唯一动态页）
 
 > **文档角色**：全站唯一的跨模块动态状态看板。后续每次施工完成后**只更新本页**（及对应活跃 SOP 进度页），不向设计文档堆砌日期快照。  
-> **核对基准日**：2026-12-10（**包 S0–S9 全部收口 + 正式 `8703/5173` 已切至 D 盘统一双库运行 + 代码瘦身还债第一阶段包 D0/D1 收口**）  
+> **核对基准日**：2026-12-10（**包 S0–S9 全部收口 + 代码瘦身还债 D0–D4 收口打标 `v2.1-slim-clean` + 前端产品化翻新第一阶段包 U0/U1 收口**）  
 > **核对边界**：源码静态审计 + 权威进度页/合同交叉核验 + 包 S0–S9 全套离线单测（68/68）/真 Docker 隔离与 G4 正式执行/正式 `8703/5173` 全站 8 界面真实浏览器总对账；`.env` 实际密钥与 2026-12-09 之后 D 盘源新到货仍标为 **`未核实`**。
 
 ---
@@ -40,7 +40,7 @@
 
 ### P2（工程债清理与产品化升级）
 6. **按 [09 瘦身还债 SOP](09-slimming-and-debt-repayment-sop.md) 分包清理工程债（包 D0–D4，`已全部收口打标 v2.1-slim-clean`）**：已完成 V1 根目录遗产清除、旧知识库补丁器/旧多源维护/旧试点库下线、前端三大单体拆分、Schema 分离与后端超长单文件解耦、测试分级提速（详见第六节）。
-7. **前端产品化视觉与交互翻新（已立项 [10-frontend-ui-productization-sop.md](10-frontend-ui-productization-sop.md) 包 U0–U5）**：渐进接入 Tailwind CSS v4 + `motion` + TradingView `lightweight-charts` v5 + `@tanstack/react-table` + `react-resizable-panels` + `cmdk` + `sonner`，落地暗夜终端/浅色研报双主题、情绪温度计、板块 Treemap 热力图、专业 K 线 + 3D 五维雷达、新闻产业链 `AnimatedBeam` 传导光束、回测 `Returns Calendar` 与流光审批/盘后工作台，目标里程碑 `v2.2-ui-productized`。
+7. **前端产品化视觉与交互翻新（按 [10-frontend-ui-productization-sop.md](10-frontend-ui-productization-sop.md) 包 U0–U5 推进；第一阶段包 U0/U1 已收口）**：已完成 Tailwind CSS v4 + `motion` + 双主题设计系统 + 15 组件动效原语库 + `Ctrl+K` / `FloatingDock` / `sonner` 应用壳（U0）与今日研究简报首屏 Bento / 情绪温度计 / 真实宽度分布 / 14 日成交额 Sparkline / `Citations` 悬停溯源（U1），满足进入阶段二（包 U2 + U3）全部前置条件，目标里程碑 `v2.2-ui-productized`。
 8. **回测进阶增强**：静态篮子回测与研究结算已在包 S5 补齐 `hfq/raw` 复权与 `a_share_fact_check_v2` 真实涨跌停/ST/停牌审计；后续按需演进动态调仓、非等权权重与逐笔撮合排队模型。
 9. **Obsidian 与云端演进**：核实 2026-12-01 正式原油待审差异处置；验收 QDC 共享日线图表在正式 Obsidian 应用内嵌；若有跨设备刚需，再按 C0–C8 评估个人云端短租。
 
@@ -112,3 +112,12 @@
 | **后端三大核心文件** | `sync_engine.py` 2,176 / `query_facade.py` 2,036 / `runs.py` 3,656 行 | **`sync_engine.py` 46**（+7 子模块）/ **`query_facade.py` 80**（+6 子模块）/ **`runs.py` 1,409**（+`qdc_runs`/`legacy_tasks`） | 100% 兼容重导出，核心路径清晰解耦 |
 | **后端测试体系与 `core` 耗时** | 1,059 文件扁平混杂（含 40 死测与 492 封存多 Agent 测试） | **`tests/core/` 15 文件（90 用例）** + `sealed_multi_agent/` 492（保护） + `legacy/` 512 | 删除 40 死测，`pytest -m core` **`26.79s < 30s`** 全绿 |
 | **封存多 Agent 源码与隔离安全** | 启动即全量导入 | `main.py` 条件内真懒加载（默认 0 导入/0 路由/0 线程），`492` 封存测试 100% 完好 | `SERENDIPITY_ENABLE_SEALED_MULTI_AGENT=1` 一键完整恢复 |
+
+---
+
+## 七、前端产品化视觉与交互动效翻新施工收口台账（SOP 10：包 U0–U5）
+
+| 包号 | 日期 | Git Commit | 通过级别 | 证据等级 | 改动与新增文件清单 | 构建体积、测试与隔离浏览器实测指标 | 下一包前置状态 |
+|---|---|---|---|---|---|---|---|
+| **包 U0** | 2026-12-10 | `dbe71c7` | **通过（FU1 获批执行）** | `静态类型检查(tsc -b)` + `生产构建(vite build)` + `隔离双库浏览器 9 视图 × 双主题复验` | 改：`v2/frontend/{package.json,package-lock.json,vite.config.ts,index.html,src/styles.css,src/styles/tokens.css,src/features/shell/navigation.tsx,src/main.tsx}`；增：`v2/frontend/src/styles/tailwind.css`、`v2/frontend/src/features/theme/ThemeProvider.tsx`、`v2/frontend/src/features/shell/TerminalHeader.tsx`、`v2/frontend/src/components/ui/{cn,SoundEngine,MagicCard,SpotlightBackdrop,FluidTabs,NumberTicker,ShimmerButton,BorderBeam,ThinkingOrbs,TiltCard3D,SpringSwitch,MarketMarquee,CommandPalette,FloatingDock,ToastProvider,index}.ts(x)` | 安装 10 项 MIT/Apache-2.0 依赖并锁入 `package-lock.json`；Tailwind v4 `@layer theme, base, legacy, components, utilities` 零 preflight 破坏共存；`main.tsx` 保持 **778 行（`<800`）**；`tsc -b && vite build`（`974 ms`）零错，主包 **`index-*.js` `381.55 kB`**（gzip `98.88 kB`，`<500 KB`），独立分包 `vendor-ui` `115.23 kB` / `vendor-motion` `147.70 kB` / `vendor-react` `189.57 kB` / `vendor-icons` `15.00 kB` / `vendor-echarts` `637.87 kB`（懒加载）/ `GraphCanvas` `1,501.07 kB`（懒加载）；隔离双库浏览器（`5191`→`8731`，`_tmp/ui-u0/` 副本）验证暗夜终端↔浅色研报一键切换、减弱动效开关、`FloatingDock` 折叠/展开、`Ctrl+K` 直达 `600519`（`stock_fact_rule_v3` `69.1/B`）及全站 **9/9 视图**通过（`0` 控制台错、`0` HTTP 404/5xx、`0` 外部行情请求、管理页进入 `0` 写请求）；清理 `_tmp/ui-u0/` | **满足进入包 U1 前置条件** |
+| **包 U1** | 2026-12-10 | *(本笔提交)* | **通过（含 FU2 只读聚合补充）** | `离线单测(pytest -m core)` + `静态类型检查(tsc -b)` + `生产构建(vite build)` + `隔离双库浏览器双主题复验` | 改：`v2/backend/app/research/daily_brief.py`（FU2 追加可选只读 `market.recent_breadth_series`）、`v2/backend/tests/core/test_qdc_alignment_s3.py`、`v2/frontend/src/api/research.ts`、`v2/frontend/src/features/workspace/{useDailyBriefState,WorkspacePage,WorkspacePanels}.tsx`、`v2/frontend/src/components/{DailyResearchBriefPanel,DailyBriefTextEvidence}.tsx`、`v2/frontend/src/styles/{workspace,tailwind}.css`；增：`v2/frontend/src/components/brief/{SentimentGaugeCard,BreadthDistributionCard,TurnoverWatermarkCard}.tsx` | 后端 `pytest -m core` **90/90 全绿**（0 `utcnow()` 告警，验证 `recent_breadth_series` 14 日实数升序与越界日 `2025-01-02` 返回 `None`）；前端 `tsc -b && vite build`（`1.08 s`）零错，主包 **`index-*.js` `407.62 kB`**（gzip `105.98 kB`，`<500 KB`），`index-*.css` `328.03 kB`，重图分包维持懒加载；隔离双库浏览器（`5192`→`8732`，`_tmp/ui-u1/` 副本）双主题复验：`2026-12-08` 首屏 Bento 实显情绪温度计 `81.23/100`（主升环境）、真实 5 档结构宽度 `5,302 涨 / 318 跌`（`ADR-02 零假分档`）、元口径成交额 `15,686.67 亿元`（`-1.0%` + 真实 14 日 SVG Sparkline）、三时间与 QDC 4 核心域水位胶囊、`Citations` 悬停溯源浮窗（`available_date` + `仅日级/盘后研究口径，不用于盘中时序`）；日期切换 `2026-12-08` ↔ `2026-12-07`（`36.61` 弱势、`1,582/3,925`）↔ 越界 `2025-01-02`（不吞键不回弹、局部 ADR-02 诚实降级不崩页）→ 恢复 `2026-12-08` 刷新同版全部通过；**0 控制台错、0 HTTP 404/5xx、0 外部行情请求**；清理 `_tmp/ui-u1/` | **满足进入阶段二（包 U2 + 包 U3）全部前置条件**；正式 `8703/5173` 待用户按需重启前端生效（`未核实`） |

@@ -346,6 +346,10 @@ def test_eastmoney_unlocked_discovery_and_daily_brief_out_of_window(tmp_path, mo
     assert mkt["sector_observations_status"] == "observed"
     assert len(mkt["sector_observations"]) == 1
     assert mkt["qdc_watermarks"]["stock_daily"]["source_max_day"] == latest_day
+    assert isinstance(mkt["recent_breadth_series"], list)
+    assert len(mkt["recent_breadth_series"]) == 14
+    assert mkt["recent_breadth_series"][-1]["trade_date"] == latest_day
+    assert mkt["recent_breadth_series"][0]["trade_date"] < mkt["recent_breadth_series"][-1]["trade_date"]
 
     # Daily brief out-of-window: graceful partial degradation, never crashes
     brief_out = build_daily_research_brief(
@@ -354,6 +358,7 @@ def test_eastmoney_unlocked_discovery_and_daily_brief_out_of_window(tmp_path, mo
     )
     assert brief_out["ok"] is True
     mkt_out = brief_out["data"]["market"]
+    assert mkt_out["recent_breadth_series"] is None
     assert mkt_out["sector_observations"] is None
     assert mkt_out["sector_observations_status"] == "unavailable"
     assert "Observation outside published board dates" in (mkt_out["sector_observations_unavailable_reason"] or "")

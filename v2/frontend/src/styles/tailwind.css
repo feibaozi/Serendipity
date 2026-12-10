@@ -298,14 +298,14 @@
   .floating-dock-shell {
     position: fixed;
     left: 50%;
-    bottom: 14px;
+    bottom: 8px;
     transform: translateX(-50%);
     z-index: 45;
     display: flex;
     align-items: flex-end;
-    gap: 6px;
-    padding: 7px 12px;
-    border-radius: 18px;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: 16px;
     background: color-mix(in srgb, var(--surface-1-solid) 86%, transparent);
     border: 1px solid var(--border-subtle);
     box-shadow: var(--rim-highlight), 0 16px 40px -10px rgba(0, 0, 0, 0.5);
@@ -315,9 +315,9 @@
 
   .dock-btn {
     position: relative;
-    width: 38px;
-    height: 38px;
-    border-radius: 11px;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
     display: inline-flex;
     align-items: center;
     justify-content: center;

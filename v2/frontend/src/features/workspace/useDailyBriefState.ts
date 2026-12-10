@@ -34,12 +34,14 @@ export function useDailyBriefState({
   const [dailyBriefResearchPreviewLoading, setDailyBriefResearchPreviewLoading] = useState(false);
   const [dailyBriefResearchPreviewError, setDailyBriefResearchPreviewError] = useState<string | null>(null);
 
-  function loadDailyBrief(tradeDate?: string) {
+  function loadDailyBrief(tradeDate?: string, options: { keepPrevious?: boolean } = {}) {
     const requestSeq = ++dailyBriefRequestSeq.current;
     const commentRequestSeq = ++dailyBriefCommentRequestSeq.current;
     dailyBriefPreviewRequestSeq.current++;
     const requestedTradeDate = (tradeDate ?? dailyBriefDate).trim() || undefined;
-    setDailyBrief(null);
+    if (!options.keepPrevious) {
+      setDailyBrief(null);
+    }
     setDailyBriefCommentLoading(false);
     setDailyBriefResearchPreviewLoading(false);
     setDailyBriefResearchPreview(null);
@@ -89,13 +91,13 @@ export function useDailyBriefState({
   }
 
   function refreshDailyBrief() {
-    loadDailyBrief(dailyBriefDate || dailyBrief?.trade_date || undefined);
+    loadDailyBrief(dailyBriefDate || dailyBrief?.trade_date || undefined, { keepPrevious: true });
   }
 
   function selectDailyBriefDate(tradeDate: string) {
     if (!tradeDate) return;
     setDailyBriefDate(tradeDate);
-    loadDailyBrief(tradeDate);
+    loadDailyBrief(tradeDate, { keepPrevious: true });
   }
 
   function generateDailyBriefComment() {
