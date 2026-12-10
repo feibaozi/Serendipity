@@ -1,0 +1,397 @@
+import React from 'react';
+import {
+  Activity,
+  BarChart3,
+  CalendarClock,
+  LineChart,
+  Network,
+  Play,
+  RefreshCw,
+  ShieldCheck,
+  SlidersHorizontal,
+  Target,
+} from 'lucide-react';
+import type {
+  DailyResearchBrief,
+  DomainListItem,
+} from '../../api/client';
+import type { StockResearchContext } from '../research/useStockResearchState';
+import { numberValue, textValue } from '../../utils/display';
+
+export type ViewKey = 'workspace' | 'domain' | 'research' | 'discovery' | 'backtest' | 'admin';
+export type SectionKey =
+  | 'overview'
+  | 'market'
+  | 'domain'
+  | 'monitor'
+  | 'themes'
+  | 'config'
+  | 'projects'
+  | 'settlement'
+  | 'comparison'
+  | 'profile'
+  | 'signals'
+  | 'radar'
+  | 'candidates'
+  | 'run'
+  | 'result'
+  | 'attribution';
+export type SectionOption = { id: SectionKey; label: string; icon: React.ReactNode };
+export type BriefThemeTarget = DailyResearchBrief['domain']['top_themes'][number] | DailyResearchBrief['comparison']['theme_changes']['score_up'][number];
+export type BriefChainTarget = DailyResearchBrief['domain']['top_opportunities'][number] | DailyResearchBrief['comparison']['opportunity_changes']['score_up'][number];
+export type BriefCatalystTarget = DailyResearchBrief['comparison']['catalysts'][number];
+
+export const viewLabels: Record<ViewKey, string> = {
+  workspace: '今日工作台',
+  domain: '领域研究',
+  research: '研究跟踪',
+  discovery: '市场发现',
+  backtest: '回测复盘',
+  admin: '系统管理',
+};
+
+export const sectionOptions: Record<ViewKey, SectionOption[]> = {
+  workspace: [
+    { id: 'overview', label: '今日总览', icon: <BarChart3 size={15} /> },
+    { id: 'market', label: '市场状态', icon: <Activity size={15} /> },
+    { id: 'domain', label: '领域观察', icon: <Network size={15} /> },
+  ],
+  domain: [
+    { id: 'monitor', label: '领域监控', icon: <Network size={15} /> },
+    { id: 'themes', label: '题材详情', icon: <Target size={15} /> },
+    { id: 'config', label: '领域配置', icon: <SlidersHorizontal size={15} /> },
+  ],
+  research: [
+    { id: 'projects', label: '研究项目', icon: <CalendarClock size={15} /> },
+    { id: 'settlement', label: '结算处理', icon: <RefreshCw size={15} /> },
+    { id: 'comparison', label: '横向比较', icon: <BarChart3 size={15} /> },
+    { id: 'profile', label: '个股研究', icon: <Target size={15} /> },
+    { id: 'signals', label: '信号归因', icon: <Activity size={15} /> },
+  ],
+  discovery: [
+    { id: 'radar', label: '异动雷达', icon: <Activity size={15} /> },
+    { id: 'candidates', label: '候选协同', icon: <Target size={15} /> },
+  ],
+  backtest: [
+    { id: 'run', label: '回测运行', icon: <Play size={15} /> },
+    { id: 'result', label: '结果分析', icon: <LineChart size={15} /> },
+    { id: 'attribution', label: '归因约束', icon: <ShieldCheck size={15} /> },
+  ],
+  admin: [],
+};
+
+export const defaultSections: Record<ViewKey, SectionKey> = {
+  workspace: 'overview',
+  domain: 'monitor',
+  research: 'projects',
+  discovery: 'radar',
+  backtest: 'run',
+  admin: 'overview',
+};
+
+export function normalizeSection(view: ViewKey, value: string | null | undefined): SectionKey {
+  const options = sectionOptions[view];
+  if (!value || !options.some((option) => option.id === value)) return defaultSections[view];
+  return value as SectionKey;
+}
+
+export function readSectionFromUrl(view: ViewKey): SectionKey {
+  return normalizeSection(view, new URLSearchParams(window.location.search).get('section'));
+}
+
+export function SectionNav({ view, section, onChange }: { view: ViewKey; section: SectionKey; onChange: (section: SectionKey) => void }) {
+  const options = sectionOptions[view];
+  if (!options.length) return null;
+  return (
+    <nav className="section-nav" aria-label={`${viewLabels[view]}页面导航`} role="tablist">
+      <span className="section-nav-caption">当前页面</span>
+      {options.map((option) => (
+        <button
+          key={option.id}
+          type="button"
+          role="tab"
+          aria-selected={section === option.id}
+          className={section === option.id ? 'section-nav-item active' : 'section-nav-item'}
+          onClick={() => onChange(option.id)}
+        >
+          {option.icon}
+          <span>{option.label}</span>
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+export function PageContextBar({ view, section, domainName, contextDate, controls }: { view: ViewKey; section: SectionKey; domainName: string; contextDate?: string; controls?: React.ReactNode }) {
+  const sectionLabel = sectionOptions[view].find((option) => option.id === section)?.label;
+  const contextLabel = view === 'admin'
+    ? '管理员视图'
+    : view === 'discovery'
+      ? '全市场板块'
+      : domainName || '未选择领域';
+  const dateLabel = view === 'backtest' ? '回测截止日' : view === 'research' ? '事件/观察日' : '分析日期';
+  return (
+    <div className="page-context-bar" aria-label="当前页面上下文">
+      <div className="page-context-item">
+        <span>当前页面</span>
+        <strong>{sectionLabel || viewLabels[view]}</strong>
+      </div>
+      <div className="page-context-divider" aria-hidden="true" />
+      <div className="page-context-item">
+        <span>{view === 'admin' ? '运行范围' : '当前范围'}</span>
+        <strong>{contextLabel}</strong>
+      </div>
+      {view !== 'admin' && view !== 'discovery' && (
+        <>
+          <div className="page-context-divider" aria-hidden="true" />
+          <div className="page-context-item">
+            <span>{dateLabel}</span>
+            <strong>{contextDate || '未选择'}</strong>
+          </div>
+        </>
+      )}
+      {controls && <div className="page-context-controls">{controls}</div>}
+    </div>
+  );
+}
+
+export function ResearchScopeBar({ filters, domains }: { filters: ResearchFilterState; domains: DomainListItem[] }) {
+  const chips: string[] = [];
+  if (filters.domainId) {
+    const domainName = domains.find((domain) => domain.domain_id === filters.domainId)?.name;
+    chips.push(`领域 ${domainName || filters.domainId}`);
+  }
+  if (filters.themeId) chips.push(`题材 ${filters.themeId}`);
+  if (filters.actionLabel) chips.push(`动作 ${filters.actionLabel}`);
+  if (filters.snapshotDate) chips.push(`信号日 ${filters.snapshotDate}`);
+  if (filters.startDate || filters.endDate) chips.push(`事件区间 ${filters.startDate || '起点不限'} → ${filters.endDate || '终点不限'}`);
+  if (filters.asOfDate) chips.push(`统计截止 ${filters.asOfDate}`);
+  if (filters.horizonDays > 0) chips.push(`结算周期 T+${filters.horizonDays}`);
+  if (!chips.length) return null;
+  return (
+    <div className="research-scope-bar" aria-label="当前研究筛选范围">
+      <span className="research-scope-label">当前研究范围</span>
+      <div className="research-scope-chips">
+        {chips.map((chip) => <span className="research-scope-chip" key={chip}>{chip}</span>)}
+      </div>
+    </div>
+  );
+}
+
+export type ResearchFilterState = {
+  domainId: string;
+  themeId: string;
+  actionLabel: string;
+  snapshotDate: string;
+  chainNodeId: string;
+  recognitionMode: string;
+  decisionChainStatus: string;
+  startDate: string;
+  endDate: string;
+  asOfDate: string;
+  horizonDays: number;
+};
+
+export function readResearchFiltersFromUrl(): ResearchFilterState {
+  const params = new URLSearchParams(window.location.search);
+  const horizon = Number(params.get('horizon_days') || 5);
+  return {
+    domainId: params.get('domain_id') || '',
+    themeId: params.get('theme_id') || '',
+    actionLabel: params.get('action_label') || '',
+    snapshotDate: params.get('snapshot_date') || '',
+    chainNodeId: params.get('chain_node_id') || '',
+    recognitionMode: params.get('recognition_mode') || '',
+    decisionChainStatus: params.get('decision_chain_status') || '',
+    startDate: params.get('start_date') || '',
+    endDate: params.get('end_date') || '',
+    asOfDate: params.get('as_of_date') || '',
+    horizonDays: Number.isFinite(horizon) && horizon > 0 ? horizon : 5,
+  };
+}
+
+export function readStockResearchContextFromUrl(): StockResearchContext | null {
+  if (researchViewFromUrl() !== 'research') return null;
+  const filters = readResearchFiltersFromUrl();
+  const params = new URLSearchParams(window.location.search);
+  if (!filters.domainId && !filters.themeId && !filters.actionLabel && !filters.snapshotDate && !params.get('cohort_key')) return null;
+  const contribution = Number(params.get('contribution_pct_points'));
+  const forwardReturn = Number(params.get('forward_return_pct'));
+  return {
+    domainId: filters.domainId || undefined,
+    themeId: filters.themeId || undefined,
+    snapshotDate: filters.snapshotDate || undefined,
+    actionLabel: filters.actionLabel || undefined,
+    cohortKey: params.get('cohort_key') || undefined,
+    contributionPctPoints: Number.isFinite(contribution) ? contribution : undefined,
+    forwardReturnPct: Number.isFinite(forwardReturn) ? forwardReturn : undefined,
+  };
+}
+
+export function researchViewFromUrl(): ViewKey {
+  const view = new URLSearchParams(window.location.search).get('view');
+  return view && view in viewLabels ? view as ViewKey : 'workspace';
+}
+
+export function syncResearchUrl(view: ViewKey, filters: ResearchFilterState, context?: StockResearchContext, section?: SectionKey) {
+  const url = new URL(window.location.href);
+  url.searchParams.delete('object_id');
+  url.searchParams.delete('as_of');
+  url.searchParams.set('view', view);
+  const normalizedSection = normalizeSection(view, section);
+  if (section && normalizedSection !== defaultSections[view]) url.searchParams.set('section', normalizedSection);
+  else url.searchParams.delete('section');
+  const values: Array<[string, string]> = [
+    ['domain_id', filters.domainId],
+    ['theme_id', filters.themeId],
+    ['action_label', filters.actionLabel],
+    ['snapshot_date', filters.snapshotDate],
+    ['chain_node_id', filters.chainNodeId],
+    ['recognition_mode', filters.recognitionMode],
+    ['decision_chain_status', filters.decisionChainStatus],
+    ['start_date', filters.startDate],
+    ['end_date', filters.endDate],
+    ['as_of_date', filters.asOfDate],
+  ];
+  values.forEach(([key, value]) => {
+    if (value) url.searchParams.set(key, value);
+    else url.searchParams.delete(key);
+  });
+  if (filters.horizonDays > 0) url.searchParams.set('horizon_days', String(filters.horizonDays));
+  else url.searchParams.delete('horizon_days');
+  const contextValues: Array<[string, string | undefined]> = [
+    ['cohort_key', context?.cohortKey],
+    ['contribution_pct_points', context?.contributionPctPoints === undefined || context?.contributionPctPoints === null ? undefined : String(context.contributionPctPoints)],
+    ['forward_return_pct', context?.forwardReturnPct === undefined || context?.forwardReturnPct === null ? undefined : String(context.forwardReturnPct)],
+  ];
+  contextValues.forEach(([key, value]) => {
+    if (value) url.searchParams.set(key, value);
+    else url.searchParams.delete(key);
+  });
+  window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+}
+
+export function researchEventIdFromUrl() {
+  return new URLSearchParams(window.location.search).get('research_event_id') || '';
+}
+
+export function tradeConstraintStatusLabel(status: string | undefined) {
+  return ({ passed: '已通过', partial: '部分核验', blocked: '已阻断', warning: '待核验', not_checked: '未检查' } as Record<string, string>)[status ?? ''] ?? '未知';
+}
+
+export function constraintObservedText(value: unknown) {
+  if (value === null || value === undefined || value === '') {
+    return '无';
+  }
+  if (typeof value === 'object') {
+    return Object.entries(value as Record<string, unknown>)
+      .map(([key, item]) => `${key}=${textValue(item, '无')}`)
+      .join('，');
+  }
+  return String(value);
+}
+
+export function compactNumber(value: unknown) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) {
+    return '-';
+  }
+  if (Math.abs(parsed) >= 100000000) {
+    return `${(parsed / 100000000).toFixed(2)}亿`;
+  }
+  if (Math.abs(parsed) >= 10000) {
+    return `${(parsed / 10000).toFixed(1)}万`;
+  }
+  return parsed.toFixed(0);
+}
+
+export function researchStatusLabel(status: string) {
+  if (status === 'settled') return '已结算';
+  if (status === 'ongoing') return '进行中';
+  if (status === 'insufficient_data') return '数据不足';
+  if (status === 'active') return '跟踪中';
+  return status || '-';
+}
+
+export function percentValue(value: unknown, digits = 2) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? `${parsed.toFixed(digits)}%` : '-';
+}
+
+export function scoreWeightMeta(score?: { source_quality?: Record<string, unknown> } | null) {
+  const quality = score?.source_quality ?? {};
+  const source = quality.weight_source === 'domain_config'
+    ? '领域配置'
+    : quality.weight_source === 'rule_default'
+      ? '规则默认'
+      : textValue(quality.weight_source, '未标注');
+  const section = textValue(quality.weight_section, '');
+  return `权重来源 ${source}${section ? ` · ${section}` : ''}`;
+}
+
+export function todayDateValue() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+export function researchEventTimeFromDate(value: string) {
+  return value ? `${value}T09:30:00+08:00` : undefined;
+}
+
+export function basketReasonText(reason: Record<string, unknown>) {
+  const method = textValue(reason.method, 'theme_stock_mapping');
+  const themeName = textValue(reason.theme_name, '题材映射');
+  const bottleneck = numberValue(reason.bottleneck_score, 1);
+  if (bottleneck !== '-') {
+    return `${themeName} / ${method} / 瓶颈 ${bottleneck}`;
+  }
+  return `${themeName} / ${method}`;
+}
+
+
+export function DataState({ loading, error, children }: { loading?: boolean; error?: string | null; children: React.ReactNode }) {
+  if (loading) {
+    return <div className="data-state">加载中</div>;
+  }
+  if (error) {
+    return <div className="data-state data-state-error">{error}</div>;
+  }
+  return <>{children}</>;
+}
+
+export function SourceBadges({ sources }: { sources?: Array<Record<string, unknown>> }) {
+  const rows = sources ?? [];
+  if (!rows.length) {
+    return <span className="muted">暂无来源</span>;
+  }
+  return (
+    <div className="source-badges">
+      {rows.map((source, index) => (
+        <span className={source.ok ? 'source-badge source-badge-ok' : 'source-badge source-badge-bad'} key={`${source.label}-${index}`}>
+          {textValue(source.label)} · {textValue(source.source_id)}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+
+export function Metric({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="metric-card">
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </div>
+  );
+}
+
+
+export function universeScopeStatusLabel(status: string | undefined) {
+  if (status === 'scope_missing') return '\u672a\u7ed1\u5b9a';
+  if (status === 'scope_not_found') return '\u5feb\u7167\u4e0d\u5b58\u5728';
+  if (status === 'scope_not_completed') return '\u5feb\u7167\u672a\u5b8c\u6210';
+  if (status === 'resolved') return '\u5df2\u89e3\u6790';
+  return status || '-';
+}
+
+
+

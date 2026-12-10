@@ -1,0 +1,53 @@
+:root {
+  color: #1f2933;
+  background: #eef2f5;
+  font-family: "Aptos", "Segoe UI", "Microsoft YaHei", sans-serif;
+  font-synthesis: none;
+  text-rendering: geometricPrecision;
+  --shell-gutter: 26px;
+  --content-max: 1320px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 0;
+  overflow-x: clip;
+  background:
+    linear-gradient(90deg, rgba(35, 74, 109, 0.08) 1px, transparent 1px),
+    linear-gradient(180deg, rgba(35, 74, 109, 0.06) 1px, transparent 1px),
+    #eef2f5;
+  background-size: 28px 28px;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin-top: 0;
+}
+
+h1 {
+  margin-bottom: 0;
+  font-size: 30px;
+  line-height: 1.18;
+  letter-spacing: 0;
+}
+
+@keyframes pipeline-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes evidence-review-spin { to { transform: rotate(360deg); } }
