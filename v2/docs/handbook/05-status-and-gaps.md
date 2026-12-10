@@ -38,8 +38,8 @@
    - 统一双库（D 盘 `qdc_market.sqlite` + `serendipity_app.sqlite`）已完成一致性备份并经 **G2** 授权正式切换为 `8703/5173` 默认底座，全站 6 大主模块 + 可视化图谱工作台 + 单 Agent 实验室全量验收通过，原 `data/serendipity_v2.db` 保持零修改；
    - 仅保留常规演进项（DeepSeek 402 / Ark 403 外部账号恢复后补跑单篇真模型轻导航；Obsidian 桌面端日常目视确认；单 Agent 会话人工结项）。
 
-### P2（工程债清理与中长期增强）
-6. **物理清理已退役旧代码与旧路由**：清理 `api/evidence.py` 中不再消费的旧文本评分/汇总路由（保留历史保护所需最小函数）与残留的 `v0` 标识（`v2/backend/research-runtime/README.md` 2 处偏差已于包 S8 同步修正）。
+### P2（工程债清理与中长期增强；已立项 [09-slimming-and-debt-repayment-sop.md](09-slimming-and-debt-repayment-sop.md) 包 D0–D4）
+6. **按 [09 瘦身还债 SOP](09-slimming-and-debt-repayment-sop.md) 分包清理工程债（包 D0–D4）**：依次推进 V1 根目录遗产清除与 14 模块依赖内迁（D0）、旧知识库补丁器/旧多源维护/旧试点库下线（D1）、前端三大单体拆分（D2）、Schema 分离与后端超长单文件解耦（D3）、测试分级提速与 `v2.1-slim-clean` 收口（D4）。
 7. **回测进阶增强**：静态篮子回测与研究结算已在包 S5 补齐 `hfq/raw` 复权与 `a_share_fact_check_v2` 真实涨跌停/ST/停牌审计；后续按需演进动态调仓、非等权权重与逐笔撮合排队模型。
 8. **Obsidian 与云端演进**：核实 2026-12-01 正式原油待审差异处置；验收 QDC 共享日线图表在正式 Obsidian 应用内嵌；若有跨设备刚需，再按 C0–C8 评估个人云端短租。
 
