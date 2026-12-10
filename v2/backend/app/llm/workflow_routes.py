@@ -3,6 +3,7 @@ import yaml
 
 from app.db.connection import get_project_root
 from app.llm.prompts.registry import get_prompt_contract
+from app.llm.slot_health import get_llm_slot_health
 from app.news_policy import driver_eligibility, event_profile, market_drivers, navigation, research
 from app.news_policy.model_transport import jev_keys, numbered_keys, settings
 from app.news_policy.research_routes import route_options
@@ -90,5 +91,6 @@ def workflow_routes(conn):
         for item in routes['routes']],
         config_source='V2 · news_research_route_v2；无记录时 Qwen',
         execution_scope='新对话采用默认或显式选择；追问固定父对话路线',editable=True)
-    return {'tasks':catalog,'configured_scope':'仅检查本地配置，不代表余额、权限或接口健康',
+    return {'tasks':catalog,'slot_health':get_llm_slot_health(conn),
+            'configured_scope':'仅检查本地配置，不代表余额、权限或接口健康',
             'execution_source':'实际模型、渠道与模式以任务执行回执为准；本目录不读取执行记录'}

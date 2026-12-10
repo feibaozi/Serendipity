@@ -19,7 +19,7 @@ import type { StockResearchContext } from '../research/useStockResearchState';
 import { FluidTabs } from '../../components/ui/FluidTabs';
 import { numberValue, textValue } from '../../utils/display';
 
-export type ViewKey = 'workspace' | 'discovery' | 'domain' | 'stock' | 'research' | 'backtest' | 'admin';
+export type ViewKey = 'workspace' | 'discovery' | 'domain' | 'stock' | 'news' | 'research' | 'backtest' | 'admin';
 export type SectionKey =
   | 'overview'
   | 'market'
@@ -47,6 +47,7 @@ export const viewLabels: Record<ViewKey, string> = {
   discovery: '市场发现',
   domain: '领域研究',
   stock: '个股研究',
+  news: '新闻情报',
   research: '研究跟踪',
   backtest: '回测复盘',
   admin: '系统管理',
@@ -71,6 +72,7 @@ export const sectionOptions: Record<ViewKey, SectionOption[]> = {
     { id: 'profile', label: '个股画像与K线', icon: <Target size={15} /> },
     { id: 'signals', label: '信号可执行性', icon: <Activity size={15} /> },
   ],
+  news: [],
   research: [
     { id: 'projects', label: '研究项目', icon: <CalendarClock size={15} /> },
     { id: 'settlement', label: '结算处理', icon: <RefreshCw size={15} /> },
@@ -89,6 +91,7 @@ export const defaultSections: Record<ViewKey, SectionKey> = {
   discovery: 'radar',
   domain: 'monitor',
   stock: 'profile',
+  news: 'overview',
   research: 'projects',
   backtest: 'run',
   admin: 'overview',

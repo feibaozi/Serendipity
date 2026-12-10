@@ -1,0 +1,163 @@
+"""Sanitized LLM key-slot health telemetry (SOP 11 Package P3).
+
+SECURITY RED LINE:
+- NEVER read, log, slice, prefix, hash, or return any API key value!
+- Only inspect boolean presence (configured: bool) of known environment variable names,
+  combined with local DB execution telemetry (llm_task_run_v2 / news_screening_call_v2)
+  and optional in-memory runtime error markers.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+import sqlite3
+from threading import Lock
+from typing import Any
+
+from app.news_policy.model_transport import settings
+
+_runtime_slot_lock = Lock()
+_runtime_slot_overrides: dict[tuple[str, int], dict[str, Any]] = {}
+
+
+def record_runtime_slot_status(provider: str, slot_index: int, health_status: str) -> None:
+    """Record an in-memory slot status event (e.g. 402 quota exhaustion) without touching secrets."""
+    with _runtime_slot_lock:
+        _runtime_slot_overrides[(provider, int(slot_index))] = {
+            "health_status": str(health_status),
+            "last_checked_at": datetime.now(timezone.utc).isoformat(),
+        }
+
+
+def clear_runtime_slot_overrides() -> None:
+    """Test helper: clear in-memory runtime slot health markers."""
+    with _runtime_slot_lock:
+        _runtime_slot_overrides.clear()
+
+
+def _table_exists(conn: sqlite3.Connection, table_name: str) -> bool:
+    row = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+        (table_name,),
+    ).fetchone()
+    return row is not None
+
+
+def _classify_error_text(text: str) -> str:
+    lower = (text or "").lower()
+    if "402" in lower or "insufficient" in lower or "balance" in lower or "quota" in lower:
+        return "quota_exhausted_402"
+    if "403" in lower or "forbidden" in lower or "unauthorized" in lower or "401" in lower:
+        return "auth_forbidden_403"
+    if "429" in lower or "rate_limit" in lower or "too many" in lower:
+        return "rate_limited_429"
+    return "error"
+
+
+def _discover_slot_defs(config: dict[str, str]) -> list[tuple[str, int, str, str]]:
+    """Return list of (provider, slot_index, env_key_name, display_label) using ONLY env key names."""
+    defs: list[tuple[str, int, str, str]] = [
+        ("deepseek", 1, "DEEPSEEK_API_KEY", "DeepSeek 官方 #1"),
+        ("deepseek", 2, "DEEPSEEK_API_KEY_2", "DeepSeek 官方 #2"),
+        ("qwen", 1, "DASHSCOPE_API_KEY", "百炼 Qwen #1"),
+        ("volcengine_ark", 1, "VOLCENGINE_API_KEY", "火山方舟 Ark #1"),
+        ("typesafe_jev", 1, "TYPESAFE_API_KEY", "Typesafe / JEV #1"),
+    ]
+    # Also surface any additional numbered DeepSeek slots (e.g. _3, _4) if present in config keys
+    for idx in (3, 4):
+        key_name = f"DEEPSEEK_API_KEY_{idx}"
+        if (config.get(key_name) or "").strip():
+            defs.append(("deepseek", idx, key_name, f"DeepSeek 官方 #{idx}"))
+    return defs
+
+
+def get_llm_slot_health(conn: sqlite3.Connection | None = None) -> dict[str, Any]:
+    """Build sanitized slot health summary strictly without exposing any secret values."""
+    config = settings()
+    slot_defs = _discover_slot_defs(config)
+    cutoff_iso = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
+
+    # Aggregate 7-day telemetry from llm_task_run_v2 if available
+    db_stats: dict[str, dict[str, Any]] = {}
+    if conn is not None and _table_exists(conn, "llm_task_run_v2"):
+        rows = conn.execute(
+            """
+            SELECT model, key_slot, status, error_category, created_at
+            FROM llm_task_run_v2
+            WHERE created_at >= ?
+            ORDER BY created_at DESC
+            LIMIT 2000
+            """,
+            (cutoff_iso,),
+        ).fetchall()
+        for r in rows:
+            slot_raw = str(r["key_slot"] or r["model"] or "").lower()
+            if "deepseek" in slot_raw:
+                provider = "deepseek"
+            elif "qwen" in slot_raw or "dashscope" in slot_raw:
+                provider = "qwen"
+            elif "ark" in slot_raw or "volc" in slot_raw:
+                provider = "volcengine_ark"
+            elif "jev" in slot_raw or "typesafe" in slot_raw:
+                provider = "typesafe_jev"
+            else:
+                continue
+
+            entry = db_stats.setdefault(
+                provider,
+                {"calls": 0, "errors": 0, "last_checked_at": None, "last_error_status": None, "last_status": None},
+            )
+            entry["calls"] += 1
+            st = str(r["status"] or "").lower()
+            is_err = st not in {"succeeded", "success", "ok", "cached"}
+            if is_err:
+                entry["errors"] += 1
+            if entry["last_checked_at"] is None:
+                entry["last_checked_at"] = str(r["created_at"] or "")
+                entry["last_status"] = st
+                if is_err:
+                    entry["last_error_status"] = _classify_error_text(str(r["error_category"] or st))
+
+    slots: list[dict[str, Any]] = []
+    with _runtime_slot_lock:
+        overrides = dict(_runtime_slot_overrides)
+
+    for provider, slot_index, env_key_name, label in slot_defs:
+        configured = bool((config.get(env_key_name) or "").strip())
+        ov = overrides.get((provider, slot_index))
+        prov_stat = db_stats.get(provider) if slot_index == 1 else None
+
+        recent_calls = int(prov_stat["calls"]) if prov_stat else 0
+        recent_errors = int(prov_stat["errors"]) if prov_stat else 0
+        last_checked = (ov or {}).get("last_checked_at") or (prov_stat or {}).get("last_checked_at")
+
+        if not configured:
+            health_status = "unverified"
+        elif ov is not None:
+            health_status = str(ov["health_status"])
+        elif prov_stat and prov_stat.get("last_error_status"):
+            health_status = str(prov_stat["last_error_status"])
+        elif prov_stat and recent_calls > 0 and recent_errors == 0:
+            health_status = "healthy"
+        else:
+            health_status = "unverified"
+
+        slots.append(
+            {
+                "provider": provider,
+                "slot_index": slot_index,
+                "label": label,
+                "env_key_name": env_key_name,
+                "configured": configured,
+                "health_status": health_status,
+                "last_checked_at": last_checked,
+                "recent_calls_7d": recent_calls,
+                "recent_errors_7d": recent_errors,
+            }
+        )
+
+    return {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "window_days": 7,
+        "slots": slots,
+        "security_note": "仅返回脱敏槽位编号、配置布尔值与运行态健康状态，严禁输出任何 API Key 明文或前缀。",
+    }

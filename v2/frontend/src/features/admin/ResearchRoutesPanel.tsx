@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowRight, GitBranch, RotateCcw, Save } from 'lucide-react';
 import { readWorkflowRoutes, saveWorkflowRoutes, type WorkflowRouteChanges,
   type WorkflowRoutes } from '../../api/client';
+import { LlmSlotHealthCard } from '../../components/admin/LlmSlotHealthCard';
 import './workflowRoutes.css';
 
 type Node = {title:string; detail?:string; task?:string};
@@ -95,7 +96,8 @@ export function ResearchRoutesPanel() {
     });
   }
   return <section className="route-workspace" aria-labelledby="route-heading">
-    <h3 id="route-heading">任务路由</h3>
+    <h3 id="route-heading">任务路由与槽位体检</h3>
+    <LlmSlotHealthCard />
     <nav className="route-tabs" aria-label="工作流">
       {workflows.map((flow,i)=><button key={flow.title} type="button" aria-pressed={tab===i}
         onClick={()=>setTab(i)}>{flow.title}</button>)}

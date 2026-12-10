@@ -10,6 +10,7 @@ from app.news_policy.research import ask, list_research
 from app.news_policy.research_routes import route_options, write_research_default
 from app.news_policy.screening_route import screening_default, write_screening_default
 from app.news_policy.screening_store import _transaction
+from app.llm.slot_health import get_llm_slot_health
 from app.llm.workflow_routes import workflow_routes
 
 router = APIRouter(prefix='/text-research', tags=['text-research'])
@@ -51,6 +52,16 @@ def research_routes():
     conn = get_conn()
     try:
         return route_options(conn) | {'screening': screening_default(conn)}
+    finally:
+        conn.close()
+
+
+@router.get('/slot-health')
+def read_slot_health():
+    """Read-only sanitized LLM key-slot health telemetry (never exposes secrets)."""
+    conn = get_conn()
+    try:
+        return get_llm_slot_health(conn)
     finally:
         conn.close()
 

@@ -7,6 +7,7 @@ import {
   Database,
   LineChart,
   Network,
+  Newspaper,
   Target,
 } from 'lucide-react';
 import {
@@ -65,6 +66,11 @@ import './styles.css';
 
 const VisualWorkbench = lazy(() => import('./pages/VisualWorkbench'));
 const ResearchLab = lazy(() => import('./pages/ResearchLab'));
+const NewsIntelligencePage = lazy(() =>
+  import('./features/news/NewsIntelligencePage').then(({ NewsIntelligencePage: Component }) => ({
+    default: Component,
+  })),
+);
 
 function App() {
   const [objectResearch] = useState(() => {
@@ -602,6 +608,7 @@ function App() {
                 {key === 'discovery' && <Activity size={18} />}
                 {key === 'domain' && <Network size={18} />}
                 {key === 'stock' && <Target size={18} />}
+                {key === 'news' && <Newspaper size={18} />}
                 {key === 'research' && <CalendarClock size={18} />}
                 {key === 'backtest' && <LineChart size={18} />}
                 {key === 'admin' && <Database size={18} />}
@@ -706,6 +713,12 @@ function App() {
 
             {isObjectResearch && objectResearch.id && (
               <StandardObjectResearch objectId={objectResearch.id} asOf={objectResearch.asOf} />
+            )}
+
+            {view === 'news' && (
+              <React.Suspense fallback={<div className="panel-loading">加载新闻情报中心…</div>}>
+                <NewsIntelligencePage />
+              </React.Suspense>
             )}
 
             {(view === 'stock' || (view === 'research' && !isObjectResearch)) && (

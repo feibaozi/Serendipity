@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Query
+from typing import Literal
+
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from app.evidence.repository import latest_news_policy_evidence, persist_news_policy_evidence
@@ -24,6 +26,71 @@ class RelayAnnouncementFullTextRequest(BaseModel):
 
 
 router = APIRouter(prefix="/news-policy", tags=["news-policy"])
+
+
+class ManualNavigateRequest(BaseModel):
+    news_ids: list[str] = Field(min_length=1, max_length=5)
+    mode: Literal["eod_research"] = "eod_research"
+    confirm_paid_llm: bool = False
+
+
+@router.get("/inbox", response_model=NewsPolicyResponse)
+def news_policy_inbox(
+    available_date: str | None = None,
+    source_id: str | None = None,
+    keyword: str | None = None,
+    status: str = Query(default="all", pattern="^(all|pending|navigated|blocked)$"),
+    limit: int = Query(default=30, ge=1, le=100),
+    offset: int = Query(default=0, ge=0, le=100000),
+) -> NewsPolicyResponse:
+    """Read-only paginated inbox of ingested news with ADR-14 time scope & navigation status."""
+    from app.db.connection import get_conn
+    from app.news_policy.inbox_service import list_news_inbox
+
+    conn = get_conn()
+    try:
+        data = list_news_inbox(
+            conn,
+            available_date=available_date,
+            source_id=source_id,
+            keyword=keyword,
+            status=status,
+            limit=limit,
+            offset=offset,
+        )
+        return NewsPolicyResponse(ok=True, data=data, error=None)
+    finally:
+        conn.close()
+
+
+@router.post("/manual-navigate", response_model=NewsPolicyResponse)
+def news_policy_manual_navigate(request: ManualNavigateRequest) -> NewsPolicyResponse:
+    """Controlled manual EOD light-navigation trigger for 1..5 user-selected news items."""
+    from app.db.connection import get_conn
+    from app.news_policy.inbox_service import ManualNavigateBusyError, manual_navigate_news
+
+    if request.confirm_paid_llm is not True:
+        raise HTTPException(
+            status_code=403,
+            detail="Explicit confirm_paid_llm=true is required before triggering paid LLM navigation",
+        )
+    conn = get_conn()
+    try:
+        data = manual_navigate_news(
+            conn,
+            news_ids=request.news_ids,
+            mode=request.mode,
+            confirm_paid_llm=request.confirm_paid_llm,
+        )
+        return NewsPolicyResponse(ok=True, data=data, error=None)
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ManualNavigateBusyError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    finally:
+        conn.close()
 
 
 @router.get('/processing-records', response_model=NewsPolicyResponse)

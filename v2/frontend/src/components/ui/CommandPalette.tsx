@@ -45,6 +45,7 @@ const VIEW_COMMANDS: Array<{ id: ViewKey; label: string; hint: string; keywords:
   { id: 'discovery', label: '市场发现 · 东财 1,094 板块', hint: '视图', keywords: 'discovery sector board 板块 异动 发现' },
   { id: 'domain', label: '领域研究 · 题材与产业链', hint: '视图', keywords: 'domain theme chain 领域 题材 产业链' },
   { id: 'stock', label: '个股研究 · QDC K线与五维雷达', hint: '视图', keywords: 'stock kline radar profile 个股 茅台 雷达' },
+  { id: 'news', label: '新闻情报 · 收件箱与盘后轻导航', hint: '视图', keywords: 'news inbox eod 新闻 情报 轻导航' },
   { id: 'research', label: '研究跟踪 · 项目与结算复盘', hint: '视图', keywords: 'research projects settlement 研究 跟踪 结算' },
   { id: 'backtest', label: '回测复盘 · 静态篮子与归因', hint: '视图', keywords: 'backtest return hfq 回测 复盘 归因' },
   { id: 'admin', label: '系统管理 · QDC 水位与盘后更新', hint: '管理', keywords: 'admin qdc watermark eod 管理 水位 更新' },

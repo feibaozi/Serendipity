@@ -61,9 +61,9 @@ export function WorkspacePage({ components, context }: { components: PageContext
   };
 
   const openNewsCenter = () => {
-    setView('admin');
-    setSection('evidence');
-    syncResearchUrl('admin', researchFilters, undefined, 'evidence');
+    setView('news');
+    setSection('overview');
+    syncResearchUrl('news', researchFilters, undefined, 'overview');
   };
 
   const publicEnvironmentContent = (

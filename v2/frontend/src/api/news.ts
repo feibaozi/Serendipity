@@ -184,6 +184,103 @@ export function retryPersonalDelivery(identity: string, version: string) {
   return postJson<ApiResponse<PersonalDelivery>>('/api/v2/news-policy/personal-library/retry', {identity, version});
 }
 
+export interface NewsInboxItem {
+  news_id: string;
+  title: string;
+  summary: string;
+  source_id: string;
+  source: string;
+  published_at: string | null;
+  available_date: string | null;
+  fetched_at: string;
+  intraday_usable: boolean;
+  time_scope: 'intraday_exact' | 'eod_research_only';
+  time_scope_notice: string | null;
+  nav_status: 'pending' | 'navigated' | 'blocked';
+  hit_object_count: number;
+}
+
+export interface NewsInboxData {
+  items: NewsInboxItem[];
+  total: number;
+  limit: number;
+  offset: number;
+  sources: string[];
+  available_dates: string[];
+  time_scope_notice: string;
+}
+
+export interface ManualNavigateResult {
+  mode: 'eod_research';
+  intraday_usable: false;
+  time_scope_notice: string;
+  requested_count: number;
+  executed_ids: string[];
+  reused_ids: string[];
+  skipped: Array<{ news_id: string; reason: string }>;
+  llm_calls: number;
+  executed_at: string;
+}
+
+export interface LlmSlotHealthItem {
+  provider: string;
+  slot_index: number;
+  label: string;
+  env_key_name: string;
+  configured: boolean;
+  health_status:
+    | 'healthy'
+    | 'quota_exhausted_402'
+    | 'auth_forbidden_403'
+    | 'rate_limited_429'
+    | 'error'
+    | 'unverified';
+  last_checked_at: string | null;
+  recent_calls_7d: number;
+  recent_errors_7d: number;
+}
+
+export interface LlmSlotHealthData {
+  generated_at: string;
+  window_days: number;
+  slots: LlmSlotHealthItem[];
+  security_note: string;
+}
+
+export function fetchNewsInbox(params: {
+  available_date?: string;
+  source_id?: string;
+  keyword?: string;
+  status?: 'all' | 'pending' | 'navigated' | 'blocked';
+  limit?: number;
+  offset?: number;
+} = {}): Promise<ApiResponse<NewsInboxData>> {
+  const query = new URLSearchParams();
+  if (params.available_date) query.set('available_date', params.available_date);
+  if (params.source_id) query.set('source_id', params.source_id);
+  if (params.keyword) query.set('keyword', params.keyword);
+  if (params.status) query.set('status', params.status);
+  query.set('limit', String(params.limit ?? 30));
+  query.set('offset', String(params.offset ?? 0));
+  return getJson<ApiResponse<NewsInboxData>>(`/api/v2/news-policy/inbox?${query.toString()}`);
+}
+
+export function triggerManualNavigate(payload: {
+  news_ids: string[];
+  mode?: 'eod_research';
+  confirm_paid_llm: boolean;
+}): Promise<ApiResponse<ManualNavigateResult>> {
+  return postJson<ApiResponse<ManualNavigateResult>>('/api/v2/news-policy/manual-navigate', {
+    news_ids: payload.news_ids,
+    mode: payload.mode ?? 'eod_research',
+    confirm_paid_llm: payload.confirm_paid_llm,
+  });
+}
+
+export function fetchLlmSlotHealth(): Promise<LlmSlotHealthData> {
+  return getJson<LlmSlotHealthData>('/api/v2/text-research/slot-health');
+}
+
 export interface NewsPolicyArticle {
   published_at: string | null;
   title: string;

@@ -68,10 +68,20 @@ export function DataSourcesPanel({
         )}
         {sourcePage === 'routes' && <ResearchRoutesPanel />}
         {sourcePage === 'evidence' && (
-          <EvidenceWorkspace
-            mode={evidenceWorkspace}
-            onModeChange={(mode) => updateAdminNavigation({ evidenceWorkspace: mode })}
-          />
+          <div className="space-y-3">
+            <div className="surface-2-card rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span style={{ color: 'var(--fg-secondary)' }}>
+                新闻收件箱、手动精选盘后轻导航与对象影响已升级为独立一级业务页。
+              </span>
+              <a href="/?view=news" className="quiet-button compact">
+                前往新闻情报中心 →
+              </a>
+            </div>
+            <EvidenceWorkspace
+              mode={evidenceWorkspace}
+              onModeChange={(mode) => updateAdminNavigation({ evidenceWorkspace: mode })}
+            />
+          </div>
         )}
         {sourcePage === 'browser' && (
           <Suspense fallback={<div className="panel-loading">加载数据浏览模块中</div>}>
