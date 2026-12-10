@@ -2,6 +2,7 @@
 import json
 from app.shared.llm.observation import send
 
+from app.llm.slot_health import record_runtime_slot_status
 from app.news_policy.model_transport import account_pool, numbered_keys, settings, ModelTransportError
 from app.news_policy.screening_executor import JevScreening
 from app.news_policy.screening_wire import make_body
@@ -96,6 +97,7 @@ class DeepSeekScreeningClient:
                     attempt = {'key_slot': int(account) + 1, 'http_status': status, 'error_type': type(error).__name__}
                     attempts.append(attempt)
                     if status == 402:
+                        record_runtime_slot_status('deepseek', int(account) + 1, 'quota_exhausted_402')
                         with self.lock:
                             self.disabled.add(account)
                             remaining = len(self.keys) - len(self.disabled)
@@ -103,9 +105,13 @@ class DeepSeekScreeningClient:
                             continue
                         raise ModelTransportError('deepseek_screening', attempts) from None
                     if status in {401, 403}:
+                        record_runtime_slot_status('deepseek', int(account) + 1, 'auth_forbidden_403')
                         with self.lock:
                             self.disabled.add(account)
+                    elif status == 429:
+                        record_runtime_slot_status('deepseek', int(account) + 1, 'rate_limited_429')
                     raise ModelTransportError('deepseek_screening', attempts) from None
+                record_runtime_slot_status('deepseek', int(account) + 1, 'healthy')
             choice = response.choices[0]
             execution = {'provider': 'deepseek_official_screening', 'account_id': account,
                          'usage': response.usage.model_dump() if response.usage else None}

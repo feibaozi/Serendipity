@@ -177,3 +177,86 @@ def test_slot_health_zero_secret_leakage_and_402_detection(
     assert by_env["VOLCENGINE_API_KEY"]["health_status"] == "auth_forbidden_403"
     assert by_env["TYPESAFE_API_KEY"]["configured"] is False
     assert by_env["TYPESAFE_API_KEY"]["health_status"] == "unverified"
+
+
+def test_deepseek_402_failover_updates_runtime_slot_health(
+    isolated_app_db: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from types import SimpleNamespace
+    from app.news_policy import deepseek_screening
+
+    fake_secrets = {
+        "DEEPSEEK_API_KEY": "sk-MOCK-SLOT-ONE-111111",
+        "DEEPSEEK_API_KEY_2": "sk-MOCK-SLOT-TWO-222222",
+    }
+    monkeypatch.setattr(slot_health, "settings", lambda: dict(fake_secrets))
+
+    calls: list[str] = []
+
+    class FakeOpenAI:
+        def __init__(self, api_key: str, **_kwargs):
+            self.api_key = api_key
+            self.chat = SimpleNamespace(
+                completions=SimpleNamespace(create=self._create),
+            )
+
+        def _create(self, **_kwargs):
+            calls.append(self.api_key)
+            if self.api_key == fake_secrets["DEEPSEEK_API_KEY_2"]:
+                err = RuntimeError("Insufficient Balance")
+                err.status_code = 402  # type: ignore[attr-defined]
+                raise err
+            return SimpleNamespace(
+                model="deepseek-flash",
+                choices=[
+                    SimpleNamespace(
+                        finish_reason="stop",
+                        message=SimpleNamespace(content='{"q0":"include"}', reasoning_content=None),
+                    )
+                ],
+                usage=SimpleNamespace(model_dump=lambda: {"total_tokens": 12}),
+            )
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+    import openai
+    monkeypatch.setattr(openai, "OpenAI", FakeOpenAI)
+    monkeypatch.setattr(deepseek_screening, "send", lambda fn, **kw: fn(**kw))
+
+    # Order keys so account 0 -> slot 1 (402? No, make account 1 fail first via pool order or test both slots)
+    client = deepseek_screening.DeepSeekScreeningClient(
+        keys=[fake_secrets["DEEPSEEK_API_KEY"], fake_secrets["DEEPSEEK_API_KEY_2"]]
+    )
+    # Force account "1" (slot 2) to be tried first, fail with 402, then failover to account "0" (slot 1)
+    class OrderedPool:
+        def __init__(self):
+            self.order = ["1", "0"]
+
+        def lease(self, timeout=600, excluded=None):
+            excluded = excluded or set()
+            chosen = next(a for a in self.order if a not in excluded)
+            class _Ctx:
+                def __enter__(self):
+                    return chosen
+                def __exit__(self, *_args):
+                    return None
+            return _Ctx()
+
+    client.pool = OrderedPool()
+    result = client.post({"questions": {"q0": None}, "prompt": "p", "state": "{}"})
+    assert result["execution"]["account_id"] == "0"
+    assert len(calls) == 2
+
+    health_res = text_research_api.read_slot_health()
+    by_env = {s["env_key_name"]: s for s in health_res["slots"]}
+    assert by_env["DEEPSEEK_API_KEY"]["health_status"] == "healthy"
+    assert by_env["DEEPSEEK_API_KEY_2"]["health_status"] == "quota_exhausted_402"
+    serialized = json.dumps(health_res, ensure_ascii=False)
+    for secret_val in fake_secrets.values():
+        assert secret_val not in serialized
+        assert secret_val[:8] not in serialized
