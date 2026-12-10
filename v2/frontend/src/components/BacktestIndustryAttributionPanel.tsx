@@ -1,5 +1,6 @@
 import { AlertTriangle, CheckCircle2, RefreshCw } from 'lucide-react';
 import type { BacktestIndustryAttribution } from '../api/client';
+import { FluidTabs } from './ui';
 
 function numberValue(value: unknown, digits = 2) {
   const parsed = Number(value);
@@ -35,19 +36,20 @@ export function BacktestIndustryAttributionPanel({
           <small>按实际入场日的历史行业归属，将持仓收益聚合到行业层</small>
         </div>
         <div className="backtest-industry-actions">
-          <div className="backtest-industry-levels" role="group" aria-label="行业层级">
-            {(['l1', 'l2', 'l3'] as const).map((item) => (
-              <button
-                key={item}
-                type="button"
-                className={level === item ? 'active' : ''}
-                onClick={() => onRefresh(item)}
-                disabled={loading}
-              >
-                {levelLabel(item)}
-              </button>
-            ))}
-          </div>
+          <FluidTabs
+            layoutId="backtest-industry-attribution-level"
+            ariaLabel="行业层级"
+            size="sm"
+            value={level}
+            onChange={(next) => {
+              if (!loading) onRefresh(next);
+            }}
+            options={[
+              { id: 'l1', label: '一级行业' },
+              { id: 'l2', label: '二级行业' },
+              { id: 'l3', label: '三级行业' },
+            ]}
+          />
           <button type="button" className="quiet-button" onClick={() => onRefresh(level)} disabled={loading}>
             <RefreshCw size={14} />
             {loading ? '校验中' : attribution ? '重新校验' : '加载行业归因'}

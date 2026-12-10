@@ -1,6 +1,8 @@
 import { lazy, Suspense, useMemo } from 'react';
 import { AlertTriangle, CheckCircle2, LineChart, Play, RefreshCw } from 'lucide-react';
 import type { BacktestAnalytics, BacktestBenchmarkCoverage, BacktestBulkDailyBackfillJob, BacktestIndustryAttribution, BacktestIndustryCurve, BacktestLimitFactCoverage, BacktestOrderFactCollection, BacktestOrderSourceProbe, BacktestReadiness, BacktestRun, BacktestRunSummary, HistoricalResearchEventLinkage, HistoricalScoringLinkageReplay, PipelineRun, UniverseCoverage, UniverseScope } from '../api/client';
+import { MagicCard, NumberTicker, ShimmerButton } from './ui';
+import { ReturnsCalendar } from './backtest/ReturnsCalendar';
 
 const BacktestAnalyticsPanel = lazy(() => import('./BacktestAnalyticsPanel').then((module) => ({ default: module.BacktestAnalyticsPanel })));
 const BacktestIndustryAttributionPanel = lazy(() => import('./BacktestIndustryAttributionPanel').then((module) => ({ default: module.BacktestIndustryAttributionPanel })));
@@ -109,6 +111,7 @@ export function BacktestPanel({
   onEntryDateChange,
   pricingMode = 'hfq',
   onPricingModeChange,
+  onQuickSwitchPricingMode,
   benchmarkCode = '000300.XSHG',
   onBenchmarkCodeChange,
   symbolsText = '',
@@ -177,6 +180,7 @@ export function BacktestPanel({
   onEntryDateChange?: (value: string) => void;
   pricingMode?: 'hfq' | 'raw';
   onPricingModeChange?: (value: 'hfq' | 'raw') => void;
+  onQuickSwitchPricingMode?: (value: 'hfq' | 'raw') => void;
   benchmarkCode?: string;
   onBenchmarkCodeChange?: (value: string) => void;
   symbolsText?: string;
@@ -527,10 +531,10 @@ export function BacktestPanel({
           <RefreshCw size={14} />
           {readinessLoading ? '检查中' : '检查准入'}
         </button>
-        <button type="button" className="primary-button" disabled={!(snapshotId || entryDate) || !ready || loading} onClick={onRun}>
+        <ShimmerButton type="button" disabled={!(snapshotId || entryDate) || !ready || loading} onClick={onRun}>
           <Play size={14} />
           {loading ? '执行中' : '执行新回测'}
-        </button>
+        </ShimmerButton>
       </div>
       {costModel === 'simple_bps_v1' ? (
         <div className="backtest-cost-controls">
@@ -644,12 +648,70 @@ export function BacktestPanel({
 
       {run && (
         <>
-          {section !== 'attribution' && <div className="backtest-result-grid">
-            <div><span>{run.cost_model === 'simple_bps_v1' ? '组合净收益' : '组合毛收益'}</span><strong>{numberValue(netReturn)}%</strong><small>{run.cost_model === 'simple_bps_v1' ? `毛收益 ${numberValue(grossReturn)}%` : `${run.entry_date} ~ ${run.exit_date}`}</small></div>
-            <div><span>最终净值</span><strong>{summaryNumber(summary, 'final_portfolio_value', 4)}</strong><small>初始资金 = 1.0</small></div>
-            <div><span>可执行成员</span><strong>{run.position_count.toLocaleString()}</strong><small>等权固定目标权重</small></div>
-            <div><span>停牌沿用前收</span><strong>{summaryNumber(summary, 'stale_mark_position_count', 0)}</strong><small>相关日期质量为 partial</small></div>
-          </div>}
+          {section !== 'attribution' && (
+            <div className="backtest-result-grid">
+              <MagicCard className="rounded-2xl p-3.5">
+                <span className="text-xs block" style={{ color: 'var(--fg-muted)' }}>
+                  {run.cost_model === 'simple_bps_v1' ? '组合净收益' : '组合毛收益'}
+                </span>
+                <strong
+                  className="text-xl font-bold block mt-1 tabular"
+                  style={{
+                    color:
+                      Number(netReturn) > 0
+                        ? 'var(--up)'
+                        : Number(netReturn) < 0
+                          ? 'var(--down)'
+                          : 'var(--fg-primary)',
+                  }}
+                >
+                  {Number.isFinite(Number(netReturn)) ? (
+                    <NumberTicker
+                      value={Number(netReturn)}
+                      decimals={2}
+                      prefix={Number(netReturn) > 0 ? '+' : ''}
+                      suffix="%"
+                    />
+                  ) : '-'}
+                </strong>
+                <small className="text-[11px]" style={{ color: 'var(--fg-muted)' }}>
+                  {run.cost_model === 'simple_bps_v1' ? `毛收益 ${numberValue(grossReturn)}%` : `${run.entry_date} ~ ${run.exit_date}`}
+                </small>
+              </MagicCard>
+              <MagicCard className="rounded-2xl p-3.5">
+                <span className="text-xs block" style={{ color: 'var(--fg-muted)' }}>最终净值</span>
+                <strong className="text-xl font-bold block mt-1 tabular" style={{ color: 'var(--fg-primary)' }}>
+                  {Number.isFinite(Number(summary?.final_portfolio_value)) ? (
+                    <NumberTicker value={Number(summary?.final_portfolio_value)} decimals={4} />
+                  ) : summaryNumber(summary, 'final_portfolio_value', 4)}
+                </strong>
+                <small className="text-[11px]" style={{ color: 'var(--fg-muted)' }}>初始资金 = 1.0000</small>
+              </MagicCard>
+              <MagicCard className="rounded-2xl p-3.5">
+                <span className="text-xs block" style={{ color: 'var(--fg-muted)' }}>可执行成员</span>
+                <strong className="text-xl font-bold block mt-1 tabular" style={{ color: 'var(--fg-primary)' }}>
+                  <NumberTicker value={run.position_count} decimals={0} />
+                </strong>
+                <small className="text-[11px]" style={{ color: 'var(--fg-muted)' }}>等权固定目标权重</small>
+              </MagicCard>
+              <MagicCard className="rounded-2xl p-3.5">
+                <span className="text-xs block" style={{ color: 'var(--fg-muted)' }}>停牌沿用前收</span>
+                <strong className="text-xl font-bold block mt-1 tabular" style={{ color: Number(summary?.stale_mark_position_count) > 0 ? 'var(--gold)' : 'var(--fg-primary)' }}>
+                  {summaryNumber(summary, 'stale_mark_position_count', 0)}
+                </strong>
+                <small className="text-[11px]" style={{ color: 'var(--fg-muted)' }}>相关日期质量为 partial</small>
+              </MagicCard>
+            </div>
+          )}
+          {section !== 'attribution' && (
+            <ReturnsCalendar
+              run={run}
+              analytics={analytics}
+              activePricingMode={pricingMode}
+              onPricingModeSelect={onQuickSwitchPricingMode || onPricingModeChange}
+              switchingPricingMode={loading}
+            />
+          )}
           {section !== 'attribution' && analytics && <Suspense fallback={<p className="muted">正在加载量化分析图表…</p>}><BacktestAnalyticsPanel analytics={analytics} /></Suspense>}
           {section === 'attribution' && <Suspense fallback={null}>
             <BacktestIndustryAttributionPanel

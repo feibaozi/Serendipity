@@ -6,8 +6,68 @@ import { useECharts } from './charts/useECharts';
 import type { EChartsCoreOption } from './charts/chartRuntimeTypes';
 import { Download, FileJson } from 'lucide-react';
 import type { BacktestAnalytics, BacktestMetric } from '../api/client';
+import { useTheme } from '../features/theme/ThemeProvider';
 
 echarts.use([BarChart, HeatmapChart, LineChart, GridComponent, LegendComponent, TooltipComponent, VisualMapComponent, CanvasRenderer]);
+
+interface ChartPalette {
+  axisText: string;
+  gridLine: string;
+  portfolioColor: string;
+  portfolioArea: string;
+  benchmarkColor: string;
+  upColor: string;
+  downColor: string;
+  drawdownArea: string;
+  warningColor: string;
+  tooltipBg: string;
+  tooltipBorder: string;
+  tooltipText: string;
+  heatmapMid: string;
+  heatmapLabel: string;
+  splitAreaA: string;
+  splitAreaB: string;
+}
+
+function getPalette(isDark: boolean): ChartPalette {
+  return isDark
+    ? {
+        axisText: '#94a3b8',
+        gridLine: 'rgba(148, 163, 184, 0.14)',
+        portfolioColor: '#2dd4bf',
+        portfolioArea: 'rgba(45, 212, 191, 0.14)',
+        benchmarkColor: '#94a3b8',
+        upColor: '#fb7185',
+        downColor: '#34d399',
+        drawdownArea: 'rgba(251, 113, 133, 0.18)',
+        warningColor: '#fbbf24',
+        tooltipBg: 'rgba(15, 23, 42, 0.94)',
+        tooltipBorder: 'rgba(148, 163, 184, 0.25)',
+        tooltipText: '#f1f5f9',
+        heatmapMid: '#1e293b',
+        heatmapLabel: '#f8fafc',
+        splitAreaA: 'rgba(255, 255, 255, 0.02)',
+        splitAreaB: 'rgba(255, 255, 255, 0.045)',
+      }
+    : {
+        axisText: '#526575',
+        gridLine: '#e6eef2',
+        portfolioColor: '#0f766e',
+        portfolioArea: 'rgba(15, 118, 110, 0.10)',
+        benchmarkColor: '#64748b',
+        upColor: '#e11d48',
+        downColor: '#059669',
+        drawdownArea: 'rgba(225, 29, 72, 0.12)',
+        warningColor: '#d97706',
+        tooltipBg: 'rgba(255, 255, 255, 0.96)',
+        tooltipBorder: '#cbd5e1',
+        tooltipText: '#0f172a',
+        heatmapMid: '#f8fafc',
+        heatmapLabel: '#1e293b',
+        splitAreaA: 'rgba(15, 23, 42, 0.01)',
+        splitAreaB: 'rgba(15, 23, 42, 0.03)',
+      };
+}
 
 function metricValue(metric: BacktestMetric | undefined, digits = 2) {
   if (!metric || metric.status !== 'available' || metric.value === null || metric.value === undefined) return '暂无';
@@ -27,57 +87,62 @@ function Chart({ option, className = '' }: { option: EChartsCoreOption; classNam
   return <div ref={containerRef} className={'backtest-echart ' + className} />;
 }
 
-const axisText = '#687987';
-const gridLine = '#e6eef2';
-const portfolioColor = '#167c80';
-const benchmarkColor = '#6e8494';
-const negativeColor = '#c85b5b';
-const warningColor = '#c18b16';
-
-function lineOption(analytics: BacktestAnalytics): EChartsCoreOption {
+function lineOption(analytics: BacktestAnalytics, p: ChartPalette): EChartsCoreOption {
   const nav = analytics.series.nav;
   const drawdown = analytics.series.drawdown;
   const benchmark = analytics.series.benchmark || [];
   return {
     animation: false,
     grid: [{ left: 52, right: 20, top: 28, height: '54%' }, { left: 52, right: 20, bottom: 30, height: '20%' }],
-    tooltip: { trigger: 'axis', axisPointer: { type: 'cross' } },
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'cross' },
+      backgroundColor: p.tooltipBg,
+      borderColor: p.tooltipBorder,
+      textStyle: { color: p.tooltipText },
+    },
     axisPointer: { link: [{ xAxisIndex: 'all' }] },
     xAxis: [
-      { type: 'category', data: nav.map((point) => point.trade_date), boundaryGap: false, axisLabel: { color: axisText, hideOverlap: true }, axisLine: { lineStyle: { color: gridLine } } },
-      { type: 'category', gridIndex: 1, data: drawdown.map((point) => point.trade_date), boundaryGap: false, axisLabel: { show: false }, axisLine: { lineStyle: { color: gridLine } } },
+      { type: 'category', data: nav.map((point) => point.trade_date), boundaryGap: false, axisLabel: { color: p.axisText, hideOverlap: true }, axisLine: { lineStyle: { color: p.gridLine } } },
+      { type: 'category', gridIndex: 1, data: drawdown.map((point) => point.trade_date), boundaryGap: false, axisLabel: { show: false }, axisLine: { lineStyle: { color: p.gridLine } } },
     ],
     yAxis: [
-      { type: 'value', scale: true, name: '净值', nameTextStyle: { color: axisText }, axisLabel: { color: axisText }, splitLine: { lineStyle: { color: gridLine } } },
-      { type: 'value', gridIndex: 1, max: 0, name: '回撤 %', nameTextStyle: { color: axisText }, axisLabel: { color: axisText, formatter: '{value}%' }, splitLine: { lineStyle: { color: gridLine } } },
+      { type: 'value', scale: true, name: '净值', nameTextStyle: { color: p.axisText }, axisLabel: { color: p.axisText }, splitLine: { lineStyle: { color: p.gridLine } } },
+      { type: 'value', gridIndex: 1, max: 0, name: '回撤 %', nameTextStyle: { color: p.axisText }, axisLabel: { color: p.axisText, formatter: '{value}%' }, splitLine: { lineStyle: { color: p.gridLine } } },
     ],
     series: [
-      { name: '组合净值', type: 'line', data: nav.map((point) => point.portfolio_value), xAxisIndex: 0, yAxisIndex: 0, showSymbol: false, smooth: 0.18, lineStyle: { color: portfolioColor, width: 2.4 }, areaStyle: { color: 'rgba(22,124,128,0.08)' } },
-      { name: '基准净值', type: 'line', data: nav.map((point) => benchmark.find((row) => row.trade_date === point.trade_date)?.benchmark_value ?? null), xAxisIndex: 0, yAxisIndex: 0, showSymbol: false, connectNulls: false, smooth: 0.12, lineStyle: { color: benchmarkColor, width: 1.8, type: 'dashed' } },
-      { name: '回撤', type: 'line', data: drawdown.map((point) => point.drawdown_pct), xAxisIndex: 1, yAxisIndex: 1, showSymbol: false, smooth: 0.12, lineStyle: { color: negativeColor, width: 1.6 }, areaStyle: { color: 'rgba(200,91,91,0.14)' } },
+      { name: '组合净值', type: 'line', data: nav.map((point) => point.portfolio_value), xAxisIndex: 0, yAxisIndex: 0, showSymbol: false, smooth: 0.18, lineStyle: { color: p.portfolioColor, width: 2.4 }, areaStyle: { color: p.portfolioArea } },
+      { name: '基准净值', type: 'line', data: nav.map((point) => benchmark.find((row) => row.trade_date === point.trade_date)?.benchmark_value ?? null), xAxisIndex: 0, yAxisIndex: 0, showSymbol: false, connectNulls: false, smooth: 0.12, lineStyle: { color: p.benchmarkColor, width: 1.8, type: 'dashed' } },
+      { name: '回撤', type: 'line', data: drawdown.map((point) => point.drawdown_pct), xAxisIndex: 1, yAxisIndex: 1, showSymbol: false, smooth: 0.12, lineStyle: { color: p.upColor, width: 1.6 }, areaStyle: { color: p.drawdownArea } },
     ],
   };
 }
 
-function riskOption(analytics: BacktestAnalytics): EChartsCoreOption {
+function riskOption(analytics: BacktestAnalytics, p: ChartPalette): EChartsCoreOption {
   const rolling = analytics.series.rolling_risk;
   const dailyValues = analytics.series.nav.map((point, index) => ({ date: point.trade_date, value: index === 0 ? 0 : Math.abs((point.daily_return_pct || 0)) }));
   return {
     animation: false,
     grid: { left: 48, right: 16, top: 24, bottom: 34 },
-    tooltip: { trigger: 'axis', valueFormatter: (value: unknown) => `${Number(value).toFixed(2)}%` },
-    legend: { top: 0, textStyle: { color: axisText } },
-    xAxis: { type: 'category', data: rolling.map((row) => row.trade_date), axisLabel: { color: axisText, hideOverlap: true }, axisLine: { lineStyle: { color: gridLine } } },
-    yAxis: { type: 'value', name: '波动率 %', nameTextStyle: { color: axisText }, axisLabel: { color: axisText }, splitLine: { lineStyle: { color: gridLine } } },
+    tooltip: {
+      trigger: 'axis',
+      backgroundColor: p.tooltipBg,
+      borderColor: p.tooltipBorder,
+      textStyle: { color: p.tooltipText },
+      valueFormatter: (value: unknown) => `${Number(value).toFixed(2)}%`,
+    },
+    legend: { top: 0, textStyle: { color: p.axisText } },
+    xAxis: { type: 'category', data: rolling.map((row) => row.trade_date), axisLabel: { color: p.axisText, hideOverlap: true }, axisLine: { lineStyle: { color: p.gridLine } } },
+    yAxis: { type: 'value', name: '波动率 %', nameTextStyle: { color: p.axisText }, axisLabel: { color: p.axisText }, splitLine: { lineStyle: { color: p.gridLine } } },
     series: [
-      { name: '20日波动率', type: 'line', data: rolling.map((row) => row.volatility_20_pct), showSymbol: false, connectNulls: false, smooth: 0.12, lineStyle: { color: portfolioColor, width: 2 } },
-      { name: '60日波动率', type: 'line', data: rolling.map((row) => row.volatility_60_pct), showSymbol: false, connectNulls: false, smooth: 0.12, lineStyle: { color: '#6e8494', width: 1.6 } },
-      { name: '日收益绝对值', type: 'line', data: dailyValues.map((row) => row.value), showSymbol: false, smooth: 0.12, lineStyle: { color: warningColor, width: 1.2, type: 'dashed' } },
+      { name: '20日波动率', type: 'line', data: rolling.map((row) => row.volatility_20_pct), showSymbol: false, connectNulls: false, smooth: 0.12, lineStyle: { color: p.portfolioColor, width: 2 } },
+      { name: '60日波动率', type: 'line', data: rolling.map((row) => row.volatility_60_pct), showSymbol: false, connectNulls: false, smooth: 0.12, lineStyle: { color: p.benchmarkColor, width: 1.6 } },
+      { name: '日收益绝对值', type: 'line', data: dailyValues.map((row) => row.value), showSymbol: false, smooth: 0.12, lineStyle: { color: p.warningColor, width: 1.2, type: 'dashed' } },
     ],
   };
 }
 
-function monthlyOption(analytics: BacktestAnalytics): EChartsCoreOption {
+function monthlyOption(analytics: BacktestAnalytics, p: ChartPalette): EChartsCoreOption {
   const rows = analytics.series.monthly_returns;
   const years = [...new Set(rows.map((row) => row.month.slice(0, 4)))];
   const months = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
@@ -85,51 +150,76 @@ function monthlyOption(analytics: BacktestAnalytics): EChartsCoreOption {
   return {
     animation: false,
     grid: { left: 48, right: 22, top: 18, bottom: 34 },
-    tooltip: { position: 'top', formatter: (params: unknown) => `${years[Number((params as { value: number[] }).value[1])] || ''}-${months[Number((params as { value: number[] }).value[0])] || ''}: ${Number((params as { value: number[] }).value[2]).toFixed(2)}%` },
-    xAxis: { type: 'category', data: months, axisLabel: { color: axisText }, splitArea: { show: true } },
-    yAxis: { type: 'category', data: years, axisLabel: { color: axisText }, splitArea: { show: true } },
-    visualMap: { min: -5, max: 5, calculable: true, orient: 'horizontal', left: 'center', bottom: 0, inRange: { color: ['#c85b5b', '#f7fafb', '#238b72'] }, textStyle: { color: axisText } },
-    series: [{ type: 'heatmap', data, label: { show: true, color: '#415563', formatter: (params: unknown) => `${Number((params as { value: number[] }).value[2]).toFixed(1)}%` } }],
+    tooltip: {
+      position: 'top',
+      backgroundColor: p.tooltipBg,
+      borderColor: p.tooltipBorder,
+      textStyle: { color: p.tooltipText },
+      formatter: (params: unknown) => `${years[Number((params as { value: number[] }).value[1])] || ''}-${months[Number((params as { value: number[] }).value[0])] || ''}: ${Number((params as { value: number[] }).value[2]).toFixed(2)}%`,
+    },
+    xAxis: { type: 'category', data: months, axisLabel: { color: p.axisText }, splitArea: { show: true, areaStyle: { color: [p.splitAreaA, p.splitAreaB] } } },
+    yAxis: { type: 'category', data: years, axisLabel: { color: p.axisText }, splitArea: { show: true, areaStyle: { color: [p.splitAreaA, p.splitAreaB] } } },
+    visualMap: { min: -5, max: 5, calculable: true, orient: 'horizontal', left: 'center', bottom: 0, inRange: { color: [p.downColor, p.heatmapMid, p.upColor] }, textStyle: { color: p.axisText } },
+    series: [{ type: 'heatmap', data, label: { show: true, color: p.heatmapLabel, formatter: (params: unknown) => `${Number((params as { value: number[] }).value[2]).toFixed(1)}%` } }],
   };
 }
 
-function distributionOption(analytics: BacktestAnalytics): EChartsCoreOption {
+function distributionOption(analytics: BacktestAnalytics, p: ChartPalette): EChartsCoreOption {
   const rows = analytics.series.daily_return_distribution.histogram;
   return {
     animation: false,
     grid: { left: 48, right: 16, top: 24, bottom: 36 },
-    tooltip: { trigger: 'axis', valueFormatter: (value: unknown) => `${value} 天` },
-    xAxis: { type: 'category', data: rows.map((row) => `${row.lower_pct.toFixed(1)}%`), axisLabel: { color: axisText, hideOverlap: true }, axisLine: { lineStyle: { color: gridLine } } },
-    yAxis: { type: 'value', name: '天数', nameTextStyle: { color: axisText }, axisLabel: { color: axisText }, splitLine: { lineStyle: { color: gridLine } } },
-    series: [{ type: 'bar', data: rows.map((row) => ({ value: row.count, itemStyle: { color: row.upper_pct <= 0 ? negativeColor : portfolioColor } })), barMaxWidth: 24 }],
+    tooltip: {
+      trigger: 'axis',
+      backgroundColor: p.tooltipBg,
+      borderColor: p.tooltipBorder,
+      textStyle: { color: p.tooltipText },
+      valueFormatter: (value: unknown) => `${value} 天`,
+    },
+    xAxis: { type: 'category', data: rows.map((row) => `${row.lower_pct.toFixed(1)}%`), axisLabel: { color: p.axisText, hideOverlap: true }, axisLine: { lineStyle: { color: p.gridLine } } },
+    yAxis: { type: 'value', name: '天数', nameTextStyle: { color: p.axisText }, axisLabel: { color: p.axisText }, splitLine: { lineStyle: { color: p.gridLine } } },
+    series: [{ type: 'bar', data: rows.map((row) => ({ value: row.count, itemStyle: { color: row.upper_pct <= 0 ? p.downColor : p.upColor } })), barMaxWidth: 24 }],
   };
 }
 
-function exposureOption(analytics: BacktestAnalytics): EChartsCoreOption {
+function exposureOption(analytics: BacktestAnalytics, p: ChartPalette): EChartsCoreOption {
   const rows = analytics.series.exposure;
   return {
     animation: false,
     grid: { left: 48, right: 16, top: 24, bottom: 34 },
-    tooltip: { trigger: 'axis', valueFormatter: (value: unknown) => `${Number(value).toFixed(1)}%` },
-    legend: { top: 0, textStyle: { color: axisText } },
-    xAxis: { type: 'category', data: rows.map((row) => row.trade_date), axisLabel: { color: axisText, hideOverlap: true }, axisLine: { lineStyle: { color: gridLine } } },
-    yAxis: { type: 'value', max: 100, axisLabel: { color: axisText, formatter: '{value}%' }, splitLine: { lineStyle: { color: gridLine } } },
+    tooltip: {
+      trigger: 'axis',
+      backgroundColor: p.tooltipBg,
+      borderColor: p.tooltipBorder,
+      textStyle: { color: p.tooltipText },
+      valueFormatter: (value: unknown) => `${Number(value).toFixed(1)}%`,
+    },
+    legend: { top: 0, textStyle: { color: p.axisText } },
+    xAxis: { type: 'category', data: rows.map((row) => row.trade_date), axisLabel: { color: p.axisText, hideOverlap: true }, axisLine: { lineStyle: { color: p.gridLine } } },
+    yAxis: { type: 'value', max: 100, axisLabel: { color: p.axisText, formatter: '{value}%' }, splitLine: { lineStyle: { color: p.gridLine } } },
     series: [
-      { name: '投资仓位', type: 'line', stack: 'exposure', areaStyle: { color: 'rgba(22,124,128,0.20)' }, showSymbol: false, lineStyle: { color: portfolioColor }, data: rows.map((row) => row.invested_pct) },
-      { name: '现金', type: 'line', stack: 'exposure', areaStyle: { color: 'rgba(110,132,148,0.16)' }, showSymbol: false, lineStyle: { color: '#6e8494' }, data: rows.map((row) => row.cash_pct) },
+      { name: '投资仓位', type: 'line', stack: 'exposure', areaStyle: { color: p.portfolioArea }, showSymbol: false, lineStyle: { color: p.portfolioColor }, data: rows.map((row) => row.invested_pct) },
+      { name: '现金', type: 'line', stack: 'exposure', areaStyle: { color: 'rgba(148,163,184,0.16)' }, showSymbol: false, lineStyle: { color: p.benchmarkColor }, data: rows.map((row) => row.cash_pct) },
     ],
   };
 }
 
-function contributionOption(analytics: BacktestAnalytics): EChartsCoreOption {
+function contributionOption(analytics: BacktestAnalytics, p: ChartPalette): EChartsCoreOption {
   const rows = analytics.series.contributions.slice(0, 10).reverse();
   return {
     animation: false,
     grid: { left: 86, right: 26, top: 16, bottom: 18 },
-    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: (value: unknown) => `${Number(value).toFixed(2)}%` },
-    xAxis: { type: 'value', axisLabel: { color: axisText, formatter: '{value}%' }, splitLine: { lineStyle: { color: gridLine } } },
-    yAxis: { type: 'category', data: rows.map((row) => `${row.stock_code} ${row.canonical_name || ''}`), axisLabel: { color: axisText, width: 100, overflow: 'truncate' } },
-    series: [{ type: 'bar', data: rows.map((row) => ({ value: row.contribution_pct, itemStyle: { color: row.contribution_pct >= 0 ? portfolioColor : negativeColor } })), barMaxWidth: 18 }],
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'shadow' },
+      backgroundColor: p.tooltipBg,
+      borderColor: p.tooltipBorder,
+      textStyle: { color: p.tooltipText },
+      valueFormatter: (value: unknown) => `${Number(value).toFixed(2)}%`,
+    },
+    xAxis: { type: 'value', axisLabel: { color: p.axisText, formatter: '{value}%' }, splitLine: { lineStyle: { color: p.gridLine } } },
+    yAxis: { type: 'category', data: rows.map((row) => `${row.stock_code} ${row.canonical_name || ''}`), axisLabel: { color: p.axisText, width: 100, overflow: 'truncate' } },
+    series: [{ type: 'bar', data: rows.map((row) => ({ value: row.contribution_pct, itemStyle: { color: row.contribution_pct >= 0 ? p.upColor : p.downColor } })), barMaxWidth: 18 }],
   };
 }
 
@@ -184,6 +274,8 @@ function exportAnalyticsCsv(analytics: BacktestAnalytics) {
 }
 
 export function BacktestAnalyticsPanel({ analytics }: { analytics: BacktestAnalytics }) {
+  const { theme } = useTheme();
+  const palette = getPalette(theme === 'dark');
   const returns = analytics.metrics.returns;
   const risk = analytics.metrics.risk;
   const exposure = analytics.metrics.exposure;
@@ -211,16 +303,16 @@ export function BacktestAnalyticsPanel({ analytics }: { analytics: BacktestAnaly
         <MetricTile label="盈利持仓占比" metric={analytics.metrics.positions.win_rate_pct} suffix="%" />
         <MetricTile label="实际行情占比" metric={exposure.actual_mark_pct} suffix="%" />
       </div>
-      <div className="backtest-chart-block backtest-chart-main"><div className="backtest-chart-title"><strong>组合净值、基准与回撤</strong><span>基准覆盖不足时保留空线，不生成伪造基准收益</span></div><Chart option={lineOption(analytics)} className="backtest-chart-tall" /></div>
+      <div className="backtest-chart-block backtest-chart-main"><div className="backtest-chart-title"><strong>组合净值、基准与回撤</strong><span>基准覆盖不足时保留空线，不生成伪造基准收益</span></div><Chart option={lineOption(analytics, palette)} className="backtest-chart-tall" /></div>
       <div className="backtest-chart-grid two-columns">
-        <div className="backtest-chart-block"><div className="backtest-chart-title"><strong>滚动风险</strong><span>20/60 日波动率；短窗口同时显示日收益幅度</span></div><Chart option={riskOption(analytics)} /></div>
-        <div className="backtest-chart-block"><div className="backtest-chart-title"><strong>收益分布</strong><span>正收益 {analytics.series.daily_return_distribution.positive_count} 天 · 负收益 {analytics.series.daily_return_distribution.negative_count} 天</span></div><Chart option={distributionOption(analytics)} /></div>
+        <div className="backtest-chart-block"><div className="backtest-chart-title"><strong>滚动风险</strong><span>20/60 日波动率；短窗口同时显示日收益幅度</span></div><Chart option={riskOption(analytics, palette)} /></div>
+        <div className="backtest-chart-block"><div className="backtest-chart-title"><strong>收益分布</strong><span>正收益 {analytics.series.daily_return_distribution.positive_count} 天 · 负收益 {analytics.series.daily_return_distribution.negative_count} 天</span></div><Chart option={distributionOption(analytics, palette)} /></div>
       </div>
       <div className="backtest-chart-grid two-columns">
-        <div className="backtest-chart-block"><div className="backtest-chart-title"><strong>月度收益</strong><span>按月份查看收益节奏</span></div><Chart option={monthlyOption(analytics)} /></div>
-        <div className="backtest-chart-block"><div className="backtest-chart-title"><strong>资金暴露</strong><span>投资仓位与现金</span></div><Chart option={exposureOption(analytics)} /></div>
+        <div className="backtest-chart-block"><div className="backtest-chart-title"><strong>月度收益</strong><span>按月份查看收益节奏</span></div><Chart option={monthlyOption(analytics, palette)} /></div>
+        <div className="backtest-chart-block"><div className="backtest-chart-title"><strong>资金暴露</strong><span>投资仓位与现金</span></div><Chart option={exposureOption(analytics, palette)} /></div>
       </div>
-      <div className="backtest-chart-block"><div className="backtest-chart-title"><strong>个股收益贡献</strong><span>前十名，贡献值为组合收益百分点</span></div><Chart option={contributionOption(analytics)} className="backtest-chart-contribution" /></div>
+      <div className="backtest-chart-block"><div className="backtest-chart-title"><strong>个股收益贡献</strong><span>前十名，贡献值为组合收益百分点</span></div><Chart option={contributionOption(analytics, palette)} className="backtest-chart-contribution" /></div>
       <details className="backtest-analytics-method-details">
         <summary>查看计算依据与样本口径</summary>
         <div className="backtest-analytics-method-grid">

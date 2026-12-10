@@ -7,11 +7,13 @@ import { AlertTriangle, CheckCircle2, LineChart as LineChartIcon, RefreshCw } fr
 import type { EChartsCoreOption } from './charts/chartRuntimeTypes';
 import { useECharts } from './charts/useECharts';
 import type { BacktestIndustryCurve } from '../api/client';
+import { useTheme } from '../features/theme/ThemeProvider';
 
 echarts.use([LineChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer]);
 
 const INDUSTRY_LEVELS = ['l1', 'l2', 'l3'] as const;
-const INDUSTRY_COLORS = ['#167c80', '#3d78a5', '#b77b27', '#755da8', '#b55757', '#4f8a63'];
+const INDUSTRY_COLORS_LIGHT = ['#0f766e', '#0284c7', '#d97706', '#7c3aed', '#e11d48', '#059669'];
+const INDUSTRY_COLORS_DARK = ['#2dd4bf', '#38bdf8', '#fbbf24', '#a78bfa', '#fb7185', '#34d399'];
 
 function numberValue(value: unknown, digits = 2) {
   const parsed = Number(value);
@@ -23,6 +25,8 @@ function levelLabel(level: string) {
 }
 
 function CurveChart({ curve }: { curve: BacktestIndustryCurve }) {
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
   const option = useMemo<EChartsCoreOption | null>(() => {
     const rows = curve.rows || [];
     const dates = [...new Set(rows.map((row) => row.trade_date))].sort();
@@ -48,12 +52,18 @@ function CurveChart({ curve }: { curve: BacktestIndustryCurve }) {
       byIndustry.get(row.sector_code)?.set(row.trade_date, Number(row.industry_nav));
     });
 
+    const axisText = isDark ? '#94a3b8' : '#526575';
+    const gridLine = isDark ? 'rgba(148, 163, 184, 0.14)' : '#e6eef2';
+
     return {
       animation: false,
-      color: INDUSTRY_COLORS,
+      color: isDark ? INDUSTRY_COLORS_DARK : INDUSTRY_COLORS_LIGHT,
       grid: { left: 46, right: 18, top: 28, bottom: 28 },
       tooltip: {
         trigger: 'axis',
+        backgroundColor: isDark ? 'rgba(15, 23, 42, 0.94)' : 'rgba(255, 255, 255, 0.96)',
+        borderColor: isDark ? 'rgba(148, 163, 184, 0.25)' : '#cbd5e1',
+        textStyle: { color: isDark ? '#f1f5f9' : '#0f172a' },
         valueFormatter: (value: unknown) => numberValue(value, 4),
       },
       legend: {
@@ -61,20 +71,20 @@ function CurveChart({ curve }: { curve: BacktestIndustryCurve }) {
         top: 0,
         left: 0,
         right: 0,
-        textStyle: { color: '#687987', fontSize: 10 },
+        textStyle: { color: axisText, fontSize: 10 },
       },
       xAxis: {
         type: 'category',
         data: dates,
         boundaryGap: false,
-        axisLabel: { color: '#687987', fontSize: 10, hideOverlap: true },
-        axisLine: { lineStyle: { color: '#dfe8ed' } },
+        axisLabel: { color: axisText, fontSize: 10, hideOverlap: true },
+        axisLine: { lineStyle: { color: gridLine } },
       },
       yAxis: {
         type: 'value',
         scale: true,
-        axisLabel: { color: '#687987', fontSize: 10 },
-        splitLine: { lineStyle: { color: '#e6eef2', type: 'dashed' } },
+        axisLabel: { color: axisText, fontSize: 10 },
+        splitLine: { lineStyle: { color: gridLine, type: 'dashed' } },
       },
       series: selected.map(([code, item]) => ({
         name: item.name || code,
@@ -86,7 +96,7 @@ function CurveChart({ curve }: { curve: BacktestIndustryCurve }) {
         lineStyle: { width: 2 },
       })),
     };
-  }, [curve]);
+  }, [curve, isDark]);
   const containerRef = useECharts(echarts, option);
 
   if (!option) return <p className="muted">暂无可展示的行业曲线。</p>;

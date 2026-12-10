@@ -1,5 +1,15 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Database, Play, RefreshCw, ShieldCheck, PauseCircle, Sparkles } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  CheckCircle2,
+  Clock,
+  Database,
+  PauseCircle,
+  Play,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+  AlertTriangle,
+} from 'lucide-react';
 import {
   fetchQdcWatermarks,
   type PipelineRun,
@@ -8,6 +18,15 @@ import {
   type QdcWatermarksOverview,
   type SchedulerRuntime,
 } from '../../api/client';
+import {
+  BorderBeam,
+  MagicCard,
+  NumberTicker,
+  ShimmerButton,
+  SpringSwitch,
+  ThinkingOrbs,
+  toast,
+} from '../ui';
 
 type QdcWatermarkPanelProps = {
   pipelineRun: PipelineRun | null;
@@ -71,6 +90,14 @@ function formatUtc(value?: string | null): string {
   return value.replace('T', ' ').replace(/\.\d+Z$/, ' UTC').replace(/Z$/, ' UTC');
 }
 
+function stepToneColor(status: 'idle' | 'running' | 'done' | 'warn' | 'error'): string {
+  if (status === 'done') return 'var(--down)';
+  if (status === 'running') return 'var(--accent)';
+  if (status === 'warn') return 'var(--gold)';
+  if (status === 'error') return 'var(--up)';
+  return 'var(--fg-muted)';
+}
+
 export function QdcWatermarkPanel({
   pipelineRun,
   pipelineLoading,
@@ -85,6 +112,8 @@ export function QdcWatermarkPanel({
   const [eodIncludeNews, setEodIncludeNews] = useState<boolean>(true);
   const [eodIncludeBrief, setEodIncludeBrief] = useState<boolean>(true);
   const [eodNewsLimit, setEodNewsLimit] = useState<number>(50);
+  const triggeredInSessionRef = useRef<boolean>(false);
+  const lastNotifiedKeyRef = useRef<string>('');
 
   const refreshWatermarks = useCallback(() => {
     setLoading(true);
@@ -111,20 +140,48 @@ export function QdcWatermarkPanel({
     || runProfile === 'qdc_platform_sync';
   const isRunActive = Boolean(pipelineRun && ['queued', 'running'].includes(pipelineRun.status));
 
-  useEffect(() => {
-    if (isQdcRun && pipelineRun && ['succeeded', 'partial', 'failed'].includes(pipelineRun.status)) {
-      refreshWatermarks();
-    }
-  }, [isQdcRun, pipelineRun?.run_id, pipelineRun?.status, refreshWatermarks]);
-
-  const domains = overview?.domain_list ?? [];
-  const autoEnabled = Boolean(runtime?.enabled);
   const eodSummary = isEodRun
     ? ((pipelineRun?.summary?.qdc_eod_update ?? null) as EodStepSummary | null)
     : null;
 
+  useEffect(() => {
+    if (isQdcRun && pipelineRun && ['succeeded', 'partial', 'failed'].includes(pipelineRun.status)) {
+      refreshWatermarks();
+      const notifyKey = `${pipelineRun.run_id}:${pipelineRun.status}`;
+      if (triggeredInSessionRef.current && lastNotifiedKeyRef.current !== notifyKey) {
+        lastNotifiedKeyRef.current = notifyKey;
+        const label = isEodRun ? '今日盘后一键更新（0 LLM）' : 'QDC 增量同步';
+        const inserted = eodSummary?.steps?.market_sync?.total_inserted ?? 0;
+        const revised = eodSummary?.steps?.market_sync?.total_revised ?? 0;
+        const newsInserted = eodSummary?.steps?.news_import?.inserted;
+        const detailParts = [
+          eodSummary?.effective_trade_date ? `交易日 ${eodSummary.effective_trade_date}` : null,
+          `同步 +${formatNumber(inserted)} / 改 ${formatNumber(revised)}`,
+          typeof newsInserted === 'number' ? `新闻新入库 ${newsInserted} 条` : null,
+          'LLM 调用 0 次',
+        ].filter(Boolean);
+        if (pipelineRun.status === 'succeeded') {
+          toast.success(`${label}完成`, { description: detailParts.join(' · ') });
+        } else if (pipelineRun.status === 'partial') {
+          toast.warning(`${label}部分完成`, { description: detailParts.join(' · ') });
+        } else {
+          toast.error(`${label}失败`, { description: pipelineRun.error_message || detailParts.join(' · ') });
+        }
+      }
+    }
+  }, [isQdcRun, isEodRun, pipelineRun?.run_id, pipelineRun?.status, pipelineRun?.error_message, eodSummary, refreshWatermarks]);
+
+  const domains = overview?.domain_list ?? [];
+  const autoEnabled = Boolean(runtime?.enabled);
+
+  const triggerSync = () => {
+    triggeredInSessionRef.current = true;
+    onStartQdcSync(selectedDomain === 'all' ? undefined : [selectedDomain]);
+  };
+
   const triggerEodUpdate = () => {
     if (!onStartQdcEodUpdate) return;
+    triggeredInSessionRef.current = true;
     const boundedLimit = Math.max(1, Math.min(500, Number.isFinite(eodNewsLimit) ? Math.floor(eodNewsLimit) : 50));
     onStartQdcEodUpdate({
       domains: selectedDomain === 'all' ? undefined : [selectedDomain],
@@ -135,15 +192,99 @@ export function QdcWatermarkPanel({
     });
   };
 
+  // Compute 4-step studio progress states strictly from real pipelineRun & overview
+  const marketStepStatus: 'idle' | 'running' | 'done' | 'warn' | 'error' = isRunActive && isEodRun
+    ? 'running'
+    : eodSummary?.steps?.market_sync?.status === 'succeeded'
+      ? 'done'
+      : eodSummary?.steps?.market_sync?.status === 'partial'
+        ? 'warn'
+        : eodSummary?.steps?.market_sync?.status === 'failed'
+          ? 'error'
+          : 'idle';
+
+  const watermarkStepStatus: 'idle' | 'running' | 'done' | 'warn' | 'error' = loading
+    ? 'running'
+    : overview && overview.ready_count > 0
+      ? 'done'
+      : 'idle';
+
+  const newsStepStatus: 'idle' | 'running' | 'done' | 'warn' | 'error' = !eodIncludeNews
+    ? 'idle'
+    : isRunActive && isEodRun
+      ? 'running'
+      : eodSummary?.steps?.news_import?.status === 'succeeded' || eodSummary?.steps?.news_import?.status === 'ok'
+        ? 'done'
+        : eodSummary?.steps?.news_import?.status === 'skipped'
+          ? 'idle'
+          : eodSummary?.steps?.news_import?.error
+            ? 'warn'
+            : eodSummary?.steps?.news_import?.status
+              ? 'done'
+              : 'idle';
+
+  const briefStepStatus: 'idle' | 'running' | 'done' | 'warn' | 'error' = !eodIncludeBrief
+    ? 'idle'
+    : isRunActive && isEodRun
+      ? 'running'
+      : eodSummary?.steps?.daily_brief_check?.status === 'succeeded' || eodSummary?.steps?.daily_brief_check?.status === 'ok'
+        ? 'done'
+        : eodSummary?.steps?.daily_brief_check?.error
+          ? 'warn'
+          : eodSummary?.steps?.daily_brief_check?.status
+            ? 'done'
+            : 'idle';
+
+  const fourSteps = [
+    {
+      index: '01',
+      title: '9 域增量同步',
+      status: marketStepStatus,
+      detail: eodSummary?.steps?.market_sync
+        ? `+${formatNumber(eodSummary.steps.market_sync.total_inserted)} 新增 / ${formatNumber(eodSummary.steps.market_sync.total_revised)} 修订`
+        : selectedDomain === 'all'
+          ? '覆盖全部 9 域行情与参考'
+          : `定向同步 ${selectedDomain}`,
+    },
+    {
+      index: '02',
+      title: '只读水位刷新',
+      status: watermarkStepStatus,
+      detail: overview
+        ? `${overview.ready_count}/${overview.domain_count} 域就绪 · ${overview.latest_trade_day || '-'}`
+        : '读取 qdc_market.sqlite 水位',
+    },
+    {
+      index: '03',
+      title: '精选 imai_news（0 LLM）',
+      status: newsStepStatus,
+      detail: !eodIncludeNews
+        ? '已关闭（跳过入库）'
+        : eodSummary?.steps?.news_import
+          ? `新 ${eodSummary.steps.news_import.inserted ?? 0} / 复用 ${eodSummary.steps.news_import.reused ?? 0} · 0 LLM`
+          : `cls/em/ths/cctv 去转发 · 上限 ${eodNewsLimit} 条`,
+    },
+    {
+      index: '04',
+      title: '盘后简报只读校验',
+      status: briefStepStatus,
+      detail: !eodIncludeBrief
+        ? '已关闭（跳过校验）'
+        : eodSummary?.steps?.daily_brief_check
+          ? `${eodSummary.steps.daily_brief_check.regime_label || eodSummary.steps.daily_brief_check.status} · ${eodSummary.steps.daily_brief_check.trade_date || eodSummary.effective_trade_date || '-'}`
+          : '只读校验市场环境与板块覆盖',
+    },
+  ];
+
   return (
     <article className="panel qdc-watermark-panel" id="qdc-watermark-board" data-panel="qdc-watermarks">
       <div className="panel-title split">
         <span>
           <Database size={18} />
           <div>
-            <h2>QDC 9 域统一水位与增量同步</h2>
+            <h2>QDC 9 域统一水位与盘后工作台</h2>
             <small>
-              严格只读查询 qdc_market.sqlite（进入本页零写库、零全库历史扫描）；自动调度当前为
+              严格只读查询 qdc_market.sqlite（进入本页零写库、零全库历史扫描）；自动调度当前为{' '}
               <strong>{autoEnabled ? '已开启' : '关闭（仅显式手动触发）'}</strong>
             </small>
           </div>
@@ -176,117 +317,213 @@ export function QdcWatermarkPanel({
           </button>
           <button
             type="button"
-            className="primary-button"
+            className="quiet-button"
             disabled={pipelineLoading || isRunActive || !overview?.configured}
-            onClick={() => onStartQdcSync(selectedDomain === 'all' ? undefined : [selectedDomain])}
+            onClick={triggerSync}
           >
             <Play size={14} />
-            {isRunActive ? '同步执行中...' : '手动触发 QDC 增量同步'}
+            {isRunActive && !isEodRun ? '同步执行中...' : '仅 QDC 增量同步'}
           </button>
         </div>
       </div>
 
       {error && <div className="error-banner">{error}</div>}
 
-      <div className="qdc-watermark-summary-strip" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px', marginBottom: '14px' }}>
-        <div className="metric-card">
-          <span>就绪域数</span>
-          <strong>{overview ? `${overview.ready_count} / ${overview.domain_count}` : '-'}</strong>
-        </div>
-        <div className="metric-card">
-          <span>最新行情交易日</span>
-          <strong>{overview?.latest_trade_day || '-'}</strong>
-        </div>
-        <div className="metric-card">
-          <span>累计事实行数</span>
-          <strong>{formatNumber(overview?.total_row_count)}</strong>
-        </div>
-        <div className="metric-card">
-          <span>暂停产品域</span>
-          <strong>{overview ? String(overview.paused_count) : '-'}</strong>
-        </div>
-        <div className="metric-card">
-          <span>自动调度</span>
-          <strong>{autoEnabled ? '运行中' : '已关闭（手动）'}</strong>
-        </div>
+      {/* 5 High-density MagicCard KPI tiles */}
+      <div
+        className="qdc-watermark-summary-strip grid gap-2.5 mb-4"
+        style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}
+      >
+        <MagicCard className="rounded-xl p-3">
+          <span className="text-[11px] block" style={{ color: 'var(--fg-muted)' }}>就绪域数</span>
+          <strong className="text-lg font-bold block mt-0.5 tabular" style={{ color: 'var(--fg-primary)' }}>
+            {overview ? (
+              <>
+                <NumberTicker value={overview.ready_count} decimals={0} />
+                <span className="text-xs font-medium ml-1" style={{ color: 'var(--fg-muted)' }}>
+                  / {overview.domain_count}
+                </span>
+              </>
+            ) : '-'}
+          </strong>
+        </MagicCard>
+        <MagicCard className="rounded-xl p-3">
+          <span className="text-[11px] block" style={{ color: 'var(--fg-muted)' }}>最新行情交易日</span>
+          <strong className="text-lg font-bold block mt-0.5 tabular" style={{ color: 'var(--accent)' }}>
+            {overview?.latest_trade_day || '-'}
+          </strong>
+        </MagicCard>
+        <MagicCard className="rounded-xl p-3">
+          <span className="text-[11px] block" style={{ color: 'var(--fg-muted)' }}>累计事实行数</span>
+          <strong className="text-lg font-bold block mt-0.5 tabular" style={{ color: 'var(--fg-primary)' }}>
+            {typeof overview?.total_row_count === 'number' ? (
+              <NumberTicker value={overview.total_row_count} decimals={0} />
+            ) : '-'}
+          </strong>
+        </MagicCard>
+        <MagicCard className="rounded-xl p-3">
+          <span className="text-[11px] block" style={{ color: 'var(--fg-muted)' }}>暂停产品域</span>
+          <strong
+            className="text-lg font-bold block mt-0.5 tabular"
+            style={{ color: (overview?.paused_count ?? 0) > 0 ? 'var(--gold)' : 'var(--fg-primary)' }}
+          >
+            {overview ? <NumberTicker value={overview.paused_count} decimals={0} /> : '-'}
+          </strong>
+        </MagicCard>
+        <MagicCard className="rounded-xl p-3">
+          <span className="text-[11px] block" style={{ color: 'var(--fg-muted)' }}>自动调度状态</span>
+          <strong
+            className="text-sm font-bold block mt-1.5"
+            style={{ color: autoEnabled ? 'var(--gold)' : 'var(--down)' }}
+          >
+            {autoEnabled ? '运行中' : '已关闭（手动）'}
+          </strong>
+        </MagicCard>
       </div>
 
+      {/* BorderBeam EOD Update Studio (0 LLM) */}
       {onStartQdcEodUpdate && (
-        <div
-          className="qdc-eod-workflow-card"
-          data-panel="qdc-eod-update"
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '12px',
-            padding: '12px 14px',
-            borderRadius: '10px',
-            border: '1px solid rgba(59, 130, 246, 0.25)',
-            background: 'rgba(59, 130, 246, 0.04)',
-            marginBottom: '12px',
-          }}
-        >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '14px' }}>
-              <Sparkles size={15} />
-              <strong>今日盘后一键更新（手动 · 0 模型费用）</strong>
+        <BorderBeam active={Boolean(overview?.configured)} className="mb-4">
+          <div
+            className="qdc-eod-workflow-card p-4 rounded-[14.5px]"
+            data-panel="qdc-eod-update"
+            style={{ background: 'var(--surface-1-solid)' }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-4 mb-3.5">
+              <div className="flex items-center gap-3 min-w-0">
+                <ThinkingOrbs
+                  mode={isRunActive && isEodRun ? 'orbit' : 'wave'}
+                  size={44}
+                  boost={isRunActive && isEodRun ? 2.1 : 0.7}
+                />
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Sparkles size={15} style={{ color: 'var(--accent)' }} />
+                    <strong className="text-sm" style={{ color: 'var(--fg-primary)' }}>
+                      今日盘后一键更新工作台（qdc_eod_update · 0 LLM 费用）
+                    </strong>
+                    <span
+                      className="text-[11px] px-2 py-0.5 rounded-full font-semibold"
+                      style={{
+                        background: 'rgba(16, 185, 129, 0.14)',
+                        border: '1px solid rgba(16, 185, 129, 0.32)',
+                        color: 'var(--down)',
+                      }}
+                    >
+                      LLM Calls = {eodSummary?.llm_calls ?? 0}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-2 text-xs" style={{ color: 'var(--fg-secondary)' }}>
+                    <label className="inline-flex items-center gap-2 cursor-pointer">
+                      <SpringSwitch
+                        checked={eodIncludeNews}
+                        disabled={pipelineLoading || isRunActive}
+                        onChange={setEodIncludeNews}
+                        ariaLabel="精选 imai_news 入库"
+                      />
+                      <span>精选 imai_news 入库（cls/em/ths/cctv 去转发）</span>
+                    </label>
+                    <label className="inline-flex items-center gap-1.5 tabular">
+                      <span style={{ color: 'var(--fg-muted)' }}>上限</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={500}
+                        value={eodNewsLimit}
+                        disabled={!eodIncludeNews || pipelineLoading || isRunActive}
+                        onChange={(event) => setEodNewsLimit(Number(event.target.value))}
+                        className="w-16 px-2 py-0.5 rounded-lg text-xs"
+                        style={{
+                          background: 'var(--surface-2)',
+                          border: '1px solid var(--border-subtle)',
+                          color: 'var(--fg-primary)',
+                        }}
+                      />
+                      <span style={{ color: 'var(--fg-muted)' }}>条</span>
+                    </label>
+                    <label className="inline-flex items-center gap-2 cursor-pointer">
+                      <SpringSwitch
+                        checked={eodIncludeBrief}
+                        disabled={pipelineLoading || isRunActive}
+                        onChange={setEodIncludeBrief}
+                        ariaLabel="盘后简报只读校验"
+                      />
+                      <span>盘后简报只读校验</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <ShimmerButton
+                type="button"
+                disabled={pipelineLoading || isRunActive || !overview?.configured}
+                onClick={triggerEodUpdate}
+              >
+                <Play size={14} />
+                {isRunActive && isEodRun ? '盘后更新执行中...' : '执行今日盘后一键更新'}
+              </ShimmerButton>
             </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '14px', fontSize: '12px' }}>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={eodIncludeNews}
-                  disabled={pipelineLoading || isRunActive}
-                  onChange={(event) => setEodIncludeNews(event.target.checked)}
-                />
-                <span>导入当日精选 imai_news（cls/em/ths/cctv 去转发，0 LLM）</span>
-              </label>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                <span>上限</span>
-                <input
-                  type="number"
-                  min={1}
-                  max={500}
-                  value={eodNewsLimit}
-                  disabled={!eodIncludeNews || pipelineLoading || isRunActive}
-                  onChange={(event) => setEodNewsLimit(Number(event.target.value))}
-                  style={{ width: '64px', padding: '2px 6px' }}
-                />
-                <span>条</span>
-              </label>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={eodIncludeBrief}
-                  disabled={pipelineLoading || isRunActive}
-                  onChange={(event) => setEodIncludeBrief(event.target.checked)}
-                />
-                <span>盘后简报只读校验</span>
-              </label>
+
+            {/* 4-Step Pipeline Progress Cards */}
+            <div
+              className="grid gap-2.5"
+              data-panel="qdc-eod-steps"
+              style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))' }}
+            >
+              {fourSteps.map((step) => {
+                const color = stepToneColor(step.status);
+                return (
+                  <div
+                    key={step.index}
+                    className="rounded-xl p-3 flex flex-col gap-1 transition-colors"
+                    style={{
+                      background: 'var(--surface-2)',
+                      border: `1px solid ${step.status === 'running' ? 'var(--accent)' : 'var(--border-subtle)'}`,
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-bold tracking-wider tabular" style={{ color }}>
+                        STEP {step.index}
+                      </span>
+                      {step.status === 'done' ? (
+                        <CheckCircle2 size={14} style={{ color }} />
+                      ) : step.status === 'warn' || step.status === 'error' ? (
+                        <AlertTriangle size={14} style={{ color }} />
+                      ) : (
+                        <Clock size={13} style={{ color }} />
+                      )}
+                    </div>
+                    <strong className="text-xs font-semibold" style={{ color: 'var(--fg-primary)' }}>
+                      {step.title}
+                    </strong>
+                    <small className="text-[11px] tabular leading-snug" style={{ color: 'var(--fg-muted)' }}>
+                      {step.detail}
+                    </small>
+                  </div>
+                );
+              })}
             </div>
           </div>
-          <button
-            type="button"
-            className="primary-button"
-            disabled={pipelineLoading || isRunActive || !overview?.configured}
-            onClick={triggerEodUpdate}
-          >
-            <Play size={14} />
-            {isRunActive && isEodRun ? '盘后更新执行中...' : '执行今日盘后一键更新'}
-          </button>
-        </div>
+        </BorderBeam>
       )}
 
       {isQdcRun && pipelineRun && (
-        <div className="qdc-sync-run-banner" style={{ padding: '10px 12px', borderRadius: '8px', background: 'rgba(15, 23, 42, 0.04)', marginBottom: '12px', fontSize: '13px' }}>
-          <ShieldCheck size={14} style={{ verticalAlign: 'text-bottom', marginRight: '6px' }} />
-          <strong>{isEodRun ? '最近一次盘后一键更新：' : '最近一次 QDC 同步任务：'}</strong>
-          <code>{pipelineRun.run_id.slice(0, 8)}</code> · 状态 <strong>{pipelineRun.status}</strong>
+        <div
+          className="qdc-sync-run-banner rounded-xl px-3.5 py-2.5 mb-3.5 text-xs tabular"
+          style={{
+            background: 'var(--surface-2)',
+            border: '1px solid var(--border-subtle)',
+            color: 'var(--fg-secondary)',
+          }}
+        >
+          <ShieldCheck size={14} className="inline mr-1.5 align-text-bottom" style={{ color: 'var(--accent)' }} />
+          <strong style={{ color: 'var(--fg-primary)' }}>
+            {isEodRun ? '最近一次盘后一键更新：' : '最近一次 QDC 同步任务：'}
+          </strong>
+          <code>{pipelineRun.run_id.slice(0, 8)}</code> · 状态 <strong style={{ color: 'var(--fg-primary)' }}>{pipelineRun.status}</strong>
           {eodSummary && (
             <span>
-              {' '}· 交易日 <strong>{eodSummary.effective_trade_date || '-'}</strong>
+              {' '}· 交易日 <strong style={{ color: 'var(--fg-primary)' }}>{eodSummary.effective_trade_date || '-'}</strong>
               {' '}· 同步 +{formatNumber(eodSummary.steps?.market_sync?.total_inserted)} / 改 {formatNumber(eodSummary.steps?.market_sync?.total_revised)}
               {eodSummary.steps?.news_import && (
                 <>
@@ -311,16 +548,16 @@ export function QdcWatermarkPanel({
       )}
 
       <div className="table-scroll">
-        <table className="data-table qdc-watermark-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+        <table className="data-table qdc-watermark-table w-full border-collapse text-xs">
           <thead>
             <tr>
-              <th style={{ textAlign: 'left', padding: '8px' }}>核心域</th>
-              <th style={{ textAlign: 'left', padding: '8px' }}>状态</th>
-              <th style={{ textAlign: 'left', padding: '8px' }}>平台更新日</th>
-              <th style={{ textAlign: 'left', padding: '8px' }}>事实日期范围</th>
-              <th style={{ textAlign: 'right', padding: '8px' }}>累计行数</th>
-              <th style={{ textAlign: 'left', padding: '8px' }}>暂停状态</th>
-              <th style={{ textAlign: 'left', padding: '8px' }}>缺项与口径摘要</th>
+              <th className="text-left p-2.5">核心域</th>
+              <th className="text-left p-2.5">状态</th>
+              <th className="text-left p-2.5">平台更新日</th>
+              <th className="text-left p-2.5">事实日期范围</th>
+              <th className="text-right p-2.5">累计行数</th>
+              <th className="text-left p-2.5">暂停状态</th>
+              <th className="text-left p-2.5">缺项与口径摘要</th>
             </tr>
           </thead>
           <tbody>
@@ -330,32 +567,40 @@ export function QdcWatermarkPanel({
                 ? `${item.source_min_day || '-'} ~ ${item.source_max_day || '-'}`
                 : '-';
               return (
-                <tr key={item.domain} data-qdc-domain={item.domain} style={{ borderTop: '1px solid rgba(148, 163, 184, 0.2)' }}>
-                  <td style={{ padding: '8px' }}>
-                    <strong>{item.label}</strong>
-                    <div style={{ fontSize: '11px', opacity: 0.7 }}><code>{item.domain}</code></div>
+                <tr
+                  key={item.domain}
+                  data-qdc-domain={item.domain}
+                  style={{ borderTop: '1px solid var(--border-subtle)' }}
+                >
+                  <td className="p-2.5">
+                    <strong style={{ color: 'var(--fg-primary)' }}>{item.label}</strong>
+                    <div className="text-[11px]" style={{ color: 'var(--fg-muted)' }}>
+                      <code>{item.domain}</code>
+                    </div>
                   </td>
-                  <td style={{ padding: '8px' }}>
+                  <td className="p-2.5">
                     <span className={`pill pill-${badge.tone}`}>{badge.label}</span>
                   </td>
-                  <td style={{ padding: '8px', whiteSpace: 'nowrap' }}>{formatUtc(item.platform_updated_at)}</td>
-                  <td style={{ padding: '8px', whiteSpace: 'nowrap' }}>{dateRange}</td>
-                  <td style={{ padding: '8px', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{formatNumber(item.row_count)}</td>
-                  <td style={{ padding: '8px' }}>
+                  <td className="p-2.5 whitespace-nowrap tabular">{formatUtc(item.platform_updated_at)}</td>
+                  <td className="p-2.5 whitespace-nowrap tabular">{dateRange}</td>
+                  <td className="p-2.5 text-right tabular font-medium">{formatNumber(item.row_count)}</td>
+                  <td className="p-2.5">
                     {item.paused ? (
-                      <span style={{ color: '#b45309' }}>
-                        <PauseCircle size={13} style={{ verticalAlign: 'text-bottom', marginRight: '4px' }} />
+                      <span style={{ color: 'var(--gold)' }}>
+                        <PauseCircle size={13} className="inline mr-1 align-text-bottom" />
                         {item.pause_reason || '已暂停'}
                       </span>
-                    ) : '正常'}
+                    ) : (
+                      <span style={{ color: 'var(--fg-secondary)' }}>正常</span>
+                    )}
                   </td>
-                  <td style={{ padding: '8px' }}>{item.gap_summary}</td>
+                  <td className="p-2.5" style={{ color: 'var(--fg-secondary)' }}>{item.gap_summary}</td>
                 </tr>
               );
             })}
             {!loading && domains.length === 0 && (
               <tr>
-                <td colSpan={7} style={{ padding: '14px', textAlign: 'center', opacity: 0.7 }}>
+                <td colSpan={7} className="p-4 text-center" style={{ color: 'var(--fg-muted)' }}>
                   未读取到 QDC 水位记录
                 </td>
               </tr>

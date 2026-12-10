@@ -1,4 +1,5 @@
 import { lazy, useEffect, useState } from 'react';
+import { toast } from '../../components/ui';
 import {
   evaluateBacktestOrderFacts,
   executeStaticBacktest,
@@ -448,14 +449,17 @@ export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null) {
       .finally(() => setBacktestLoading(false));
   }
 
-  function runStaticBacktest() {
+  function runStaticBacktest(pricingModeOverride?: 'hfq' | 'raw') {
     const entryDate = String(universeScope?.snapshot?.as_of_date ?? backtestEntryDate ?? '');
     const effectiveSnap = universeScopeId || (entryDate ? `qdc_universe:${entryDate}` : '');
-    if ((!effectiveSnap && !entryDate) || !entryDate || !backtestReadiness?.strict_ready) return;
+    const resolvedPricingMode = pricingModeOverride ?? backtestPricingMode;
+    if ((!effectiveSnap && !entryDate) || !entryDate || (!pricingModeOverride && !backtestReadiness?.strict_ready)) return;
     setBacktestLoading(true);
     setBacktestError(null);
-    setBacktestAnalytics(null);
-    setBacktestAnalyticsError(null);
+    if (!pricingModeOverride) {
+      setBacktestAnalytics(null);
+      setBacktestAnalyticsError(null);
+    }
     setBacktestIndustryAttribution(null);
     setBacktestIndustryAttributionError(null);
     setBacktestIndustryCurve(null);
@@ -468,7 +472,7 @@ export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null) {
       entry_date: entryDate,
       end_date: backtestEndDate || entryDate,
       valuation_policy: 'carry_forward_last_close',
-      pricing_mode: backtestPricingMode,
+      pricing_mode: resolvedPricingMode,
       benchmark_code: backtestBenchmarkCode,
       symbols: parsedBacktestSymbols(),
       cost_model: backtestCostModel,
@@ -485,6 +489,13 @@ export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null) {
           result.data as BacktestRunSummary,
           ...previous.filter((item) => item.run_id !== result.data?.run_id),
         ]);
+        const netRet = Number(result.data.summary?.net_return_pct ?? result.data.summary?.gross_return_pct);
+        toast.success(
+          `静态回测完成（${resolvedPricingMode}）`,
+          {
+            description: `${result.data.entry_date} → ${result.data.exit_date} · ${result.data.position_count} 只标的${Number.isFinite(netRet) ? ` · 收益 ${netRet > 0 ? '+' : ''}${netRet.toFixed(2)}%` : ''}`,
+          },
+        );
         setBacktestAnalyticsLoading(true);
         fetchBacktestAnalytics(result.data.run_id)
           .then((analyticsResult) => {
@@ -499,8 +510,20 @@ export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null) {
           })
           .catch(() => undefined);
       })
-      .catch((err: Error) => setBacktestError(err.message))
+      .catch((err: Error) => {
+        setBacktestError(err.message);
+        toast.error('静态回测执行失败', { description: err.message });
+      })
       .finally(() => setBacktestLoading(false));
+  }
+
+  function quickSwitchPricingMode(nextMode: 'hfq' | 'raw') {
+    setBacktestPricingMode(nextMode);
+    if (!backtestRun || backtestLoading) return;
+    if (backtestRun.pricing_mode === nextMode) return;
+    if (backtestReadiness?.strict_ready) {
+      runStaticBacktest(nextMode);
+    }
   }
 
   function selectUniverseScope(snapshotId: string) {
@@ -564,6 +587,7 @@ export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null) {
         setBacktestPricingMode(value);
         clearBacktestCostResult();
       },
+      onQuickSwitchPricingMode: quickSwitchPricingMode,
       benchmarkCode: backtestBenchmarkCode,
       onBenchmarkCodeChange: (value: string) => {
         setBacktestBenchmarkCode(value);
@@ -610,7 +634,7 @@ export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null) {
         clearBacktestCostResult();
       },
       onExecutionConstraintModelChange: changeBacktestExecutionConstraintModel,
-      onRun: runStaticBacktest,
+      onRun: () => runStaticBacktest(),
     },
   };
 }

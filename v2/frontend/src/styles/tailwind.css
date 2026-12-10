@@ -806,10 +806,60 @@
   [data-theme="dark"] .domain-text-evidence,
   [data-theme="dark"] .domain-tab,
   [data-theme="dark"] .theme-row,
-  [data-theme="dark"] .stock-search-options {
+  [data-theme="dark"] .stock-search-options,
+  [data-theme="dark"] .backtest-scope-strip,
+  [data-theme="dark"] .backtest-controls,
+  [data-theme="dark"] .backtest-cost-controls,
+  [data-theme="dark"] .backtest-fact-panel,
+  [data-theme="dark"] .backtest-entry-gate,
+  [data-theme="dark"] .backtest-benchmark-gate,
+  [data-theme="dark"] .backtest-constraint-summary,
+  [data-theme="dark"] .backtest-analytics-panel,
+  [data-theme="dark"] .backtest-analytics-metric,
+  [data-theme="dark"] .backtest-chart-block,
+  [data-theme="dark"] .backtest-curve-card,
+  [data-theme="dark"] .backtest-top-positions,
+  [data-theme="dark"] .backtest-industry-attribution,
+  [data-theme="dark"] .backtest-industry-curve,
+  [data-theme="dark"] .backtest-industry-blocked,
+  [data-theme="dark"] .backtest-industry-ready,
+  [data-theme="dark"] .backtest-industry-partial,
+  [data-theme="dark"] .backtest-readiness-details,
+  [data-theme="dark"] .historical-linkage-replay {
     background: var(--surface-2);
     border-color: var(--border-subtle);
     color: var(--fg-primary);
+  }
+
+  [data-theme="dark"] .backtest-curve-axis,
+  [data-theme="dark"] .backtest-curve-grid {
+    stroke: rgba(148, 163, 184, 0.22);
+  }
+
+  [data-theme="dark"] .backtest-curve-line {
+    stroke: var(--accent);
+  }
+
+  [data-theme="dark"] .backtest-curve-dot {
+    fill: var(--accent);
+  }
+
+  [data-theme="dark"] .backtest-industry-table td.positive,
+  [data-theme="dark"] .backtest-industry-contribution-cell span.positive {
+    color: var(--up);
+  }
+
+  [data-theme="dark"] .backtest-industry-table td.negative,
+  [data-theme="dark"] .backtest-industry-contribution-cell span.negative {
+    color: var(--down);
+  }
+
+  [data-theme="dark"] .backtest-industry-contribution-cell i.positive-bar {
+    background: var(--up);
+  }
+
+  [data-theme="dark"] .backtest-industry-contribution-cell i.negative-bar {
+    background: var(--down);
   }
 
   [data-theme="dark"] .content-shell h1,
@@ -856,13 +906,13 @@
     border-color: var(--border-subtle);
   }
 
-  [data-theme="dark"] .content-shell button:not(.shimmer-btn):not(.dock-btn):not(.spring-switch):not(.fluid-tab-btn):not(.terminal-icon-toggle):not(.terminal-cmd-trigger):not(.section-nav-item) {
+  [data-theme="dark"] .content-shell button:not(.shimmer-btn):not(.dock-btn):not(.spring-switch):not(.fluid-tab-btn):not(.terminal-icon-toggle):not(.terminal-cmd-trigger):not(.section-nav-item):not([data-calendar-date]) {
     border-color: var(--border-subtle);
     background: var(--surface-2);
     color: var(--fg-primary);
   }
 
-  [data-theme="dark"] .content-shell button:not(.shimmer-btn):not(.dock-btn):not(.spring-switch):not(.fluid-tab-btn):not(.terminal-icon-toggle):not(.terminal-cmd-trigger):not(.section-nav-item):hover:not(:disabled) {
+  [data-theme="dark"] .content-shell button:not(.shimmer-btn):not(.dock-btn):not(.spring-switch):not(.fluid-tab-btn):not(.terminal-icon-toggle):not(.terminal-cmd-trigger):not(.section-nav-item):not([data-calendar-date]):hover:not(:disabled) {
     border-color: var(--border-strong);
     background: var(--accent-soft);
     color: var(--fg-primary);
