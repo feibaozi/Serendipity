@@ -1,7 +1,7 @@
 # 02 · 数据层架构、铺设标准、接口清单与特殊情况处理
 
 > **文档角色**：全站数据架构、存储契约、后端完整 API 清单、核心实体关系图谱及异常处理标准  
-> **核对日期**：2026-12-10（包 S0–S9 正式切源收口；基于统一双库 `qdc_market.sqlite` + `serendipity_app.sqlite` 及最新 `main.py`/`api/` 源码核实）
+> **核对日期**：2026-12-10（包 D0 + 包 D1 瘦身还债第一阶段收口；基于统一双库 `qdc_market.sqlite` + `serendipity_app.sqlite` 及最新 `main.py`/`api/`/`platform_data/` 源码核实）
 
 ---
 
@@ -122,53 +122,51 @@ flowchart LR
 
 **旧主库局限（推动 QDC 底座建设的根因）**：同源重抓原地覆写无法复现历史修订；缺乏统一自然键与强单位约束（大量 `source_native`）；缺少严格市场可知时间（`fetched_at` 不可作回测可见时刻）；无法原子联动“共享事实 + 产品当前指针 + 消费待办”。
 
-### 3.2 QDC 平台数据模块（`v2/backend/app/platform_data/` 15 文件 / 24 表 + 1 视图）
+### 3.2 QDC 平台数据模块（`v2/backend/app/platform_data/` 7 个统一核心模块，已于包 D1 下线 11 个旧试点双轨壳）
 
-| 数据域 | 实现模块 | 表/视图 | 权威合同 (`v2/docs/audits/qdc-platform-database/`) | 关键铺设标准与边界 |
-|---|---|---|---|---|
-| **日线与产品指针** | `daily_store.py`, `daily_import.py`, `daily_update.py`, `daily_products.py`, `daily_reader.py`, `daily_snapshot.py` | `daily_publication`, `daily_revision`, `daily_pending`, `daily_product`, 视图 `daily_current` | `first-contract.md`, `current-publication-scope.md`, `daily-routing-contract.md`, `first-cutover-execution.md` | Append-Only 修订，仅变化键追加；`volume` 为股；**`amount` 单位未明强制存 `NULL`**；`import_daily` 单事务提交事实+待办+指针；早于上市日拒绝；仅 `600519` 2026-12-01~12-07 启用 `production_enabled=1` |
-| **参考事实（日历/股本/因子/停复牌）** | `reference_import.py` | `reference_publication`, `reference_{calendar,shares,factor,suspension}` | `first-contract.md`, `reference-calendar-refresh-contract.md` | 支持 `components=['calendar']` 子集发布；日线更新先发参考库再进日线事务（不做跨库 2PC）；`calendar-only` 变化不重开价格 `daily_pending`；参考异常不阻断价格并写 `reference-update-incidents/` 取证 |
-| **东财板块** | `board_import.py`, `board_reader.py`, `board_runtime.py` | `board_publication`, `board_{directory,price,member_set,member}` | `board-contract.md` | 仅当 `SERENDIPITY_BOARD_FACTS_DB` 配置且 `sector_source_id='eastmoney'` 时生效，与 Choice 严隔离；`dc_daily` 行情涨幅与 `dc_index` 目录涨幅分开保留；缺成员不沿用旧名单；历史分母 `expected_member_count=None`，`member_ranking_ready=False` |
-| **QDC 统一新闻** | `news_import.py` | 主库 3 新闻表 + `qdc_news_{import,version,current,pending}` | `news-contract.md` | 单事务复用主库新闻表；仅 `second` 精度且有显式时区才写 `published_at` 并允许盘中；**当前 `imai_news` 缺时区声明，`published_at=NULL`，盘中安全阻断**；仅补 URL 复用原 `news_id`，正文更正需 `authoritative_replacement=True` |
-| **日级估值** | `valuation_import.py` | `valuation_{contract,publication,fact}` | `valuation-contract.md` | 仅准入沪深 A 股（拒 B 股防币种混淆）；强校验字典明文；保留负 PE/PB 与 NULL；**事后修订口径，仅注入 `/evidence/facts`，不入旧评分** |
-| **日级主力资金** | `main_order_flow.py` | `main_order_flow_{contract,publication,fact}` | `main-order-flow-contract.md` | 万元×10000→元、占比原值保留 `%`；仅准入沪深 A 股；**严禁冒充旧全档资金流 `stock_moneyflow_daily_v2`**，独立层只读注入 `/evidence/facts`，不入评分 |
-| **当前版财务六指标** | `financial_import.py` | `financial_{publication,fact}` | `financial-current-contract-plan.md` | 6 独立百分数列（`weighted_roe_pct` 等）；**严禁写入旧 `roe` 或混入 `/evidence/facts`**；独立只读端点 `GET /api/v2/evidence/financial-disclosure`；标明 `consolidation_scope='unknown'` 与 `listed_at_report_date` |
-| **股票分钟 / 其他剩余域** | 复用 `research_lab/intraday_window.py`（未落新库） | 无新表（Parquet 按窗投影） | `remaining-domains.md` | 股票分钟左闭右开、1–64 股、≤60 分钟、仅证明事后历史窗口可读；期货微秒/夜盘不塞入股票 reader；海外债不改名 FRED `DGS10` |
+| 模块 (`v2/backend/app/platform_data/`) | 覆盖数据域 / 表 | 核心职责与合同边界 |
+|---|---|---|
+| `market_store.py` | `dataset_publication`、`product_pointer` 及 9 域修订表 + 共享工具 `_read_partition` / `_market_identity` | 统一市场事实库 `qdc_market.sqlite` DDL、单写者短事务 Append-Only 修订、Parquet 分卷前后双核 SHA-256 校验、市场代码解析 |
+| `sync_engine.py` | 9 域全量/增量同步（`identity_calendar`、`reference_events`、`stock_daily`、`index_daily`、`limit_status`、`board_industry`、`valuation_mainflow`、`financial_current`、`overseas_macro`） | 只读消费 `D:\数据\QDCData`，幂等复投、修订保旧、半文件/写中冲突拒收、`amount_yuan` 元口径入库、B 股与 `.NQ` 过滤、`NaN -> NULL` |
+| `query_facade.py` | 全站只读查询门面（`?mode=ro` + `PRAGMA query_only=ON`） | 支撑 9 域水位、市场宽度/环境/快照、个股 v3 评价、研究结算与 `hfq/raw` 静态回测、东财板块截面与申万行业归因 |
+| `eod_update.py` | 手动「今日盘后一键更新」（`qdc_eod_update`） | 串联 9 域增量同步 → 9 域只读水位 → 本地 `imai_news` 精选源去转发入库 → 盘后简报只读校验（默认 0 LLM 调用） |
+| `news_import.py` | 主库 3 新闻表 + `qdc_news_{import,version,current,pending}` | 单事务复用主库新闻表；仅 `second` 精度且有显式时区才写 `published_at` 并允许盘中；`imai_news` 缺时区声明，`published_at=NULL`，盘中硬阻断、盘后 `eod_research` 放行并带声明 |
+| `board_reader.py` | `QdcMarketBoardReader`（已移除旧 `PublishedBoardReader`） | 直连 `qdc_market.sqlite` 读取东财 1,094 板块行情与已观测成员；严格遵守 ADR-02（`expected_member_count=None`、`member_ranking_ready=False`） |
+| `board_runtime.py` | 单轨 `SERENDIPITY_MARKET_DB` 入口（已移除 `SERENDIPITY_{DAILY,BOARD}_FACTS_DB` 旧双轨回退） | 为市场发现与每日简报构建只读 `QdcMarketBoardReader`；D 盘旧 `*-pilot.sqlite` 文件保留不动，代码仅走统一双库单轨 |
 
 ---
 
-## 四、后端完整 API 路由清单（492 个业务路由 + 1 隐藏路由）
+## 四、后端有效 API 路由清单（204 个默认活跃路由 + 1 隐藏路由）
 
-所有主平台业务接口由 `v2/backend/app/main.py` 挂载于 `/api/v2`（26 个路由模块）；另单 Agent 实验室提供独立的 `single_agent_web.py` 应用（5 个端点，未挂载于 `main.py`）。
+所有活跃业务接口由 `v2/backend/app/main.py` 挂载于 `/api/v2`（**21 个活跃路由模块，共 204 条默认路由**；较包 D1 前 387 条净减 **183 条退役路由**）。封存多 Agent 的 4 个路由模块（112 条路由）已于包 D0 改为条件内真正懒加载，默认 `SERENDIPITY_ENABLE_SEALED_MULTI_AGENT=0` 下既不挂载也不加载任何封存模块。
 
-### 4.1 主平台 26 个路由模块全量清册
+### 4.1 主平台活跃路由模块全量清册
 
 | 模块 (`v2/backend/app/api/`) | 前缀 (`/api/v2`+) | 路由数 | 核心端点清单 | 主要依赖 / 读写边界 |
 |---|---|---|---|---|
 | `health.py` | `/` | 1 | `GET /health` | 只读健康探活（外加 `GET /favicon.ico` 隐藏路由） |
-| `data_sources.py` | `/data-sources` | 6 | `GET /capabilities`, `GET /audit/latest`, `POST /audit/run`, `POST /audit/jobs`, `GET /audit/jobs/{latest,job_id}` | 源能力矩阵与探测审计作业 |
 | `data_browser.py` | `/data-browser` | 2 | `GET /catalog`, `GET /records` | 只读浏览主库核心表 |
-| `data_router.py` | `/data-router` | 6 | `GET /{stock-basic,stock-daily,financial,realtime-quote,sector-daily,market-breadth}` | 统一路由读取；`stock-daily` 命中切源时只读 QDC 绝不联网；`sector-daily` 仅允许 `choice/sector` |
-| `data_history.py` | `/history` | 67 | 交易日历、覆盖/缺口补数作业、股基/日线/财务/板块/宽度/新闻/快照读写与质量、市场上下文审计/修复/探源/基线、个股异常库（`exceptions/*`）、日线拉取作业（`jobs/stock-daily/*`） | 历史管理与质量修复；切源范围写/补历史已被守卫阻断；`/history/stock-daily` 仅保留旧存储管理视图 |
-| `market.py` | `/market` | 3 | `GET /snapshot`, `GET/POST /snapshot/evidence` | 盘面快照（含既有 Tencent `realtime_quote` 路径） |
-| `market_universe.py` | `/universe` | 72 | 全市场板块注册/成分/Choice/Crosswalk/历史区间、股票主数据与时点状态历史（`master/*`）、日更与质量扫描、宇宙规则/快照/范围与全市场指标（`scope`, `rules`, `snapshots/*`, `coverage`） | 严格市场宇宙与板块治理体系 |
-| `market_discovery.py` | `/market-discovery` | 16 | `GET /readiness`（显式分流 `choice/sector` 与 `eastmoney`）, `GET /anomalies`, `POST /anomaly-runs`, `GET /anomaly-snapshots*`, `GET /historical-evaluation*`, `GET/POST /candidates*`（含合并/协同对话/校验/治理） | 异动雷达与反向发现；除 `readiness` 外均正则硬限定 `choice/sector` |
+| `data_history.py` | `/history` | 7 | `GET /qdc-watermarks`、`GET /quality/sector-daily/system`、`GET /quality/gap-jobs`、`POST /quality/financial-gap-jobs`、`POST /quality/gap-jobs/{job_id}/run`、`POST /jobs/stock-daily`、`GET /jobs/stock-daily/{job_id}` | 仅保留 QDC 水位别名、系统板块日线质量与领域配置页补数作业 7 条活跃路由（已下线 61 条旧多源巡检/补数路由） |
+| `market.py` | `/market` | 3 | `GET /snapshot`, `GET/POST /snapshot/evidence` | 盘面快照（直连 `qdc_market.sqlite`） |
+| `market_universe.py` | `/universe` | 8 | `GET /scope`、`GET/POST /sectors/source-audit`、`POST /sectors/full-audit`、`GET /sectors/quality/overview`、`GET /sectors/crosswalk`、`GET /sectors/choice-industry-boundaries`、`GET /sectors/choice-catalog` | 仅保留宇宙作用域、全市场板块与口径对照 8 条活跃路由（已下线 64 条旧宇宙补数/主数据扫描路由） |
+| `market_discovery.py` | `/market-discovery` | 16 | `GET /readiness`（东财默认一等源 + Choice 可选）, `GET /anomalies`, `POST /anomaly-runs`, `GET /anomaly-snapshots*`, `GET /historical-evaluation*`, `GET/POST /candidates*` | 异动雷达与反向发现 |
 | `domains.py` | `/domains` | 17 | `POST /config/{chat,preview,save}`, `GET ""`, `GET/POST /{id}/initialization*`, `GET /{id}/{overview,themes,chain-opportunities*}`, `GET/POST /{id}/themes/{tid}/{score-snapshots,stage-history,evidence}` | 领域配置统一创建与题材/产业链机会只读与快照 |
-| `stocks.py` | `/stocks` | 3 | `GET /search`, `GET /{symbol}/profile`, `GET /{symbol}/evaluation` | 个股评价核心入口；支持 QDC 共享日线注入与缺池降级 |
-| `scores.py` | `/scores` | 6 | `GET/POST /market-environment`, `GET /stocks/{symbol}/{fact-score,context-score}`, `GET/POST /stocks/{symbol}/evidence` | 市场环境与个股事实分/研究适配分（旧 `/alpha` 已彻底移除） |
-| `signals.py` | `/signals` | 6 | `GET /review-{summary,cohorts}`, `GET/POST /stocks/{symbol}/trade-score*`（评分/快照/历史/复盘） | 交易动作信号与 T+5/10/20 复盘 |
-| `backtests.py` | `/backtests` | 22 | `GET /readiness`, 基准与涨跌停执行事实刷新/覆盖、批量补日线、静态篮子回测 `GET/POST /static*`（绩效/行业归因/行业曲线/委托执行事实评估） | 严格 `BACKTEST_A` 等权买入持有静态回测 |
-| `evidence.py` | `/evidence` | 43 | `GET /financial-disclosure`（QDC 财务固定版）、`GET /facts`（支持 QDC 日线/估值/主力资金注入）、旧证据关系/图谱/文本质量、Obsidian 旧托管 Vault 导出与变更集全套工作流（`preview/accept/reject/rollback`） | 含新一代只读事实入口、受控知识变更集，及未物理删除的旧证据/汇总接口 |
+| `stocks.py` | `/stocks` | 3 | `GET /search`, `GET /{symbol}/profile`, `GET /{symbol}/evaluation` | 个股评价核心入口（`stock_fact_rule_v3` 直连 `qdc_market.sqlite` 5 域） |
+| `scores.py` | `/scores` | 6 | `GET/POST /market-environment`, `GET /stocks/{symbol}/{fact-score,context-score}`, `GET/POST /stocks/{symbol}/evidence` | 市场环境与个股事实分/研究适配分 |
+| `signals.py` | `/signals` | 6 | `GET /review-{summary,cohorts}`, `GET/POST /stocks/{symbol}/trade-score*` | 交易动作信号与 T+5/10/20 复盘 |
+| `backtests.py` | `/backtests` | 22 | `GET /readiness`, 基准与涨跌停执行事实刷新/覆盖、批量补日线、静态篮子回测 `GET/POST /static*`（`hfq/raw`、`a_share_fact_check_v2`、申万行业归因） | 严格 `BACKTEST_A` 等权买入持有静态回测 |
+| `evidence.py` | `/evidence` | 1 | `GET /facts` | 仅保留被前端 `FactEvidencePanel` 消费的只读事实证据接口（已于包 D1 物理下线 `app/knowledge/` 与 42 条旧托管补丁/导出/回滚/旧证据路由） |
 | `news_policy.py` | `/news-policy` | 13 | `GET /processing-records*`, `POST /processing-records/{run_key}/collect`, `POST /personal-library/retry`, `POST /relay-announcements/full-text`, `GET /{feed,window,catalysts}`, `GET/POST /{archive*,evidence}` | 新闻流、处理记录、归档与隔离态个人库收藏触发 |
-| `object_graph.py` | `/object-graph` | 22 | 身份审核与决策（`identity-review`, `identity-decisions`）、影响只读投影（`target-impacts`, `shared-impacts`, `node-impacts`）、图谱发布与就绪（`network`, `initialize`, `readiness`）、对象/画像/分面/判断包/向量索引/绑定 CRUD | 全局标准对象图谱核心接口 |
-| `text_research.py` | `/text-research` | 9 | `GET /routes`, `GET/PUT /workflow-routes`, `POST /ask`, `GET /answers`, `POST /knowledge/{preview,accept,reject,rollback}` | 筛选/研究路由目录（仅两项可编辑）、按需问答与原生 `navigation_research` 知识补丁 |
+| `object_graph.py` | `/object-graph` | 22 | 身份审核与决策、影响只读投影（`target-impacts`, `shared-impacts`, `node-impacts`）、图谱发布与就绪、对象/画像/分面/判断包/向量索引/绑定 CRUD | 全局标准对象图谱核心接口 |
+| `text_research.py` | `/text-research` | 5 | `GET /routes`, `GET/PUT /workflow-routes`, `POST /ask`, `GET /answers` | 筛选/研究路由目录与按需问答（已于包 D1 下线 4 条 `knowledge/{preview,accept,reject,rollback}` 旧补丁路由） |
 | `workbench.py` | `/workbench` | 4 | `GET /{live,articles,graph,trace}` | 可视化工作台全只读接口（`?mode=ro` + `PRAGMA query_only=ON`） |
 | `overseas_facts.py` | `/overseas-facts` | 5 | `GET /{catalog,coverage,metrics,context-links,replay-readiness}` | 海外商品/宏观事实与回放就绪 |
-| `research.py` | `/research` | 26 | `GET /daily-brief`, `GET/POST /daily-brief-comment`, `GET /sample-readiness`, 6 个横向比较接口、`GET /events*`（含解释/链/复盘/相似案例/观察点/AI 报告/反馈）、`POST /events/{id}/settle`、题材推送与历史种子 | 每日简报、研究事件/篮子结算与复盘报告 |
+| `research.py` | `/research` | 26 | `GET /daily-brief`, `GET/POST /daily-brief-comment`, `GET /sample-readiness`, 6 个横向比较接口、`GET /events*`, `POST /events/{id}/settle`, 题材推送与历史种子 | 每日简报、研究事件/篮子结算与复盘报告 |
 | `llm.py` | `/llm` | 1 | `POST /theme-preview-chat` | 题材预览对话（记入 `llm_task_run_v2`） |
-| `scheduler.py` | `/scheduler` | 31 | `GET /status`, `GET /qdc-watermarks`（只读 9 域水位）, `GET/POST /runtime`, `GET/POST /runs*`（含显式 `profile="qdc_platform_sync"`、`retry`/`repair`/`historical-replay`）、上线与日闭环评估、18 个历史回放接口 | 调度运行时与 QDC 增量同步中心（自动调度默认关闭，`enabled=False`）；另在 `data_history.py` 暴露只读别名 `GET /api/v2/history/qdc-watermarks` |
-| `single_agent.py` | `/single-agent` | 5 | `GET /catalogue`（QDC 发布日线目录）, `GET /sessions`, `GET /sessions/{id}`, `GET /sessions/{id}/artifacts/{path}`, `POST /sessions/{id}/execute`（`approved=True & start=True` 门控） | **活跃单 Agent 实验室主平台入口**（独立挂载、零后台线程，支撑 `/?tool=research-lab`，不依赖封存多 Agent 路由） |
-| `research_lab.py` 等 4 模块 | `/research-lab` | 112 | `research_lab.py` (100) + `research_team_inbox.py` (8) + `research_team_alignment.py` (2) + `research_result_dialogue.py` (2) | **历史多 Agent 与旧受控研究路由**（已由 `SERENDIPITY_ENABLE_SEALED_MULTI_AGENT=0` 默认物理隔离不挂载，设为 `1` 时可完整还原） |
+| `scheduler.py` | `/scheduler` | 31 | `GET /status`, `GET /qdc-watermarks`（只读 9 域水位）, `GET/POST /runtime`, `GET/POST /runs*`（含显式 `qdc_platform_sync` 与 `qdc_eod_update`，已移除旧 `qdc_daily_publish`）、上线与日闭环评估、历史回放接口 | 调度运行时与 QDC 增量同步中心（自动调度默认关闭，`enabled=False`） |
+| `single_agent.py` | `/single-agent` | 5 | `GET /catalogue`, `GET /sessions`, `GET /sessions/{id}`, `GET /sessions/{id}/artifacts/{path}`, `POST /sessions/{id}/execute` | **活跃单 Agent 实验室主平台入口**（独立挂载、零后台线程，支撑 `/?tool=research-lab`） |
+| *(已下线)* `data_sources.py` / `data_router.py` | — | 0 | 已于包 D1 物理下线（原共 12 条死路由；共享工具 `data_sources/router.py:normalize_stock_code` 保留供后端内部复用） | 已被 QDC 统一双库与管理页 7 活跃页签替代 |
+| *(封存懒加载)* `research_lab.py` 等 4 模块 | `/research-lab` | 112（默认 0） | `research_lab.py` (100) + `research_team_inbox.py` (8) + `research_team_alignment.py` (2) + `research_result_dialogue.py` (2) | 封存多 Agent 路由（源码零删除；`SERENDIPITY_ENABLE_SEALED_MULTI_AGENT=0` 默认不导入也不挂载，设为 `1` 时完整恢复） |
 
 ### 4.2 独立运行端点的补充清单（不在 `main.py`）
 - **单 Agent 实验室独立 Web**（`v2/backend/app/research_lab/single_agent_web.py`，交接期运行于如 `8709`）：`GET /runtime`、`GET /research/{session}`、`POST /research/{session}/messages`、`POST /research/{session}/execute`、`GET /research/{session}/artifacts/{filename:path}`。

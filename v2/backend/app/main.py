@@ -5,12 +5,10 @@ import os
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse, Response
 
-from app.api.data_sources import router as data_sources_router
 from app.api.data_browser import router as data_browser_router
 from app.api.evidence import router as evidence_router
 from app.api.backtests import router as backtests_router
 from app.api.data_history import router as data_history_router
-from app.api.data_router import router as data_router
 from app.api.domains import router as domains_router
 from app.api.health import router as health_router
 from app.api.market import router as market_router
@@ -87,12 +85,10 @@ def create_app() -> FastAPI:
         return response
 
     app.include_router(health_router, prefix="/api/v2")
-    app.include_router(data_sources_router, prefix="/api/v2")
     app.include_router(data_browser_router, prefix="/api/v2")
     app.include_router(evidence_router, prefix="/api/v2")
     app.include_router(backtests_router, prefix="/api/v2")
     app.include_router(data_history_router, prefix="/api/v2")
-    app.include_router(data_router, prefix="/api/v2")
     app.include_router(domains_router, prefix="/api/v2")
     app.include_router(market_router, prefix="/api/v2")
     app.include_router(market_discovery_router, prefix="/api/v2")

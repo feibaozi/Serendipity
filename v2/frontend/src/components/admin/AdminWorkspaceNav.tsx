@@ -1,24 +1,19 @@
 import {
-  Activity,
   Database,
   FileSearch,
   GitBranch,
   Globe2,
   RefreshCw,
-  Search,
   ShieldCheck,
 } from 'lucide-react';
 
 export type AdminWorkspacePage =
   | 'operations'
   | 'routes'
-  | 'quality'
-  | 'governance'
   | 'evidence'
   | 'browser'
   | 'sectors'
   | 'crosswalk'
-  | 'ledger'
   | 'overseas';
 
 type AdminWorkspaceNavProps = {
@@ -30,14 +25,14 @@ type AdminWorkspaceItem = {
   id: AdminWorkspacePage;
   label: string;
   description: string;
-  icon: typeof Activity;
+  icon: typeof ShieldCheck;
 };
 
 type AdminWorkspaceGroup = {
   id: string;
   label: string;
   description: string;
-  tone: 'operations' | 'quality' | 'governance' | 'assets';
+  tone: 'operations' | 'governance' | 'assets';
   items: AdminWorkspaceItem[];
 };
 
@@ -45,31 +40,20 @@ const groups: AdminWorkspaceGroup[] = [
   {
     id: 'operations',
     label: '运行中枢',
-    description: '每日任务与闭环验收',
+    description: 'QDC 水位、盘后更新与路由',
     tone: 'operations',
     items: [
-      { id: 'operations', label: '运行与闭环', description: '数据更新与任务进度', icon: ShieldCheck },
+      { id: 'operations', label: '运行与闭环', description: 'QDC 9 域水位与盘后一键更新', icon: ShieldCheck },
       { id: 'routes', label: '任务路由', description: '模型路线与运行状态', icon: GitBranch },
     ],
   },
   {
-    id: 'quality',
-    label: '数据质量',
-    description: '覆盖、回放与质量检查',
-    tone: 'quality',
-    items: [
-      { id: 'quality', label: '数据质量', description: '历史质量与回放工具', icon: Activity },
-      { id: 'ledger', label: '覆盖与缺口', description: '覆盖矩阵与一键修复', icon: Search },
-    ],
-  },
-  {
     id: 'governance',
-    label: '来源治理',
-    description: '来源审计与主源确认',
+    label: '证据与文本',
+    description: '标准对象影响与处理记录',
     tone: 'governance',
     items: [
-      { id: 'governance', label: '来源治理', description: '审计、探针、基线', icon: GitBranch },
-      { id: 'evidence', label: '证据与文本', description: '标准对象影响与知识出处', icon: FileSearch },
+      { id: 'evidence', label: '证据与文本', description: '文本影响与定向筛选记录', icon: FileSearch },
     ],
   },
   {

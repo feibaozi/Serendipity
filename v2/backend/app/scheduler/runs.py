@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import Any
 
 from app.data_history.jobs import create_stock_daily_job, execute_stock_daily_job, get_stock_daily_job
-from app.platform_data.daily_update import run_daily_update
 from app.platform_data.eod_update import run_qdc_eod_update
 from app.platform_data.sync_engine import run_qdc_platform_sync
 from app.data_history.stock_basic import get_stock_basic_quality, upsert_stock_basic_records
@@ -157,7 +156,6 @@ HISTORICAL_ANALYSIS_BATCH_TASKS = ["historical_analysis_materialization_batch"]
 MARKET_DISCOVERY_TASKS = ["market_discovery_anomaly_snapshot"]
 ALLOWED_TASKS = set(DEFAULT_TASKS) | set(OPTIONAL_MARKET_UNIVERSE_TASKS) | set(OPTIONAL_FORMAL_TASKS) | {CHOICE_SECTOR_TASK, CHOICE_SECTOR_CANONICAL_TASK, DATAHUBCO_NEWS_IMPORT_TASK, DATAHUBCO_NEWS_DAILY_TASK, STANDARD_NEWS_TASK, "market_environment_inputs_backfill", "market_environment_update", "theme_stage_snapshot_update", "chain_opportunity_snapshot_update", "trade_signal_snapshot_update", "quality_gap_review", "daily_brief_update", "materialize_theme_score_history", "historical_signal_replay", "overseas_fact_update", "overseas_fact_metrics_update", "overseas_fact_context_linkage_update", *HISTORICAL_THEME_V2_BATCH_TASKS, *HISTORICAL_ANALYSIS_BATCH_TASKS, *MARKET_DISCOVERY_TASKS}
 ALLOWED_TASKS.add(STANDARD_NEWS_REMATCH_TASK)
-ALLOWED_TASKS.add('qdc_daily_publish')
 ALLOWED_TASKS.add('qdc_platform_sync')
 ALLOWED_TASKS.add('qdc_eod_update')
 ALLOWED_TASKS.update(DOMAIN_CREATION_TASKS)
@@ -457,11 +455,6 @@ def create_daily_run(
     invalid = [task for task in tasks if task not in ALLOWED_TASKS]
     if invalid:
         raise ValueError(f"Unsupported pipeline tasks: {invalid}")
-    if 'qdc_daily_publish' in tasks:
-        from app.platform_data.daily_update import DailyUpdateSettings
-        qdc_daily = DailyUpdateSettings.model_validate(qdc_daily).model_dump(mode='json')
-        if not symbols or not start_date or not end_date or full_market:
-            raise ValueError('qdc_daily_publish requires explicit symbols and date interval')
     if 'qdc_platform_sync' in tasks:
         from app.platform_data.sync_engine import QdcMarketSyncSettings
         qdc_market = QdcMarketSyncSettings.model_validate(qdc_market or {}).model_dump(mode='json')
@@ -3362,7 +3355,6 @@ def execute_daily_run(run_id: str) -> None:
             config["analysis_as_of_date"] = target
             _update_run(run_id, config_json=config)
         handlers = {
-            'qdc_daily_publish': lambda: run_daily_update(config),
             'qdc_platform_sync': lambda: run_qdc_platform_sync(config),
             'qdc_eod_update': lambda: run_qdc_eod_update(config),
             OBJECT_IDENTITY_TASK: lambda: _run_domain_object_identity_initialize(config),

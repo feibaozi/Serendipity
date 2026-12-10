@@ -4,7 +4,6 @@ from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, Query
 from pydantic import BaseModel, Field
-from app.platform_data.daily_update import DailyUpdateSettings
 from app.platform_data.eod_update import QdcEodUpdateSettings
 from app.platform_data.sync_engine import QdcMarketSyncSettings
 
@@ -52,7 +51,6 @@ from app.market_discovery.snapshots import (
 )
 
 class PipelineRunRequest(BaseModel):
-    qdc_daily: DailyUpdateSettings | None = None
     qdc_market: QdcMarketSyncSettings | None = None
     qdc_eod: QdcEodUpdateSettings | None = None
     symbols: list[str] = Field(default_factory=list, max_length=5000)
@@ -574,7 +572,6 @@ def create_scheduler_run(
     try:
         run = create_daily_run(
             symbols=request.symbols,
-            qdc_daily=request.qdc_daily.model_dump(mode='json') if request.qdc_daily else None,
             qdc_market=request.qdc_market.model_dump(mode='json') if request.qdc_market else None,
             qdc_eod=request.qdc_eod.model_dump(mode='json') if request.qdc_eod else None,
             full_market=request.full_market,

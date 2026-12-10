@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 import pyarrow.dataset as ds
 import pyarrow.parquet as pq
 
-from .daily_import import _read_partition
+from .market_store import _read_partition
 
 from app.data_history.news import normalize_news_record, write_normalized_news_records
 

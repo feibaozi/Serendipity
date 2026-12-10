@@ -493,3 +493,42 @@ def pause_product(path: str | Path, product_id: str, reason: str) -> None:
         conn.commit()
     finally:
         conn.close()
+
+
+def _market_identity(value: Any) -> tuple[str, str] | None:
+    """Parse explicit market-qualified security codes (e.g. 600519.SH / 600519.XSHG)."""
+    parts = str(value).strip().upper().split(".")
+    markets = {
+        "SH": "XSHG",
+        "XSHG": "XSHG",
+        "SZ": "XSHE",
+        "XSHE": "XSHE",
+        "BJ": "XBSE",
+        "XBSE": "XBSE",
+    }
+    if len(parts) != 2:
+        return None
+    if parts[1] in markets and parts[0].isdigit():
+        return parts[0], markets[parts[1]]
+    if parts[0] in markets and parts[1].isdigit():
+        return parts[1], markets[parts[0]]
+    return None
+
+
+def _read_partition(path: Path, columns: list[str], predicate: Any = None) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Read one Parquet partition with pre/post SHA-256 tamper/in-flight-write verification."""
+    import pyarrow.dataset as ds
+
+    before = path.stat()
+    with path.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    dataset = ds.dataset(path, format="parquet")
+    rows = dataset.to_table(columns=columns, filter=predicate).to_pylist()
+    after = path.stat()
+    if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
+        raise ValueError(f"Partition changed during read: {path.name}")
+    # Rehash catches replacement with preserved filesystem timestamps.
+    with path.open("rb") as stream:
+        if hashlib.file_digest(stream, "sha256").hexdigest() != digest:
+            raise ValueError(f"Partition changed during read: {path.name}")
+    return rows, {"sha256": digest, "schema": str(dataset.schema), "bytes": before.st_size}

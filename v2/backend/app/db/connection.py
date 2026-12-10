@@ -11,14 +11,6 @@ def get_project_root() -> Path:
     return Path(__file__).resolve().parents[4]
 
 
-def get_daily_facts_path(*, configured_only: bool = False) -> Path | None:
-    """One shared store address; explicit deployment config enables route lookup."""
-    configured = os.environ.get('SERENDIPITY_DAILY_FACTS_DB')
-    if configured_only and not configured:
-        return None
-    return Path(configured or 'D:/数据/SerendipityDATAbase/daily-pilot.sqlite').resolve()
-
-
 def get_market_db_path(configured_only: bool = False) -> Path | None:
     """Unified QDC market & reference SQLite path (env SERENDIPITY_MARKET_DB)."""
     configured = (os.environ.get("SERENDIPITY_MARKET_DB") or "").strip()

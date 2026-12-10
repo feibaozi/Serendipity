@@ -7,7 +7,6 @@ import threading
 import pytest
 
 from app.db.connection import (
-    get_daily_facts_path,
     get_market_db_path,
     get_project_root,
     get_v2_db_path,
@@ -178,13 +177,11 @@ def test_sealed_multi_agent_lazy_load_in_fresh_process():
 def test_dual_db_paths_env_override_and_default_fallback(monkeypatch, tmp_path):
     monkeypatch.delenv("SERENDIPITY_APP_DB", raising=False)
     monkeypatch.delenv("SERENDIPITY_MARKET_DB", raising=False)
-    monkeypatch.delenv("SERENDIPITY_DAILY_FACTS_DB", raising=False)
 
     assert get_v2_db_path() == get_project_root() / "data" / "serendipity_v2.db"
     assert get_market_db_path(configured_only=True) is None
     assert get_market_db_path(True) is None
     assert get_market_db_path() == Path("D:/数据/SerendipityDATAbase/qdc_market.sqlite").resolve()
-    assert get_daily_facts_path(configured_only=True) is None
 
     # Whitespace-only env values behave as unconfigured
     monkeypatch.setenv("SERENDIPITY_APP_DB", "   ")
@@ -217,7 +214,5 @@ def test_first_contract_and_env_example_recorded():
         "SERENDIPITY_MARKET_DB=",
         "SERENDIPITY_APP_DB=",
         "SERENDIPITY_ENABLE_SEALED_MULTI_AGENT=0",
-        "SERENDIPITY_DAILY_FACTS_DB=",
-        "SERENDIPITY_BOARD_FACTS_DB=",
     ):
         assert key in env_example

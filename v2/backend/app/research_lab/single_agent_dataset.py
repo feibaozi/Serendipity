@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from . import catalogue_profile, library_metadata, library_qualification
 from .execution import write_json
 from .planning import seal
-from app.db.connection import get_daily_facts_path, get_market_db_path
+from app.db.connection import get_market_db_path
 
 INPUT_COPY_BYTES = 512 * 1024**2
 
@@ -267,76 +267,19 @@ class PublishedSelection(BaseModel):
         return self
 
 
-def _published_metadata(publication_id, store=None):
-    with sqlite3.connect(Path(store or get_daily_facts_path()).resolve().as_uri() + '?mode=ro', uri=True) as conn:
-        row = conn.execute('SELECT id,input_manifest,input_fingerprint FROM daily_publication WHERE id=?',
-                           (publication_id,)).fetchone()
-    if row is None:
-        raise ValueError('Published daily selection unavailable')
-    return dict(publication_id=row[0], metadata=json.loads(row[1]), fingerprint=row[2])
-
-
 def published_daily_catalogue(publication_id=None):
     """List current product selections, or inspect an explicit fixed publication."""
     qdc_store = _active_qdc_market_store()
     if qdc_store is not None:
         return _qdc_market_catalogue(qdc_store, publication_id=publication_id)
-    store = get_daily_facts_path()
-    if not store.is_file():
-        return dict(status='unavailable', products=[])
-    if publication_id is not None:
-        return dict(status='available', publication=_published_metadata(publication_id))
-    with sqlite3.connect(store.as_uri() + '?mode=ro', uri=True) as conn:
-        rows = conn.execute('SELECT product_id,purpose,definition,publication_id,pause_reason '
-                            'FROM daily_product ORDER BY product_id').fetchall()
-    products = []
-    for product_id, purpose, encoded, number, pause_reason in rows:
-        meta = json.loads(encoded)
-        symbols = meta.get('symbols') or sorted(set(meta['aliases'].values()))
-        units = dict(open='source_value', high='source_value', low='source_value', close='source_value',
-                     volume='shares', amount='yuan')
-        products.append(dict(product_id=product_id, purpose=purpose, publication_id=number, pause_reason=pause_reason,
-            symbols=symbols[:10], symbol_count=len(symbols), start=meta['start'], end=meta['end'],
-            columns=units, keys=['instrument_id', 'trade_day'], limitations=meta.get('limitations', [])))
-    return dict(status='available', products=products,
-        prepare_input=dict(product_id='choose a listed product_id', symbol='choose a covered symbol',
-            start='YYYY-MM-DD within scope', end='YYYY-MM-DD within scope', columns=['standard value columns']),
-        detail='Explicit publication_id selects a fixed publication')
+    return dict(status='unavailable', products=[])
 
 
 def _published_entry(raw, products=None):
     qdc_store = _active_qdc_market_store()
     if qdc_store is not None:
         return _qdc_published_entry(qdc_store, raw)
-    from app.platform_data.daily_store import VALUES
-    spec = PublishedSelection.model_validate(raw)
-    if (date.fromisoformat(spec.start).isoformat() != spec.start
-            or date.fromisoformat(spec.end).isoformat() != spec.end or spec.start > spec.end):
-        raise ValueError('Use an ordered ISO interval')
-    if len(set(spec.columns)) != len(spec.columns) or set(spec.columns) - set(VALUES):
-        raise ValueError('Select unique published daily columns')
-    store = str(get_daily_facts_path())
-    if spec.product_id is not None:
-        from app.platform_data.daily_products import read_daily_product
-        if products is None:
-            products = {}
-        if spec.product_id not in products:
-            products[spec.product_id] = read_daily_product(store, spec.product_id)
-        product = products[spec.product_id]
-        item = _published_metadata(product['publication_id'], store)
-        item['metadata'] = product['manifest']
-        item['product_id'] = product['product_id']
-    else:
-        item = _published_metadata(spec.publication_id, store)
-    meta = item['metadata']
-    if ((spec.symbol not in meta['aliases'] and spec.symbol not in meta.get('symbols', []))
-            or spec.start < meta['start'] or spec.end > meta['end']):
-        raise ValueError('Selection outside published security/date scope')
-    columns = [dict(name=k, dtype='string', source_field=k) for k in ('instrument_id','trade_day')]
-    columns += [dict(name=k, dtype='double', source_field=k) for k in spec.columns]
-    selection = spec.model_dump(exclude={'product_id'})
-    selection['publication_id'] = item['publication_id']
-    return dict(kind='published_daily', store=store, selection=selection, publication=item, columns=columns)
+    raise ValueError('Published daily selection unavailable: SERENDIPITY_MARKET_DB is not configured')
 
 
 class Contract(BaseModel):
@@ -570,21 +513,6 @@ def materialize(directory, handle, *, budget_bytes=INPUT_COPY_BYTES):
                 destination = folder / 'input.parquet'
                 _materialize_qdc_market_daily(entry, destination)
                 total_bytes += destination.stat().st_size
-                if total_bytes > budget_bytes:
-                    raise ValueError('Input copy byte budget exceeded; no partial input published')
-                mapping[alias] = target / str(index)
-                continue
-            if entry.get('kind') == 'published_daily':
-                from app.platform_data.daily_snapshot import freeze_daily_snapshot
-                spec = entry['selection']
-                snapshot = freeze_daily_snapshot(entry['store'], spec['publication_id'],
-                    symbol=spec['symbol'], start=spec['start'], end=spec['end'], columns=spec['columns'],
-                    selection_manifest=entry['publication']['metadata'],
-                    output_directory=parent / 'published-snapshots')
-                folder = stage / str(index)
-                folder.mkdir()
-                shutil.copyfile(snapshot['path'], folder / 'input.parquet')
-                total_bytes += (folder / 'input.parquet').stat().st_size
                 if total_bytes > budget_bytes:
                     raise ValueError('Input copy byte budget exceeded; no partial input published')
                 mapping[alias] = target / str(index)

@@ -238,7 +238,6 @@ import { StandardObjectImpacts } from './components/StandardObjectImpacts';
 import { StandardObjectResearch } from './components/StandardObjectResearch';
 import { AdminPage } from './pages/AdminPage';
 import { DataSourcesPanel } from './features/admin/DataSourcesPanel';
-import { HistoryQualityPanel } from './features/admin/HistoryQualityPanel';
 import { WorkspacePage } from './features/workspace/WorkspacePage';
 import { useDailyBriefState } from './features/workspace/useDailyBriefState';
 import { DomainPage } from './features/domain/DomainPage';
@@ -7153,25 +7152,21 @@ function openBriefCatalyst(target: BriefCatalystTarget) {
         .finally(() => setUniverseScopeLoading(false));
       return;
     }
-    setUniverseMarketMetricLoading(true);
+    setUniverseMarketMetricLoading(false);
     setBacktestReadinessLoading(true);
     Promise.all([
       fetchUniverseScope(snapshotId),
-      fetchUniverseMarketMetric(snapshotId),
       fetchBacktestReadiness(snapshotId, resolvedEndDate || undefined, 'carry_forward_last_close'),
     ])
-      .then(([scopeResult, metricResult, readinessResult]) => {
+      .then(([scopeResult, readinessResult]) => {
         if (!scopeResult.ok || !scopeResult.data) {
           throw new Error(scopeResult.error || '\u89e3\u6790\u5b87\u5b99\u4f5c\u7528\u57df\u5931\u8d25');
         }
         setUniverseScope(scopeResult.data);
-        if (!metricResult.ok) {
-          throw new Error(metricResult.error || '\u8bfb\u53d6\u5b87\u5b99\u5e02\u573a\u6307\u6807\u5931\u8d25');
-        }
         if (!readinessResult.ok || !readinessResult.data) {
           throw new Error(readinessResult.error || '\u8bfb\u53d6\u56de\u6d4b\u51c6\u5165\u5931\u8d25');
         }
-        setUniverseMarketMetric(metricResult.data ?? null);
+        setUniverseMarketMetric(null);
         setBacktestReadiness(readinessResult.data);
         refreshBenchmarkCoverage(
           String(scopeResult.data.snapshot?.as_of_date ?? ''),
@@ -7181,7 +7176,6 @@ function openBriefCatalyst(target: BriefCatalystTarget) {
       .catch((err: Error) => setUniverseError(err.message))
       .finally(() => {
         setUniverseScopeLoading(false);
-        setUniverseMarketMetricLoading(false);
         setBacktestReadinessLoading(false);
       });
   }
@@ -8271,7 +8265,18 @@ function openBriefCatalyst(target: BriefCatalystTarget) {
             }}
           />}
 
-          {view === 'admin' && <AdminPage><DataSourcesPanel historyQualityPanel={HistoryQualityPanel} audit={audit} job={job} quality={historyQuality} coverage={historyCoverage} marketContextQuality={marketContextQuality} marketContextJobs={marketContextJobs} marketContextJobLoading={marketContextJobLoading} marketContextJobError={marketContextJobError} onCreateMarketContextAudit={createMarketContextAudit} onRerunMarketContextAudit={rerunMarketContextAudit} marketContextRepairJobs={marketContextRepairJobs} marketContextRepairLoading={marketContextRepairLoading} marketContextRepairError={marketContextRepairError} onCreateMarketContextRepair={createMarketContextRepair} onRerunMarketContextRepair={rerunMarketContextRepair} sourceProbeCandidates={sourceProbeCandidates} sourceProbeJobs={sourceProbeJobs} sourceProbeLoading={sourceProbeLoading} sourceProbeError={sourceProbeError} onCreateSourceProbe={createSourceProbe} onRerunSourceProbe={rerunSourceProbe} sourceBaselines={sourceBaselines} sourceBaselineLoading={sourceBaselineLoading} sourceBaselineError={sourceBaselineError} onApproveSourceBaselines={approveSourceBaselines} qualityLoading={historyQualityLoading} qualityError={historyQualityError} calendarFeedback={historyCalendarFeedback} gapJobs={coverageGapJobs} gapJobLoading={coverageGapLoading} onRefreshCalendar={refreshHistoryCalendar} onCreateGapJob={createGapRefillJob} onCreateFinancialGapJob={createFinancialGapRefillJob} onRunGapJob={runGapRefillJob} onRepairDataGap={repairDataGap} onRepairCloseoutAction={repairCloseoutAction} pipelineRun={pipelineRun} pipelineLoading={pipelineLoading} dailyCloseoutRefreshToken={dailyCloseoutRefreshToken} runtime={schedulerRuntime} domains={domains} selectedDomain={selectedDomain} onSelectDomain={setSelectedDomain} onRunAudit={runAudit} onRefreshQuality={refreshHistoryQuality} onStartPipeline={startPipelineRun} onStartQdcSync={startQdcSync} onStartQdcEodUpdate={startQdcEod} onLoadLegacyAdminData={loadLegacyAdminData} onRetryPipelineRun={retryPipelineRun} onStartThemePreview={startThemePreview} onStartAnalysisSnapshot={startAnalysisSnapshot} onStartHistoricalThemeV2Batch={startHistoricalThemeV2Batch} onStartHistoricalAnalysisMaterializationBatch={startHistoricalAnalysisMaterializationBatch} onToggleRuntime={toggleSchedulerRuntime} universeCoverage={universeCoverage} universeJobs={universeJobs} universeLoading={universeLoading} universeError={universeError} onRefreshUniverse={refreshUniverseCoverage} onCreateUniverseBackfill={createUniverseBackfill} onResumeUniverseJob={resumeUniverseJob} universeScope={universeScope} universeScopeId={universeScopeId} universeScopeLoading={universeScopeLoading} onSelectUniverseScope={selectUniverseScope} universeMarketMetric={universeMarketMetric} universeMarketMetricLoading={universeMarketMetricLoading} universeMarketMetricSaving={universeMarketMetricSaving} onBuildUniverseMarketMetric={buildSelectedUniverseMarketMetric} backtestReadiness={backtestReadiness} backtestReadinessLoading={backtestReadinessLoading} onRefreshBacktestReadiness={refreshSelectedBacktestReadiness} replayReadiness={replayReadiness} replayReadinessLoading={replayReadinessLoading} replayReadinessError={replayReadinessError} onCheckReplayReadiness={checkHistoricalReplayReadiness} historyStateJobs={historyStateJobs} historyStateLoading={historyStateLoading} historyStateError={historyStateError} onRefreshHistoryStateJobs={refreshHistoryStateJobs} onResumeHistoryStateJob={resumeHistoryStateJob} dailyUpdateJobs={dailyUpdateJobs} dailyUpdateQuality={dailyUpdateQuality} dailyUpdateScanJobs={dailyUpdateScanJobs} dailyUpdateScanLoading={dailyUpdateScanLoading} dailyUpdateScanError={dailyUpdateScanError} dailyUpdateLoading={dailyUpdateLoading} dailyUpdateError={dailyUpdateError} onRefreshDailyUpdates={refreshDailyUpdates} onStartDailyUpdate={startDailyUpdate} onResumeDailyUpdate={resumeDailyUpdate} onScanDailyQuality={startDailyQualityScan} onRetryDailyQualityScan={retryDailyQualityScan} historicalScoringLinkageReplay={historicalScoringLinkageReplay} onHistoricalScoringLinkageReplayChange={setHistoricalScoringLinkageReplay} historicalResearchEventLinkage={historicalResearchEventLinkage} onHistoricalResearchEventLinkageChange={setHistoricalResearchEventLinkage} /></AdminPage>}
+          {view === 'admin' && (
+            <AdminPage>
+              <DataSourcesPanel
+                pipelineRun={pipelineRun}
+                pipelineLoading={pipelineLoading}
+                runtime={schedulerRuntime}
+                onStartPipeline={startPipelineRun}
+                onStartQdcSync={startQdcSync}
+                onStartQdcEodUpdate={startQdcEod}
+              />
+            </AdminPage>
+          )}
         </DataState>
       </section>
     </main>
