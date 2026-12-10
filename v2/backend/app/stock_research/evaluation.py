@@ -240,7 +240,7 @@ def _evaluate_stock_qdc_v3(
             "hfq_factor": b["hfq_factor"],
             "close_hfq": b["close_hfq"],
         }
-        for b in reversed(bars[-60:])
+        for b in reversed(bars[-130:])
     ]
 
     profile = {

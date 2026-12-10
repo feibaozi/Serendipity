@@ -467,6 +467,23 @@
     height: 68px;
   }
 
+  /* Magic UI Animated Beam SVG */
+  .beam-flow {
+    stroke-dasharray: 10 18;
+    animation: beam-dash 1.3s linear infinite;
+  }
+
+  .beam-flow-neg {
+    stroke-dasharray: 8 20;
+    animation: beam-dash 1.7s linear infinite;
+  }
+
+  @keyframes beam-dash {
+    to {
+      stroke-dashoffset: -56;
+    }
+  }
+
   /* Citation Popover (beUI style) */
   .citation-wrap {
     position: relative;
@@ -785,7 +802,11 @@
   [data-theme="dark"] .qdc-watermark-card,
   [data-theme="dark"] .qdc-watermark-domain-row,
   [data-theme="dark"] .full-sector-coverage-item,
-  [data-theme="dark"] .full-sector-boundary-card {
+  [data-theme="dark"] .full-sector-boundary-card,
+  [data-theme="dark"] .domain-text-evidence,
+  [data-theme="dark"] .domain-tab,
+  [data-theme="dark"] .theme-row,
+  [data-theme="dark"] .stock-search-options {
     background: var(--surface-2);
     border-color: var(--border-subtle);
     color: var(--fg-primary);
@@ -878,7 +899,9 @@
     .aurora-blob,
     .shimmer-btn::after,
     .border-beam-wrap,
-    .marquee-track {
+    .marquee-track,
+    .beam-flow,
+    .beam-flow-neg {
       animation: none !important;
     }
     .magic-card,
@@ -891,7 +914,9 @@
   [data-reduced-motion="true"] .aurora-blob,
   [data-reduced-motion="true"] .shimmer-btn::after,
   [data-reduced-motion="true"] .border-beam-wrap,
-  [data-reduced-motion="true"] .marquee-track {
+  [data-reduced-motion="true"] .marquee-track,
+  [data-reduced-motion="true"] .beam-flow,
+  [data-reduced-motion="true"] .beam-flow-neg {
     animation: none !important;
   }
 

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -30,8 +30,10 @@ import type {
   TradeSignalReviewData,
   TradeSignalSummaryData,
 } from '../../api/client';
+import type { StockDailyBarInput } from '../../components/charts/TradingViewKlineChart';
 import { EvidencePanel } from '../../components/EvidencePanel';
 import { FactEvidencePanel } from '../../components/FactEvidencePanel';
+import { StockRadarCard } from '../../components/research/StockRadarCard';
 import { StandardObjectImpacts } from '../../components/StandardObjectImpacts';
 import { StandardTargetImpacts } from '../../components/StandardTargetImpacts';
 import { FactCoverageSummaryPanel } from '../domains/DomainPanels';
@@ -50,6 +52,8 @@ import {
   tradeConstraintStatusLabel,
   universeScopeStatusLabel,
 } from '../shell/navigation';
+
+const TradingViewKlineChart = lazy(() => import('../../components/charts/TradingViewKlineChart'));
 
 export function StockPanel({ nodeOptions, chainNodeId, onChainNodeChange, symbol, profile, score, factScore, alphaScore, tradeSignal, tradeReview, researchContext, observationDate, observationDateLocked, evidence, evidenceDetail, evidenceSaving, loading, error, searchCandidates, searchLoading, searchError, stockSelected, onSymbolChange, onSelectCandidate, onObservationDateChange, onSearch, onPersistEvidence, onBackToResearch, section }: {
   nodeOptions: Array<{ node_id: string; name: string }>;
@@ -225,6 +229,29 @@ export function StockPanel({ nodeOptions, chainNodeId, onChainNodeChange, symbol
       )}
       <DataState loading={loading} error={profile ? null : error}>
         {section === 'profile' && <>
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch" aria-label="个股交互 K 线与 3D 五维雷达">
+          <Suspense
+            fallback={
+              <div className="magic-card rounded-2xl p-6 lg:col-span-8 flex items-center justify-center text-xs" style={{ minHeight: 380, color: 'var(--fg-muted)' }}>
+                正在按需加载 TradingView 专业 K 线引擎…
+              </div>
+            }
+          >
+            <TradingViewKlineChart
+              symbol={textValue(profile?.symbol, symbol)}
+              stockName={textValue(identity.stock_name, textValue(quote.stock_name, ''))}
+              bars={Array.isArray(daily.recent_rows) ? (daily.recent_rows as StockDailyBarInput[]) : []}
+              suspensions={Array.isArray(qdcRisk?.suspensions) ? (qdcRisk.suspensions as Array<Record<string, unknown>>) : []}
+              stIntervals={Array.isArray(qdcRisk?.st_intervals) ? (qdcRisk.st_intervals as Array<Record<string, unknown>>) : []}
+            />
+          </Suspense>
+          <StockRadarCard
+            symbol={textValue(profile?.symbol, symbol)}
+            stockName={textValue(identity.stock_name, textValue(quote.stock_name, symbol))}
+            factScore={factScore?.score ?? score?.score ?? null}
+            qdcDomains={qdcDomains}
+          />
+        </section>
         <article className="panel stock-main-panel">
           <div className="stock-header">
             <div>

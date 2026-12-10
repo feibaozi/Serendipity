@@ -61,7 +61,7 @@ export function DomainPage({ components, context }: { components: PageContext; c
           <DataState loading={loading.domain} error={domainError}>
             <DomainOverviewPanel overview={overview} />
           </DataState>
-          <DomainTextEvidence domainId={selectedDomain} />
+          <DomainTextEvidence domainId={selectedDomain} themes={themes} onPickStock={pickStock} />
           <ChainOpportunityPanel
             domainId={selectedDomain}
             opportunities={chainOpportunities}
@@ -75,7 +75,7 @@ export function DomainPage({ components, context }: { components: PageContext; c
             <ThemeList themes={themes} selectedThemeId={selectedTheme} onSelect={setSelectedTheme} />
             <div>
             {selectedTheme && <StandardTargetImpacts
-              targetType="theme" targetId={selectedTheme} domainId={selectedDomain}
+              targetType="theme" targetId={selectedTheme} domainId={selectedDomain} themes={themes} onPickStock={pickStock}
             />}
             <DataState loading={loading.theme} error={themeError}>
               <ThemeDetailPanel
