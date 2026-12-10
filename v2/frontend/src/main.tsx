@@ -2,7 +2,6 @@ import React, { lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import {
   Activity,
-  AlertTriangle,
   BarChart3,
   CalendarClock,
   Database,
@@ -26,6 +25,7 @@ import {
   type StockSearchItem,
 } from './api/client';
 import { StandardObjectResearch } from './components/StandardObjectResearch';
+import { SpotlightBackdrop, ToastProvider, toast } from './components/ui';
 import { AdminPage } from './pages/AdminPage';
 import { DataSourcesPanel } from './features/admin/DataSourcesPanel';
 import { BacktestView, useBacktestWorkspaceState } from './features/backtests/BacktestView';
@@ -34,6 +34,8 @@ import { DomainSelector } from './features/domains/DomainPanels';
 import { DomainResearchView, useDomainWorkspaceState } from './features/domains/DomainResearchView';
 import { StockResearchView, useResearchTrackingState } from './features/research/StockResearchView';
 import { useStockResearchState, type StockResearchContext } from './features/research/useStockResearchState';
+import { TerminalHeader, TerminalOverlays } from './features/shell/TerminalHeader';
+import { ThemeProvider } from './features/theme/ThemeProvider';
 import {
   DataState,
   PageContextBar,
@@ -77,6 +79,7 @@ function App() {
   const [schedulerRuntime, setSchedulerRuntime] = useState<SchedulerRuntime | null>(null);
   const [loading, setLoading] = useState({ boot: true, domain: false, theme: false, stock: false });
   const [error, setError] = useState<string | null>(null);
+  const [commandOpen, setCommandOpen] = useState(false);
 
   const handleBootComplete = useCallback(() => setLoading((prev) => ({ ...prev, boot: false })), []);
   const handleDomainLoadingChange = useCallback((next: boolean) => setLoading((prev) => ({ ...prev, domain: next })), []);
@@ -188,8 +191,12 @@ function App() {
       .then((result) => {
         if (!result.ok || !result.data) throw new Error(result.error || '触发 QDC 增量同步失败');
         setPipelineRun(result.data);
+        toast.success('已启动 QDC 增量同步', { description: `运行 ID ${result.data.run_id.slice(0, 8)}` });
       })
-      .catch((err: Error) => setError(err.message))
+      .catch((err: Error) => {
+        setError(err.message);
+        toast.error('触发 QDC 增量同步失败', { description: err.message });
+      })
       .finally(() => setPipelineLoading(false));
   }
 
@@ -201,8 +208,12 @@ function App() {
       .then((result) => {
         if (!result.ok || !result.data) throw new Error(result.error || '触发今日盘后一键更新失败');
         setPipelineRun(result.data);
+        toast.success('已启动今日盘后一键更新（0 LLM）', { description: `运行 ID ${result.data.run_id.slice(0, 8)}` });
       })
-      .catch((err: Error) => setError(err.message))
+      .catch((err: Error) => {
+        setError(err.message);
+        toast.error('触发今日盘后一键更新失败', { description: err.message });
+      })
       .finally(() => setPipelineLoading(false));
   }
 
@@ -573,178 +584,195 @@ function App() {
   const isObjectResearch = view === 'research' && Boolean(new URLSearchParams(window.location.search).get('object_id'));
 
   return (
-    <main className="app-shell">
-      <aside className="side-nav">
-        <div className="brand-mark">
-          <span>SE</span>
-          <strong>Serendipity V2</strong>
-        </div>
-        <nav>
-          {(Object.keys(viewLabels) as ViewKey[]).map((key) => (
-            <button className={view === key ? 'active' : ''} key={key} type="button" onClick={() => changeView(key)}>
-              {key === 'workspace' && <BarChart3 size={18} />}
-              {key === 'domain' && <Network size={18} />}
-              {key === 'research' && <CalendarClock size={18} />}
-              {key === 'discovery' && <Activity size={18} />}
-              {key === 'backtest' && <LineChart size={18} />}
-              {key === 'admin' && <Database size={18} />}
-              {viewLabels[key]}
-            </button>
-          ))}
-        </nav>
-        <div className="api-state">
-          <span className={health?.ok ? 'status-dot' : 'status-dot muted-dot'} />
-          <strong>{health?.ok ? 'API 已连接' : 'API 未连接'}</strong>
-          <small>{health?.version ?? '-'}</small>
-        </div>
-      </aside>
-
-      <section className="content-shell">
-        <header className="topbar">
-          <a href="/?tool=visual-workbench" title="图谱工作台"><Network size={18} /> 图谱工作台</a>
-          <a href="/?tool=research-lab" title="量化研究实验室"><BarChart3 size={18} /> 量化研究实验室</a>
-          <div>
-            <h1>{isObjectResearch ? '标准对象研究' : viewLabels[view]}</h1>
+    <div className="aurora-stage min-h-screen">
+      <SpotlightBackdrop />
+      <main className="app-shell">
+        <aside className="side-nav">
+          <div className="brand-mark">
+            <span>S2</span>
+            <strong>Serendipity V2</strong>
           </div>
-          {error && (
-            <div className="error-banner">
-              <AlertTriangle size={16} />
-              {error}
-            </div>
-          )}
-        </header>
+          <nav>
+            {(Object.keys(viewLabels) as ViewKey[]).map((key) => (
+              <button className={view === key ? 'active' : ''} key={key} type="button" onClick={() => changeView(key)}>
+                {key === 'workspace' && <BarChart3 size={18} />}
+                {key === 'domain' && <Network size={18} />}
+                {key === 'research' && <CalendarClock size={18} />}
+                {key === 'discovery' && <Activity size={18} />}
+                {key === 'backtest' && <LineChart size={18} />}
+                {key === 'admin' && <Database size={18} />}
+                {viewLabels[key]}
+              </button>
+            ))}
+          </nav>
+          <div className="api-state">
+            <span className={health?.ok ? 'status-dot' : 'status-dot muted-dot'} />
+            <strong>{health?.ok ? 'API 已连接' : 'API 未连接'}</strong>
+            <small>{health?.version ?? '-'}</small>
+          </div>
+        </aside>
 
-        {!isObjectResearch && (
-          <PageContextBar
+        <section className="content-shell">
+          <TerminalHeader
             view={view}
-            section={section}
-            domainName={domains.find((domain) => domain.domain_id === selectedDomain)?.name || ''}
-            contextDate={
-              view === 'backtest'
-                ? backtestEndDate
-                : view === 'research'
-                  ? section === 'profile' || section === 'signals'
-                    ? stockState.stockResearchContext?.snapshotDate || stockState.stockObservationDate
-                    : stockState.stockResearchContext?.snapshotDate ||
-                      researchFilters.snapshotDate ||
-                      researchState.researchEventDate ||
-                      briefState.dailyBriefDate
-                  : briefState.dailyBriefDate
-            }
-            controls={
-              view === 'domain' || (view === 'workspace' && section !== 'market') ? (
-                <DomainSelector domains={domains} selectedDomain={selectedDomain} onSelect={setSelectedDomain} />
-              ) : undefined
-            }
+            isObjectResearch={isObjectResearch}
+            error={error}
+            dailyBrief={briefState.dailyBrief}
+            snapshot={domainState.snapshot}
+            marketEnvironment={domainState.marketEnvironment}
+            onOpenCommandPalette={() => setCommandOpen(true)}
+            onPickStock={(code) => pickStock(code)}
+            onOpenDiscovery={() => changeView('discovery')}
           />
-        )}
 
-        {view === 'research' && !isObjectResearch && section !== 'profile' && section !== 'signals' && (
-          <ResearchScopeBar filters={researchFilters} domains={domains} />
-        )}
-
-        {!isObjectResearch && <SectionNav view={view} section={section} onChange={changeSection} />}
-
-        <DataState loading={loading.boot} error={error && !health ? error : null}>
-          {view === 'workspace' && (
-            <DailyBriefView
-              context={{
-                section,
-                ...domainState,
-                ...briefState,
-                researchSaving: researchState.researchSaving,
-                pickStock,
-                openBriefTheme,
-                openBriefChainNode,
-                openBriefCatalyst,
-                openResearch,
-                openBriefExplanationAction,
-                createResearchFromDailyBrief,
-                openResearchEvent,
-                setView,
-                setSection,
-                syncResearchUrl,
-                researchFilters,
-              }}
+          {!isObjectResearch && (
+            <PageContextBar
+              view={view}
+              section={section}
+              domainName={domains.find((domain) => domain.domain_id === selectedDomain)?.name || ''}
+              contextDate={
+                view === 'backtest'
+                  ? backtestEndDate
+                  : view === 'research'
+                    ? section === 'profile' || section === 'signals'
+                      ? stockState.stockResearchContext?.snapshotDate || stockState.stockObservationDate
+                      : stockState.stockResearchContext?.snapshotDate ||
+                        researchFilters.snapshotDate ||
+                        researchState.researchEventDate ||
+                        briefState.dailyBriefDate
+                    : briefState.dailyBriefDate
+              }
+              controls={
+                view === 'domain' || (view === 'workspace' && section !== 'market') ? (
+                  <DomainSelector domains={domains} selectedDomain={selectedDomain} onSelect={setSelectedDomain} />
+                ) : undefined
+              }
             />
           )}
 
-          {view === 'domain' && (
-            <DomainResearchView
-              context={{
-                section,
-                ...domainState,
-                dailyBrief: briefState.dailyBrief,
-                loading,
-                researchSaving: researchState.researchSaving,
-                researchEventDate: researchState.researchEventDate,
-                setResearchEventDate: researchState.setResearchEventDate,
-                pickStock,
-                pushThemeToResearch,
-                openResearch,
-                openResearchEvent,
-              }}
-            />
+          {view === 'research' && !isObjectResearch && section !== 'profile' && section !== 'signals' && (
+            <ResearchScopeBar filters={researchFilters} domains={domains} />
           )}
 
-          {isObjectResearch && objectResearch.id && (
-            <StandardObjectResearch objectId={objectResearch.id} asOf={objectResearch.asOf} />
-          )}
+          {!isObjectResearch && <SectionNav view={view} section={section} onChange={changeSection} />}
 
-          {view === 'research' && !isObjectResearch && (
-            <StockResearchView
-              context={{
-                section,
-                domains,
-                themes: domainState.themes,
-                chainOpportunities: domainState.chainOpportunities,
-                researchFilters,
-                changeResearchFilters,
-                openDomainWorkspace,
-                pickStock,
-                selectStockCandidate,
-                backToResearch,
-                loading,
-                ...researchState,
-                ...stockState,
-              }}
-            />
-          )}
-
-          {view === 'discovery' && <MarketDiscoveryView section={section} />}
-
-          {view === 'backtest' && <BacktestView section={section} panelProps={backtest.panelProps} />}
-
-          {view === 'admin' && (
-            <AdminPage>
-              <DataSourcesPanel
-                pipelineRun={pipelineRun}
-                pipelineLoading={pipelineLoading}
-                runtime={schedulerRuntime}
-                onStartPipeline={startPipelineRun}
-                onStartQdcSync={startQdcSync}
-                onStartQdcEodUpdate={startQdcEod}
+          <DataState loading={loading.boot} error={error && !health ? error : null}>
+            {view === 'workspace' && (
+              <DailyBriefView
+                context={{
+                  section,
+                  ...domainState,
+                  ...briefState,
+                  researchSaving: researchState.researchSaving,
+                  pickStock,
+                  openBriefTheme,
+                  openBriefChainNode,
+                  openBriefCatalyst,
+                  openResearch,
+                  openBriefExplanationAction,
+                  createResearchFromDailyBrief,
+                  openResearchEvent,
+                  setView,
+                  setSection,
+                  syncResearchUrl,
+                  researchFilters,
+                }}
               />
-            </AdminPage>
-          )}
-        </DataState>
-      </section>
-    </main>
+            )}
+
+            {view === 'domain' && (
+              <DomainResearchView
+                context={{
+                  section,
+                  ...domainState,
+                  dailyBrief: briefState.dailyBrief,
+                  loading,
+                  researchSaving: researchState.researchSaving,
+                  researchEventDate: researchState.researchEventDate,
+                  setResearchEventDate: researchState.setResearchEventDate,
+                  pickStock,
+                  pushThemeToResearch,
+                  openResearch,
+                  openResearchEvent,
+                }}
+              />
+            )}
+
+            {isObjectResearch && objectResearch.id && (
+              <StandardObjectResearch objectId={objectResearch.id} asOf={objectResearch.asOf} />
+            )}
+
+            {view === 'research' && !isObjectResearch && (
+              <StockResearchView
+                context={{
+                  section,
+                  domains,
+                  themes: domainState.themes,
+                  chainOpportunities: domainState.chainOpportunities,
+                  researchFilters,
+                  changeResearchFilters,
+                  openDomainWorkspace,
+                  pickStock,
+                  selectStockCandidate,
+                  backToResearch,
+                  loading,
+                  ...researchState,
+                  ...stockState,
+                }}
+              />
+            )}
+
+            {view === 'discovery' && <MarketDiscoveryView section={section} />}
+
+            {view === 'backtest' && <BacktestView section={section} panelProps={backtest.panelProps} />}
+
+            {view === 'admin' && (
+              <AdminPage>
+                <DataSourcesPanel
+                  pipelineRun={pipelineRun}
+                  pipelineLoading={pipelineLoading}
+                  runtime={schedulerRuntime}
+                  onStartPipeline={startPipelineRun}
+                  onStartQdcSync={startQdcSync}
+                  onStartQdcEodUpdate={startQdcEod}
+                />
+              </AdminPage>
+            )}
+          </DataState>
+        </section>
+      </main>
+
+      <TerminalOverlays
+        view={view}
+        commandOpen={commandOpen}
+        onCommandOpenChange={setCommandOpen}
+        domains={domains}
+        selectedDomain={selectedDomain}
+        dailyBrief={briefState.dailyBrief}
+        snapshot={domainState.snapshot}
+        onNavigateView={changeView}
+        onSelectDomain={setSelectedDomain}
+        onPickStock={(symbol) => pickStock(symbol)}
+      />
+    </div>
   );
 }
 
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>
-    {new URLSearchParams(window.location.search).get('tool') === 'visual-workbench' ? (
-      <React.Suspense fallback={<p>加载工作台…</p>}>
-        <VisualWorkbench />
-      </React.Suspense>
-    ) : new URLSearchParams(window.location.search).get('tool') === 'research-lab' ? (
-      <React.Suspense fallback={<p>加载实验室…</p>}>
-        <ResearchLab />
-      </React.Suspense>
-    ) : (
-      <App />
-    )}
+    <ThemeProvider>
+      {new URLSearchParams(window.location.search).get('tool') === 'visual-workbench' ? (
+        <React.Suspense fallback={<p>加载工作台…</p>}>
+          <VisualWorkbench />
+        </React.Suspense>
+      ) : new URLSearchParams(window.location.search).get('tool') === 'research-lab' ? (
+        <React.Suspense fallback={<p>加载实验室…</p>}>
+          <ResearchLab />
+        </React.Suspense>
+      ) : (
+        <App />
+      )}
+      <ToastProvider />
+    </ThemeProvider>
   </React.StrictMode>,
 );

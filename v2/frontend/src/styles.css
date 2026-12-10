@@ -1,8 +1,9 @@
-@import './styles/tokens.css';
-@import './styles/layout.css';
-@import './styles/workspace.css';
-@import './styles/domain.css';
-@import './styles/research.css';
-@import './styles/backtest.css';
-@import './styles/admin.css';
-@import './styles/responsive.css';
+@import './styles/tailwind.css';
+@import './styles/tokens.css' layer(base);
+@import './styles/layout.css' layer(legacy);
+@import './styles/workspace.css' layer(legacy);
+@import './styles/domain.css' layer(legacy);
+@import './styles/research.css' layer(legacy);
+@import './styles/backtest.css' layer(legacy);
+@import './styles/admin.css' layer(legacy);
+@import './styles/responsive.css' layer(legacy);

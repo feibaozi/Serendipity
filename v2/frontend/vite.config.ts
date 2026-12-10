@@ -1,8 +1,9 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
   build: {
     rolldownOptions: {
       output: {
@@ -14,9 +15,29 @@ export default defineConfig({
               priority: 30,
             },
             {
+              name: 'vendor-motion',
+              test: /[\\/]node_modules[\\/](motion|motion-dom|motion-utils|framer-motion)[\\/]/,
+              priority: 28,
+            },
+            {
               name: 'vendor-icons',
               test: /[\\/]node_modules[\\/]lucide-react[\\/]/,
               priority: 25,
+            },
+            {
+              name: 'vendor-ui',
+              test: /[\\/]node_modules[\\/](cmdk|sonner|@radix-ui|tailwind-merge|clsx)[\\/]/,
+              priority: 24,
+            },
+            {
+              name: 'vendor-lightweight-charts',
+              test: /[\\/]node_modules[\\/]lightweight-charts[\\/]/,
+              priority: 23,
+            },
+            {
+              name: 'vendor-table',
+              test: /[\\/]node_modules[\\/]@tanstack[\\/]/,
+              priority: 22,
             },
             {
               name: 'vendor-echarts',

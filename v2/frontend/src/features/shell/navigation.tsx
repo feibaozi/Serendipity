@@ -16,6 +16,7 @@ import type {
   DomainListItem,
 } from '../../api/client';
 import type { StockResearchContext } from '../research/useStockResearchState';
+import { FluidTabs } from '../../components/ui/FluidTabs';
 import { numberValue, textValue } from '../../utils/display';
 
 export type ViewKey = 'workspace' | 'domain' | 'research' | 'discovery' | 'backtest' | 'admin';
@@ -103,21 +104,16 @@ export function SectionNav({ view, section, onChange }: { view: ViewKey; section
   const options = sectionOptions[view];
   if (!options.length) return null;
   return (
-    <nav className="section-nav" aria-label={`${viewLabels[view]}页面导航`} role="tablist">
+    <nav className="section-nav" aria-label={`${viewLabels[view]}页面导航`}>
       <span className="section-nav-caption">当前页面</span>
-      {options.map((option) => (
-        <button
-          key={option.id}
-          type="button"
-          role="tab"
-          aria-selected={section === option.id}
-          className={section === option.id ? 'section-nav-item active' : 'section-nav-item'}
-          onClick={() => onChange(option.id)}
-        >
-          {option.icon}
-          <span>{option.label}</span>
-        </button>
-      ))}
+      <FluidTabs<SectionKey>
+        options={options}
+        value={section}
+        onChange={onChange}
+        ariaLabel={`${viewLabels[view]}分区切换`}
+        layoutId={`section-nav-${view}`}
+        size="md"
+      />
     </nav>
   );
 }
