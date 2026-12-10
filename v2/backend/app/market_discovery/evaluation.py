@@ -82,19 +82,37 @@ def _load_snapshots(
     init_db()
     conn = get_conn()
     try:
-        rows = conn.execute(
-            f"""
-            SELECT s.*, COALESCE(NULLIF(s.sector_name, ''), r.canonical_name) AS resolved_sector_name
-            FROM sector_anomaly_snapshot_v2 s
-            LEFT JOIN choice_sector_registry_v2 r
-              ON r.source_id=? AND r.sector_type=s.sector_type AND r.sector_code=s.sector_code
-            WHERE {' AND '.join(clauses)}
-            ORDER BY s.trade_date ASC, COALESCE(s.anomaly_score, s.capital_score) DESC,
-                     s.sector_type, s.sector_code
-            LIMIT ?
-            """,
-            [CHOICE_SECTOR_SOURCE_ID, *params, safe_limit],
-        ).fetchall()
+        has_choice_registry = bool(
+            conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='choice_sector_registry_v2'"
+            ).fetchone()
+        )
+        if has_choice_registry:
+            rows = conn.execute(
+                f"""
+                SELECT s.*, COALESCE(NULLIF(s.sector_name, ''), r.canonical_name) AS resolved_sector_name
+                FROM sector_anomaly_snapshot_v2 s
+                LEFT JOIN choice_sector_registry_v2 r
+                  ON r.source_id=? AND r.sector_type=s.sector_type AND r.sector_code=s.sector_code
+                WHERE {' AND '.join(clauses)}
+                ORDER BY s.trade_date ASC, COALESCE(s.anomaly_score, s.capital_score) DESC,
+                         s.sector_type, s.sector_code
+                LIMIT ?
+                """,
+                [CHOICE_SECTOR_SOURCE_ID, *params, safe_limit],
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                f"""
+                SELECT s.*, s.sector_name AS resolved_sector_name
+                FROM sector_anomaly_snapshot_v2 s
+                WHERE {' AND '.join(clauses)}
+                ORDER BY s.trade_date ASC, COALESCE(s.anomaly_score, s.capital_score) DESC,
+                         s.sector_type, s.sector_code
+                LIMIT ?
+                """,
+                [*params, safe_limit],
+            ).fetchall()
     finally:
         conn.close()
 

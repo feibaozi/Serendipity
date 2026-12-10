@@ -262,6 +262,10 @@ def list_bulk_daily_backfill_jobs(limit: int = 20) -> list[dict[str, Any]]:
     init_db()
     conn = get_conn()
     try:
+        if not conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='backtest_daily_bulk_job_v2'"
+        ).fetchone():
+            return []
         rows = conn.execute(
             """SELECT job_id, job_type, universe_snapshot_id, start_date, end_date,
                     status, requested_at, started_at, finished_at, trade_dates_json,

@@ -167,6 +167,15 @@ def persist_catalyst_events(events: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def _table_exists(conn, table: str) -> bool:
+    return bool(
+        conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+            (table,),
+        ).fetchone()
+    )
+
+
 def list_catalyst_events(
     *,
     domain_id: str | None = None,
@@ -180,37 +189,41 @@ def list_catalyst_events(
 ) -> list[dict[str, Any]]:
     init_db()
     effective_as_of = _as_of_date(as_of or end_date)
-    clauses: list[str] = ["json_valid(features_json)=1", "json_extract(features_json, '$.formal_origin')=?"]
-    clauses.append("NOT EXISTS (SELECT 1 FROM evidence_relation_v2 r "
-                   "JOIN raw_evidence_v2 e ON e.evidence_id=r.evidence_id "
-                   "WHERE r.relation_id=json_extract(catalyst_event_v2.features_json, '$.evidence_relation_id') "
-                   "AND e.evidence_type='news_policy_article')")
-    params: list[Any] = [FORMAL_CATALYST_ORIGIN]
-    for column, value in (
-        ("domain_id", domain_id),
-        ("theme_id", theme_id),
-        ("event_type", event_type),
-        ("direction", direction),
-    ):
-        if value:
-            clauses.append(f"{column}=?")
-            params.append(str(value))
-    if start_date:
-        clauses.append("event_date>=?")
-        params.append(str(start_date)[:10])
-    if end_date:
-        clauses.append("event_date<=?")
-        params.append(str(end_date)[:10])
-    clauses.extend((
-        "event_date<=?",
-        "(published_at IS NULL OR substr(published_at, 1, 10)<=?)",
-        "substr(as_of, 1, 10)<=?",
-    ))
-    params.extend((effective_as_of, effective_as_of, effective_as_of))
-    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
-    params.append(max(1, min(int(limit), 1000)))
     conn = get_conn()
     try:
+        has_legacy_evidence = _table_exists(conn, "evidence_relation_v2") and _table_exists(conn, "raw_evidence_v2")
+        clauses: list[str] = ["json_valid(features_json)=1", "json_extract(features_json, '$.formal_origin')=?"]
+        if has_legacy_evidence:
+            clauses.append(
+                "NOT EXISTS (SELECT 1 FROM evidence_relation_v2 r "
+                "JOIN raw_evidence_v2 e ON e.evidence_id=r.evidence_id "
+                "WHERE r.relation_id=json_extract(catalyst_event_v2.features_json, '$.evidence_relation_id') "
+                "AND e.evidence_type='news_policy_article')"
+            )
+        params: list[Any] = [FORMAL_CATALYST_ORIGIN]
+        for column, value in (
+            ("domain_id", domain_id),
+            ("theme_id", theme_id),
+            ("event_type", event_type),
+            ("direction", direction),
+        ):
+            if value:
+                clauses.append(f"{column}=?")
+                params.append(str(value))
+        if start_date:
+            clauses.append("event_date>=?")
+            params.append(str(start_date)[:10])
+        if end_date:
+            clauses.append("event_date<=?")
+            params.append(str(end_date)[:10])
+        clauses.extend((
+            "event_date<=?",
+            "(published_at IS NULL OR substr(published_at, 1, 10)<=?)",
+            "substr(as_of, 1, 10)<=?",
+        ))
+        params.extend((effective_as_of, effective_as_of, effective_as_of))
+        where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+        params.append(max(1, min(int(limit), 1000)))
         rows = conn.execute(
             f"SELECT * FROM catalyst_event_v2{where} "
             "ORDER BY event_date DESC, event_time DESC, impact_score DESC, event_id LIMIT ?",
@@ -228,16 +241,17 @@ def list_catalyst_events(
     if relation_ids:
         conn = get_conn()
         try:
-            direct_relation_ids = {
-                str(row["relation_id"])
-                for row in conn.execute(
-                    "SELECT relation_id FROM evidence_relation_relevance_v2 "
-                    "WHERE relevance_class='direct' AND relation_id IN ({})".format(
-                        ",".join("?" for _ in relation_ids)
-                    ),
-                    relation_ids,
-                ).fetchall()
-            }
+            if _table_exists(conn, "evidence_relation_relevance_v2"):
+                direct_relation_ids = {
+                    str(row["relation_id"])
+                    for row in conn.execute(
+                        "SELECT relation_id FROM evidence_relation_relevance_v2 "
+                        "WHERE relevance_class='direct' AND relation_id IN ({})".format(
+                            ",".join("?" for _ in relation_ids)
+                        ),
+                        relation_ids,
+                    ).fetchall()
+                }
         finally:
             conn.close()
     review_states = get_evidence_relation_review_states(relation_ids, as_of=effective_as_of)
@@ -270,10 +284,13 @@ def get_catalyst_event_quality(*, domain_id: str | None = None) -> dict[str, Any
     conn = get_conn()
     try:
         clauses: list[str] = ["json_valid(features_json)=1", "json_extract(features_json, '$.formal_origin')=?"]
-        clauses.append("NOT EXISTS (SELECT 1 FROM evidence_relation_v2 r "
-                       "JOIN raw_evidence_v2 e ON e.evidence_id=r.evidence_id "
-                       "WHERE r.relation_id=json_extract(catalyst_event_v2.features_json, '$.evidence_relation_id') "
-                       "AND e.evidence_type='news_policy_article')")
+        if _table_exists(conn, "evidence_relation_v2") and _table_exists(conn, "raw_evidence_v2"):
+            clauses.append(
+                "NOT EXISTS (SELECT 1 FROM evidence_relation_v2 r "
+                "JOIN raw_evidence_v2 e ON e.evidence_id=r.evidence_id "
+                "WHERE r.relation_id=json_extract(catalyst_event_v2.features_json, '$.evidence_relation_id') "
+                "AND e.evidence_type='news_policy_article')"
+            )
         params: list[Any] = [FORMAL_CATALYST_ORIGIN]
         if domain_id:
             clauses.append("domain_id=?")

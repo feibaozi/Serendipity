@@ -37,10 +37,17 @@ def get_conn() -> sqlite3.Connection:
     return conn
 
 
+def table_exists(conn: sqlite3.Connection, table: str) -> bool:
+    return bool(
+        conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+            (table,),
+        ).fetchone()
+    )
+
+
 def _ensure_columns(conn: sqlite3.Connection, table: str, columns: dict[str, str]) -> None:
-    if not conn.execute(
-        "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)
-    ).fetchone():
+    if not table_exists(conn, table):
         return
     existing = {row[1] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()}
     for column, definition in columns.items():
@@ -184,13 +191,27 @@ def _backfill_news_intake_state(conn: sqlite3.Connection) -> None:
     )
 
 
-def init_db() -> None:
-    schema_path = get_project_root() / "v2" / "db" / "schema.sql"
-    if not schema_path.exists():
-        raise FileNotFoundError(f"V2 schema not found: {schema_path}")
+def _should_load_legacy_schema(include_legacy: bool | None) -> bool:
+    if include_legacy is not None:
+        return bool(include_legacy)
+    for key in ("SERENDIPITY_ENABLE_SEALED_MULTI_AGENT", "SERENDIPITY_INCLUDE_LEGACY_SCHEMA"):
+        if (os.environ.get(key) or "").strip().lower() in {"1", "true"}:
+            return True
+    return False
+
+
+def init_db(*, include_legacy: bool | None = None) -> None:
+    db_dir = get_project_root() / "v2" / "db"
+    core_schema_path = db_dir / "schema_app_core.sql"
+    legacy_schema_path = db_dir / "schema_legacy_compat.sql"
+    if not core_schema_path.exists():
+        raise FileNotFoundError(f"V2 core schema not found: {core_schema_path}")
+    load_legacy = _should_load_legacy_schema(include_legacy)
+    if load_legacy and not legacy_schema_path.exists():
+        raise FileNotFoundError(f"V2 legacy compat schema not found: {legacy_schema_path}")
     conn = get_conn()
     try:
-        # Existing local databases may be opened before schema.sql creates indexes
+        # Existing local databases may be opened before schema files create indexes
         # that reference newly-added columns. Add compatibility columns first;
         # PRAGMA table_info is a no-op when a table does not exist yet.
         _ensure_columns(
@@ -327,19 +348,24 @@ def init_db() -> None:
                 },
             )
         _ensure_columns(conn, "sector_daily_v2", {"volume": "REAL"})
-        conn.executescript(schema_path.read_text(encoding="utf-8"))
+        conn.executescript(core_schema_path.read_text(encoding="utf-8"))
+        if load_legacy:
+            conn.executescript(legacy_schema_path.read_text(encoding="utf-8"))
         _backfill_news_intake_state(conn)
-        conn.execute(
-            """
-            UPDATE sector_source_audit_v2
-            SET adapter_id = CASE
-                WHEN source_id LIKE 'akshare_eastmoney/%' THEN 'akshare_eastmoney'
-                WHEN source_id LIKE 'tushare/%' THEN source_id
-                ELSE source_id
-            END
-            WHERE adapter_id IS NULL OR TRIM(adapter_id) = ''
-            """
-        )
+        if conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='sector_source_audit_v2'"
+        ).fetchone():
+            conn.execute(
+                """
+                UPDATE sector_source_audit_v2
+                SET adapter_id = CASE
+                    WHEN source_id LIKE 'akshare_eastmoney/%' THEN 'akshare_eastmoney'
+                    WHEN source_id LIKE 'tushare/%' THEN source_id
+                    ELSE source_id
+                END
+                WHERE adapter_id IS NULL OR TRIM(adapter_id) = ''
+                """
+            )
         _migrate_theme_score_scope_unique(conn)
         conn.commit()
     finally:

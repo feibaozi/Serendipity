@@ -1879,6 +1879,10 @@ def latest_market_snapshot_evidence() -> dict[str, Any] | None:
     init_db()
     conn = get_conn()
     try:
+        if not conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='score_evidence_link_v2'"
+        ).fetchone():
+            return None
         row = conn.execute(
             """
             SELECT score_record_key
@@ -1964,6 +1968,10 @@ def latest_news_policy_evidence(domain_id: str | None = None, symbol: str | None
     prefix = f"news_policy_v0:{domain_part}:{symbol_part}:"
     conn = get_conn()
     try:
+        if not conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='score_evidence_link_v2'"
+        ).fetchone():
+            return None
         row = conn.execute(
             """
             SELECT score_record_key

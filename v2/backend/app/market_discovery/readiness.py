@@ -284,6 +284,19 @@ def get_market_discovery_readiness(
     init_db()
     conn = get_conn()
     try:
+        if not conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='choice_sector_registry_v2'"
+        ).fetchone():
+            return {
+                "trade_date": selected_date,
+                "sector_type": normalized_type,
+                "sector_source_id": sector_source_id,
+                "ready": False,
+                "status": "missing",
+                "summary": {"total_sectors": 0, "ready_sectors": 0},
+                "sectors": [],
+                "reason": "legacy_choice_sector_tables_not_loaded",
+            }
         registry_rows = conn.execute(
             f"""
             SELECT sector_type, sector_code, canonical_name, quality_status, source_id, updated_at

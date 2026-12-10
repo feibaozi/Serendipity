@@ -153,9 +153,9 @@ def _hash_table_streaming(
 
 
 def _init_target_schema(target_path: Path) -> None:
-    schema_path = get_project_root() / "v2" / "db" / "schema.sql"
+    schema_path = get_project_root() / "v2" / "db" / "schema_app_core.sql"
     if not schema_path.is_file():
-        raise FileNotFoundError(f"V2 schema not found: {schema_path}")
+        raise FileNotFoundError(f"V2 core schema not found: {schema_path}")
     conn = sqlite3.connect(target_path, timeout=60.0)
     try:
         conn.execute("PRAGMA journal_mode=WAL")
@@ -310,6 +310,8 @@ def migrate_app_db_selective(
                 excluded_counts[tbl] = cnt
                 if cnt != 0:
                     raise RuntimeError(f"Excluded legacy table {tbl} unexpectedly has {cnt} rows in target")
+            else:
+                excluded_counts[tbl] = 0
 
         # Confirm extra dynamic / QDC news tables exist in target
         extra_tables = [

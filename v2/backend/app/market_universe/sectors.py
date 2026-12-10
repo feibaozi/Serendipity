@@ -506,6 +506,18 @@ def get_choice_sector_coverage(*, as_of_date: str | None = None) -> dict[str, An
     init_db()
     conn = get_conn()
     try:
+        if not conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='choice_sector_registry_v2'"
+        ).fetchone():
+            return {
+                "source_id": CHOICE_SECTOR_SOURCE_ID,
+                "as_of_date": selected_date,
+                "registry_by_type": {},
+                "observed_by_type": {},
+                "total_sectors": 0,
+                "observed_sectors": 0,
+                "status": "legacy_table_not_loaded",
+            }
         registry_rows = conn.execute(
             """
             SELECT sector_type, COUNT(*) AS sector_count
@@ -654,6 +666,18 @@ def get_full_market_sector_coverage(*, as_of_date: str | None = None) -> dict[st
     init_db()
     conn = get_conn()
     try:
+        if not conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='choice_sector_registry_v2'"
+        ).fetchone():
+            return {
+                "source_id": CHOICE_SECTOR_SOURCE_ID,
+                "as_of_date": selected_date,
+                "registry_by_type": {},
+                "observed_by_type": {},
+                "total_sectors": 0,
+                "observed_sectors": 0,
+                "status": "legacy_table_not_loaded",
+            }
         registry_rows = conn.execute(
             """
             SELECT sector_type, COUNT(*) AS sector_count,
@@ -1033,21 +1057,33 @@ def get_choice_full_market_sector_coverage(*, as_of_date: str | None = None) -> 
     init_db()
     conn = get_conn()
     try:
-        historical_row = conn.execute(
-            """
-            SELECT COUNT(*) AS row_count,
-                   COUNT(DISTINCT sector_code) AS covered_sector_count,
-                   COUNT(DISTINCT stock_code) AS stock_count,
-                   MIN(in_date) AS min_in_date,
-                   MAX(out_date) AS max_out_date,
-                   MAX(fetched_at) AS latest_fetched_at
-            FROM sector_membership_interval_v2
-            WHERE sector_type='industry'
-              AND source_id IN (?, ?)
-              AND LOWER(COALESCE(quality_status, 'unknown')) IN ('verified','passed','reviewed')
-            """,
-            HISTORICAL_INDUSTRY_SOURCE_IDS,
-        ).fetchone()
+        if not conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='sector_membership_interval_v2'"
+        ).fetchone():
+            historical_row = {
+                "row_count": 0,
+                "covered_sector_count": 0,
+                "stock_count": 0,
+                "min_in_date": None,
+                "max_out_date": None,
+                "latest_fetched_at": None,
+            }
+        else:
+            historical_row = conn.execute(
+                """
+                SELECT COUNT(*) AS row_count,
+                       COUNT(DISTINCT sector_code) AS covered_sector_count,
+                       COUNT(DISTINCT stock_code) AS stock_count,
+                       MIN(in_date) AS min_in_date,
+                       MAX(out_date) AS max_out_date,
+                       MAX(fetched_at) AS latest_fetched_at
+                FROM sector_membership_interval_v2
+                WHERE sector_type='industry'
+                  AND source_id IN (?, ?)
+                  AND LOWER(COALESCE(quality_status, 'unknown')) IN ('verified','passed','reviewed')
+                """,
+                HISTORICAL_INDUSTRY_SOURCE_IDS,
+            ).fetchone()
     finally:
         conn.close()
 

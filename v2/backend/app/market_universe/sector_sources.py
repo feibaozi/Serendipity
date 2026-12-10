@@ -897,6 +897,10 @@ def list_sector_source_audits(
     params.append(max(1, min(int(limit), 100)))
     conn = get_conn()
     try:
+        if not conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='sector_source_audit_v2'"
+        ).fetchone():
+            return []
         rows = conn.execute(
             f"SELECT * FROM sector_source_audit_v2{where} "
             "ORDER BY completed_at DESC LIMIT ?",

@@ -88,6 +88,15 @@ def _latest_date(conn: sqlite3.Connection, route_configuration) -> str | None:
     return latest_daily_observation_date(conn, route_configuration)
 
 
+def _table_exists(conn: sqlite3.Connection, table: str) -> bool:
+    return bool(
+        conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+            (table,),
+        ).fetchone()
+    )
+
+
 def _stock_layer(
     conn: sqlite3.Connection,
     layer: dict[str, Any],
@@ -95,6 +104,18 @@ def _stock_layer(
     stock_code: str | None,
     limit: int,
 ) -> dict[str, Any]:
+    if not _table_exists(conn, str(layer["table"])):
+        return {
+            "key": layer["key"],
+            "label": layer["label"],
+            "status": "missing",
+            "row_count": 0,
+            "source_ids": [],
+            "latest_date": None,
+            "missing_fields": [],
+            "truncated": False,
+            "rows": [],
+        }
     params: list[Any] = [trade_date]
     where = [f"{layer['date_column']}=?"]
     if stock_code:
@@ -131,10 +152,14 @@ def _market_layer(conn: sqlite3.Connection, trade_date: str) -> list[dict[str, A
     )
     result = []
     for key, label, table, select in definitions:
-        rows = conn.execute(
-            f"SELECT {select} FROM {table} WHERE trade_date=? ORDER BY fetched_at DESC",
-            (trade_date,),
-        ).fetchall()
+        rows = (
+            conn.execute(
+                f"SELECT {select} FROM {table} WHERE trade_date=? ORDER BY fetched_at DESC",
+                (trade_date,),
+            ).fetchall()
+            if _table_exists(conn, table)
+            else []
+        )
         payload = [_row_payload(row) for row in rows]
         payload = [row for row in payload if row is not None]
         statuses = {str(row.get("quality_status") or "unknown") for row in payload}
@@ -161,12 +186,16 @@ def _corporate_actions(conn: sqlite3.Connection, trade_date: str, stock_code: st
     if stock_code:
         where.append("stock_code=?")
         params.append(stock_code)
-    rows = conn.execute(
-        "SELECT action_id,stock_code,end_date,ann_date,ex_date,pay_date,div_proc,stk_div,stk_bo_rate,stk_co_rate,"
-        "cash_div,cash_div_tax,source_id,fetched_at,quality_status,raw_json "
-        "FROM stock_corporate_action_v2 WHERE " + " AND ".join(where) + " ORDER BY fetched_at DESC",
-        params,
-    ).fetchall()
+    rows = (
+        conn.execute(
+            "SELECT action_id,stock_code,end_date,ann_date,ex_date,pay_date,div_proc,stk_div,stk_bo_rate,stk_co_rate,"
+            "cash_div,cash_div_tax,source_id,fetched_at,quality_status,raw_json "
+            "FROM stock_corporate_action_v2 WHERE " + " AND ".join(where) + " ORDER BY fetched_at DESC",
+            params,
+        ).fetchall()
+        if _table_exists(conn, "stock_corporate_action_v2")
+        else []
+    )
     payload = [_row_payload(row) for row in rows]
     payload = [row for row in payload if row is not None]
     return {

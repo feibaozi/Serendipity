@@ -64,6 +64,15 @@ def _date10(value: str | None) -> str | None:
     raise ValueError("trade_date must use YYYY-MM-DD or YYYYMMDD")
 
 
+def _app_table_exists(conn, table: str) -> bool:
+    return bool(
+        conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+            (table,),
+        ).fetchone()
+    )
+
+
 def _latest_brief_date(conn, domain_id: str | None) -> str:
     from app.db.connection import get_market_db_path
 
@@ -83,6 +92,8 @@ def _latest_brief_date(conn, domain_id: str | None) -> str:
         ("market_breadth_daily_v2", "trade_date", None),
     ]
     for table, date_column, domain_column in sources:
+        if not _app_table_exists(conn, table):
+            continue
         sql = f"SELECT MAX({date_column}) AS latest_date FROM {table}"
         params: tuple[Any, ...] = ()
         if domain_id and domain_column:
@@ -95,16 +106,17 @@ def _latest_brief_date(conn, domain_id: str | None) -> str:
 
 
 def _previous_trade_date(conn, trade_date: str, domain_id: str | None) -> str | None:
-    row = conn.execute(
-        """
-        SELECT MAX(trade_date) AS previous_date
-        FROM trade_calendar_v2
-        WHERE trade_date<? AND is_open=1
-        """,
-        (trade_date,),
-    ).fetchone()
-    if row and row["previous_date"]:
-        return str(row["previous_date"])
+    if _app_table_exists(conn, "trade_calendar_v2"):
+        row = conn.execute(
+            """
+            SELECT MAX(trade_date) AS previous_date
+            FROM trade_calendar_v2
+            WHERE trade_date<? AND is_open=1
+            """,
+            (trade_date,),
+        ).fetchone()
+        if row and row["previous_date"]:
+            return str(row["previous_date"])
 
     sources = [
         ("trade_signal_snapshot_v2", "snapshot_date", "domain_id"),
@@ -116,6 +128,8 @@ def _previous_trade_date(conn, trade_date: str, domain_id: str | None) -> str | 
     ]
     candidates: list[str] = []
     for table, date_column, domain_column in sources:
+        if not _app_table_exists(conn, table):
+            continue
         sql = f"SELECT MAX({date_column}) AS previous_date FROM {table} WHERE {date_column}<?"
         params: list[Any] = [trade_date]
         if domain_id and domain_column:

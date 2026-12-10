@@ -54,6 +54,11 @@ def _count_distinct_stock_codes(table: str, stock_codes: list[str]) -> int:
     placeholders = ",".join("?" for _ in stock_codes)
     conn = get_conn()
     try:
+        if not conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+            (table,),
+        ).fetchone():
+            return 0
         row = conn.execute(
             f"SELECT COUNT(DISTINCT stock_code) AS count FROM {table} WHERE stock_code IN ({placeholders})",
             stock_codes,
@@ -66,6 +71,11 @@ def _count_distinct_stock_codes(table: str, stock_codes: list[str]) -> int:
 def _count_domain_rows(table: str, domain_id: str) -> int:
     conn = get_conn()
     try:
+        if not conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+            (table,),
+        ).fetchone():
+            return 0
         row = conn.execute(
             f"SELECT COUNT(*) AS count FROM {table} WHERE domain_id=?",
             (domain_id,),
@@ -96,11 +106,17 @@ def _domain_daily_quality(stock_codes: list[str]) -> dict[str, Any]:
     placeholders = ",".join("?" for _ in stock_codes)
     conn = get_conn()
     try:
-        rows = conn.execute(
-            "SELECT stock_code, trade_date FROM stock_daily_v2 "
-            f"WHERE stock_code IN ({placeholders}) AND close IS NOT NULL",
-            stock_codes,
-        ).fetchall()
+        rows = (
+            conn.execute(
+                "SELECT stock_code, trade_date FROM stock_daily_v2 "
+                f"WHERE stock_code IN ({placeholders}) AND close IS NOT NULL",
+                stock_codes,
+            ).fetchall()
+            if conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='stock_daily_v2'"
+            ).fetchone()
+            else []
+        )
     finally:
         conn.close()
 
@@ -164,6 +180,18 @@ def _domain_financial_quality(stock_codes: list[str]) -> dict[str, Any]:
     placeholders = ",".join("?" for _ in stock_codes)
     conn = get_conn()
     try:
+        if not conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='financial_period_calendar_v2'"
+        ).fetchone() or not conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='stock_financial_v2'"
+        ).fetchone():
+            return {
+                "expected_cells": 0,
+                "usable_cells": 0,
+                "incomplete_cells": 0,
+                "field_coverage_pct": 100.0,
+                "missing_field_counts": {},
+            }
         periods = [
             str(row["report_period"])
             for row in conn.execute(

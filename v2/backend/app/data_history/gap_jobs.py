@@ -71,6 +71,10 @@ def recover_stale_coverage_gap_jobs() -> int:
     now = _utc_now()
     conn = get_conn()
     try:
+        if not conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='coverage_gap_job_v2'"
+        ).fetchone():
+            return 0
         rows = conn.execute(
             """
             SELECT job_id, requested_at, started_at, summary_json
@@ -531,6 +535,10 @@ def list_coverage_gap_jobs(limit: int = 20) -> list[dict[str, Any]]:
     safe_limit = _bounded_int(limit, 1, 100, 20)
     conn = get_conn()
     try:
+        if not conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='coverage_gap_job_v2'"
+        ).fetchone():
+            return []
         rows = conn.execute(
             """
             SELECT job_id, job_type, table_key, market, status, requested_at,

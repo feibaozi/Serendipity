@@ -222,6 +222,10 @@ def _load_latest_audit_items() -> tuple[str | None, list[dict[str, Any]]]:
     init_db()
     conn = get_conn()
     try:
+        if not conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='data_source_audit_run'"
+        ).fetchone():
+            return None, []
         run = conn.execute(
             """
             SELECT run_id

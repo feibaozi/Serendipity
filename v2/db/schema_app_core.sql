@@ -1,0 +1,1313 @@
+-- Serendipity V2 Core Application Schema (schema_app_core.sql)
+-- Loaded by default in app.db.connection.init_db().
+-- Contains active core application tables (28 S2 whitelist tables + active runtime tables).
+
+-- V2-owned LLM task audit.  This is operational metadata, not a second fact
+-- source.  New V2 text tasks must not write to the legacy llm_task_run table.
+CREATE TABLE IF NOT EXISTS llm_task_run_v2 (
+    task_run_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    task_type TEXT NOT NULL,
+    domain_id TEXT,
+    payload_hash TEXT NOT NULL,
+    prompt_version TEXT NOT NULL DEFAULT 'legacy',
+    schema_version TEXT NOT NULL DEFAULT 'legacy',
+    model TEXT,
+    key_slot TEXT,
+    selection_reason TEXT,
+    status TEXT NOT NULL DEFAULT 'queued',
+    latency_ms INTEGER NOT NULL DEFAULT 0,
+    error_category TEXT,
+    error_text TEXT,
+    output_text TEXT,
+    output_json TEXT,
+    input_hash TEXT,
+    output_hash TEXT,
+    cache_hit INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    finished_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_llm_task_run_v2_cache
+    ON llm_task_run_v2(task_type, domain_id, payload_hash, status, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_llm_task_run_v2_status
+    ON llm_task_run_v2(task_type, status, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS research_event_v2 (
+    research_event_id TEXT PRIMARY KEY,
+    event_time TEXT NOT NULL,
+    event_type TEXT NOT NULL,
+    domain_id TEXT,
+    theme_id TEXT,
+    chain_node_id TEXT,
+    universe_snapshot_id TEXT,
+    scope_status TEXT NOT NULL DEFAULT 'scope_missing',
+    source_score_record_key TEXT,
+    user_note TEXT,
+    status TEXT NOT NULL DEFAULT 'active',
+    metadata_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS research_basket_v2 (
+    research_event_id TEXT NOT NULL,
+    universe_snapshot_id TEXT,
+    stock_code TEXT NOT NULL,
+    stock_name TEXT,
+    weight REAL NOT NULL,
+    entry_trade_date TEXT NOT NULL,
+    entry_price REAL,
+    selection_reason_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (research_event_id, stock_code),
+    FOREIGN KEY(research_event_id) REFERENCES research_event_v2(research_event_id)
+);
+
+CREATE TABLE IF NOT EXISTS research_basket_return_v2 (
+    research_event_id TEXT NOT NULL,
+    universe_snapshot_id TEXT,
+    horizon_days INTEGER NOT NULL,
+    calc_date TEXT NOT NULL,
+    basket_return_pct REAL,
+    benchmark_return_pct REAL,
+    excess_return_pct REAL,
+    max_drawdown_pct REAL,
+    status TEXT NOT NULL,
+    detail_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (research_event_id, horizon_days, calc_date),
+    FOREIGN KEY(research_event_id) REFERENCES research_event_v2(research_event_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_research_event_domain_theme
+    ON research_event_v2(domain_id, theme_id, event_time);
+
+CREATE INDEX IF NOT EXISTS idx_research_basket_stock
+    ON research_basket_v2(stock_code, entry_trade_date);
+
+CREATE INDEX IF NOT EXISTS idx_research_event_universe_scope
+    ON research_event_v2(universe_snapshot_id, event_time);
+
+CREATE INDEX IF NOT EXISTS idx_research_return_universe_scope
+    ON research_basket_return_v2(universe_snapshot_id, calc_date);
+
+
+
+CREATE TABLE IF NOT EXISTS theme_score_snapshot_v2 (
+    snapshot_id TEXT PRIMARY KEY,
+    domain_id TEXT NOT NULL,
+    theme_id TEXT NOT NULL,
+    theme_name TEXT,
+    score_type TEXT NOT NULL DEFAULT 'theme_mainline',
+    score_version TEXT NOT NULL,
+    score_schema_version TEXT NOT NULL DEFAULT 'score_v2_protocol_v1',
+    universe_snapshot_id TEXT,
+    scope_status TEXT NOT NULL DEFAULT 'scope_missing',
+    snapshot_date TEXT NOT NULL,
+    as_of TEXT NOT NULL,
+    total_score REAL NOT NULL,
+    rating TEXT,
+    score_json TEXT NOT NULL DEFAULT '{}',
+    source_quality_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(domain_id, theme_id, score_version, snapshot_date, universe_snapshot_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_theme_score_snapshot_theme_date
+    ON theme_score_snapshot_v2(domain_id, theme_id, snapshot_date DESC);
+
+CREATE INDEX IF NOT EXISTS idx_theme_score_snapshot_version_date
+    ON theme_score_snapshot_v2(score_version, snapshot_date DESC);
+
+CREATE INDEX IF NOT EXISTS idx_theme_score_snapshot_universe_scope
+    ON theme_score_snapshot_v2(universe_snapshot_id, snapshot_date DESC);
+
+CREATE TABLE IF NOT EXISTS theme_stage_snapshot_v2 (
+    stage_snapshot_id TEXT PRIMARY KEY,
+    domain_id TEXT NOT NULL,
+    theme_id TEXT NOT NULL,
+    theme_name TEXT,
+    stage_version TEXT NOT NULL,
+    score_version TEXT NOT NULL,
+    universe_snapshot_id TEXT,
+    scope_status TEXT NOT NULL DEFAULT 'scope_missing',
+    snapshot_date TEXT NOT NULL,
+    as_of TEXT NOT NULL,
+    stage_label TEXT NOT NULL,
+    stage_score REAL NOT NULL,
+    confidence REAL NOT NULL DEFAULT 0,
+    previous_stage_label TEXT,
+    stage_changed INTEGER NOT NULL DEFAULT 0,
+    features_json TEXT NOT NULL DEFAULT '{}',
+    weights_json TEXT NOT NULL DEFAULT '{}',
+    source_quality_json TEXT NOT NULL DEFAULT '{}',
+    evidence_refs_json TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(domain_id, theme_id, stage_version, snapshot_date, universe_snapshot_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_theme_stage_snapshot_theme_date
+    ON theme_stage_snapshot_v2(domain_id, theme_id, snapshot_date DESC);
+
+CREATE INDEX IF NOT EXISTS idx_theme_stage_snapshot_stage_date
+    ON theme_stage_snapshot_v2(stage_label, snapshot_date DESC);
+
+CREATE INDEX IF NOT EXISTS idx_theme_stage_snapshot_universe_scope
+    ON theme_stage_snapshot_v2(universe_snapshot_id, snapshot_date DESC);
+
+CREATE TABLE IF NOT EXISTS chain_opportunity_snapshot_v2 (
+    snapshot_id TEXT PRIMARY KEY,
+    domain_id TEXT NOT NULL,
+    node_id TEXT NOT NULL,
+    node_name TEXT NOT NULL,
+    parent_node_id TEXT,
+    layer INTEGER,
+    layer_name TEXT,
+    score_version TEXT NOT NULL,
+    universe_snapshot_id TEXT,
+    scope_status TEXT NOT NULL DEFAULT 'scope_missing',
+    snapshot_date TEXT NOT NULL,
+    as_of TEXT NOT NULL,
+    total_score REAL NOT NULL,
+    rating TEXT,
+    quality_status TEXT NOT NULL DEFAULT 'unknown',
+    score_json TEXT NOT NULL DEFAULT '{}',
+    source_quality_json TEXT NOT NULL DEFAULT '{}',
+    evidence_refs_json TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(domain_id, node_id, score_version, snapshot_date, universe_snapshot_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_chain_opportunity_snapshot_node_date
+    ON chain_opportunity_snapshot_v2(domain_id, node_id, snapshot_date DESC);
+
+CREATE INDEX IF NOT EXISTS idx_chain_opportunity_snapshot_score_date
+    ON chain_opportunity_snapshot_v2(domain_id, total_score DESC, snapshot_date DESC);
+
+CREATE INDEX IF NOT EXISTS idx_chain_opportunity_snapshot_scope
+    ON chain_opportunity_snapshot_v2(universe_snapshot_id, snapshot_date DESC);
+
+CREATE TABLE IF NOT EXISTS stock_score_snapshot_v2 (
+    snapshot_id TEXT PRIMARY KEY,
+    stock_code TEXT NOT NULL,
+    stock_name TEXT,
+    score_type TEXT NOT NULL DEFAULT 'stock_alpha',
+    score_version TEXT NOT NULL,
+    score_schema_version TEXT NOT NULL DEFAULT 'score_v2_protocol_v1',
+    universe_snapshot_id TEXT NOT NULL CHECK(length(trim(universe_snapshot_id)) > 0),
+    scope_status TEXT NOT NULL,
+    snapshot_date TEXT NOT NULL,
+    as_of TEXT NOT NULL,
+    total_score REAL NOT NULL,
+    rating TEXT,
+    score_json TEXT NOT NULL DEFAULT '{}',
+    source_quality_json TEXT NOT NULL DEFAULT '{}',
+    evidence_record_key TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    score_kind TEXT NOT NULL CHECK(score_kind IN ('fact', 'research_fit')),
+    analysis_cutoff TEXT NOT NULL,
+    domain_id TEXT NOT NULL,
+    chain_node_id TEXT NOT NULL,
+    config_hash TEXT NOT NULL,
+    UNIQUE(stock_code, score_kind, score_version, analysis_cutoff, universe_snapshot_id, domain_id, chain_node_id, config_hash),
+    CHECK((score_kind='fact' AND domain_id='' AND chain_node_id='' AND config_hash='')
+       OR (score_kind='research_fit' AND length(trim(domain_id))>0 AND length(trim(chain_node_id))>0 AND length(trim(config_hash))>0))
+);
+
+CREATE INDEX IF NOT EXISTS idx_stock_score_snapshot_stock_date
+    ON stock_score_snapshot_v2(stock_code, snapshot_date DESC);
+
+CREATE INDEX IF NOT EXISTS idx_stock_score_snapshot_version_date
+    ON stock_score_snapshot_v2(score_version, snapshot_date DESC);
+
+CREATE INDEX IF NOT EXISTS idx_stock_score_snapshot_universe_scope
+    ON stock_score_snapshot_v2(universe_snapshot_id, snapshot_date DESC);
+
+CREATE INDEX IF NOT EXISTS idx_stock_score_snapshot_context
+    ON stock_score_snapshot_v2(domain_id, chain_node_id, config_hash, universe_snapshot_id, analysis_cutoff DESC);
+
+CREATE TABLE IF NOT EXISTS trade_signal_snapshot_v2 (
+    snapshot_id TEXT PRIMARY KEY,
+    stock_code TEXT NOT NULL,
+    stock_name TEXT,
+    domain_id TEXT,
+    theme_id TEXT,
+    chain_node_id TEXT,
+    score_type TEXT NOT NULL DEFAULT 'trade_signal',
+    score_version TEXT NOT NULL,
+    score_schema_version TEXT NOT NULL DEFAULT 'score_v2_protocol_v1',
+    universe_snapshot_id TEXT,
+    scope_status TEXT NOT NULL DEFAULT 'scope_missing',
+    snapshot_date TEXT NOT NULL,
+    as_of TEXT NOT NULL,
+    total_score REAL NOT NULL,
+    action_label TEXT NOT NULL,
+    score_json TEXT NOT NULL DEFAULT '{}',
+    source_quality_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_trade_signal_snapshot_stock_date
+    ON trade_signal_snapshot_v2(stock_code, snapshot_date DESC);
+
+CREATE INDEX IF NOT EXISTS idx_trade_signal_snapshot_domain_date
+    ON trade_signal_snapshot_v2(domain_id, snapshot_date DESC);
+
+CREATE INDEX IF NOT EXISTS idx_trade_signal_snapshot_action_date
+    ON trade_signal_snapshot_v2(action_label, snapshot_date DESC);
+
+CREATE INDEX IF NOT EXISTS idx_trade_signal_snapshot_scope
+    ON trade_signal_snapshot_v2(universe_snapshot_id, snapshot_date DESC);
+
+CREATE TABLE IF NOT EXISTS trade_signal_review_v2 (
+    review_id TEXT PRIMARY KEY,
+    snapshot_id TEXT NOT NULL,
+    stock_code TEXT NOT NULL,
+    stock_name TEXT,
+    domain_id TEXT,
+    theme_id TEXT,
+    chain_node_id TEXT,
+    score_version TEXT NOT NULL,
+    review_version TEXT NOT NULL,
+    universe_snapshot_id TEXT,
+    scope_status TEXT NOT NULL DEFAULT 'scope_missing',
+    snapshot_date TEXT NOT NULL,
+    action_label TEXT NOT NULL,
+    total_score REAL,
+    horizon_days INTEGER NOT NULL,
+    entry_trade_date TEXT,
+    entry_price REAL,
+    exit_trade_date TEXT,
+    exit_price REAL,
+    forward_return_pct REAL,
+    max_drawdown_pct REAL,
+    status TEXT NOT NULL,
+    quality_status TEXT NOT NULL DEFAULT 'unknown',
+    detail_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(snapshot_id, horizon_days)
+);
+
+CREATE INDEX IF NOT EXISTS idx_trade_signal_review_stock_date
+    ON trade_signal_review_v2(stock_code, snapshot_date DESC);
+
+CREATE INDEX IF NOT EXISTS idx_trade_signal_review_action_horizon
+    ON trade_signal_review_v2(action_label, horizon_days, snapshot_date DESC);
+
+CREATE TABLE IF NOT EXISTS historical_signal_replay_v2 (
+    replay_key TEXT PRIMARY KEY,
+    run_id TEXT NOT NULL,
+    replay_date TEXT NOT NULL,
+    domain_id TEXT NOT NULL,
+    mode TEXT NOT NULL,
+    signal_count INTEGER NOT NULL DEFAULT 0,
+    review_count INTEGER NOT NULL DEFAULT 0,
+    settled_count INTEGER NOT NULL DEFAULT 0,
+    partial_count INTEGER NOT NULL DEFAULT 0,
+    missing_input_count INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL,
+    quality_status TEXT NOT NULL DEFAULT 'unknown',
+    detail_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(replay_date, domain_id, mode)
+);
+
+CREATE INDEX IF NOT EXISTS idx_historical_signal_replay_run_date
+    ON historical_signal_replay_v2(run_id, replay_date DESC);
+
+CREATE INDEX IF NOT EXISTS idx_historical_signal_replay_domain_date
+    ON historical_signal_replay_v2(domain_id, replay_date DESC);
+
+-- Historical overseas commodity and macro facts used by international-signal
+-- interpretation. Provider-native units are preserved explicitly.
+CREATE TABLE IF NOT EXISTS overseas_commodity_daily_v2 (
+    trade_date TEXT NOT NULL,
+    series_id TEXT NOT NULL,
+    series_name TEXT NOT NULL,
+    open REAL,
+    high REAL,
+    low REAL,
+    close REAL,
+    volume REAL,
+    position REAL,
+    settlement REAL,
+    value_unit TEXT NOT NULL DEFAULT 'source_native',
+    source_id TEXT NOT NULL,
+    fetched_at TEXT NOT NULL,
+    data_version TEXT NOT NULL DEFAULT 'overseas_commodity_v1',
+    quality_status TEXT NOT NULL DEFAULT 'unknown',
+    raw_hash TEXT,
+    raw_json TEXT NOT NULL DEFAULT '{}',
+    PRIMARY KEY (trade_date, series_id, source_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_overseas_commodity_series_date
+    ON overseas_commodity_daily_v2(series_id, trade_date DESC, source_id);
+
+CREATE TABLE IF NOT EXISTS macro_series_daily_v2 (
+    trade_date TEXT NOT NULL,
+    series_id TEXT NOT NULL,
+    series_name TEXT NOT NULL,
+    value REAL,
+    value_unit TEXT NOT NULL,
+    source_id TEXT NOT NULL,
+    fetched_at TEXT NOT NULL,
+    data_version TEXT NOT NULL DEFAULT 'macro_series_v1',
+    quality_status TEXT NOT NULL DEFAULT 'unknown',
+    raw_hash TEXT,
+    raw_json TEXT NOT NULL DEFAULT '{}',
+    PRIMARY KEY (trade_date, series_id, source_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_macro_series_date
+    ON macro_series_daily_v2(series_id, trade_date DESC, source_id);
+
+CREATE TABLE IF NOT EXISTS overseas_fact_coverage_v2 (
+    trade_date TEXT NOT NULL,
+    series_id TEXT NOT NULL,
+    source_id TEXT NOT NULL,
+    fetch_status TEXT NOT NULL,
+    row_count INTEGER NOT NULL DEFAULT 0,
+    fetched_at TEXT NOT NULL,
+    quality_status TEXT NOT NULL DEFAULT 'unknown',
+    error_message TEXT,
+    PRIMARY KEY (trade_date, series_id, source_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_overseas_fact_coverage_status
+    ON overseas_fact_coverage_v2(series_id, source_id, trade_date, fetch_status);
+
+-- Deterministic metrics derived from provider-observed overseas facts. This
+-- table never feeds domestic scores directly; every row keeps its raw source,
+-- metric version, windows and input dates for auditability.
+CREATE TABLE IF NOT EXISTS overseas_fact_derived_daily_v2 (
+    trade_date TEXT NOT NULL,
+    series_id TEXT NOT NULL,
+    series_name TEXT NOT NULL,
+    source_id TEXT NOT NULL,
+    derived_source_id TEXT NOT NULL DEFAULT 'derived/overseas_fact_metrics_v1',
+    base_value REAL NOT NULL,
+    change_1d_pct REAL,
+    change_5d_pct REAL,
+    moving_avg_5 REAL,
+    moving_avg_20 REAL,
+    percentile_60 REAL,
+    trend_label TEXT NOT NULL DEFAULT 'insufficient_history',
+    lookback_observation_count INTEGER NOT NULL DEFAULT 0,
+    metric_version TEXT NOT NULL DEFAULT 'overseas_fact_metrics_v1',
+    quality_status TEXT NOT NULL DEFAULT 'partial',
+    calculated_at TEXT NOT NULL,
+    calculation_json TEXT NOT NULL DEFAULT '{}',
+    PRIMARY KEY (trade_date, series_id, source_id, metric_version)
+);
+
+CREATE INDEX IF NOT EXISTS idx_overseas_fact_derived_series_date
+    ON overseas_fact_derived_daily_v2(series_id, trade_date DESC, metric_version);
+
+-- Explicit, auditable context links from overseas derived facts to V2 objects.
+-- This table is a read-only interpretation layer; it never changes scores.
+CREATE TABLE IF NOT EXISTS overseas_fact_context_link_v2 (
+    link_id TEXT PRIMARY KEY,
+    trade_date TEXT NOT NULL,
+    series_id TEXT NOT NULL,
+    series_name TEXT NOT NULL,
+    source_id TEXT NOT NULL,
+    target_type TEXT NOT NULL CHECK (target_type IN ('domain', 'theme', 'chain_node')),
+    target_id TEXT NOT NULL,
+    relation_type TEXT NOT NULL CHECK (relation_type IN (
+        'mentions', 'supports', 'contradicts', 'affected', 'supply', 'demand', 'risk', 'derived_from'
+    )),
+    mapping_rule_id TEXT NOT NULL,
+    confidence REAL NOT NULL CHECK (confidence >= 0 AND confidence <= 1),
+    metric_version TEXT NOT NULL,
+    quality_status TEXT NOT NULL DEFAULT 'passed',
+    evidence_json TEXT NOT NULL DEFAULT '{}',
+    linked_at TEXT NOT NULL,
+    UNIQUE (trade_date, series_id, source_id, target_type, target_id, mapping_rule_id, metric_version)
+);
+
+CREATE INDEX IF NOT EXISTS idx_overseas_fact_context_link_target
+    ON overseas_fact_context_link_v2(target_type, target_id, trade_date DESC, metric_version);
+
+CREATE INDEX IF NOT EXISTS idx_overseas_fact_context_link_series
+    ON overseas_fact_context_link_v2(series_id, trade_date DESC, metric_version);
+
+CREATE TABLE IF NOT EXISTS pipeline_run_v2 (
+    run_id TEXT PRIMARY KEY,
+    run_type TEXT NOT NULL,
+    status TEXT NOT NULL,
+    requested_at TEXT NOT NULL,
+    started_at TEXT,
+    finished_at TEXT,
+    task_names_json TEXT NOT NULL DEFAULT '[]',
+    config_json TEXT NOT NULL DEFAULT '{}',
+    summary_json TEXT NOT NULL DEFAULT '{}',
+    error_message TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_pipeline_run_requested_at ON pipeline_run_v2(requested_at DESC);
+CREATE INDEX IF NOT EXISTS idx_pipeline_run_status ON pipeline_run_v2(status);
+
+-- R4.0 P2: read-only anomaly radar materialized facts.
+-- One row is the explainable result for one sector on one trade date.
+CREATE TABLE IF NOT EXISTS sector_anomaly_snapshot_v2 (
+    snapshot_id TEXT PRIMARY KEY,
+    trade_date TEXT NOT NULL,
+    sector_id TEXT NOT NULL,
+    sector_type TEXT NOT NULL,
+    sector_code TEXT NOT NULL,
+    sector_name TEXT,
+    universe_snapshot_id TEXT NOT NULL,
+    rule_version TEXT NOT NULL,
+    profile_id TEXT NOT NULL,
+    anomaly_score REAL,
+    quality_status TEXT NOT NULL,
+    capital_score REAL,
+    cause_confidence REAL,
+    preheat_score REAL,
+    risk_score REAL,
+    capital_data_mode TEXT NOT NULL DEFAULT 'missing',
+    components_json TEXT NOT NULL DEFAULT '{}',
+    evidence_json TEXT NOT NULL DEFAULT '{}',
+    missing_items_json TEXT NOT NULL DEFAULT '[]',
+    future_data_used INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(trade_date, sector_id, rule_version, profile_id, universe_snapshot_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_sector_anomaly_snapshot_date_score
+    ON sector_anomaly_snapshot_v2(trade_date DESC, anomaly_score DESC);
+
+CREATE INDEX IF NOT EXISTS idx_sector_anomaly_snapshot_scope
+    ON sector_anomaly_snapshot_v2(sector_type, trade_date DESC, profile_id);
+
+-- R4.0 P4.2: user-reviewed reverse-discovery candidate drafts.
+-- A candidate is a derived draft, never a formal domain/theme/research fact.
+CREATE TABLE IF NOT EXISTS market_discovery_candidate_v2 (
+    candidate_id TEXT PRIMARY KEY,
+    candidate_type TEXT NOT NULL,
+    candidate_name TEXT NOT NULL,
+    trigger_date TEXT NOT NULL,
+    sector_id TEXT NOT NULL,
+    sector_type TEXT NOT NULL,
+    sector_code TEXT NOT NULL,
+    domain_id TEXT,
+    status TEXT NOT NULL DEFAULT 'draft',
+    candidate_version INTEGER NOT NULL DEFAULT 1,
+    candidate_score REAL,
+    diffusion_score REAL,
+    preheat_score REAL,
+    source_snapshot_id TEXT NOT NULL,
+    source_snapshot_ids_json TEXT NOT NULL DEFAULT '[]',
+    candidate_json TEXT NOT NULL DEFAULT '{}',
+    evidence_json TEXT NOT NULL DEFAULT '{}',
+    validation_json TEXT NOT NULL DEFAULT '{}',
+    future_data_used INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(source_snapshot_id, candidate_type, candidate_version)
+);
+
+CREATE INDEX IF NOT EXISTS idx_market_discovery_candidate_trigger
+    ON market_discovery_candidate_v2(trigger_date DESC, candidate_score DESC);
+
+CREATE INDEX IF NOT EXISTS idx_market_discovery_candidate_status
+    ON market_discovery_candidate_v2(status, updated_at DESC);
+
+-- R4.0 P5: candidate collaboration history and human governance.
+-- These are derived workflow records, never market facts or formal domains.
+CREATE TABLE IF NOT EXISTS market_discovery_candidate_message_v2 (
+    message_id TEXT PRIMARY KEY,
+    candidate_id TEXT NOT NULL,
+    turn_no INTEGER NOT NULL,
+    role TEXT NOT NULL,
+    content TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    UNIQUE(candidate_id, turn_no)
+);
+
+CREATE INDEX IF NOT EXISTS idx_market_discovery_candidate_message
+    ON market_discovery_candidate_message_v2(candidate_id, turn_no);
+
+CREATE TABLE IF NOT EXISTS market_discovery_candidate_revision_v2 (
+    revision_id TEXT PRIMARY KEY,
+    candidate_id TEXT NOT NULL,
+    revision_no INTEGER NOT NULL,
+    source TEXT NOT NULL,
+    candidate_json TEXT NOT NULL DEFAULT '{}',
+    validation_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL,
+    UNIQUE(candidate_id, revision_no)
+);
+
+CREATE INDEX IF NOT EXISTS idx_market_discovery_candidate_revision
+    ON market_discovery_candidate_revision_v2(candidate_id, revision_no DESC);
+
+CREATE TABLE IF NOT EXISTS candidate_governance_event_v2 (
+    event_id TEXT PRIMARY KEY,
+    candidate_id TEXT NOT NULL,
+    action TEXT NOT NULL,
+    from_status TEXT,
+    to_status TEXT NOT NULL,
+    revision_id TEXT,
+    reason TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_candidate_governance_event
+    ON candidate_governance_event_v2(candidate_id, created_at DESC);
+
+
+CREATE TABLE IF NOT EXISTS news_policy_raw_v2 (
+    news_id TEXT PRIMARY KEY,
+    published_at TEXT,
+    event_date TEXT,
+    title TEXT NOT NULL DEFAULT '',
+    summary TEXT NOT NULL DEFAULT '',
+    content TEXT NOT NULL DEFAULT '',
+    url TEXT,
+    source TEXT,
+    stock_code TEXT,
+    stock_name TEXT,
+    source_id TEXT NOT NULL,
+    fetched_at TEXT NOT NULL,
+    data_version TEXT NOT NULL DEFAULT 'v0',
+    quality_status TEXT NOT NULL DEFAULT 'unknown',
+    raw_hash TEXT,
+    raw_json TEXT NOT NULL DEFAULT '{}'
+);
+
+CREATE INDEX IF NOT EXISTS idx_news_policy_event_date
+    ON news_policy_raw_v2(event_date DESC, published_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_news_policy_stock_date
+    ON news_policy_raw_v2(stock_code, event_date DESC);
+
+CREATE INDEX IF NOT EXISTS idx_news_policy_source_date
+    ON news_policy_raw_v2(source_id, event_date DESC);
+
+CREATE TABLE IF NOT EXISTS news_source_observation_v2 (
+    news_id TEXT NOT NULL REFERENCES news_policy_raw_v2(news_id) ON DELETE CASCADE,
+    source_article_id TEXT NOT NULL,
+    source_id TEXT NOT NULL,
+    source TEXT,
+    url TEXT,
+    raw_hash TEXT NOT NULL,
+    first_seen_at TEXT NOT NULL,
+    last_seen_at TEXT NOT NULL,
+    PRIMARY KEY (news_id, source_article_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_news_source_observation_source
+    ON news_source_observation_v2(source_id, news_id);
+
+CREATE TABLE IF NOT EXISTS news_intake_state_v2 (
+    news_id TEXT PRIMARY KEY,
+    source_id TEXT NOT NULL,
+    first_seen_at TEXT NOT NULL,
+    lifecycle_status TEXT NOT NULL DEFAULT 'active' CHECK (
+        lifecycle_status IN ('active', 'expired')
+    ),
+    expired_at TEXT,
+    content_hash TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_news_intake_lifecycle
+    ON news_intake_state_v2(lifecycle_status, first_seen_at);
+
+CREATE TABLE IF NOT EXISTS news_source_checkpoint_v2 (
+    source_id TEXT PRIMARY KEY,
+    successful_cutoff_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+-- P1-B: compressed raw-text archive index. The archive is not a second fact
+-- table; it only points to the immutable compressed payload outside SQLite.
+CREATE TABLE IF NOT EXISTS news_archive_index_v2 (
+    archive_id TEXT PRIMARY KEY,
+    news_id TEXT NOT NULL,
+    content_hash TEXT NOT NULL,
+    archive_uri TEXT NOT NULL,
+    archive_format TEXT NOT NULL DEFAULT 'jsonl.gz',
+    archive_status TEXT NOT NULL DEFAULT 'archived' CHECK (
+        archive_status IN ('pending', 'archived', 'failed')
+    ),
+    byte_size INTEGER,
+    archived_at TEXT NOT NULL,
+    UNIQUE(news_id, content_hash),
+    FOREIGN KEY (news_id) REFERENCES news_policy_raw_v2(news_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_news_archive_news
+    ON news_archive_index_v2(news_id, archived_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_news_archive_hash
+    ON news_archive_index_v2(content_hash);
+
+
+CREATE TABLE IF NOT EXISTS catalyst_event_v2 (
+    event_id TEXT PRIMARY KEY,
+    news_id TEXT NOT NULL,
+    event_date TEXT NOT NULL,
+    event_time TEXT,
+    as_of TEXT NOT NULL,
+    published_at TEXT,
+    event_type TEXT NOT NULL,
+    direction TEXT NOT NULL,
+    impact_scope TEXT NOT NULL,
+    impact_score REAL NOT NULL,
+    freshness_score REAL NOT NULL,
+    confidence REAL NOT NULL,
+    domain_id TEXT,
+    theme_id TEXT,
+    chain_node_id TEXT,
+    stock_code TEXT,
+    stock_name TEXT,
+    title TEXT NOT NULL DEFAULT '',
+    summary TEXT NOT NULL DEFAULT '',
+    source TEXT,
+    source_id TEXT NOT NULL,
+    url TEXT,
+    matched_terms_json TEXT NOT NULL DEFAULT '[]',
+    evidence_refs_json TEXT NOT NULL DEFAULT '[]',
+    features_json TEXT NOT NULL DEFAULT '{}',
+    quality_status TEXT NOT NULL DEFAULT 'unknown',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_catalyst_event_date
+    ON catalyst_event_v2(event_date DESC, event_time DESC);
+
+CREATE INDEX IF NOT EXISTS idx_catalyst_event_domain_theme
+    ON catalyst_event_v2(domain_id, theme_id, event_date DESC);
+
+CREATE INDEX IF NOT EXISTS idx_catalyst_event_type_direction
+    ON catalyst_event_v2(event_type, direction, event_date DESC);
+
+CREATE INDEX IF NOT EXISTS idx_catalyst_event_news
+    ON catalyst_event_v2(news_id, updated_at DESC);
+
+
+CREATE TABLE IF NOT EXISTS scheduler_runtime_v2 (
+    runtime_id TEXT PRIMARY KEY,
+    enabled INTEGER NOT NULL DEFAULT 0,
+    mode TEXT NOT NULL DEFAULT 'manual_until_validated',
+    timezone TEXT NOT NULL DEFAULT 'Asia/Shanghai',
+    recommended_time TEXT NOT NULL DEFAULT '17:30',
+    poll_seconds INTEGER NOT NULL DEFAULT 30,
+    started_at TEXT,
+    stopped_at TEXT,
+    last_tick_at TEXT,
+    last_run_id TEXT,
+    next_run_at TEXT,
+    last_error TEXT,
+    updated_at TEXT NOT NULL
+);
+
+
+CREATE TABLE IF NOT EXISTS market_snapshot_daily_v2 (
+    snapshot_id TEXT PRIMARY KEY,
+    snapshot_at TEXT NOT NULL,
+    trade_date TEXT NOT NULL,
+    snapshot_type TEXT NOT NULL DEFAULT 'close',
+    market_status TEXT NOT NULL,
+    market_breadth_json TEXT NOT NULL DEFAULT '{}',
+    sector_leaders_json TEXT NOT NULL DEFAULT '[]',
+    watch_quotes_json TEXT NOT NULL DEFAULT '[]',
+    source_summary_json TEXT NOT NULL DEFAULT '[]',
+    quality_flags_json TEXT NOT NULL DEFAULT '[]',
+    evidence_refs_json TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL,
+    UNIQUE (trade_date, snapshot_type)
+);
+
+CREATE INDEX IF NOT EXISTS idx_market_snapshot_trade_date
+    ON market_snapshot_daily_v2(trade_date DESC, snapshot_type);
+
+CREATE INDEX IF NOT EXISTS idx_market_snapshot_created_at
+    ON market_snapshot_daily_v2(created_at DESC);
+
+
+CREATE TABLE IF NOT EXISTS market_environment_snapshot_v2 (
+    snapshot_id TEXT PRIMARY KEY,
+    trade_date TEXT NOT NULL,
+    as_of TEXT NOT NULL,
+    score_version TEXT NOT NULL,
+    score_schema_version TEXT NOT NULL DEFAULT 'score_v2_protocol_v1',
+    total_score REAL NOT NULL,
+    regime_label TEXT NOT NULL,
+    quality_status TEXT NOT NULL DEFAULT 'unknown',
+    confidence REAL,
+    features_json TEXT NOT NULL DEFAULT '{}',
+    weights_json TEXT NOT NULL DEFAULT '{}',
+    factor_breakdown_json TEXT NOT NULL DEFAULT '[]',
+    source_quality_json TEXT NOT NULL DEFAULT '{}',
+    evidence_refs_json TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(trade_date, score_version)
+);
+
+CREATE INDEX IF NOT EXISTS idx_market_environment_trade_date
+    ON market_environment_snapshot_v2(trade_date DESC);
+
+CREATE INDEX IF NOT EXISTS idx_market_environment_version_date
+    ON market_environment_snapshot_v2(score_version, trade_date DESC);
+
+-- Reviewed, display-only crosswalk between current THS industries and
+-- historical Shenwan industries.  It is never a strict calculation input.
+CREATE TABLE IF NOT EXISTS sector_taxonomy_crosswalk_v2 (
+    crosswalk_id TEXT PRIMARY KEY,
+    from_source_id TEXT NOT NULL,
+    from_sector_type TEXT NOT NULL,
+    from_sector_code TEXT NOT NULL,
+    from_sector_name TEXT NOT NULL,
+    to_source_id TEXT NOT NULL,
+    to_sector_type TEXT NOT NULL,
+    to_sector_code TEXT,
+    to_sector_name TEXT,
+    relation_type TEXT NOT NULL,
+    confidence TEXT NOT NULL,
+    evidence_json TEXT NOT NULL DEFAULT '{}',
+    valid_from TEXT,
+    valid_to TEXT,
+    quality_status TEXT NOT NULL DEFAULT 'reviewed',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (from_source_id, from_sector_type, from_sector_code,
+            to_source_id, to_sector_code, valid_from)
+);
+
+CREATE INDEX IF NOT EXISTS idx_sector_crosswalk_from
+    ON sector_taxonomy_crosswalk_v2(from_source_id, from_sector_type, from_sector_code, quality_status);
+
+CREATE INDEX IF NOT EXISTS idx_sector_crosswalk_to
+    ON sector_taxonomy_crosswalk_v2(to_source_id, to_sector_type, to_sector_code, quality_status);
+
+-- First auditable static-basket backtest result layer. This is deliberately
+-- separate from research-event or basket-review returns.
+CREATE TABLE IF NOT EXISTS backtest_run_v2 (
+    run_id TEXT PRIMARY KEY,
+    universe_snapshot_id TEXT NOT NULL,
+    strategy_id TEXT NOT NULL,
+    entry_date TEXT NOT NULL,
+    requested_end_date TEXT NOT NULL,
+    exit_date TEXT NOT NULL,
+    status TEXT NOT NULL,
+    position_count INTEGER NOT NULL DEFAULT 0,
+    input_json TEXT NOT NULL DEFAULT '{}',
+    summary_json TEXT NOT NULL DEFAULT '{}',
+    provenance_json TEXT NOT NULL DEFAULT '{}',
+    entry_policy TEXT NOT NULL DEFAULT 'first_valid_open',
+    weight_policy TEXT NOT NULL DEFAULT 'equal_weight_fixed_target',
+    valuation_policy TEXT NOT NULL DEFAULT 'carry_forward_last_close',
+    resume_execution_policy TEXT NOT NULL DEFAULT 'resume_open',
+    end_date_policy TEXT NOT NULL DEFAULT 'mark_unrealized_if_unavailable',
+    settlement_policy TEXT NOT NULL DEFAULT 'none',
+    max_settlement_days INTEGER NOT NULL DEFAULT 20,
+    pricing_mode TEXT NOT NULL DEFAULT 'raw',
+    cost_model TEXT NOT NULL DEFAULT 'zero',
+    execution_constraint_model TEXT NOT NULL DEFAULT 'valuation_only',
+    created_at TEXT NOT NULL,
+    finished_at TEXT,
+    error_message TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_backtest_run_snapshot_time
+    ON backtest_run_v2(universe_snapshot_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_backtest_run_status_time
+    ON backtest_run_v2(status, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS backtest_position_v2 (
+    run_id TEXT NOT NULL,
+    stock_code TEXT NOT NULL,
+    canonical_name TEXT,
+    weight REAL NOT NULL,
+    entry_price REAL,
+    exit_price REAL,
+    entry_close REAL NOT NULL,
+    exit_close REAL NOT NULL,
+    return_pct REAL NOT NULL,
+    entry_quality_status TEXT NOT NULL,
+    exit_quality_status TEXT NOT NULL,
+    source_ids_json TEXT NOT NULL DEFAULT '[]',
+    actual_entry_date TEXT,
+    actual_exit_date TEXT,
+    entry_valuation_method TEXT NOT NULL DEFAULT 'actual_open',
+    exit_valuation_method TEXT NOT NULL DEFAULT 'actual_close',
+    is_stale_mark INTEGER NOT NULL DEFAULT 0,
+    is_realizable INTEGER NOT NULL DEFAULT 1,
+    PRIMARY KEY (run_id, stock_code),
+    FOREIGN KEY(run_id) REFERENCES backtest_run_v2(run_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_backtest_position_return
+    ON backtest_position_v2(run_id, return_pct DESC);
+
+-- Explicit order-level execution facts. These are optional evidence attached
+-- to one persisted backtest run; they never overwrite valuation rows.
+CREATE TABLE IF NOT EXISTS backtest_order_fact_v2 (
+    run_id TEXT NOT NULL,
+    order_id TEXT NOT NULL,
+    stock_code TEXT NOT NULL,
+    order_side TEXT NOT NULL,
+    trade_date TEXT NOT NULL,
+    order_timestamp TEXT,
+    order_status TEXT NOT NULL,
+    order_quantity REAL,
+    filled_quantity REAL,
+    average_fill_price REAL,
+    queue_position REAL,
+    matched_volume REAL,
+    partial_fill_rule TEXT,
+    source_id TEXT NOT NULL,
+    fetched_at TEXT NOT NULL,
+    data_version TEXT NOT NULL DEFAULT 'order_fact_v1',
+    quality_status TEXT NOT NULL DEFAULT 'unknown',
+    raw_json TEXT NOT NULL DEFAULT '{}',
+    PRIMARY KEY (run_id, order_id, source_id),
+    FOREIGN KEY(run_id) REFERENCES backtest_run_v2(run_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_backtest_order_fact_run_date
+    ON backtest_order_fact_v2(run_id, trade_date, stock_code, order_side);
+
+CREATE TABLE IF NOT EXISTS backtest_order_fact_coverage_v2 (
+    run_id TEXT NOT NULL,
+    source_id TEXT NOT NULL,
+    fetch_status TEXT NOT NULL,
+    row_count INTEGER NOT NULL DEFAULT 0,
+    fetched_at TEXT NOT NULL,
+    quality_status TEXT NOT NULL DEFAULT 'unknown',
+    missing_fields_json TEXT NOT NULL DEFAULT '[]',
+    error_message TEXT,
+    PRIMARY KEY (run_id, source_id),
+    FOREIGN KEY(run_id) REFERENCES backtest_run_v2(run_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_backtest_order_fact_coverage_status
+    ON backtest_order_fact_coverage_v2(run_id, fetch_status, source_id);
+
+CREATE TABLE IF NOT EXISTS backtest_equity_curve_v2 (
+    run_id TEXT NOT NULL,
+    trade_date TEXT NOT NULL,
+    portfolio_value REAL NOT NULL,
+    cash_value REAL NOT NULL,
+    invested_value REAL NOT NULL,
+    daily_return_pct REAL NOT NULL,
+    actual_price_count INTEGER NOT NULL DEFAULT 0,
+    stale_mark_count INTEGER NOT NULL DEFAULT 0,
+    delayed_entry_count INTEGER NOT NULL DEFAULT 0,
+    unrealized_position_count INTEGER NOT NULL DEFAULT 0,
+    quality_status TEXT NOT NULL DEFAULT 'unknown',
+    PRIMARY KEY (run_id, trade_date),
+    FOREIGN KEY(run_id) REFERENCES backtest_run_v2(run_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_backtest_equity_curve_date
+    ON backtest_equity_curve_v2(run_id, trade_date);
+
+-- Versioned, explainable analytics derived from one persisted backtest run.
+-- This table never replaces raw daily facts or the execution result tables.
+CREATE TABLE IF NOT EXISTS backtest_analytics_v2 (
+    analytics_id TEXT PRIMARY KEY,
+    run_id TEXT NOT NULL UNIQUE,
+    analytics_version TEXT NOT NULL,
+    summary_json TEXT NOT NULL DEFAULT '{}',
+    risk_json TEXT NOT NULL DEFAULT '{}',
+    exposure_json TEXT NOT NULL DEFAULT '{}',
+    attribution_json TEXT NOT NULL DEFAULT '{}',
+    benchmark_json TEXT NOT NULL DEFAULT '{}',
+    quality_json TEXT NOT NULL DEFAULT '{}',
+    series_json TEXT NOT NULL DEFAULT '{}',
+    input_equity_hash TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY(run_id) REFERENCES backtest_run_v2(run_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_backtest_analytics_run
+    ON backtest_analytics_v2(run_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_backtest_analytics_version
+    ON backtest_analytics_v2(analytics_version, created_at DESC);
+
+-- Persisted, explainable AI commentary generated from one daily research brief.
+-- This is a derived presentation artifact, not a market or scoring fact table.
+CREATE TABLE IF NOT EXISTS daily_brief_comment_v2 (
+    comment_id TEXT PRIMARY KEY,
+    trade_date TEXT NOT NULL,
+    domain_id TEXT NOT NULL,
+    comment_version TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'success',
+    content TEXT NOT NULL,
+    sections_json TEXT NOT NULL DEFAULT '{}',
+    caption TEXT NOT NULL DEFAULT '',
+    model TEXT NOT NULL DEFAULT '',
+    key_slot TEXT NOT NULL DEFAULT '',
+    selection_reason TEXT NOT NULL DEFAULT '',
+    fallback_used INTEGER NOT NULL DEFAULT 0,
+    input_quality_status TEXT NOT NULL,
+    source_tables_json TEXT NOT NULL DEFAULT '[]',
+    source_dates_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (trade_date, domain_id, comment_version)
+);
+
+CREATE INDEX IF NOT EXISTS idx_daily_brief_comment_domain_date
+    ON daily_brief_comment_v2(domain_id, trade_date DESC);
+
+-- Persisted, explainable AI review generated from one research event fact snapshot.
+-- This is a derived presentation artifact; it never changes event facts or returns.
+CREATE TABLE IF NOT EXISTS research_event_ai_report_v2 (
+    report_id TEXT PRIMARY KEY,
+    research_event_id TEXT NOT NULL,
+    report_version TEXT NOT NULL,
+    input_signature TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'success',
+    content TEXT NOT NULL,
+    sections_json TEXT NOT NULL DEFAULT '{}',
+    input_quality_status TEXT NOT NULL DEFAULT 'unknown',
+    settlement_status TEXT NOT NULL DEFAULT 'pending',
+    source_tables_json TEXT NOT NULL DEFAULT '[]',
+    source_dates_json TEXT NOT NULL DEFAULT '[]',
+    facts_json TEXT NOT NULL DEFAULT '{}',
+    caption TEXT NOT NULL DEFAULT '',
+    model TEXT NOT NULL DEFAULT '',
+    key_slot TEXT NOT NULL DEFAULT '',
+    selection_reason TEXT NOT NULL DEFAULT '',
+    fallback_used INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (research_event_id, report_version, input_signature),
+    FOREIGN KEY(research_event_id) REFERENCES research_event_v2(research_event_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_research_event_ai_report_latest
+    ON research_event_ai_report_v2(research_event_id, report_version, updated_at DESC);
+
+-- One current human review for each generated report version/signature.
+-- Feedback is a derived quality signal and never changes research facts.
+CREATE TABLE IF NOT EXISTS research_event_ai_report_feedback_v2 (
+    feedback_id TEXT PRIMARY KEY,
+    report_id TEXT NOT NULL,
+    research_event_id TEXT NOT NULL,
+    report_version TEXT NOT NULL,
+    input_signature TEXT NOT NULL,
+    rating TEXT NOT NULL,
+    comment TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (report_id),
+    FOREIGN KEY(report_id) REFERENCES research_event_ai_report_v2(report_id),
+    FOREIGN KEY(research_event_id) REFERENCES research_event_v2(research_event_id)
+);
+
+CREATE TABLE IF NOT EXISTS standard_object_v2 (
+    object_id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL CHECK(kind IN ('industry_segment','product_technology','organization','commodity','financial_asset','economic_variable')),
+    name TEXT NOT NULL CHECK(length(trim(name)) > 0),
+    definition TEXT NOT NULL CHECK(length(trim(definition)) > 0),
+    identity_hash TEXT NOT NULL UNIQUE,
+    identity_json TEXT NOT NULL CHECK(json_valid(identity_json)),
+    aliases_json TEXT NOT NULL CHECK(json_valid(aliases_json)),
+    evidence_json TEXT NOT NULL CHECK(json_valid(evidence_json)),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS domain_node_binding_v2 (
+    binding_id TEXT PRIMARY KEY,
+    domain_id TEXT NOT NULL CHECK(length(trim(domain_id)) > 0),
+    node_id TEXT NOT NULL CHECK(length(trim(node_id)) > 0),
+    object_id TEXT NOT NULL REFERENCES standard_object_v2(object_id) ON DELETE RESTRICT,
+    config_hash TEXT NOT NULL,
+    research_profile_json TEXT NOT NULL CHECK(json_valid(research_profile_json)),
+    reason TEXT NOT NULL CHECK(length(trim(reason)) > 0),
+    evidence_json TEXT NOT NULL CHECK(json_valid(evidence_json)),
+    created_at TEXT NOT NULL,
+    ended_at TEXT
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_domain_node_binding_active
+    ON domain_node_binding_v2(domain_id,node_id) WHERE ended_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_domain_node_binding_object
+    ON domain_node_binding_v2(object_id);
+
+CREATE TABLE IF NOT EXISTS object_identity_resolution_v2 (
+    resolution_id TEXT PRIMARY KEY,
+    domain_id TEXT NOT NULL,
+    node_id TEXT NOT NULL,
+    input_hash TEXT NOT NULL,
+    catalog_hash TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(status IN ('running','succeeded','ambiguous','failed')),
+    owner TEXT NOT NULL,
+    claimed_at TEXT NOT NULL,
+    finished_at TEXT,
+    request_json TEXT NOT NULL CHECK(json_valid(request_json)),
+    answer_json TEXT NOT NULL CHECK(json_valid(answer_json)),
+    raw_answer TEXT NOT NULL DEFAULT '',
+    error TEXT NOT NULL DEFAULT '',
+    task_run_id INTEGER,
+    object_id TEXT REFERENCES standard_object_v2(object_id) ON DELETE RESTRICT,
+    attempt_count INTEGER NOT NULL CHECK(attempt_count > 0),
+    UNIQUE(input_hash,catalog_hash)
+);
+
+-- Only fully validated profile snapshots are committed; older versions remain immutable.
+CREATE TABLE IF NOT EXISTS news_navigation_research_v2 (
+    research_id TEXT PRIMARY KEY,
+    news_id TEXT NOT NULL,
+    object_id TEXT NOT NULL,
+    input_json TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(status IN ('running','succeeded','failed')),
+    owner TEXT NOT NULL,
+    claimed_at REAL NOT NULL,
+    decided_at REAL,
+    answer TEXT NOT NULL DEFAULT '',
+    answer_hash TEXT NOT NULL DEFAULT '',
+    attempts_json TEXT NOT NULL DEFAULT '[]'
+);
+
+CREATE TABLE IF NOT EXISTS news_navigation_job_v2 (
+    job_id TEXT PRIMARY KEY,
+    news_id TEXT NOT NULL,
+    run_key TEXT NOT NULL,
+    source_hash TEXT NOT NULL,
+    packet_json TEXT NOT NULL,
+    packet_hash TEXT NOT NULL,
+    bindings_json TEXT NOT NULL,
+    bindings_hash TEXT NOT NULL,
+    contract_version TEXT NOT NULL,
+    prompt TEXT NOT NULL,
+    created_at REAL NOT NULL,
+    decided_at REAL,
+    status TEXT NOT NULL CHECK(status IN ('running','succeeded','failed')),
+    raw_answer TEXT NOT NULL DEFAULT '',
+    answer_hash TEXT NOT NULL DEFAULT '',
+    attempts_json TEXT NOT NULL DEFAULT '[]'
+);
+CREATE TABLE IF NOT EXISTS news_navigation_pair_v2 (
+    news_id TEXT NOT NULL,
+    object_id TEXT NOT NULL,
+    job_id TEXT NOT NULL REFERENCES news_navigation_job_v2(job_id),
+    label TEXT NOT NULL,
+    PRIMARY KEY(news_id,object_id)
+);
+CREATE TABLE IF NOT EXISTS news_navigation_lease_v2 (
+    news_id TEXT PRIMARY KEY,
+    owner TEXT NOT NULL,
+    claimed_at REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS object_navigation_card_v2 (
+    card_key TEXT PRIMARY KEY,
+    object_id TEXT NOT NULL,
+    profile_version INTEGER NOT NULL,
+    content_hash TEXT NOT NULL,
+    contract_version TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(status IN ('running','succeeded','failed')),
+    owner TEXT NOT NULL,
+    claimed_at TEXT NOT NULL,
+    raw_answer TEXT NOT NULL DEFAULT '',
+    attempts_json TEXT NOT NULL DEFAULT '[]'
+);
+
+CREATE TABLE IF NOT EXISTS object_profile_snapshot_v2 (
+    object_id TEXT NOT NULL REFERENCES standard_object_v2(object_id) ON DELETE RESTRICT,
+    version INTEGER NOT NULL CHECK(version > 0),
+    profile_hash TEXT NOT NULL,
+    content_json TEXT NOT NULL CHECK(json_valid(content_json)),
+    created_at TEXT NOT NULL,
+    PRIMARY KEY(object_id,version)
+);
+
+-- Published graph + exact profile versions form one immutable execution scope.
+CREATE TABLE IF NOT EXISTS matching_network_snapshot_v2 (
+    revision INTEGER PRIMARY KEY AUTOINCREMENT,
+    network_id TEXT NOT NULL UNIQUE,
+    payload_json TEXT NOT NULL CHECK(json_valid(payload_json)),
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS object_facet_embedding_v2 (
+    facet_hash TEXT NOT NULL,
+    model_revision TEXT NOT NULL,
+    vector_json TEXT NOT NULL CHECK(json_valid(vector_json)),
+    created_at TEXT NOT NULL,
+    PRIMARY KEY(facet_hash,model_revision)
+);
+
+CREATE TABLE IF NOT EXISTS object_profile_build_v2 (
+    build_id TEXT PRIMARY KEY,
+    object_id TEXT NOT NULL REFERENCES standard_object_v2(object_id) ON DELETE RESTRICT,
+    input_hash TEXT NOT NULL,
+    request_json TEXT NOT NULL CHECK(json_valid(request_json)),
+    answer_json TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(answer_json)),
+    raw_answer TEXT NOT NULL DEFAULT '',
+    task_run_id INTEGER,
+    owner TEXT NOT NULL,
+    claimed_at TEXT NOT NULL,
+    finished_at TEXT,
+    status TEXT NOT NULL CHECK(status IN ('running','succeeded','failed')),
+    error TEXT NOT NULL DEFAULT '',
+    profile_version INTEGER,
+    UNIQUE(object_id,input_hash)
+);
+
+-- Successful pair extractions survive publication, index and provider failures.
+CREATE TABLE IF NOT EXISTS object_relation_build_v2 (
+    input_hash TEXT PRIMARY KEY,
+    request_json TEXT NOT NULL CHECK(json_valid(request_json)),
+    answer_json TEXT CHECK(answer_json IS NULL OR json_valid(answer_json)),
+    raw_answer TEXT NOT NULL DEFAULT '',
+    task_run_id INTEGER,
+    owner TEXT NOT NULL,
+    claimed_at TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(status IN ('running','succeeded','failed')),
+    error TEXT NOT NULL DEFAULT ''
+);
+
+CREATE INDEX IF NOT EXISTS idx_research_event_ai_report_feedback_event
+    ON research_event_ai_report_feedback_v2(research_event_id, updated_at DESC);
+
+-- Keep frozen negative decisions after unmatched source expiration, like the match ledger.
+CREATE TABLE IF NOT EXISTS market_driver_reading_v2 (
+    reading_id TEXT PRIMARY KEY,
+    news_id TEXT NOT NULL,
+    driver_object_id TEXT NOT NULL REFERENCES standard_object_v2(object_id),
+    driver_key TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(status IN ('queued','running','succeeded','failed')),
+    input_hash TEXT NOT NULL,
+    input_json TEXT NOT NULL CHECK(json_valid(input_json)),
+    created_at REAL NOT NULL,
+    owner TEXT,
+    lease_until REAL,
+    attempt_count INTEGER NOT NULL DEFAULT 0,
+    history_json TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(history_json)),
+    raw_answer TEXT,
+    answer_json TEXT,
+    model TEXT,
+    error TEXT,
+    decided_at REAL,
+    published_at REAL NOT NULL,
+    UNIQUE(news_id,driver_object_id)
+);
+
+CREATE TABLE IF NOT EXISTS news_event_profile_v2 (
+    news_id TEXT PRIMARY KEY REFERENCES news_policy_raw_v2(news_id) ON DELETE CASCADE,
+    input_hash TEXT NOT NULL,
+    material_json TEXT NOT NULL CHECK(json_valid(material_json)),
+    request_json TEXT NOT NULL CHECK(json_valid(request_json)),
+    prompt_version TEXT NOT NULL,
+    schema_version TEXT NOT NULL,
+    prompt_text TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(status IN ('queued','running','succeeded','failed')),
+    created_at REAL NOT NULL,
+    owner TEXT,
+    lease_until REAL,
+    attempt_count INTEGER NOT NULL DEFAULT 0,
+    history_json TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(history_json)),
+    raw_answer TEXT,
+    profile_json TEXT,
+    model TEXT,
+    error TEXT,
+    decided_at REAL
+);
+
+CREATE TABLE IF NOT EXISTS news_screening_task_v2 (
+    task_key TEXT PRIMARY KEY,
+    news_id TEXT NOT NULL REFERENCES news_policy_raw_v2(news_id) ON DELETE CASCADE,
+    payload_json TEXT NOT NULL CHECK(json_valid(payload_json)),
+    status TEXT NOT NULL CHECK(status IN ('queued','running','success','failed')),
+    owner TEXT,
+    lease_until REAL,
+    attempt_count INTEGER NOT NULL DEFAULT 0,
+    history_json TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(history_json)),
+    raw_answer TEXT,
+    output_json TEXT,
+    error TEXT,
+    created_at REAL NOT NULL,
+    decided_at REAL
+);
+CREATE INDEX IF NOT EXISTS idx_news_screening_task_source ON news_screening_task_v2(news_id);
+
+CREATE TABLE IF NOT EXISTS news_screening_call_v2 (
+    call_id TEXT PRIMARY KEY,
+    news_id TEXT NOT NULL REFERENCES news_policy_raw_v2(news_id) ON DELETE CASCADE,
+    input_hash TEXT NOT NULL,
+    input_json TEXT NOT NULL CHECK(json_valid(input_json)),
+    status TEXT NOT NULL CHECK(status IN ('running','succeeded','failed')),
+    result_json TEXT CHECK(result_json IS NULL OR json_valid(result_json)),
+    error TEXT,
+    started_at REAL NOT NULL,
+    finished_at REAL
+);
+CREATE INDEX IF NOT EXISTS idx_news_screening_call_source ON news_screening_call_v2(news_id,started_at);
+
+CREATE TABLE IF NOT EXISTS news_screening_run_v2 (
+    run_key TEXT PRIMARY KEY,
+    news_id TEXT NOT NULL REFERENCES news_policy_raw_v2(news_id) ON DELETE CASCADE,
+    input_json TEXT NOT NULL CHECK(json_valid(input_json)),
+    status TEXT NOT NULL CHECK(status IN ('pending','complete','no_entry')),
+    result_json TEXT,
+    created_at REAL NOT NULL,
+    updated_at REAL NOT NULL,
+    completed_at REAL
+);
+CREATE INDEX IF NOT EXISTS idx_news_screening_run_source ON news_screening_run_v2(news_id);
+
+CREATE TABLE IF NOT EXISTS news_driver_eligibility_v2 (
+    news_id TEXT PRIMARY KEY REFERENCES news_policy_raw_v2(news_id) ON DELETE CASCADE,
+    input_hash TEXT NOT NULL,
+    input_json TEXT NOT NULL CHECK(json_valid(input_json)),
+    status TEXT NOT NULL CHECK(status IN ('queued','running','succeeded','failed')),
+    created_at REAL NOT NULL,
+    owner TEXT,
+    lease_until REAL,
+    attempt_count INTEGER NOT NULL DEFAULT 0,
+    history_json TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(history_json)),
+    raw_answer TEXT,
+    answer_json TEXT CHECK(answer_json IS NULL OR json_valid(answer_json)),
+    model TEXT,
+    error TEXT,
+    decided_at REAL
+);
+
+CREATE TABLE IF NOT EXISTS news_routing_scope_v2 (
+    route_key TEXT PRIMARY KEY,
+    news_id TEXT NOT NULL REFERENCES news_policy_raw_v2(news_id) ON DELETE CASCADE,
+    input_json TEXT NOT NULL CHECK(json_valid(input_json)),
+    created_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_news_routing_news ON news_routing_scope_v2(news_id,created_at);
+
+CREATE TABLE IF NOT EXISTS news_screening_consumption_v2 (
+    receipt_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_key TEXT NOT NULL REFERENCES news_screening_run_v2(run_key) ON DELETE CASCADE,
+    state_hash TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(status IN ('pending','complete')),
+    result_json TEXT NOT NULL CHECK(json_valid(result_json)),
+    created_at REAL NOT NULL,
+    UNIQUE(run_key,state_hash)
+);
+CREATE INDEX IF NOT EXISTS idx_news_consumption_run ON news_screening_consumption_v2(run_key,receipt_id DESC);
+
+CREATE TABLE IF NOT EXISTS news_screening_supersession_v2 (
+    run_key TEXT PRIMARY KEY REFERENCES news_screening_run_v2(run_key) ON DELETE CASCADE,
+    replacement_key TEXT NOT NULL REFERENCES news_screening_run_v2(run_key) ON DELETE CASCADE,
+    old_run_hash TEXT NOT NULL,
+    replacement_state_hash TEXT NOT NULL,
+    created_at REAL NOT NULL,
+    CHECK(run_key <> replacement_key)
+);

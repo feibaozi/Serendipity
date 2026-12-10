@@ -793,6 +793,17 @@ def _get_choice_system_sector_daily_quality(*, trade_date: str | None = None) ->
     selected = _normalize_date(trade_date) if trade_date else None
     conn = get_conn()
     try:
+        if not conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='choice_sector_registry_v2'"
+        ).fetchone():
+            return {
+                "source_id": CHOICE_SECTOR_SOURCE_ID,
+                "trade_date": selected,
+                "expected_sectors": 0,
+                "observed_sectors": 0,
+                "coverage_pct": 0.0,
+                "status": "legacy_table_not_loaded",
+            }
         expected = int(
             conn.execute(
                 "SELECT COUNT(*) AS value FROM choice_sector_registry_v2 "

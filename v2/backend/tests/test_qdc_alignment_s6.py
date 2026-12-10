@@ -34,7 +34,7 @@ from app.platform_data.news_import import (
 
 
 def _init_app_db(path: Path) -> sqlite3.Connection:
-    schema = Path(__file__).resolve().parents[2] / "db" / "schema.sql"
+    schema = Path(__file__).resolve().parents[2] / "db" / "schema_app_core.sql"
     conn = sqlite3.connect(str(path))
     conn.row_factory = sqlite3.Row
     conn.executescript(schema.read_text(encoding="utf-8"))

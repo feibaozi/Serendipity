@@ -94,6 +94,10 @@ def list_exception_cases(
     params.append(max(1, min(int(limit or 100), 500)))
     conn = get_conn()
     try:
+        if not conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='data_exception_case_v2'"
+        ).fetchone():
+            return []
         rows = conn.execute(
             f"SELECT * FROM data_exception_case_v2{where} "
             "ORDER BY blocking DESC, updated_at DESC LIMIT ?",

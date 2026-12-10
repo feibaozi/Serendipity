@@ -6,6 +6,14 @@ from typing import Any
 from app.db.connection import get_conn
 
 
+def _has_universe_snapshot_table(conn) -> bool:
+    return bool(
+        conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='market_universe_snapshot_v2'"
+        ).fetchone()
+    )
+
+
 def resolve_universe_scope(universe_snapshot_id: str | None) -> dict[str, Any]:
     """Resolve an explicit universe snapshot without falling back to the latest one."""
     snapshot_id = str(universe_snapshot_id or '').strip()
@@ -19,10 +27,14 @@ def resolve_universe_scope(universe_snapshot_id: str | None) -> dict[str, Any]:
 
     conn = get_conn()
     try:
-        row = conn.execute(
-            'SELECT * FROM market_universe_snapshot_v2 WHERE snapshot_id=?',
-            (snapshot_id,),
-        ).fetchone()
+        row = (
+            conn.execute(
+                'SELECT * FROM market_universe_snapshot_v2 WHERE snapshot_id=?',
+                (snapshot_id,),
+            ).fetchone()
+            if _has_universe_snapshot_table(conn)
+            else None
+        )
     finally:
         conn.close()
     if row is None:
@@ -54,12 +66,16 @@ def resolve_universe_scope_for_trade_date(
 
     conn = get_conn()
     try:
-        row = conn.execute(
-            'SELECT * FROM market_universe_snapshot_v2 '
-            'WHERE rule_id=? AND market=? AND as_of_date=? '
-            'ORDER BY built_at DESC, snapshot_id DESC LIMIT 1',
-            (str(rule_id or '').strip(), str(market or '').strip(), normalized_date),
-        ).fetchone()
+        row = (
+            conn.execute(
+                'SELECT * FROM market_universe_snapshot_v2 '
+                'WHERE rule_id=? AND market=? AND as_of_date=? '
+                'ORDER BY built_at DESC, snapshot_id DESC LIMIT 1',
+                (str(rule_id or '').strip(), str(market or '').strip(), normalized_date),
+            ).fetchone()
+            if _has_universe_snapshot_table(conn)
+            else None
+        )
     finally:
         conn.close()
 

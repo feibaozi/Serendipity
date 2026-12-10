@@ -19,11 +19,12 @@ def _load_migration_module():
 
 
 def _create_synthetic_legacy_db(path: Path) -> None:
-    schema_path = get_project_root() / "v2" / "db" / "schema.sql"
+    db_dir = get_project_root() / "v2" / "db"
     conn = sqlite3.connect(path)
     conn.execute("PRAGMA foreign_keys=ON")
     try:
-        conn.executescript(schema_path.read_text(encoding="utf-8"))
+        conn.executescript((db_dir / "schema_app_core.sql").read_text(encoding="utf-8"))
+        conn.executescript((db_dir / "schema_legacy_compat.sql").read_text(encoding="utf-8"))
         # Layer 1 whitelisted rows
         conn.execute(
             """
