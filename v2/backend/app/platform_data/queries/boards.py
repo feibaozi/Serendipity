@@ -71,6 +71,38 @@ def get_board_observations(
         ).fetchall()
         mset_map = _dedup_latest_by_first_col(mset_rows)
 
+        recent_days = [
+            str(r[0])
+            for r in conn.execute(
+                "SELECT DISTINCT trade_day FROM board_daily WHERE system=? AND trade_day<=? ORDER BY trade_day DESC LIMIT 5",
+                (system, trade_day),
+            ).fetchall()
+        ]
+        spark_map: dict[str, list[float]] = {}
+        if recent_days:
+            placeholders = ",".join("?" for _ in recent_days)
+            spark_params: list[Any] = [system, *recent_days]
+            if board_code:
+                spark_params.append(board_code.strip().upper())
+            spark_rows = conn.execute(
+                f"""
+                SELECT board_code, trade_day, close, publication_id
+                FROM board_daily
+                WHERE system=? AND trade_day IN ({placeholders}) {board_filter}
+                ORDER BY board_code ASC, trade_day ASC, publication_id DESC
+                """,
+                spark_params,
+            ).fetchall()
+            seen_pair: set[tuple[str, str]] = set()
+            for r in spark_rows:
+                bcode = str(r["board_code"])
+                tday = str(r["trade_day"])
+                if (bcode, tday) in seen_pair:
+                    continue
+                seen_pair.add((bcode, tday))
+                if r["close"] is not None:
+                    spark_map.setdefault(bcode, []).append(float(r["close"]))
+
         all_codes = sorted(set(dir_map) | set(daily_map) | set(mset_map))
         result: list[dict[str, Any]] = []
         for code in all_codes:
@@ -91,6 +123,7 @@ def get_board_observations(
                 "price_pct": prow["price_pct"] if prow else None,
                 "volume": prow["volume"] if prow else None,
                 "amount": prow["amount"] if prow else None,
+                "recent_5d_closes": spark_map.get(code, []),
                 "observed_member_count": mrow["observed_member_count"] if mrow else None,
                 "expected_member_count": mrow["expected_member_count"] if mrow else None,
                 "member_status": "observed_incomplete" if mrow else "unknown",

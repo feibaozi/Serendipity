@@ -12,6 +12,7 @@ import {
   fetchMarketDiscoveryReadiness,
   fetchMarketDiscoveryCandidateValidation,
   fetchMarketDiscoveryCandidates,
+  fetchQdcWatermarks,
   fetchSchedulerRun,
   governMarketDiscoveryCandidate,
   sendMarketDiscoveryCandidateChat,
@@ -27,6 +28,7 @@ import {
   type PipelineRun,
 } from '../api/client';
 import { DomainCreationWorkbench } from './DomainCreationWorkbench';
+import { EastmoneySectorWorkbench } from './discovery/EastmoneySectorWorkbench';
 import { useMarketDiscoveryBoardState } from '../features/discovery/useMarketDiscoveryBoardState';
 
 const FACTOR_LABELS: Record<string, string> = {
@@ -436,8 +438,27 @@ function CandidateReview({ candidate, collaboration, collaborationLoading, colla
 type MarketDiscoverySection = 'radar' | 'candidates';
 
 export function MarketDiscoveryPanel({ section = 'radar' }: { section?: MarketDiscoverySection }) {
-  const [tradeDate, setTradeDate] = useState(localDate);
+  const [tradeDate, setTradeDate] = useState('');
   const [sectorType, setSectorType] = useState<'all' | 'industry' | 'concept'>('all');
+
+  useEffect(() => {
+    let active = true;
+    fetchQdcWatermarks()
+      .then((res) => {
+        if (!active) return;
+        const maxBoardDay =
+          res.data?.domains?.board_industry?.source_max_day ||
+          res.data?.latest_trade_day ||
+          localDate();
+        setTradeDate((current) => current || maxBoardDay);
+      })
+      .catch(() => {
+        if (active) setTradeDate((current) => current || localDate());
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
   const [profileId, setProfileId] = useState('market_confirmation');
   const [sectorLimit, setSectorLimit] = useState(5000);
   const [snapshotList, setSnapshotList] = useState<MarketDiscoveryAnomalySnapshotList | null>(null);
@@ -846,9 +867,38 @@ export function MarketDiscoveryPanel({ section = 'radar' }: { section?: MarketDi
       </div>}
 
       {section === 'radar' && <>
+      {(publishedBoardReadiness || publishedBoardMessage) && <section className={`market-discovery-readiness market-discovery-readiness-${publishedBoardReadiness?.status ?? 'error'}`}>
+        <div className="market-discovery-readiness-head">
+          <div>
+            <strong><ShieldCheck size={15} />东财 1,094 板块发现工作台（QDC 一等源）</strong>
+            <span>{tradeDate} · 东财已发布数据（共 {publishedBoardReadiness?.sector_scope.sector_count ?? 0} 个板块 · 0 外部行情请求）</span>
+          </div>
+          {publishedBoardReadiness && <b>{statusLabel(publishedBoardReadiness.status)}</b>}
+        </div>
+        {publishedBoardMessage && <p className="quality-error">{publishedBoardMessage}</p>}
+        {publishedBoardReadiness && publishedBoardReadiness.sectors.some((sector) => sector.observation) && (() => {
+          const allObs = publishedBoardReadiness.sectors
+            .map((sector) => sector.observation)
+            .filter((row): row is NonNullable<typeof row> => row !== undefined);
+          return (
+            <EastmoneySectorWorkbench
+              tradeDate={tradeDate}
+              rows={allObs}
+              boardSearch={boardSearch}
+              onBoardSearchChange={setBoardSearch}
+              boardDisplayLimit={boardDisplayLimit}
+              onBoardDisplayLimitChange={setBoardDisplayLimit}
+              boardMemberDetails={boardMemberDetails}
+              boardMemberLoading={boardMemberLoading}
+              onLoadBoardMemberDetails={loadBoardMemberDetails}
+            />
+          );
+        })()}
+      </section>}
+
       {(readiness || readinessMessage) && <section className={`market-discovery-readiness market-discovery-readiness-${readiness?.status ?? 'error'}`}>
         <div className="market-discovery-readiness-head">
-          <div><strong><ShieldCheck size={15} />当前输入就绪检查</strong><span>{tradeDate} · {sectorType === 'all' ? '全部板块' : sectorType} · {readiness?.sector_scope.sector_source_id ?? '范围待核'}</span></div>
+          <div><strong><ShieldCheck size={15} />当前输入就绪检查（Choice 可选源）</strong><span>{tradeDate} · {sectorType === 'all' ? '全部板块' : sectorType} · {readiness?.sector_scope.sector_source_id ?? '范围待核'}</span></div>
           {readiness && <b>{statusLabel(readiness.status)}</b>}
         </div>
         {readinessMessage && <p className="quality-error">{readinessMessage}</p>}
@@ -856,72 +906,6 @@ export function MarketDiscoveryPanel({ section = 'radar' }: { section?: MarketDi
           <div className="market-discovery-readiness-summary"><span>核心输入 <b>{statusLabel(readiness.core_status)}</b></span><span>基础异动 <b>{readiness.can_compute_base_anomaly ? '可计算' : '不可用'}</b></span><span>资金评分 <b>{readiness.can_compute_capital_score ? '可计算' : '缺直连数据'}</b></span><span>板块数 <b>{readiness.sector_scope.sector_count}</b></span></div>
           <div className="market-discovery-readiness-layers">{Object.entries(readiness.layers).map(([key, layer]) => <span key={key}><i className={`coverage-status coverage-status-${layer.status}`}>{statusLabel(layer.status)}</i>{key}</span>)}</div>
           {(readiness.blocking_reasons.length > 0 || readiness.warnings.length > 0) && <div className="market-discovery-readiness-notes">{readiness.blocking_reasons.length > 0 && <span className="is-blocked">阻断：{readiness.blocking_reasons.join('、')}</span>}{readiness.warnings.length > 0 && <span>提示：{readiness.warnings.join('、')}</span>}</div>}
-        </>}
-      </section>}
-
-      {section === 'radar' && (publishedBoardReadiness || publishedBoardMessage) && <section className={`market-discovery-readiness market-discovery-readiness-${publishedBoardReadiness?.status ?? 'error'}`}>
-        <div className="market-discovery-readiness-head">
-          <div><strong><ShieldCheck size={15} />QDC 已发布板块观察</strong><span>{tradeDate} · 东财发布数据（共 {publishedBoardReadiness?.sector_scope.sector_count ?? 0} 个板块）</span></div>
-          {publishedBoardReadiness && <b>{statusLabel(publishedBoardReadiness.status)}</b>}
-        </div>
-        {publishedBoardMessage && <p className="quality-error">{publishedBoardMessage}</p>}
-        {publishedBoardReadiness && <>
-          <p className="market-discovery-muted">板块行情与已观测成员独立展示；历史完整分母未知仅作「已观测成员统计」，不隐藏板块走势。支持按代码或名称筛选（如 BK0145.DC）。</p>
-          <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', marginBottom: '0.6rem', flexWrap: 'wrap' }}>
-            <input
-              type="search"
-              aria-label="筛选东财板块"
-              placeholder="筛选东财板块代码或名称（如 BK0145.DC / 半导体）"
-              value={boardSearch}
-              onChange={(event) => setBoardSearch(event.target.value)}
-              style={{ minWidth: '280px', padding: '0.35rem 0.6rem' }}
-            />
-            {publishedBoardReadiness.sectors.length > boardDisplayLimit && (
-              <button type="button" className="quiet-button compact" onClick={() => setBoardDisplayLimit((n) => n >= publishedBoardReadiness.sectors.length ? 50 : n + 100)}>
-                显示更多（当前前 {boardDisplayLimit} / 共 {publishedBoardReadiness.sectors.length}）
-              </button>
-            )}
-          </div>
-          {publishedBoardReadiness.sectors.some((sector) => sector.observation) && (() => {
-            const q = boardSearch.trim().toLowerCase();
-            const allObs = publishedBoardReadiness.sectors
-              .map((sector) => sector.observation)
-              .filter((row): row is NonNullable<typeof row> => row !== undefined);
-            const filtered = q
-              ? allObs.filter((row) => row.board_code.toLowerCase().includes(q) || (row.name || '').toLowerCase().includes(q))
-              : allObs;
-            const visible = filtered.slice(0, q ? 100 : boardDisplayLimit);
-            return <div className="market-discovery-comparison-table-wrap">
-              <table className="market-discovery-comparison-table">
-                <thead><tr><th>板块 / 体系</th><th>观察日 / 发布版</th><th>行情涨跌幅</th><th>目录涨跌幅</th><th>成员观测 / 匹配 / 待核</th></tr></thead>
-                <tbody>{visible.map((row) => <tr key={`${row.system}-${row.board_code}`}>
-                  <td>{row.name || row.board_code}<small>{row.board_code} · {row.system} · {row.classification || '分类待核'}</small></td>
-                  <td>{row.trade_date} / {row.publication_id}</td>
-                  <td>{row.pct_change == null ? '缺失' : `${numberValue(row.pct_change)}%`}</td>
-                  <td>{row.directory_pct_change == null ? '缺失' : `${numberValue(row.directory_pct_change)}%`}</td>
-                  <td>{row.observed_member_count} / {row.matched_member_count ?? '未核对'} / {row.unmatched_member_count ?? '未核对'}<small>历史应有分母 {row.expected_member_count ?? '未知'} · {row.member_status}</small>
-                    <details onToggle={(event) => { if (event.currentTarget.open) void loadBoardMemberDetails(row.board_code); }}>
-                      <summary>按需读取成员明细</summary>
-                      {boardMemberLoading === `${tradeDate}:${row.board_code}`
-                        ? <small>读取中…</small>
-                        : boardMemberDetails[`${tradeDate}:${row.board_code}`]
-                          ? <div className="market-discovery-comparison-table-wrap"><table className="market-discovery-comparison-table">
-                            <thead><tr><th>成员</th><th>状态</th><th>收盘</th><th>成交量</th><th>成交额(元)</th><th>主力净额(元)</th><th>缺项</th></tr></thead>
-                            <tbody>{boardMemberDetails[`${tradeDate}:${row.board_code}`].slice(0, 50).map((member) => <tr key={`${member.symbol}-${member.trade_date}`}>
-                              <td>{member.symbol}<small>{member.name ? `${member.name} · ` : ''}{member.trade_date}</small></td>
-                              <td>{member.status === 'observed' ? '已观察' : member.status === 'unmatched' ? '未匹配' : '未核对'}</td>
-                              <td>{member.daily?.close ?? '—'}</td><td>{member.daily?.volume ?? '—'}</td><td>{member.daily?.amount ?? '—'}</td>
-                              <td>{member.mainflow?.main_net_amount != null ? numberValue(member.mainflow.main_net_amount, 0) : '—'}</td>
-                              <td>{member.missing_fields.length ? member.missing_fields.join('、') : '—'}</td>
-                            </tr>)}</tbody>
-                          </table></div>
-                          : <small>展开后读取该板块已观察成员及同日行情。</small>}
-                    </details>
-                  </td>
-                </tr>)}</tbody>
-              </table>
-            </div>;
-          })()}
         </>}
       </section>}
 

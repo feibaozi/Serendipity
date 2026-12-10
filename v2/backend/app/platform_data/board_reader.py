@@ -85,6 +85,7 @@ class QdcMarketBoardReader:
                 amount=board.get("amount"),
                 pct_change=board.get("price_pct"),
                 directory_pct_change=board.get("directory_pct"),
+                recent_5d_closes=board.get("recent_5d_closes") or [],
                 member_status=board.get("member_status") or ("observed_incomplete" if obs_count else "unknown"),
                 observed_member_count=obs_count,
                 matched_member_count=board.get("matched_member_count"),

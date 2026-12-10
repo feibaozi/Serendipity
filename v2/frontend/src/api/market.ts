@@ -741,11 +741,16 @@ export interface MarketDiscoveryReadiness {
       trade_date: string;
       publication_id: number;
       close: number | null;
+      volume?: number | null;
+      amount?: number | null;
       pct_change: number | null;
       directory_pct_change: number | null;
+      recent_5d_closes?: number[];
       observed_member_count: number;
       matched_member_count: number | null;
       unmatched_member_count: number | null;
+      mainflow_observed_count?: number | null;
+      mainflow_net_amount_sum?: number | null;
       expected_member_count: number | null;
       member_status: string;
       member_ranking_ready: boolean;

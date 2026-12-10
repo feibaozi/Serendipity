@@ -307,6 +307,9 @@ def test_eastmoney_unlocked_discovery_and_daily_brief_out_of_window(tmp_path, mo
     assert obs["matched_member_count"] == 3
     assert obs["mainflow_observed_count"] == 3
     assert obs["mainflow_net_amount_sum"] == pytest.approx((5000.0 + 1200.0 - 800.0) * 10000.0)
+    all_obs = reader.observations(latest_day)
+    assert len(all_obs) == 1
+    assert len(all_obs[0]["recent_5d_closes"]) == 5
 
     # Anomaly API unlocked for eastmoney
     anom = market_discovery_anomaly(

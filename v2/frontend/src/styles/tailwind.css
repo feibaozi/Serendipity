@@ -443,6 +443,30 @@
     color: var(--fg-muted);
   }
 
+  /* Resizable Split Handle (react-resizable-panels) */
+  .split-handle {
+    width: 10px;
+    cursor: col-resize;
+    flex: 0 0 10px;
+    transition: background-color 0.2s ease;
+    outline: none;
+  }
+
+  .split-bar {
+    width: 3px;
+    height: 44px;
+    border-radius: 9999px;
+    background: var(--border-subtle);
+    transition: background-color 0.2s ease, height 0.24s var(--ease-spring);
+  }
+
+  .split-handle:hover .split-bar,
+  .split-handle[data-separator="active"] .split-bar,
+  .split-handle:focus-visible .split-bar {
+    background: var(--accent);
+    height: 68px;
+  }
+
   /* Citation Popover (beUI style) */
   .citation-wrap {
     position: relative;
@@ -701,6 +725,15 @@
   [data-theme="dark"] .market-discovery-controls,
   [data-theme="dark"] .market-discovery-hero,
   [data-theme="dark"] .market-discovery-readiness,
+  [data-theme="dark"] .market-discovery-evaluation,
+  [data-theme="dark"] .market-discovery-results,
+  [data-theme="dark"] .market-discovery-empty,
+  [data-theme="dark"] .market-discovery-candidate-list,
+  [data-theme="dark"] .market-discovery-summary > span,
+  [data-theme="dark"] .market-discovery-readiness-summary > span,
+  [data-theme="dark"] .market-discovery-readiness-layers > span,
+  [data-theme="dark"] .market-discovery-contract,
+  [data-theme="dark"] .market-discovery-source-badge,
   [data-theme="dark"] .workspace-public-zone,
   [data-theme="dark"] .workspace-domain-zone,
   [data-theme="dark"] .workspace-market-details,
@@ -750,7 +783,9 @@
   [data-theme="dark"] .stock-score-summary,
   [data-theme="dark"] .stock-fact-card,
   [data-theme="dark"] .qdc-watermark-card,
-  [data-theme="dark"] .qdc-watermark-domain-row {
+  [data-theme="dark"] .qdc-watermark-domain-row,
+  [data-theme="dark"] .full-sector-coverage-item,
+  [data-theme="dark"] .full-sector-boundary-card {
     background: var(--surface-2);
     border-color: var(--border-subtle);
     color: var(--fg-primary);
