@@ -146,37 +146,6 @@
   color: var(--primary);
 }
 
-.backtest-readiness-panel {
-  display: grid;
-  gap: 10px;
-  padding-top: 14px;
-  border-top: 1px solid #d7e3ea;
-}
-
-.backtest-readiness-panel .quality-job-head {
-  margin: 0;
-}
-
-.backtest-readiness-panel .quality-job-head > div:first-child {
-  display: grid;
-  gap: 4px;
-}
-
-.backtest-readiness-summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-  color: #52606d;
-  font-size: 12px;
-}
-
-.backtest-readiness-summary strong {
-  color: #243746;
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-size: 11px;
-  overflow-wrap: anywhere;
-}
-
 .backtest-readiness-details {
   border: 1px solid #d7e3ea;
   border-radius: 7px;
@@ -189,52 +158,6 @@
   cursor: pointer;
   font-size: 12px;
   font-weight: 700;
-}
-
-.backtest-check-list {
-  display: grid;
-  gap: 0;
-  border-top: 1px solid #e1e8ed;
-}
-
-.backtest-check-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 8px;
-  padding: 9px 12px;
-  border-top: 1px solid #eef3f6;
-}
-
-.backtest-check-row:first-child {
-  border-top: 0;
-}
-
-.backtest-check-row > svg {
-  margin-top: 2px;
-}
-
-.backtest-check-row > div {
-  display: grid;
-  gap: 3px;
-}
-
-.backtest-check-row strong {
-  color: #334b5f;
-  font-size: 12px;
-}
-
-.backtest-check-row small {
-  color: #70808f;
-  font-size: 11px;
-  line-height: 1.45;
-}
-
-.backtest-check-passed > svg {
-  color: #2e8b57;
-}
-
-.backtest-check-blocked > svg {
-  color: #c18b16;
 }
 
 .backtest-panel {
@@ -1252,28 +1175,6 @@
   min-width: 680px;
 }
 
-.daily-update-actions button.primary-button {
-  border-color: #42637f;
-  background: #31536f;
-  color: #ffffff;
-}
-
-.daily-update-actions button:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
-.evidence-review-actions .primary-button { border: 1px solid #397a68; background: #397a68; color: #ffffff; }
-
-.evidence-review-actions button:disabled { cursor: not-allowed; opacity: 0.55; }
-
-.evidence-catalyst-bridge-actions .primary-button { min-height: 30px; padding: 6px 10px; font-size: 11px; }
-
-.evidence-catalyst-direction.positive { border-color: #aad0bd; background: #f0faf4; color: #2c7954; }
-
-.evidence-catalyst-direction.negative { border-color: #e2b2aa; background: #fff5f3; color: #9c3d31; }
-
-.topbar,
 .work-grid,
 .two-col,
 .domain-layout,
@@ -1282,7 +1183,6 @@
 .research-layout,
 .workspace-zone-inner,
 .backtest-chart-block,
-.backtest-chart-wrap,
 .backtest-curve-card,
 .backtest-industry-curve,
 .research-curve-panel,

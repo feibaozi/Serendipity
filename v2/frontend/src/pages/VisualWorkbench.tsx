@@ -1,7 +1,8 @@
 import {Component, lazy, Suspense, useEffect, useMemo, useState, useRef, type ReactNode} from 'react';
 import type {Trace} from '../components/workbench/WorkflowView';
-import {ArrowLeft, ChevronLeft, ChevronRight, Maximize, RotateCcw, X} from 'lucide-react';
+import {ArrowLeft, ChevronLeft, ChevronRight, Maximize, Moon, RotateCcw, Sun, X} from 'lucide-react';
 import {readWorkbench, type ArticleRecord, type WorkbenchGraph} from '../api/workbench';
+import {useTheme} from '../features/theme/ThemeProvider';
 import './visualWorkbench.css';
 import {impactMarks, directionNames} from '../components/workbench/semantics';
 import {nodeColor} from '../components/workbench/layout';
@@ -18,6 +19,7 @@ class CanvasBoundary extends Component<{children: ReactNode}, {failed: boolean}>
 const directions = directionNames;
 
 export default function VisualWorkbench() {
+  const {theme, toggleTheme} = useTheme();
   const initial = new URLSearchParams(location.search);
   const [run, setRun] = useState(initial.get('run_key') || '');
   const [domain, setDomain] = useState(initial.get('domain_id') || '');
@@ -86,6 +88,7 @@ export default function VisualWorkbench() {
   if(view==='live')return <main className="workbench"><button onClick={()=>setView('global')}>返回图谱</button><Suspense fallback={<p>加载中</p>}><LiveWorkflow/></Suspense></main>;
   return <main className="workbench">
     <header className="wb-header"><a href="/" title="返回平台" aria-label="返回平台"><ArrowLeft size={20}/></a><h1>图谱工作台</h1><span>只读</span>
+      <button title={theme === 'dark' ? '切换浅色研报主题' : '切换暗夜终端主题'} aria-label="切换主题" onClick={toggleTheme}>{theme === 'dark' ? <Sun size={17}/> : <Moon size={17}/>}</button>
       <button title="重置视角" aria-label="重置视角" onClick={() => {clearSelection();setReset(v=>v+1);}}><RotateCcw size={18}/></button>
       <button title="全屏切换" aria-label="全屏切换" onClick={() => {const task = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); task.catch(e=>setError(String(e)));}}><Maximize size={18}/></button>
     </header>

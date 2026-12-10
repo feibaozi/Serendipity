@@ -69,7 +69,7 @@ export function FluidTabs<T extends string = string>({
               option.disabled && 'opacity-45 cursor-not-allowed',
             )}
             style={{
-              color: selected ? 'var(--fg-primary)' : 'var(--fg-muted)',
+              color: selected ? 'var(--fg-primary)' : 'var(--fg-secondary)',
             }}
           >
             {selected && (

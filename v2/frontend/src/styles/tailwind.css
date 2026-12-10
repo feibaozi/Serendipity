@@ -862,6 +862,74 @@
     background: var(--down);
   }
 
+  /* Domain Research chain hierarchy graph & node detail dark-theme harmonization */
+  [data-theme="dark"] .chain-opportunity-detail,
+  [data-theme="dark"] .chain-opportunity-layer,
+  [data-theme="dark"] .chain-opportunity-node,
+  [data-theme="dark"] .chain-opportunity-meta > span,
+  [data-theme="dark"] .chain-graph-frame,
+  [data-theme="dark"] .chain-graph-toolbar,
+  [data-theme="dark"] .node-quant-details,
+  [data-theme="dark"] .fact-coverage-panel,
+  [data-theme="dark"] .fact-coverage-layer,
+  [data-theme="dark"] .theme-fact-score-summary,
+  [data-theme="dark"] .theme-stage-panel,
+  [data-theme="dark"] .theme-score-history,
+  [data-theme="dark"] .domain-source-details,
+  [data-theme="dark"] .standard-object-impacts {
+    background: var(--surface-2);
+    border-color: var(--border-subtle);
+    color: var(--fg-primary);
+  }
+
+  [data-theme="dark"] .chain-opportunity-detail h3,
+  [data-theme="dark"] .chain-opportunity-detail .score-emphasis,
+  [data-theme="dark"] .standard-object-impacts h4 {
+    color: var(--fg-primary);
+  }
+
+  [data-theme="dark"] .chain-opportunity-detail .eyebrow,
+  [data-theme="dark"] .chain-opportunity-meta,
+  [data-theme="dark"] .chain-opportunity-layer-title {
+    color: var(--fg-muted);
+  }
+
+  [data-theme="dark"] .chain-graph-svg {
+    background: transparent;
+  }
+
+  [data-theme="dark"] .chain-graph-lane {
+    fill: rgba(15, 23, 42, 0.72);
+    stroke: var(--border-subtle);
+  }
+
+  [data-theme="dark"] .chain-graph-layer-label {
+    fill: var(--fg-secondary);
+  }
+
+  [data-theme="dark"] .chain-graph-edge {
+    stroke: rgba(148, 163, 184, 0.36);
+  }
+
+  [data-theme="dark"] .chain-graph-node rect {
+    fill: var(--surface-1-solid);
+    stroke: var(--border-strong);
+  }
+
+  [data-theme="dark"] .chain-graph-node.selected rect,
+  [data-theme="dark"] .chain-graph-node.focused rect {
+    fill: rgba(45, 212, 191, 0.16);
+    stroke: var(--accent);
+  }
+
+  [data-theme="dark"] .chain-graph-node-name {
+    fill: var(--fg-primary);
+  }
+
+  [data-theme="dark"] .chain-graph-node-score {
+    fill: var(--accent);
+  }
+
   [data-theme="dark"] .content-shell h1,
   [data-theme="dark"] .content-shell h2,
   [data-theme="dark"] .content-shell h3,
@@ -944,6 +1012,41 @@
     border-color: color-mix(in srgb, var(--up) 40%, transparent);
   }
 
+  /* Dual-theme color-scheme & scrollbars */
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: var(--border-strong);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background: var(--fg-muted);
+    background-clip: padding-box;
+  }
+
   /* Reduced motion accessibility (both OS media query & user toggle) */
   @media (prefers-reduced-motion: reduce) {
     .aurora-blob,
@@ -951,8 +1054,13 @@
     .border-beam-wrap,
     .marquee-track,
     .beam-flow,
-    .beam-flow-neg {
+    .beam-flow-neg,
+    .rl-agent-tree-animated .rl-tree-node {
       animation: none !important;
+    }
+    .magic-card::before,
+    .tilt-glare {
+      display: none !important;
     }
     .magic-card,
     .tilt-card,
@@ -966,7 +1074,8 @@
   [data-reduced-motion="true"] .border-beam-wrap,
   [data-reduced-motion="true"] .marquee-track,
   [data-reduced-motion="true"] .beam-flow,
-  [data-reduced-motion="true"] .beam-flow-neg {
+  [data-reduced-motion="true"] .beam-flow-neg,
+  [data-reduced-motion="true"] .rl-agent-tree-animated .rl-tree-node {
     animation: none !important;
   }
 

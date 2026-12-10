@@ -71,8 +71,8 @@ export function StandardTargetImpacts({
     <section className="standard-object-impacts space-y-3" aria-label="标准对象文本影响">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h4 className="m-0 inline-block mr-2">文本影响</h4>
-          <small>{asOf ? `截至 ${asOf.slice(0, 10)} · ` : ''}不计入当前量化评分</small>
+          <h4 className="m-0 inline-block mr-2 font-semibold" style={{ color: 'var(--fg-primary)' }}>文本影响</h4>
+          <small style={{ color: 'var(--fg-muted)' }}>{asOf ? `截至 ${asOf.slice(0, 10)} · ` : ''}不计入当前量化评分</small>
         </div>
         {supportsBeam && data && data.objects.length > 0 && (
           <FluidTabs<ImpactViewMode>

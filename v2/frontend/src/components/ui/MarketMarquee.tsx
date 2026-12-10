@@ -1,3 +1,4 @@
+import { useTheme } from '../../features/theme/ThemeProvider';
 import { cn } from './cn';
 
 export interface MarqueeTickerItem {
@@ -22,21 +23,22 @@ function toneColor(tone?: MarqueeTickerItem['tone']): string {
 }
 
 export function MarketMarquee({ items, className }: MarketMarqueeProps) {
+  const { reducedMotion } = useTheme();
   if (!items.length) return null;
 
-  const doubled = [...items, ...items];
+  const displayItems = reducedMotion ? items : [...items, ...items];
 
   return (
     <div
-      className={cn('marquee-wrap py-1.5 border-t', className)}
+      className={cn('marquee-wrap py-1.5 border-t', reducedMotion && 'overflow-x-auto', className)}
       style={{
         borderColor: 'var(--border-subtle)',
         background: 'color-mix(in srgb, var(--surface-2-solid) 62%, transparent)',
       }}
       aria-label="只读本地行情跑马灯"
     >
-      <div className="marquee-track text-xs tabular">
-        {doubled.map((item, idx) => {
+      <div className={cn('marquee-track text-xs tabular', reducedMotion && 'px-3')}>
+        {displayItems.map((item, idx) => {
           const isInteractive = Boolean(item.onClick);
           const pillStyle = {
             background: 'var(--surface-1)',
