@@ -22,7 +22,7 @@
 | **ADR-11** | **主动历史审计与默认关闭自动调度** | 全库两年历史质量检查由管理员主动触发，不在启动、进页面或任务结束后自动扫描；调度器默认 `enabled=False`（`manual_until_validated`），上线评估硬编码 `auto_enable_allowed=False`。 | 禁止页面加载触发全库重扫；禁止未经用户明确授权自动开启无人值守定时日闭环。 | `scheduler/runtime.py`、`scheduler/rollout.py`、`v2/README.md` |
 | **ADR-12** | **文档效力四分离** | 权限归用户授权、规则归设计/合同、判据归唯一 SOP、现状与唯一下一步归唯一进度页/台账、证据归审计原件；设计预期与代码现状冲突时并列保留并转为明确缺口。 | 禁止以文件修改日期/旧快照推断现状；禁止把历史“下一步”当作当前待办；禁止以局部样本回执宣称全平台通过。 | `v2/docs/document-standards.md` |
 | **ADR-13** | **QDC 优先对齐、D 盘统一双库与旧库只读参考** | 当前处于开发阶段，以 QDC 统一业务数据库为核心主线，早期业务模块（市场/个股/结算/回测/管理）直接向 QDC 原生字段与口径对齐；**`qdc_market.sqlite`（市场事实库）与 `serendipity_app.sqlite`（精简业务应用库）统一落地于 `D:\数据\SerendipityDATAbase\`**，原 `data/serendipity_v2.db` 仅只读留作参考。保留领域配置、全局标准对象图谱、标准画像/简卡及回测复盘独立职责（选择性迁移至新业务库），旧开发期研究事件/评分/快照彻底解耦不迁移。 | 禁止为迁就旧开发测试数据或旧多源字段名而扭曲新 QDC 数据库设计；禁止直接向原 40GB `data/serendipity_v2.db` 写入新架构表。 | 2026-12-09 用户战略确认、[07 蓝图](07-qdc-database-and-module-alignment-blueprint.md) |
-| **ADR-14** | **日级/未知时区新闻盘后放行 + 严禁盘中** | 日级精度或未知时区的 QDC 新闻允许进入盘后轻导航与对象消费（显式标注 `intraday_usable=False`）；严格盘中与盘中回测用途继续硬阻断，不补午夜伪造盘中首发。同时 `cn_daily_full.amount` 经 15/15 跨价位均价实证确认为「元（`yuan`）」，待写入合同后正式启用。 | 禁止以盘中时区缺口无限期阻塞盘后题材研究链路；禁止将盘后日级材料混作盘中事件。 | 2026-12-09 用户确认与本地只读实测、[07 蓝图](07-qdc-database-and-module-alignment-blueprint.md) |
+| **ADR-14** | **日级/未知时区新闻盘后放行 + 严禁盘中** | 日级精度或未知时区的 QDC 新闻允许进入盘后轻导航与对象消费（显式标注 `intraday_usable=False`）；严格盘中与盘中回测用途继续硬阻断，不补午夜伪造盘中首发。同时 `cn_daily_full.amount` 经 15/15 跨价位均价实证确认为「元（`yuan`）」，已写入 `first-contract.md` 并以 `amount_yuan` 正式启用。 | 禁止以盘中时区缺口无限期阻塞盘后题材研究链路；禁止将盘后日级材料混作盘中事件。 | 2026-12-09 用户确认、包 S0/S1 合同实证、[07 蓝图](07-qdc-database-and-module-alignment-blueprint.md) |
 | **ADR-15** | **封存多 Agent 零删除物理隔离** | 多 Agent 协同代码与历史工作区继续完整保留封存，不物理删除；但通过显式开关（默认关闭）从 `main.py` 摘除其路由与 `research_lifespan` 后台轮询线程，确保对平台正常运行零影响。 | 禁止在未授权下删除封存多 Agent 资产，也不应让封存后台线程在正常主服务启动时持续空转。 | 2026-12-09 用户确认与 `main.py` 源码实查、[07 蓝图](07-qdc-database-and-module-alignment-blueprint.md) |
 
 ---
@@ -32,7 +32,7 @@
 | 术语 | 精确定义与代码对应 | 常见误解警示 |
 |---|---|---|
 | **QDC 源目录 / 共享事实库** | `D:\数据\QDCData` 为外部下载器维护的只读 Parquet 源；`D:\数据\SerendipityDATAbase\*.sqlite`（`platform_data/`）为平台建设的不可变发布/修订库。 | QDC 原卷≠平台数据库；业务模块不应绕过口径直接随意读 D 盘。 |
-| **Publication / Revision / Product** | `daily_publication` 为一次不可变导入批次；`daily_revision` 为按 `(instrument_id, trade_day, publication_id)` 仅存变化值的修订行；`daily_product` 为稳定窗口之上指向当前 `publication_id` 与参考日历版的业务指针。 | 读面 `publication_id`（产品当前版本）与行级写入 `fact_publication_id` 不是同一概念。 |
+| **Publication / Revision / Product** | `dataset_publication` 为一次不可变导入批次；各域修订表（如 `stock_daily`、`board_daily`）按 `(自然键, publication_id)` 仅存变化值；`product_pointer` 为稳定窗口之上指向当前 `publication_id` 的业务指针（取代早期试点期 `daily_publication`/`daily_revision`/`daily_product`）。 | 读面 `publication_id`（产品当前版本）与行级写入 `fact_publication_id` 不是同一概念。 |
 | **严格市场宇宙（Strict Universe）** | 基于 `market_universe_snapshot_v2`（如 `BACKTEST_A` 规则），经 `verified` 历史上市/退市/ST/停牌状态构建的某日点时合格股票池。 | 不可用今日 `stock_basic_v2` 倒填历史股票池。 |
 | **确认空观测（Confirmed Empty）** | 经复核外部源当日确无记录（如某日无涨跌停/无成员），记入 `*_fact_coverage_v2` 或 `choice_sector_observation_v2` 的合法 0 行事实。 | 不是系统故障，也不能伪造 0 值行；与“未抓取/待更新”本质不同。 |
 | **个股财务边界（`individual_boundary`）** | `data_exception_case_v2` 中经证据确认为发行人个体原因的字段缺失；豁免全市场覆盖率，个股详情可见，评分返回 `None` 且不落库。 | 不是数据源报错，也不是给公司打低分的理由。 |

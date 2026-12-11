@@ -53,7 +53,7 @@
 | 共享动态图服务（8874）+ 34 份初始归档 + 4 建档指标路由 | `正式启用（手动启停）` | `start_charts.py` / `live_chart.py` 已接入正式库，无自动调度 |
 | 个人收藏独立分区 + 独立待审清单 | `正式启用（空分区）` | `D:/个人知识库` 空分区已在 Obsidian 1.15.1 核验通过；`personal_clips.py` 须显式 `--formal` 手动执行 |
 | 有限 S5 AKShare 央视单日试运行 & Web Clipper 正式单批 | `已完成并永久关闭` | `trial-state.json`（`phase:"closed", enabled:false`，入库 1 篇生成 1 原油待审差异，0 采纳）与 `permit.json`（`phase:"closed"`）均已关闭 |
-| QDC 共享日线固定图表（`published_daily`）与 QDC 新闻材料预览（包 9） | `隔离已验` · **未入正式库** | 隔离浏览器视觉 21 点成交量曲线与来源预览已验；**Obsidian 应用内嵌与正式个人库交付未验** |
+| QDC 共享日线图表（`live_chart.py` 适配 `qdc_market.sqlite`）与前端纯剪贴板卡片 | `离线单测与回环服务已验` · **桌面内嵌目视待确认** | `live_chart.py` 已实测 225 日 `600519` 收盘/元成交额与三窗口 0 增归档；前端 6 业务面纯剪贴板卡片已验；Obsidian 1.15.1 桌面内嵌目视待用户日常启动确认 |
 | 平台工作流自动投递（`queue_news` / `deliver_research`） | `代码已实现` · **正式关闭** | `news_policy/personal_knowledge.py` 硬门控 `SYNTHETIC == '1'` + `isolated_root`，正式库 `selection-focus.json` 亦关闭研究输入 |
 | PDF 直接剪藏（Web Clipper 直接剪 PDF） | `能力受阻` | 实测官方 Web Clipper 1.8.6 直接打开 PDF 正文为空，采用“发布页网页剪藏 + 单独 PDF 附件”替代 |
 

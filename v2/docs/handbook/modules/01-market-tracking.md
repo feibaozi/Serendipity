@@ -17,8 +17,8 @@
 ## 二、基本功能详细介绍与预期效果
 
 ### 2.1 市场宽度与市场环境
-- **市场宽度**（`v2/backend/app/data_history/market_breadth.py`、`market_breadth_adapter.py`）：
-  - 基于已通过/已验证的 `stock_daily_v2` 聚合全市场上涨/下跌/涨停/跌停家数与成交额；炸板数严格由 `stock_limit_events.py` 提供，日线 OHLC 绝不伪造炸板数（缺则保持 `NULL` 并标 `partial`）。写入前强制过基线闸门 `require_approved_baseline`。
+- **市场宽度**（`v2/backend/app/data_history/market_breadth.py`、`platform_data/queries/`）：
+  - 直连 D 盘 `qdc_market.sqlite`（`stock_daily` + `limit_status`）聚合全市场上涨/下跌/涨停/跌停/炸板家数与元口径成交额（`amount_yuan`），0 外部行情请求；缺炸板事实时保持 `NULL` 并标 `partial`，绝不伪造。
 - **市场环境评分**（`v2/backend/app/scoring/market_environment.py`）：
   - 规则版 `market_regime_rule_score_v1`，按 5 因子加权：`market_breadth (0.30)`、`liquidity (0.20)`、`risk_appetite (0.20)`、`index_trend (0.15)`、`sentiment_cycle (0.15)`（流动性分位数至少需 5 日历史），输出 `total_score`、`regime_label`、`quality_status`、`confidence`。
 

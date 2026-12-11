@@ -21,48 +21,42 @@ Serendipity V2 已完成 **“D 盘统一双库（`qdc_market.sqlite` 市场事�
 
 ## 二、核心数据实体与版本关系图谱
 
-### 2.1 QDC 平台统一事实底座核心模型（`platform_data/`）
+### 2.1 QDC 平台统一事实底座核心模型（`platform_data/market_store.py` · `qdc_market.sqlite`）
 
 ```mermaid
 erDiagram
-    daily_publication ||--o{ daily_revision : "writes_changed_facts"
-    daily_publication ||--o| daily_pending : "enqueues_consumer_todo"
-    daily_publication ||--o{ daily_product : "current_price_pointer"
-    reference_publication ||--o{ reference_calendar : "confirmed_trading_days"
-    reference_publication ||--o{ reference_shares : "circulating_shares"
-    reference_publication ||--o{ reference_factor : "adj_factors"
-    reference_publication ||--o{ reference_suspension : "suspend_intervals"
-    reference_publication ||--o{ daily_product : "bound_reference_pointer"
+    dataset_publication ||--o{ product_pointer : "current_pointer"
+    dataset_publication ||--o{ consumer_pending : "enqueues_todo"
+    dataset_publication ||--o{ sync_partition_state : "partition_sha256"
+    dataset_publication ||--o{ instrument_identity : "identity_rev"
+    dataset_publication ||--o{ trade_calendar : "calendar_rev"
+    dataset_publication ||--o{ stock_daily : "price_amount_yuan_rev"
+    dataset_publication ||--o{ board_daily : "eastmoney_board_rev"
 
-    daily_publication {
+    dataset_publication {
         int id PK
+        text domain
         text batch_key UNIQUE
-        text input_fingerprint
-        text input_manifest
+        text fingerprint
+        text source_min_day
+        text source_max_day
         text published_at
     }
-    daily_revision {
+    product_pointer {
+        text product_id PK
+        text domain
+        text purpose
+        int publication_id FK
+        text pause_reason
+        int enabled
+    }
+    stock_daily {
         text instrument_id PK
         text trade_day PK
         int publication_id PK
         real open_high_low_close
         real volume_shares
-        real amount_nullable
-    }
-    daily_product {
-        text product_id PK
-        text purpose
-        text definition_json
-        int publication_id FK
-        text reference_path
-        int reference_publication_id
-        text pause_reason
-        int production_enabled
-    }
-    reference_publication {
-        int id PK
-        text fingerprint UNIQUE
-        text manifest
+        real amount_yuan
     }
 ```
 
@@ -165,7 +159,7 @@ flowchart LR
 | `llm.py` | `/llm` | 1 | `POST /theme-preview-chat` | 题材预览对话（记入 `llm_task_run_v2`） |
 | `scheduler.py` | `/scheduler` | 31 | `GET /status`, `GET /qdc-watermarks`（只读 9 域水位）, `GET/POST /runtime`, `GET/POST /runs*`（含显式 `qdc_platform_sync` 与 `qdc_eod_update`，已移除旧 `qdc_daily_publish`）、上线与日闭环评估、历史回放接口 | 调度运行时与 QDC 增量同步中心（自动调度默认关闭，`enabled=False`） |
 | `single_agent.py` | `/single-agent` | 10 | `GET /catalogue`, `GET /runtime-status`（只读探测 `.venv` 0 LLM）, `GET /sessions`, `POST /sessions`（202，需 `confirm_paid_llm=true`；并发 409 / 缺 `.venv` 503）, `GET /sessions/{id}`, `POST /sessions/{id}/messages`（202，需 `confirm_paid_llm=true` 且未结项）, `GET /sessions/{id}/turn-status`, `POST /sessions/{id}/close`（需 `confirmed=true`，写 `closure.json` 阻断后续发言但保留历史/成果）, `GET /sessions/{id}/artifacts/{path}`, `POST /sessions/{id}/execute`（需 `approved=true & start=true`） | **活跃单 Agent 实验室主平台入口（方案 A 受控 `.venv` 桥接）**（独立挂载、进程级单任务互斥锁，严守 `submit_plan` 人工审批计算红线，支撑 `/?tool=research-lab`） |
-| *(已下线)* `data_sources.py` / `data_router.py` | — | 0 | 已于包 D1 物理下线（原共 12 条死路由；共享工具 `data_sources/router.py:normalize_stock_code` 保留供后端内部复用） | 已被 QDC 统一双库与管理页 7 活跃页签替代 |
+| *(已下线)* `data_sources.py` / `data_router.py` | — | 0 | 已于包 D1 物理下线（原共 12 条死路由；共享工具 `data_sources/router.py:normalize_stock_code` 保留供后端内部复用） | 已被 QDC 统一双库与管理页精简运维中枢替代 |
 | *(封存懒加载)* `research_lab.py` 等 4 模块 | `/research-lab` | 112（默认 0） | `research_lab.py` (100) + `research_team_inbox.py` (8) + `research_team_alignment.py` (2) + `research_result_dialogue.py` (2) | 封存多 Agent 路由（源码零删除；`SERENDIPITY_ENABLE_SEALED_MULTI_AGENT=0` 默认不导入也不挂载，设为 `1` 时完整恢复） |
 
 ### 4.2 独立运行端点的补充清单（不在 `main.py`）
@@ -182,11 +176,11 @@ flowchart LR
 | **2. 已切源范围缺数 / 错版 / 库不可读** | D 盘 `qdc_market.sqlite`（`SERENDIPITY_MARKET_DB`）已作为统一市场事实单轨底座正式启用；缺行返回 `local_daily_missing` / `partial`、库不可读保守报错，**绝不静默回退旧 SQL 或联网补取**；错版时仅暂停产品保留最后可信版并标 `pause_reason`（旧 `SERENDIPITY_{DAILY,BOARD}_FACTS_DB` 双轨已于 D1 下线） | `platform_data/{market_store,query_facade,board_reader,board_runtime}.py`、`daily-routing-contract.md` |
 | **3. 局部缺失与未知分母** | 缺一只股/一日/一字段只标该项，不阻断无关行或板块走势；区分为“已有值 / 尚未取得待更新 / 来源更新后明确无记录”；**无日历/状态证据不得从 0 行推断休市或停牌**；分母未知（如 `expected_member_count=None`）时仅限制全体排名，不得把已观测子集冒充全量；全平台不设统一补值规则，未定前保留缺失标记不静默造值 | `daily_reader.py:_observation_coverage`、`board_reader.py`、SOP 共用口径 |
 | **4. QDC 日线 `amount` 单位实证** | 经包 S0 15/15 VWAP 交叉抽检确认 `cn_daily_full.amount` 单位为 **元（yuan）**，统一市场库 `qdc_market.sqlite:stock_daily` 已以 `amount_yuan` 标准列落盘；若未来新域单位未确认，仍坚持强制存 `NULL` 不猜填 | `first-contract.md`、`platform_data/sync_engine.py`、`platform_data/market_store.py` |
-| **5. 裸 6 位代码与跨市场别名** | 禁止仅凭 6 位代码跨股/指/基合并；切源路由要求显式交易所命名空间（SH/XSHG、SZ/XSHE、BJ/XBSE）唯一解析，多市场歧义直接 `blocked`；新产品/估值/资金仅按合同范围准入（如估值/主力资金拒收 B 股） | `daily_products.py`、`published_daily.py`、`valuation_import.py`、`main_order_flow.py` |
+| **5. 裸 6 位代码与跨市场别名** | 禁止仅凭 6 位代码跨股/指/基合并；切源路由要求显式交易所命名空间（SH/XSHG、SZ/XSHE、BJ/XBSE）唯一解析，多市场歧义直接 `blocked`；新产品/估值/资金仅按合同范围准入（如估值/主力资金拒收 B 股与 `.NQ`） | `platform_data/market_store.py`、`platform_data/sync/` |
 | **6. 确认空观测 vs 抓取失败** | 经复核源返回 0 行记录入独立 `*_fact_coverage_v2` / `choice_sector_observation_v2` 作为有效事实，不伪造空行、不误计为源故障 | `data_history/stock_limit_events.py`、`choice_sector_observation_v2` |
 | **7. 个股异常与财务边界** | 写入 `data_exception_case_v2`（非事实表）；确认 `individual_boundary` 豁免全市场覆盖率但保留在个股详情可见；命中财务边界的个股在 `compute_stock_fact_score` / `compute_stock_alpha_score` / `trade_signal` 均返回 `total_score=None, input_status/quality_status="individual_boundary"` 且拒绝持久化；金融股自动豁免 `grossprofit_margin` | `data_history/exceptions.py`、`financial_coverage.py`、`scoring/explainable.py`、`signals/trade_execution.py` |
 | **8. 财务多源字段回退** | 在线路由按 `fina_indicator -> income_balancesheet_derived -> akshare` 逐报告期逐字段互补并标 `router/financial_merged`；本地历史覆盖按 5 级优先级在 `announce_date <= as_of` 内做单元格级合并。**QDC 独立财务 6 指标严禁混入旧表或旧评分** | `router.py:_read_financial_category`、`financial_coverage.py`、`financial_derivation.py`、`financial_import.py` |
-| **9. 源文件写中变化 / 半文件 / 同键异值** | QDC 导入对每分卷前后双核 `(size, mtime, SHA-256)` 并在批次末尾三核；文件变动或半文件直接拒绝发布并保留旧版；同键同值去重复用，同键异值且无权威顺序拒收整批；同批重投幂等返回 `reused=True` 且零新增待办 | `daily_import.py`、`reference_import.py`、`board_import.py` |
+| **9. 源文件写中变化 / 半文件 / 同键异值** | QDC 导入对每分卷前后双核 `(size, mtime, SHA-256)` 并在批次末尾三核；文件变动或半文件直接拒绝发布并保留旧版；同键同值去重复用，同键异值且无权威顺序拒收整批；同批重投幂等返回 `reused=True` 且零新增待办 | `platform_data/market_store.py`、`platform_data/sync/`（7 子模块） |
 | **10. 新闻时区未知与日级精度（双分支守卫）** | 仅 `second` 精度且显式时区可进入严格盘中（`intraday_strict=True`）；日级或未知时区（如当前 QDC `imai_news`）数据库中 `published_at=NULL` 绝不伪造盘中时刻：`intraday_strict=True` 保持 0 调用硬阻断；盘后题材研究模式（`mode="eod_research"`）按 `available_date <= target_eod_date` 放行并强制标记 `intraday_usable=False` 与 `仅日级/盘后研究口径，不用于盘中时序` | `platform_data/news_import.py`、`news_policy/{batch,projections,navigation_views}.py`、`scripts/obsidian_market/news_time.py` |
 | **11. 缺证券池（`universe_snapshot_id`）时的个股评价** | `stock_fact_rule_v3` 已摆脱对旧 `market_universe_snapshot_v2` 强耦合，直连 `qdc_market.sqlite` 5 域计算；局部缺失维度仅标缺项并按可用维度重新归一化权重（ADR-02），绝不填 0 惩罚或罢工 | `scoring/stock_fact_v3.py`、`stock_research/evaluation.py` |
 | **12. 同名不同义域的隔离** | 东财板块（1,094 板块，QDC 默认一等源）与 Choice（保留可选）显式隔离；QDC 主力净额不冒充旧全档资金净额；QDC `weighted_roe_pct`/`total_operating_revenue_yoy_pct` 标注 `current_revision` 不冒充历史 PIT 财报；海外债不改名 FRED `DGS10`；期货微秒/夜盘不塞入股票毫秒日盘 reader | `board-contract.md`、`main-order-flow-contract.md`、`financial-current-contract-plan.md`、`remaining-domains.md` |

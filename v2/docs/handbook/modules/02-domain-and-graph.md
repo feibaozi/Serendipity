@@ -72,14 +72,13 @@
 - **主库核心表**：`standard_object_v2`、`domain_node_binding_v2`、`object_identity_resolution_v2`、`object_profile_snapshot_v2`、`object_profile_build_v2`、`object_relation_build_v2`、`object_facet_embedding_v2`、`object_navigation_card_v2`、`matching_network_snapshot_v2`、`theme_score_snapshot_v2`、`theme_stage_snapshot_v2`、`chain_opportunity_snapshot_v2`，以及只读锚定 `stock_basic_v2`。
 - **LLM 路由依赖**：对象建图 3 任务（`object_identity_resolve_v1`、`object_profile_extract_v1`、`object_relation_proposal_v1`）在 `config/llm_routing.yaml` 中固定走 `ark_domain` 槽位且**禁用网关自动 fallback**。
 - **核心 API**：
-  - `/api/v2/domains/*`（17 个端点：配置对话/预览/保存、初始化检查、概览、题材、产业链机会、分数/阶段历史）；
+  - `/api/v2/domains/*`（18 个端点：配置对话/预览/保存、QDC 只读成分覆盖核验 `GET /{id}/qdc-coverage`、初始化检查、概览、题材、产业链机会、分数/阶段历史）；
   - `/api/v2/object-graph/*`（22 个端点：身份审核与决策、对象/画像/简卡/分面/向量/绑定、图谱发布与就绪、只读影响投影）。
 
 ---
 
-## 六、当前面临的真实缺口与建议动作
+## 六、当前保留的演进边界
 
-1. **【P1】真实反向候选建域全链尚未实跑**：目前缺少一条真实业务板块异动经过候选协同治理 → 反向建域 → 增量图谱发布的实战验收；建议在包 7 收口且出现真实异动候选时顺带验收，不造假候选。
-2. **【P1】新领域从零全自动生成至 90+ 简卡/关系稳定性未大规模验证**：单定义契约实测仅覆盖 3 节点烟测；新增第三个正式领域时，需重点观测向导输出质量、歧义节点人工澄清交互与对象对关系增量成本。
-3. **【P2】残留旧标识与无独立模块进度页**：`themes/service.py:238` 仍保留 `bottleneck_rule_score_v0` 命名（虽不影响 A2 个股评分）；模块当前整体业务状态缺乏独立进度页，后续活跃施工时应在 [../05-status-and-gaps.md](../05-status-and-gaps.md) 记录具体域与 revision 变更。
-4. **【P2】QDC 新闻多领域共享消费未做同篇真实验收**：包 8 尚未用同一篇新 QDC 新闻验收跨 `ai_server` 与 `data_center_infrastructure` 两域的实时共享投影与报告贯通。
+1. **正式库真实反向候选建域实战**：隔离库已跑通 P4 东财板块直出候选，正式库尚未完成从真实板块轮动到新建第三领域图谱的全链实战。
+2. **新第三领域从零全自动建图稳定性**：新增第三个正式领域时，需重点观测向导输出质量、歧义节点人工澄清交互与对象对关系增量成本。
+3. **跨两域新闻共享消费（已完成单篇真模型闭环）**：2026-12-10 已用单篇真实 `imai_news`（`cls_2552569`）实测跑通跨 `ai_server`（17 对象）与 `data_center_infrastructure`（16 对象）共享去重（`32` 项）与盘后简报引用，后续按需在 `?view=news` 手动勾选重点新闻持续沉淀。
