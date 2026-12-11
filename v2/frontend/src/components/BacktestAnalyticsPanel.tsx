@@ -93,13 +93,31 @@ function lineOption(analytics: BacktestAnalytics, p: ChartPalette): EChartsCoreO
   const benchmark = analytics.series.benchmark || [];
   return {
     animation: false,
-    grid: [{ left: 52, right: 20, top: 28, height: '54%' }, { left: 52, right: 20, bottom: 30, height: '20%' }],
+    grid: [
+      { left: 56, right: 20, top: 32, height: '48%' },
+      { left: 56, right: 20, top: '68%', bottom: 24 },
+    ],
     tooltip: {
       trigger: 'axis',
+      confine: true,
       axisPointer: { type: 'cross' },
       backgroundColor: p.tooltipBg,
       borderColor: p.tooltipBorder,
-      textStyle: { color: p.tooltipText },
+      textStyle: { color: p.tooltipText, fontSize: 12 },
+      position: (
+        point: number[],
+        _params: unknown,
+        _dom: unknown,
+        _rect: unknown,
+        size: { contentSize: number[]; viewSize: number[] },
+      ) => {
+        const [viewWidth] = size.viewSize;
+        const [boxWidth] = size.contentSize;
+        const x = point[0] < viewWidth / 2
+          ? Math.max(60, viewWidth - boxWidth - 24)
+          : 60;
+        return [x, 8];
+      },
     },
     axisPointer: { link: [{ xAxisIndex: 'all' }] },
     xAxis: [
