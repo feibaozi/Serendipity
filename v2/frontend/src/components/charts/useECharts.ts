@@ -12,7 +12,7 @@ export function useECharts(runtime: ChartRuntime, option: EChartsCoreOption | nu
 
     const chart = runtime.init(container, undefined, {
       renderer: 'canvas',
-      useDirtyRect: true,
+      useDirtyRect: false,
     });
     chartRef.current = chart;
 
