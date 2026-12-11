@@ -14,6 +14,12 @@ $backendPort = 8703
 $frontendPort = 5173
 $frontendUrl = "http://127.0.0.1:$frontendPort"
 $healthUrl   = "http://127.0.0.1:$backendPort/api/v2/health"
+$logDir      = Join-Path $repoRoot '_tmp\launcher-logs'
+New-Item -ItemType Directory -Path $logDir -Force | Out-Null
+$beOutLog    = Join-Path $logDir 'backend.out.log'
+$beErrLog    = Join-Path $logDir 'backend.err.log'
+$feOutLog    = Join-Path $logDir 'frontend.out.log'
+$feErrLog    = Join-Path $logDir 'frontend.err.log'
 
 function Resolve-HostPython {
     $preferred = 'C:\veighna_studio\python.exe'
@@ -59,22 +65,30 @@ function Start-BackendService {
         ) | Out-Null
         return '未找到宿主 Python，启动失败。'
     }
-    $uvicornCmd = "& '$py' -m uvicorn app.main:app --host 127.0.0.1 --port $backendPort"
+    $uvicornArgs = @('-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', "$backendPort")
     if (Test-Path -LiteralPath $envFile) {
-        $uvicornCmd += ' --env-file ../../.env'
+        $uvicornArgs += @('--env-file', '../../.env')
     }
-    $cmd = "`$Host.UI.RawUI.WindowTitle = 'Serendipity V2 Backend (8703)'; Set-Location '$backendDir'; $uvicornCmd"
-    Start-Process powershell.exe -ArgumentList @('-NoExit', '-Command', $cmd) -WindowStyle Minimized | Out-Null
-    return '已启动后端服务窗口（8703，最小化运行）。'
+    Start-Process -FilePath $py `
+        -ArgumentList $uvicornArgs `
+        -WorkingDirectory $backendDir `
+        -WindowStyle Hidden `
+        -RedirectStandardOutput $beOutLog `
+        -RedirectStandardError $beErrLog | Out-Null
+    return '已在后台静默启动后端（8703）。'
 }
 
 function Start-FrontendService {
     if (Test-PortListening $frontendPort) {
         return '前端 (5173) 已在运行中。'
     }
-    $cmd = "`$Host.UI.RawUI.WindowTitle = 'Serendipity V2 Frontend (5173)'; Set-Location '$frontendDir'; npm run dev"
-    Start-Process powershell.exe -ArgumentList @('-NoExit', '-Command', $cmd) -WindowStyle Minimized | Out-Null
-    return '已启动前端服务窗口（5173，最小化运行）。'
+    Start-Process -FilePath 'cmd.exe' `
+        -ArgumentList @('/c', 'npm run dev') `
+        -WorkingDirectory $frontendDir `
+        -WindowStyle Hidden `
+        -RedirectStandardOutput $feOutLog `
+        -RedirectStandardError $feErrLog | Out-Null
+    return '已在后台静默启动前端（5173）。'
 }
 
 # --- Build Form ---
@@ -146,8 +160,10 @@ $form.Controls.Add($btnStartBe)
 $form.Controls.Add($btnStartFe)
 $form.Controls.Add($btnOpenWeb)
 
-$btnStopAll = New-ActionButton '一键停止前后端服务' 22 256 380 30 ([System.Drawing.Color]::FromArgb(153, 27, 27))
+$btnStopAll = New-ActionButton '一键停止前后端服务' 22 256 260 30 ([System.Drawing.Color]::FromArgb(153, 27, 27))
+$btnLogs    = New-ActionButton '查看日志' 292 256 110 30 ([System.Drawing.Color]::FromArgb(51, 65, 85))
 $form.Controls.Add($btnStopAll)
+$form.Controls.Add($btnLogs)
 
 $msgLabel = New-Object System.Windows.Forms.Label
 $msgLabel.Text = '就绪。'
@@ -208,6 +224,11 @@ $btnStopAll.Add_Click({
     $script:pendingOpenBrowser = $false
     $msgLabel.Text = "已停止服务（后端 $c1 个，前端 $c2 个）。"
     Update-StatusUI
+})
+
+$btnLogs.Add_Click({
+    Start-Process explorer.exe -ArgumentList $logDir | Out-Null
+    $msgLabel.Text = '已打开后台日志目录（_tmp\launcher-logs）。'
 })
 
 $timer = New-Object System.Windows.Forms.Timer
