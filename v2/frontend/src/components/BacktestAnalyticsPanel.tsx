@@ -1,14 +1,14 @@
 import * as echarts from 'echarts/core';
 import { BarChart, HeatmapChart, LineChart } from 'echarts/charts';
 import { AxisPointerComponent, GridComponent, LegendComponent, TooltipComponent, VisualMapComponent } from 'echarts/components';
-import { CanvasRenderer } from 'echarts/renderers';
+import { SVGRenderer } from 'echarts/renderers';
 import { useECharts } from './charts/useECharts';
 import type { EChartsCoreOption } from './charts/chartRuntimeTypes';
 import { Download, FileJson } from 'lucide-react';
 import type { BacktestAnalytics, BacktestMetric } from '../api/client';
 import { useTheme } from '../features/theme/ThemeProvider';
 
-echarts.use([BarChart, HeatmapChart, LineChart, AxisPointerComponent, GridComponent, LegendComponent, TooltipComponent, VisualMapComponent, CanvasRenderer]);
+echarts.use([BarChart, HeatmapChart, LineChart, AxisPointerComponent, GridComponent, LegendComponent, TooltipComponent, VisualMapComponent, SVGRenderer]);
 
 interface ChartPalette {
   axisText: string;
@@ -83,7 +83,7 @@ function metricFormula(metric: BacktestMetric | string | null | undefined) {
 }
 
 function Chart({ option, className = '' }: { option: EChartsCoreOption; className?: string }) {
-  const containerRef = useECharts(echarts, option);
+  const containerRef = useECharts(echarts, option, 'svg');
   return <div ref={containerRef} className={'backtest-echart ' + className} />;
 }
 

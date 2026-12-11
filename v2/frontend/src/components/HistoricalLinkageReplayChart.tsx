@@ -2,12 +2,12 @@ import { useMemo, useState } from 'react';
 import * as echarts from 'echarts/core';
 import { BarChart, LineChart } from 'echarts/charts';
 import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components';
-import { CanvasRenderer } from 'echarts/renderers';
+import { SVGRenderer } from 'echarts/renderers';
 import type { EChartsCoreOption } from './charts/chartRuntimeTypes';
 import { useECharts } from './charts/useECharts';
 import type { HistoricalScoringLinkageReplay } from '../api/client';
 
-echarts.use([BarChart, LineChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer]);
+echarts.use([BarChart, LineChart, GridComponent, LegendComponent, TooltipComponent, SVGRenderer]);
 
 const axisText = '#687987';
 const gridLine = '#e6eef2';
@@ -76,7 +76,7 @@ export function HistoricalLinkageReplayChart({ replay }: { replay: HistoricalSco
   const [themeId, setThemeId] = useState(availableSeries[0]?.theme_id || '');
   const selected = availableSeries.find((item) => item.theme_id === themeId) || availableSeries[0];
   const option = useMemo(() => (selected ? optionForSeries(selected) : null), [selected]);
-  const containerRef = useECharts(echarts, option);
+  const containerRef = useECharts(echarts, option, 'svg');
 
   if (!selected) return null;
   return (

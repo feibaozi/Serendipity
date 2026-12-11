@@ -2,14 +2,14 @@ import { useMemo } from 'react';
 import * as echarts from 'echarts/core';
 import { LineChart } from 'echarts/charts';
 import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components';
-import { CanvasRenderer } from 'echarts/renderers';
+import { SVGRenderer } from 'echarts/renderers';
 import { AlertTriangle, CheckCircle2, LineChart as LineChartIcon, RefreshCw } from 'lucide-react';
 import type { EChartsCoreOption } from './charts/chartRuntimeTypes';
 import { useECharts } from './charts/useECharts';
 import type { BacktestIndustryCurve } from '../api/client';
 import { useTheme } from '../features/theme/ThemeProvider';
 
-echarts.use([LineChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer]);
+echarts.use([LineChart, GridComponent, LegendComponent, TooltipComponent, SVGRenderer]);
 
 const INDUSTRY_LEVELS = ['l1', 'l2', 'l3'] as const;
 const INDUSTRY_COLORS_LIGHT = ['#0f766e', '#0284c7', '#d97706', '#7c3aed', '#e11d48', '#059669'];
@@ -97,7 +97,7 @@ function CurveChart({ curve }: { curve: BacktestIndustryCurve }) {
       })),
     };
   }, [curve, isDark]);
-  const containerRef = useECharts(echarts, option);
+  const containerRef = useECharts(echarts, option, 'svg');
 
   if (!option) return <p className="muted">暂无可展示的行业曲线。</p>;
   return <div ref={containerRef} className="backtest-echart backtest-industry-curve-chart" />;
