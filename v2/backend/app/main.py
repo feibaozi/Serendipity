@@ -1,6 +1,45 @@
 from __future__ import annotations
 from contextlib import asynccontextmanager
 import os
+from pathlib import Path
+import sys
+
+
+def _load_dotenv_file(env_path: Path) -> None:
+    """Load missing env vars from a .env file (override=False, silent, never logs values)."""
+    if not env_path.is_file():
+        return
+    try:
+        lines = env_path.read_text(encoding="utf-8-sig").splitlines()
+    except OSError:
+        return
+    for raw in lines:
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("export "):
+            line = line[7:].strip()
+        if "=" not in line:
+            continue
+        key, val = line.split("=", 1)
+        key = key.strip()
+        if not key:
+            continue
+        val = val.strip()
+        if len(val) >= 2 and val[0] == val[-1] and val[0] in {"'", '"'}:
+            val = val[1:-1]
+        os.environ.setdefault(key, val)
+
+
+def _autoload_project_dotenv() -> None:
+    if "pytest" in sys.modules or os.environ.get("PYTEST_CURRENT_TEST"):
+        return
+    if os.environ.get("SERENDIPITY_SKIP_DOTENV", "").strip() == "1":
+        return
+    _load_dotenv_file(Path(__file__).resolve().parents[3] / ".env")
+
+
+_autoload_project_dotenv()
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse, Response
