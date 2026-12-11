@@ -29,13 +29,19 @@ function Resolve-HostPython {
     return $null
 }
 
-function Test-PortListening([int]$Port) {
+function Get-ListeningPorts {
+    $ports = New-Object 'System.Collections.Generic.HashSet[int]'
     try {
-        $conns = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
-        return ($null -ne $conns -and @($conns).Count -gt 0)
-    } catch {
-        return $false
-    }
+        $listeners = [System.Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners()
+        foreach ($ep in $listeners) {
+            [void]$ports.Add($ep.Port)
+        }
+    } catch {}
+    return $ports
+}
+
+function Test-PortListening([int]$Port) {
+    return (Get-ListeningPorts).Contains($Port)
 }
 
 function Stop-PortListener([int]$Port) {
@@ -173,8 +179,9 @@ $msgLabel.Size = New-Object System.Drawing.Size(380, 22)
 $form.Controls.Add($msgLabel)
 
 function Update-StatusUI {
-    $beUp = Test-PortListening $backendPort
-    $feUp = Test-PortListening $frontendPort
+    $ports = Get-ListeningPorts
+    $beUp = $ports.Contains($backendPort)
+    $feUp = $ports.Contains($frontendPort)
     if ($beUp) {
         $beStatusLabel.Text = "后端 API ($backendPort)：● 运行中  ($healthUrl)"
         $beStatusLabel.ForeColor = [System.Drawing.Color]::FromArgb(74, 222, 128)
@@ -189,28 +196,41 @@ function Update-StatusUI {
         $feStatusLabel.Text = "前端界面 ($frontendPort)：○ 未启动"
         $feStatusLabel.ForeColor = [System.Drawing.Color]::FromArgb(148, 163, 184)
     }
+    return @{ Backend = $beUp; Frontend = $feUp }
 }
 
 $script:pendingOpenBrowser = $false
 $script:openTicksLeft = 0
 
 $btnStartAll.Add_Click({
-    $r1 = Start-BackendService
-    $r2 = Start-FrontendService
-    $msgLabel.Text = '正在拉起前后端，就绪后自动打开浏览器...'
-    $script:pendingOpenBrowser = $true
-    $script:openTicksLeft = 20
-    Update-StatusUI
+    try {
+        [void](Start-BackendService)
+        [void](Start-FrontendService)
+        $msgLabel.Text = '正在后台拉起前后端，就绪后自动打开浏览器...'
+        $script:pendingOpenBrowser = $true
+        $script:openTicksLeft = 20
+        [void](Update-StatusUI)
+    } catch {
+        $msgLabel.Text = "启动异常：$($_.Exception.Message)"
+    }
 })
 
 $btnStartBe.Add_Click({
-    $msgLabel.Text = Start-BackendService
-    Update-StatusUI
+    try {
+        $msgLabel.Text = Start-BackendService
+        [void](Update-StatusUI)
+    } catch {
+        $msgLabel.Text = "启动后端异常：$($_.Exception.Message)"
+    }
 })
 
 $btnStartFe.Add_Click({
-    $msgLabel.Text = Start-FrontendService
-    Update-StatusUI
+    try {
+        $msgLabel.Text = Start-FrontendService
+        [void](Update-StatusUI)
+    } catch {
+        $msgLabel.Text = "启动前端异常：$($_.Exception.Message)"
+    }
 })
 
 $btnOpenWeb.Add_Click({
@@ -219,11 +239,13 @@ $btnOpenWeb.Add_Click({
 })
 
 $btnStopAll.Add_Click({
+    $msgLabel.Text = '正在停止服务...'
+    [System.Windows.Forms.Application]::DoEvents()
     $c1 = Stop-PortListener $backendPort
     $c2 = Stop-PortListener $frontendPort
     $script:pendingOpenBrowser = $false
     $msgLabel.Text = "已停止服务（后端 $c1 个，前端 $c2 个）。"
-    Update-StatusUI
+    [void](Update-StatusUI)
 })
 
 $btnLogs.Add_Click({
@@ -234,22 +256,22 @@ $btnLogs.Add_Click({
 $timer = New-Object System.Windows.Forms.Timer
 $timer.Interval = 1500
 $timer.Add_Tick({
-    Update-StatusUI
+    $st = Update-StatusUI
     if ($script:pendingOpenBrowser) {
         $script:openTicksLeft--
-        if ((Test-PortListening $backendPort) -and (Test-PortListening $frontendPort)) {
+        if ($st.Backend -and $st.Frontend) {
             $script:pendingOpenBrowser = $false
             Start-Process $frontendUrl | Out-Null
             $msgLabel.Text = "前后端已就绪，已自动打开 $frontendUrl"
         } elseif ($script:openTicksLeft -le 0) {
             $script:pendingOpenBrowser = $false
-            $msgLabel.Text = '等待超时，请检查最小化的服务窗口日志。'
+            $msgLabel.Text = '等待超时，请点击「查看日志」检查原因。'
         }
     }
 })
 $timer.Start()
 
-$form.Add_Shown({ Update-StatusUI })
+$form.Add_Shown({ [void](Update-StatusUI) })
 $form.Add_FormClosed({ $timer.Stop(); $timer.Dispose() })
 
 [void]$form.ShowDialog()
