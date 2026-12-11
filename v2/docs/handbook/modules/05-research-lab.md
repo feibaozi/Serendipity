@@ -1,7 +1,7 @@
 # 模块 05 · 单 Agent 量化研究实验室（含多 Agent 封存边界）
 
-> **运行入口**：独立 CLI `python -m app.research_lab.single_agent`（在 `v2/backend` 下使用根 `.venv`）及独立 FastAPI Web `single_agent_web.py`（交接期端口如 `8709`）；独立 `.venv` 后台服务由 `start_research_lab.ps1` 启动于 `8704`  
-> **核对日期**：2026-12-09（源码静态审计 + 审批 SOP/进度核验）  
+> **前端入口**：主平台工具页 `/?tool=research-lab`（方案 A 受控 `.venv` 桥接，10 个 `/api/v2/single-agent/*` 端点）；独立 CLI `python -m app.research_lab.single_agent`（工作目录 `v2/backend`，使用 `.venv`）与 `single_agent_web.py`  
+> **核对日期**：2026-12-11（`v2.3-product-closure`：S8 QDC 正式容器实算 + D0 多 Agent 懒加载隔离 + P0 方案 A `.venv` 桥接新建/多轮/人工结项）  
 > **权威 SOP 与进度**：[../../research-lab/single-agent/approval-compute-sop.md](../../research-lab/single-agent/approval-compute-sop.md) · [../../research-lab/single-agent/approval-compute-progress.md](../../research-lab/single-agent/approval-compute-progress.md)
 
 ---
@@ -39,11 +39,9 @@
 
 | 能力项 | 证据等级 | 真实核实状态与源码依据 |
 |---|---|---|
-| 单 Agent 开发/试跑/审批/Docker 正式执行/复核交付主链 | `代码已实现` + `包 0–4 真实已验` | 茅台 9 月换手率 Top-3 完整跑通：48 次请求到待审计划（含包 3 一次 404→`FileNotFoundError` 平台通用修复），用户批准后唯一正式执行 1 次产出 3 份成果，重复启动 0 重算 0 新请求；**包 4 证据边界追问仅部分通过**（含未取证股权断言与偏强表述），研究未结项 |
-| 自主发现并 `prepare` QDC 发布版日线 | `代码已实现` + `真实模型已验（至 prepare）` | 进度第十轮实证真实 Flash 会话自主调用 `prepare_dataset` 选中 `publication_id=1`（`kind=published_daily`）；另 2026-12-08 计划 `289ad20b` 用原生输入正式执行交付 8 份成果（未结项） |
-| 发布版日线进入正式 Docker 容器计算 | `代码已实现` · **未实测** | `materialize` 已支持固定发布版，但尚未有获批新计划驱动发布版进入正式容器实算 |
-| 主平台 API / 前端统一接入 | **未接入** | `single_agent*` 在 `v2/backend/app/main.py` 中**零引用**，仅作为独立 CLI 与 `single_agent_web.py` 运行 |
-| 封存多 Agent 路由清理 | **未清理（仅流程与门禁封存）** | `main.py` 仍挂载 4 个多 Agent 路由模块共 **112 个端点**及 `research_lifespan`，由 `require_local_operator`、提案直发 403 与默认关闭的离线审阅器门控 |
+| 单 Agent 开发/试跑/审批/Docker 正式执行/复核交付主链 | `代码已实现` + `包 S8 正式容器实算已验` | 茅台 9 月换手率样本 + 包 S8 `qdc-s8-amount-yuan-202612`（`qdc.stock_daily` `publication_id=3`，6/6 交易日 VWAP 落入 `[low, high]`，3 份不可变成果，重复启动 0 重算，`closed=false`）全部通过 |
+| 主平台方案 A 受控 `.venv` 桥接与前端交互闭环 | `代码已实现` + `离线单测与隔离浏览器已验（mock 0 调用）` | `single_agent_bridge.py` + `api/single_agent.py`（10 端点）+ `ResearchLab.tsx` 打通「+ 新建研究（含 3 个示例模板与动作总线 URL 预填不自动提交）」「多轮 Composer」「ThinkingOrbs 轮询」「人工结项 `closure.json`」，并发互斥锁与脱敏报错通过（真实端到端模型联调 FP1 待按需实测） |
+| 封存多 Agent 路由物理隔离 | `已完成（零删除）` | `main.py` 条件内真懒加载，默认 `SERENDIPITY_ENABLE_SEALED_MULTI_AGENT=0` 下 0 导入、0 路由（原 112 路由不挂载），`492` 封存测试 100% 保留于 `tests/sealed_multi_agent/` |
 
 ---
 
@@ -58,22 +56,15 @@
 
 ## 五、与数据层的交互
 
-- **只读数据输入**：本地 QDC 源目录 `D:/数据/QDCData`（经 PyArrow 按列投影）、QDC 共享日线库 `get_daily_facts_path()`（`daily_product` / `daily_publication` / `daily_revision`）；只读索引缓存落 `data/single_agent/shared/cache/indexes/<version>/qdc_catalogue.sqlite`。
-- **会话存储**：`data/single_agent/<session>/` 下存放 `plan.json`、`datasets/<handle>.json`、`datasets/<handle>-files/`（仅批准后物化）、`execution-<plan_id>.json`、`outputs/<plan_id>/`、`context/`、`pending-request.json`、`requests/<seal>.json` 及 SQLite checkpoint。
-- **独立接口**：`single_agent_web.py` 暴露 `GET /runtime`、`GET /research/{session}`、`POST /research/{session}/messages`、`POST /research/{session}/execute`、`GET /research/{session}/artifacts/{filename:path}`。
-- **主库 `serendipity_v2.db` 零写入**：单 Agent 闭环不写业务主库。
+- **只读数据输入**：`single_agent_dataset.py` 已接入 `qdc_market.sqlite`（`SERENDIPITY_MARKET_DB`，暴露 `qdc.stock_daily` 等目录与 `amount_yuan`/`volume_shares`）及本地只读 `D:/数据/QDCData`；只读索引缓存落 `data/single_agent/shared/cache/indexes/<version>/qdc_catalogue.sqlite`。
+- **会话存储**：`data/single_agent/<session>/` 下存放 `plan.json`、`turn_status.json`、`closure.json`、`datasets/<handle>.json`、`datasets/<handle>-files/`（仅批准后物化）、`execution-<plan_id>.json`、`outputs/<plan_id>/`、`context/`、`pending-request.json`、`requests/<seal>.json` 及 SQLite checkpoint。
+- **主平台与独立接口**：主平台 `api/single_agent.py` 暴露 10 个端点（`catalogue`、`runtime-status`、`sessions`、`messages`、`turn-status`、`close`、`artifacts`、`execute`）；独立 `single_agent_web.py` 仍保留作为备用。
+- **业务库零写入**：单 Agent 闭环不写 `serendipity_app.sqlite` / `qdc_market.sqlite`。
 
 ---
 
-## 六、当前面临的真实缺口与建议动作
+## 六、当前保留的演进边界
 
-1. **【P1】证据边界表达稳定性不足（模型行为缺口）**：
-   - 包 4 追问与 QDC 进度第八轮均观察到模型输出存在未取证断言（如股权结构推断）与偏强表述（如“唯一还缺交易日历”），且复核通过仅代表结构完整性而非科学独立复算；目前须保持人工终审与结项关口，不自动结项。
-2. **【P1】发布版进入正式容器计算未验 & 两项真实研究未结项**：
-   - 需由用户决定既有两项研究（`approval-compute` 与 `289ad20b`）是否结项，并在下一个具体获批计划中顺带验收 `published_daily` 进入正式 Docker 容器。
-3. **【P1】前后端入口割裂与封存多 Agent 112 路由历史包袱**：
-   - 主平台前端 `/?tool=research-lab` 仍对接旧 `/api/v2/research-lab/*`（112 个封存路由），而真正活跃的单 Agent 运行在独立的 `single_agent_web.py`（未挂载 `main.py`）。建议规划明确的收口：停止维护旧多 Agent 路由并在确认历史只读查询需求后逐步下线/隔离，同时将单 Agent Web 接入统一门户入口。
-4. **【P2】文档与代码局部漂移**：
-   - `v2/backend/research-runtime/README.md` L15 仍写“Authoring and trial containers have no host mounts”（实际开发容器已挂载 `/context:ro`、`/results:ro`、`/library:rw`），L24 提及的 `model_accessible=false` 字段在源码中并不存在，后续应同步修正。
-5. **【P2】探索阶段 Token 成本偏高**：
-   - 单题探索至交付实测消耗 58 次/159 万 tokens（复用追问另增 33 次/86 万 tokens），主因模型在探索期多次读取原生辅助表；后续可通过优化 `library/data-notes/` 共享经验与目录首屏精简度降低重复探测。
+1. **证据边界人工终审与人工结项**：模型交付仍保持人工审阅与手动结项（当前 `qdc-s8-amount-yuan-202612` 等会话保持 `closed=false` 等待用户决定）。
+2. **方案 A 真实端到端模型提问联调（FP1）**：主前端新建与多轮 Composer 在离线与浏览器中以 mock 验证通过（`llm_calls=0`），真实大模型联调按需由用户触发确认。
+3. **探索阶段 Token 成本优化**：后续可通过优化 `library/data-notes/` 共享经验继续压降探索轮次。

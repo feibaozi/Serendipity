@@ -1,7 +1,7 @@
 # 02 · 数据层架构、铺设标准、接口清单与特殊情况处理
 
 > **文档角色**：全站数据架构、存储契约、后端完整 API 清单、核心实体关系图谱及异常处理标准  
-> **核对日期**：2026-12-10（包 D0–D4 全阶段瘦身还债收口，里程碑 `v2.1-slim-clean`；基于统一双库 `qdc_market.sqlite` + `serendipity_app.sqlite`、分离 Schema `schema_app_core.sql` / `schema_legacy_compat.sql` 及最新 `platform_data/{sync,queries}` / `scheduler/qdc_runs` 源码核实）
+> **核对日期**：2026-12-11（`v2.3-product-closure` + `de396c2`：D 盘统一双库 `qdc_market.sqlite` + `serendipity_app.sqlite`、分离 Schema `schema_app_core.sql`/`schema_legacy_compat.sql`、默认 216 活跃 `/api/v2` 路由与最新前后端契约核实）
 
 ---
 
@@ -108,8 +108,8 @@ flowchart LR
 
 ## 三、数据层详细铺设逻辑与合同标准
 
-### 3.1 主库 137 表分类清册与历史局限
-`v2/db/schema.sql` 经 `v2/backend/app/db/connection.py:init_db()` 初始化（含幂等 `_ensure_columns()` 兼容补列与 `theme_score_snapshot_v2` 作用域唯一键重建），全量分布如下：
+### 3.1 应用库 Schema 分层清册（`schema_app_core.sql` 63 核心表 + `schema_legacy_compat.sql` 74 兼容表/1 视图）
+`v2/backend/app/db/connection.py:init_db()` 默认仅加载 `v2/db/schema_app_core.sql`（**63 张核心表**：含 28 张 S2 白名单迁移表 + 35 张活跃运行表），`v2/db/schema_legacy_compat.sql`（**74 张兼容表 + 1 视图**）仅在开启 `SERENDIPITY_ENABLE_SEALED_MULTI_AGENT=1` 或 `SERENDIPITY_INCLUDE_LEGACY_SCHEMA=1` 时按需加载，永不对既有库执行 `DROP TABLE`（原 `v2/db/schema.sql` 仅作指引注释入口）。按业务域分类如下（涵盖核心与按需兼容总计 137 表 + 1 视图）：
 
 | 业务域 | 表数 | 代表性核心表 | 主键与存储特征 |
 |---|---|---|---|
@@ -136,9 +136,9 @@ flowchart LR
 
 ---
 
-## 四、后端有效 API 路由清单（206 个默认活跃路由 + 1 隐藏路由）
+## 四、后端有效 API 路由清单（216 个默认活跃路由 + 1 隐藏路由）
 
-所有活跃业务接口由 `v2/backend/app/main.py` 挂载于 `/api/v2`（**21 个活跃路由模块，共 206 条默认路由**；较包 D1 前 387 条净减 **181 条退役路由**）。封存多 Agent 的 4 个路由模块（112 条路由）已于包 D0 改为条件内真正懒加载，默认 `SERENDIPITY_ENABLE_SEALED_MULTI_AGENT=0` 下既不挂载也不加载任何封存模块。
+所有活跃业务接口由 `v2/backend/app/main.py` 挂载于 `/api/v2`（**21 个活跃路由模块，共 216 条默认路由**；较包 D1 前 387 条净减，且在 D1 收敛至 204 条后于 P0–P4 净增 12 条新业务闭环接口）。封存多 Agent 的 4 个路由模块（112 条路由）已于包 D0 改为条件内真正懒加载，默认 `SERENDIPITY_ENABLE_SEALED_MULTI_AGENT=0` 下既不挂载也不加载任何封存模块。
 
 ### 4.1 主平台活跃路由模块全量清册
 
@@ -179,7 +179,7 @@ flowchart LR
 | 特殊场景 | 当前权威处理标准 | 源码 / 合同落实依据 |
 |---|---|---|
 | **1. 三时间语义冲突** | 严禁合并“最新日期”：① **平台更新日**（更新状态，不代表覆盖齐全）；② **数据所属日/期间**（事实业务日期）；③ **市场可见时间**（回测按市场/来源真实可见语义，**不以导入时间推迟日线可见日**，如 8 日更新的 7 日日线仍为 7 日可见） | `2026-12-05` 设计稿、`first-contract.md`、SOP 共用口径（2026-12-09） |
-| **2. 已切源范围缺数 / 错版 / 库不可读** | 命中 `SERENDIPITY_DAILY_FACTS_DB` + `production_enabled=1` 范围后：缺行返回 `local_daily_missing`、显式旧源返回 `old_daily_source_disabled_for_scope`、跨窗标 `local_scope_partial`、库不可读保守报 `shared_daily_store_unavailable`；**绝不回退旧 SQL 或联网补取**。错版时暂停产品（保留最后可信版并标 `pause_reason`），**禁止关开关回旧 API** | `data_sources/published_daily.py`、`router.py`、`data_history/stock_daily.py`、`jobs.py`、`probes.py`、`price_backfill.py`、`daily-routing-contract.md` |
+| **2. 已切源范围缺数 / 错版 / 库不可读** | D 盘 `qdc_market.sqlite`（`SERENDIPITY_MARKET_DB`）已作为统一市场事实单轨底座正式启用；缺行返回 `local_daily_missing` / `partial`、库不可读保守报错，**绝不静默回退旧 SQL 或联网补取**；错版时仅暂停产品保留最后可信版并标 `pause_reason`（旧 `SERENDIPITY_{DAILY,BOARD}_FACTS_DB` 双轨已于 D1 下线） | `platform_data/{market_store,query_facade,board_reader,board_runtime}.py`、`daily-routing-contract.md` |
 | **3. 局部缺失与未知分母** | 缺一只股/一日/一字段只标该项，不阻断无关行或板块走势；区分为“已有值 / 尚未取得待更新 / 来源更新后明确无记录”；**无日历/状态证据不得从 0 行推断休市或停牌**；分母未知（如 `expected_member_count=None`）时仅限制全体排名，不得把已观测子集冒充全量；全平台不设统一补值规则，未定前保留缺失标记不静默造值 | `daily_reader.py:_observation_coverage`、`board_reader.py`、SOP 共用口径 |
 | **4. QDC 日线 `amount` 单位实证** | 经包 S0 15/15 VWAP 交叉抽检确认 `cn_daily_full.amount` 单位为 **元（yuan）**，统一市场库 `qdc_market.sqlite:stock_daily` 已以 `amount_yuan` 标准列落盘；若未来新域单位未确认，仍坚持强制存 `NULL` 不猜填 | `first-contract.md`、`platform_data/sync_engine.py`、`platform_data/market_store.py` |
 | **5. 裸 6 位代码与跨市场别名** | 禁止仅凭 6 位代码跨股/指/基合并；切源路由要求显式交易所命名空间（SH/XSHG、SZ/XSHE、BJ/XBSE）唯一解析，多市场歧义直接 `blocked`；新产品/估值/资金仅按合同范围准入（如估值/主力资金拒收 B 股） | `daily_products.py`、`published_daily.py`、`valuation_import.py`、`main_order_flow.py` |

@@ -1,7 +1,7 @@
 # 模块 04 · 个股评价、研究跟踪、对象报告与回测复盘
 
-> **前端入口**：`研究跟踪`（`/?view=research`：研究项目 / 结算处理 / 横向比较 / 个股研究 / 信号归因 / 深链标准对象研究）、`回测复盘`（`/?view=backtest`：回测运行 / 结果分析 / 归因约束）  
-> **核对日期**：2026-12-09（源码静态审计 + 权威文档核验）  
+> **前端入口**：`个股研究`（`/?view=stock`，一级直达，兼容旧 `?view=research&section=profile|signals`）、`研究跟踪`（`/?view=research`：研究项目 / 结算处理 / 横向比较）、`回测复盘`（`/?view=backtest`：回测运行 / 结果分析 / 归因约束）  
+> **核对日期**：2026-12-11（`v2.3-product-closure`：QDC 5 域 `stock_fact_rule_v3`、TradingView K 线 + 3D 五维雷达、`hfq/raw`、东财/规则选篮、`weekly/monthly` 定期调仓与 `ReturnsCalendar`）  
 > **动态进度参考**：[../05-status-and-gaps.md](../05-status-and-gaps.md)
 
 ---
@@ -19,16 +19,13 @@
 
 ## 二、基本功能详细介绍与预期效果
 
-### 2.1 A2 收敛后的个股评价体系与动作信号
-- **核心源码**：`v2/backend/app/stock_research/{evaluation,profile}.py`、`v2/backend/app/scoring/{explainable,context,snapshots,protocol}.py`、`v2/backend/app/signals/{trade_execution,constraints,action_review,cohort_explanation}.py`
-- **统一只读评价引擎 `evaluate_stock`**：驱动 `/stocks/{symbol}/evaluation`、`/scores/stocks/{symbol}/{fact-score,context-score}` 与 `/signals/stocks/{symbol}/trade-score`，强制 `no_live_quote`、零 LLM 调用、按北京时间 15:00 收盘切分 `trade_date`、按 `StockEvaluationContext` 隔离。
-- **两套明晰分工的评分（旧 `compute_stock_score` 与 `/alpha` 已彻底移除）**：
-  - **事实分（`compute_stock_fact_score`，`stock_fact_rule_v2`）**：基于 `stock_daily`、`capital_flow`、`valuation`、`adjustment_factor` 四层已落库事实及财务指标的 7 因子规则分（公司行动与海外/宏观仅作 `unscored_context`）。
-  - **研究适配分（`compute_stock_alpha_score`，`stock_alpha_rule_v1`，对外名 `research_fit`）**：仅当传入 `domain_id` 且股票唯一映射到某节点（或显式指定 `chain_node_id`）时计算，定位为规则筛选分而非统计超额预测。
-- **动作信号（`trade_signal_rule_v2`）**：6 因子（市场调整 0.20、择时 0.20、流动性 0.15、拥挤度控制 0.15、风险收益 0.15、数据置信度 0.15），配套只读交易约束检查（`trade_constraint_rule_v1`）与 T+5/10/20 信号复盘（`trade_signal_review_rule_v1`）。
-- **两类硬保护**：
-  - 命中 `individual_boundary` 财务边界的个股，两项评分与动作信号均返回 `total_score=None / action_label="excluded"` 且拒绝持久化；
-  - 缺严格证券池（未显式指定 `universe_snapshot_id` 且当日无池）时，**仍返回 `ok=True` 与完整 `profile`/`fact_evidence`（保障行情可读），仅停算评分与信号并标 `market_universe_scope_missing`**。
+### 2.1 QDC 5 域原生个股评价体系（`stock_fact_rule_v3`）
+- **核心源码**：`v2/backend/app/scoring/stock_fact_v3.py`、`v2/backend/app/stock_research/{evaluation,profile}.py`、`v2/backend/app/signals/{trade_execution,constraints,action_review,cohort_explanation}.py`
+- **统一只读评价引擎 `evaluate_stock`**：直连 D 盘 `qdc_market.sqlite` 5 域原生事实（量价与 `amount_yuan` / 估值水位 / 主力净流 / 当前财报 `current_revision` / 真实涨跌停与 ST 停牌风险），零外部行情请求、零 LLM 调用。
+- **评分收敛（旧 `stock_fact_rule_v2` 退居兼容）**：
+  - **主轴评分（`stock_fact_rule_v3`）**：支持 ADR-02 局部缺失维度的权重重归一化（绝不填 0 惩罚），已摆脱对旧 `market_universe_snapshot_v2` 强耦合（前端移除过时 `scope_missing` 提示），配备 TradingView `lightweight-charts` v5 交互 K 线（`hfq/raw` + 除权点）与 3D 五维雷达卡；
+  - **历史规则兼容参考**：`compute_stock_alpha_score`（`stock_alpha_rule_v1`，`research_fit`）与 L5 交易可执行性退居前端底部默认闭合折叠卡。
+- **硬保护**：命中 `individual_boundary` 财务边界仍返回 `total_score=None / action_label="excluded"` 且拒绝持久化。
 
 ### 2.2 研究事件、研究篮子、结算与横向比较
 - **核心源码**：`v2/backend/app/research/{service,comparison,conclusion_robustness,cost_sensitivity,statistical_inference,uncertainty,event_report}.py`
@@ -40,11 +37,12 @@
 - **研究事件 AI 复盘报告（`research_event_ai_report_v3`）**：严格基于持久化 `explanation` 与 `event` 事实生成，按 `input_signature`（SHA-256）缓存落库，强校验 5 个固定二级标题且 ≥80 字，禁止编造价格/新闻/买卖建议，不反改评分或事件状态。
 - **标准对象研究视图**：`GET /api/v2/object-graph/objects/{id}/research?as_of=...` 为纯只读定义与截止 `as_of` 的不可变导航影响视图（**无独立“对象 AI 报告生成”端点**）；深入提问统一走[模块 03](03-news-and-events.md) 的 `/api/v2/text-research/ask`。
 
-### 2.4 静态篮子回测与点时历史回放
-- **静态篮子回测**（`v2/backend/app/backtests/{readiness,static_executor,analytics,industry_attribution,industry_curve}.py`）：
-  - **严格门禁**：强要求显式 `universe_snapshot_id`（禁隐式最新）、`rule_id == "BACKTEST_A"`、`is_strict`（快照与历史状态均为 `verified`）、`entry_date == snapshot.as_of_date`；支持 `strict_range` 与 `carry_forward_last_close`（停牌沿用上次收盘价，拒绝全市场缺日）。
-  - **执行与约束**：策略固定 `equal_weight_buy_hold_v1`、`pricing_mode="raw"`（未复权原始价）；成本支持 `zero` / `simple_bps_v1`（≤1000 bps）；`a_share_fact_check_v1` 对 T+1、停牌、9.8% 代理涨跌停、`stock_limit_event_v2` 及委托事实做执行约束审计，但**仅作审计披露，不改变净值估值**。
-- **点时历史回放**（`signals/historical_{replay,linkage_replay,materialized_replay}.py`）：仅读已物化的 `trade_signal_snapshot_v2`（基准 `000985.CSI`），单次联动回放上限 `MAX_REPLAY_DATES = 120`，缺快照日期严格阻断。
+### 2.4 QDC 原生篮子回测与定期再平衡
+- **篮子回测引擎**（`v2/backend/app/backtests/{readiness,basket_resolver,static_executor,analytics,industry_attribution,industry_curve}.py`）：
+  - **灵活选篮（`POST /api/v2/backtests/resolve-basket`）**：支持直接输入代码，或按 **东财板块 / 领域题材 + 可选 QDC 规则过滤（`pe_ttm_max`、`roe_min`、`main_net_ratio_min`、`exclude_st`）** 从 `qdc_market.sqlite` 只读解析截至 `entry_date` 的标的清单；
+  - **复权与基准**：默认 `pricing_mode="hfq"`（支持切换 `raw`）、默认基准 `000300.XSHG`（支持 `000001.XSHG` / `399006.XSHE`）、成本支持 `zero` / `simple_bps_v1`（≤1000 bps）；
+  - **定期再平衡与真实约束（`a_share_fact_check_v2`）**：支持 `rebalance_frequency="buy_and_hold" | "weekly" | "monthly"` 定期等权再平衡，并在调仓日与买卖时基于 QDC 真实涨跌停/ST/停牌事实拦截不可交易订单（0 未来数据）；配套申万行业归因、懒加载 `BacktestEquityChart`（策略+基准+回撤）与 `ReturnsCalendar` 收益热力日历；前端已清除第一代 Tushare 抓事实/补数及旧 `BACKTEST_A` 提示。
+- **点时历史回放**（`signals/historical_{replay,linkage_replay,materialized_replay}.py`）：仅读已物化的 `trade_signal_snapshot_v2`，单次联动回放上限 `MAX_REPLAY_DATES = 120`。
 
 ---
 
@@ -52,38 +50,30 @@
 
 | 能力项 | 证据等级 | 真实核实状态与源码依据 |
 |---|---|---|
-| A2 评分切换（移除 `compute_stock_score` 与旧 `/alpha`） | `代码已实现` + `正式已切换` | `scoring/explainable.py`、`api/scores.py`、`client.ts` 均已彻底移除旧基础分与 `/alpha`；空评分表已重建为 22 列 |
-| 个股评价注入 QDC 共享日线 + 缺池优雅降级 | `代码已实现` + `正式启用（窄范围）` | `600519.XSHG` 2026-12-01~12-07 经 8703/5173 实显 `qdc/local` 价格/股成交量，缺证券池不崩页、停评分并标 `scope_missing` |
-| 研究事件 / 篮子 / T+5·10·20 结算 / 6 维比较 / AI 报告 v3 | `代码已实现` + `历史隔离已验` | 完整服务与 API 就绪；模块无独立近期产品进度页，线上现存研究样本运行态`未核实` |
-| 静态篮子回测与点时历史回放 | `代码已实现` + `历史隔离已验` | 严格门禁与归因/约束审计已实现；仅支持等权未复权买入持有 |
-| QDC 估值 / 主力资金 / 当前财务接入个股 | `隔离已验` · **未切生产默认** | 已支持经 `/evidence/facts`（估值/主力资金）与 `/evidence/financial-disclosure`（财务）固定版只读注入，**严禁接入旧评分** |
+| 个股评价 v3（QDC 5 域直连 + TradingView K 线 + 3D 雷达 + 一级视图） | `代码已实现` + `正式双库与隔离浏览器已验` | `600519` 实测 `stock_fact_rule_v3` `69.13/B`（`43.6 ms`、0 外部请求）、ST 股与停牌股权重重归一化准确、一级入口 `?view=stock` 与旧 URL 兼容全部通过 |
+| 研究事件 / 篮子 / T+5·10·20 结算 / 6 维比较 / AI 报告 v3 | `代码已实现` + `正式双库与历史隔离已验` | 已支持 `hfq/raw` 跨除权窗口结算（包 S5 `600519` `2026-06-26` 除权窗实测通过） |
+| 静态与周/月定期再平衡回测（`a_share_fact_check_v2` + `ReturnsCalendar` + `BacktestEquityChart`） | `代码已实现` + `隔离双库浏览器已验` | 包 S5/U4/P2 实测通过：`BK0145.DC` 解析选篮 → `monthly` + `hfq` + `a_share_fact_check_v2` 回测净值、换手率、申万行业归因与三合一图表全绿 |
 
 ---
 
 ## 四、与其他模块的互动边界
 
-- **← QDC 数据底座**：`evaluate_stock` 首选 `routed_daily_reader`（命中切源彻底跳过 `stock_daily_v2`）；`/evidence/facts` 与 `/evidence/financial-disclosure` 承接 QDC 独立域只读注入。
-- **← 模块 02（领域与图谱）**：显式领域节点绑定激活 `research_fit`；题材监控触发研究事件推送。
-- **← 模块 03（新闻与事件）**：个股页与标准对象研究页只读消费 `projections.py` 文本影响及 `/text-research/ask` 问答，**文本绝不加减个股分**。
-- **≠ 模块 05（单 Agent 研究实验室）**：普通对象研究/静态回测面向平台固定规则与日常跟踪；高自由度量化探索、自定义因子/方法计算与 Docker 审批执行严格归属模块 05，两者职责不混淆。
+- **← QDC 数据底座**：`evaluate_stock`、研究结算与回测全部直读 `qdc_market.sqlite`（`?mode=ro`）。
+- **← 模块 02（领域与图谱） / 模块 03（新闻与事件）**：题材监控触发研究事件推送；个股页只读消费 `projections.py` 文本影响及 `/text-research/ask` 问答，**文本绝不加减个股分**。
+- **→ 模块 05 / 06**：个股页顶部已挂载 `<ResearchActionBar />`，支持一键预填单 Agent 提问或纯前端复制 Obsidian 卡片。
 
 ---
 
 ## 五、与数据层的交互
 
-- **主库核心表**：`stock_basic_v2`、`stock_daily_v2`、`stock_financial_v2`、`stock_valuation_daily_v2`、`stock_moneyflow_daily_v2`、`stock_adjustment_factor_daily_v2`、`stock_score_snapshot_v2`、`trade_signal_snapshot_v2`、`trade_signal_review_v2`、`historical_signal_replay_v2`、`research_event_v2`、`research_basket_v2`、`research_basket_return_v2`、`research_event_ai_report{_feedback}_v2`、`benchmark_daily_v2`、`stock_limit_event_v2`、`backtest_{run,position,order_fact,equity_curve,analytics}_v2`、`data_exception_case_v2`。
-- **QDC 只读表（按配置/注入）**：`daily_revision`、`reference_calendar`、`valuation_fact`、`main_order_flow_fact`、`financial_fact`。
-- **核心 API**：`/api/v2/stocks/*`（3）、`/api/v2/scores/*`（6）、`/api/v2/signals/*`（6）、`/api/v2/research/*`（除简报外 24 端点）、`/api/v2/backtests/*`（22）、`/api/v2/evidence/{facts,financial-disclosure}`。
+- **QDC 只读市场库（`qdc_market.sqlite`）**：`stock_daily`、`adj_factor`、`stock_st_status`、`stock_suspension`、`index_daily`、`limit_status`、`valuation_mainflow`、`financial_current`、`board_member`。
+- **应用库（`serendipity_app.sqlite`）**：`stock_score_snapshot_v2`、`trade_signal_snapshot_v2`、`research_event_v2`、`research_basket_v2`、`research_basket_return_v2`、`research_event_ai_report{_feedback}_v2`、`backtest_{run,position,order_fact,equity_curve,analytics}_v2`、`data_exception_case_v2`。
+- **核心 API**：`/api/v2/stocks/*`（3）、`/api/v2/scores/*`（6）、`/api/v2/signals/*`（6）、`/api/v2/research/*`（除简报外 24 端点）、`/api/v2/backtests/*`（23，含 `POST /resolve-basket`）。
 
 ---
 
-## 六、当前面临的真实缺口与建议动作
+## 六、当前保留的演进边界
 
-1. **【P1】研究篮子与静态回测仅支持“等权 + 未复权原始价（`pricing_mode="raw"`）”**：
-   - `research/service.py` 中 `weight_mode` 除 `equal` 外直接抛 `ValueError`，收益按未复权 `close` 计算且不含实盘交易成本（仅在复盘读时做成本敏感度估算）；`backtests/static_executor.py` 同样仅支持等权未复权买入持有。跨除权除息窗口时收益会存在分红/送转失真，建议后续引入基于 `stock_adjustment_factor_daily_v2` / QDC `reference_factor` 的复权口径选项。
-2. **【P1】回测执行约束未参与真实撮合，缺少分板块/ST 权威涨跌停规则**：
-   - `a_share_fact_check_v1` 明确标注 `queue_not_modeled`、`partial_fill_not_modeled`，涨跌停采用 9.8% 代理阈值加涨跌停事实表审计，不改变净值曲线，也不支持动态调仓/轮动策略。
-3. **【P1】同一篇 QDC 新闻到对象报告的端到端消费未验（包 8 缺口）**：
-   - 旧研究报告边界验收（2026-10-29）仅覆盖原输入，不可拼接代替 QDC 新材料全链验收。
-4. **【P2】非个股处 `v0` 痕迹留存 & 代理纯度风险**：
-   - `bottleneck_rule_score_v0`、`market_snapshot_v0`、`news_policy_v0` 与入库默认 `data_version="v0"` 仍在代码中存在；此外 `research_fit` 存在映射代理纯度（如 90 代理值）不等同于主营收入占比的认知风险，前端需保持“规则分/代理依据”显式提示。
+1. **回测权重与撮合深度**：当前定期调仓采用等权再平衡，未建盘口逐笔撮合与部分成交排队模型（如实披露为研究级复盘器）。
+2. **`current_revision` 财报/估值口径**：个股 5 域事实与规则选篮中的估值/主力/财务均为 `current_revision` 修订版而非历史 PIT 公告版，前后端已显式提示。
+3. **跨模块旧字段兼容**：部分数据库表内仍保留历史 `v0` 兼容键默认值以防既有记录读取报错。

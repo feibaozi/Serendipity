@@ -1,7 +1,7 @@
 # 模块 02 · 领域配置、全局标准对象与产业链研究图谱
 
 > **前端入口**：`领域研究`（`/?view=domain`：领域监控 / 题材详情 / 领域配置）；只读图谱浏览见 `/?tool=visual-workbench`  
-> **核对日期**：2026-12-09（源码静态审计 + 权威文档核验）  
+> **核对日期**：2026-12-11（`v2.3-product-closure`：图谱 `revision 3`、领域 `AnimatedBeam` 传导、QDC 只读成分核验替换旧补数按钮、直达图谱工作台）  
 > **动态进度参考**：[../05-status-and-gaps.md](../05-status-and-gaps.md)
 
 ---
@@ -49,11 +49,11 @@
 
 | 能力项 | 证据等级 | 真实核实状态与源码依据 |
 |---|---|---|
-| 领域配置向导、统一创建契约与配置闸门 | `代码已实现` + `正式两域已运行` | `domains/` 与 `config/domains/{ai_server,data_center_infrastructure}.yaml` 已落地；A2/A3 契约与证券核验补强已完成 |
-| 全局标准对象图谱、母画像、简卡与 Revision 发布 | `代码已实现` + `正式启用（两域）` | 正式库已发布两域联合图 **revision 2**：**90 标准对象、35 股票末端、57 活跃绑定、196 条业务边、90 张简卡、363 分面向量**（`ai_server` 33 节点/25 绑定/8 结构组；`data_center_infrastructure` 33 节点/32 绑定/1 结构组） |
+| 领域配置向导、统一创建契约与 QDC 只读覆盖核验 | `代码已实现` + `正式两域已运行` | `domains/` 与 `config/domains/{ai_server,data_center_infrastructure}.yaml` 已落地；`DomainConfigPanel` 已移除旧 Tushare 行情/财务补数按钮，改为只读 `GET /api/v2/domains/{id}/qdc-coverage` 核验；领域页支持一键直达 `/?tool=visual-workbench&domain_id=...` |
+| 全局标准对象图谱、母画像、简卡与 Revision 发布 | `代码已实现` + `正式启用（两域）` | 正式双库已发布两域联合图 **revision 3**：**90 标准对象、57 活跃绑定、196 条业务边**（`ai_server` 25/33、`data_center_infrastructure` 32/33，完整保留历史 `revision 2`），前端配备 `AnimatedBeam` 光束传导图与研究动作总线 |
 | 人工身份澄清工作流（`manual.py`） | `代码已实现` + `隔离已验` | 后端与前端隔离夹具已验收通过；因正式两域 57 绑定均已解决，无正式待审实例 |
-| 反向发现候选举建正式领域 | `代码已实现` · **未实跑** | 代码与契约就绪，但正式库两域均为主动创建，尚无真实业务异动候选走完建域闭环 |
-| 题材评分 v3 / 阶段 v2 / 产业链机会 v2 | `代码已实现` + `历史隔离已验` | 与 `config_hash` 绑定完成；当前模块无独立进度页，近期实时运行状态`未核实` |
+| 反向发现候选建正式领域 | `代码已实现` + `隔离已验（P4 东财直出候选）` | 代码与契约就绪，正式库两域仍为主动创建，尚无真实业务异动候选在正式库走完建域闭环 |
+| 题材评分 v3 / 阶段 v2 / 产业链机会 v2 | `代码已实现` + `正式双库已验` | 与 `config_hash` 绑定完成，`themes/*?include_fact_scores=true` 已平滑消费 QDC 数据 |
 
 ---
 

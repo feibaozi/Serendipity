@@ -1,137 +1,129 @@
-# 03 · 跨模块核心端到端链路与当前断点图集
+# 03 · 跨模块核心端到端链路与当前边界图集
 
-> **文档角色**：串联 Serendipity V2 五条核心跨模块业务闭环，并在图上直接标明**当前真实已通环节与真实断点位置**  
-> **核对日期**：2026-12-09（基于源码静态审计与现行进度页交叉核实）
+> **文档角色**：串联 Serendipity V2 五条核心跨模块业务闭环，并在图上直接标明**当前已贯通环节与受控/待验边界**  
+> **核对日期**：2026-12-11（`v2.3-product-closure` + `de396c2` 源码与收口回执核实）
 
 ---
 
-## 链路一：QDC 本地到货 → 共享事实发布 → 工作台/简报/实验室消费
+## 链路一：QDC 本地到货 → 统一双库发布 → 工作台/板块轮动/研究消费
 
 ```mermaid
 flowchart LR
-    A["D盘 QDC 原卷<br/>(外部下载器更新 · 只读)"] -->|"① 显式任务 qdc_daily_publish<br/>或 update_qdc_daily.py"| B["参考日历发布 + 日线短事务发布<br/>(daily_revision + daily_pending + daily_product)"]
-    B -->|"② 生产切源路由<br/>SERENDIPITY_DAILY_FACTS_DB<br/>+ production_enabled=1"| C["正常 API 8703 / 前端 5173<br/>个股评价 · 事实卡 · 日线路由<br/>【正式启用: 仅600519 12/1-7】"]
-    B -->|"③ 东财板块隔离发布<br/>SERENDIPITY_BOARD_FACTS_DB"| D["市场发现 eastmoney readiness<br/>与每日简报 sector_observations<br/>【断点1: 简报日期控件 + 越界未捕获】"]
-    B -->|"④ 正常目录发现<br/>published_daily_catalogue"| E["单 Agent prepare_dataset<br/>冻结 publication_id<br/>【断点2: 发布版进正式容器计算未验】"]
-    B -->|"⑤ 固定图表绑定<br/>source_mode=published_daily"| F["Obsidian 共享图表服务<br/>【断点3: 仅隔离浏览器实显，未入正式库】"]
+    A["D盘 QDC 原卷<br/>(外部下载器更新 · 只读)"] -->|"① 手动 sync_qdc_market.py<br/>或管理页 qdc_eod_update (0 LLM)"| B["qdc_market.sqlite 9域统一库<br/>(不可变 publication + amount_yuan + 东财1,094板块)"]
+    B -->|"② ?mode=ro 只读门面<br/>query_facade.py"| C["今日工作台 / 个股 v3 / 静态与再平衡回测<br/>【正式启用: 9域605万行 · 0外部行情请求】"]
+    B -->|"③ qdc-sector-rotation<br/>与东财 Treemap"| D["市场发现 1,094 东财板块轮动雷达<br/>【正式上线: 热启<500ms · ADR-02 未知分母不造假】"]
+    B -->|"④ published_daily_catalogue"| E["单 Agent prepare_dataset<br/>冻结 publication_id → 审批后容器实算<br/>【包 S8 正式容器实算已验】"]
+    B -->|"⑤ ?mode=ro 只读读取"| F["Obsidian 共享图表 live_chart.py<br/>【已切 qdc_market.sqlite · 桌面目视待日常确认】"]
 
+    style B fill:#e6f4ea,stroke:#1e8e3e
     style C fill:#e6f4ea,stroke:#1e8e3e
-    style D fill:#fce8e6,stroke:#d93025
-    style E fill:#fef7e0,stroke:#f9ab00
+    style D fill:#e6f4ea,stroke:#1e8e3e
+    style E fill:#e6f4ea,stroke:#1e8e3e
     style F fill:#fef7e0,stroke:#f9ab00
 ```
 
-**已通与断点核实**：
-- **已通（正式启用，窄范围）**：`600519.XSHG` `2026-12-01~12-07` 完成首次自然新增（1→5 条）与正式切源（`pub2/ref2`），正常 `8703`/`5173` 读回且旧日线 SQL/供应商 API 调用为 0。
-- **断点 1（当前主线阻点 · QDC 包 7）**：隔离 API 200 读回 `BK0145.DC` 2026-11-04（447/446/1）已通，但前端 `DailyResearchBriefPanel.tsx` `<input type="date">` 即时 `onChange + disabled={loading}` 截断输入，且后端 `daily_brief.py:1796` 未捕获 `board_reader.py:22` 的 `Observation outside published board dates`，导致整份简报失败。
-- **断点 2**：单 Agent 已实证自主发现并 `prepare_dataset` 选出发布版（9 月样本），但尚未有获批新计划将发布版送入正式 Docker 计算容器。
-- **断点 3**：成交额 `amount` 单位未明存 `NULL`；自然改值、自然开市缺行、多轮持续日更与全市场范围均未实测。
+**已通与边界核实**：
+- **已通**：9 域统一建库、简报日期防回弹与板块越界降级（S3/U1）、东财 1,094 板块轮动与 Treemap（U2/P4）、个股 `stock_fact_rule_v3`（S4/P2）、`hfq/raw` 与定期再平衡回测（S5/P2）、`qdc_eod_update` 盘后一键闭环（0 LLM）全部打通。
+- **边界**：自动调度保持关闭（`enabled=False`）；东财历史完整分母未知按 ADR-02 固定 `expected_member_count=NULL, member_ranking_ready=False`；2026-12-09 之后新交易日到货待连续多日 `qdc_eod_update` 观察。
 
 ---
 
-## 链路二：正向/反向领域创建 → 全局标准对象图谱发布 → 领域/个股消费
+## 链路二：正向/反向领域创建 → 全局标准对象图谱发布 → 领域/图谱消费
 
 ```mermaid
 flowchart LR
-    U1["正向路径：领域研究→领域配置<br/>(LLM 配置向导 config/chat)"] --> G["统一创建契约与配置闸门<br/>domains/creation.py + configuration.py<br/>(YAML/链JSON/stock_basic_v2核验)"]
-    U2["反向路径：异动雷达→候选协同<br/>(market_discovery/collaboration.py)<br/>【断点1: 正式库无真实候选实跑】"] --> G
-    G -->|"配置落盘 + 异步 domain_creation"| I["身份解析 & 证券末端锚定<br/>object_graph/resolution.py + stock_preparation.py<br/>(歧义→manual.py 人工澄清)<br/>【断点2: 正式两域无待审实例】"]
+    U1["正向路径：领域研究→领域配置<br/>(LLM 配置向导 + QDC 只读覆盖核验)"] --> G["统一创建契约与配置闸门<br/>domains/creation.py + configuration.py"]
+    U2["反向路径：市场发现→东财板块直出候选<br/>或候选协同治理<br/>(market_discovery/candidates.py)"] --> G
+    G -->|"配置落盘 + 异步 domain_creation"| I["身份解析 & 证券末端锚定<br/>object_graph/resolution.py + stock_preparation.py<br/>(歧义→manual.py 人工澄清)"]
     I --> P["版本化母画像 + 分面向量 + 对象简卡<br/>object_profile_snapshot_v2<br/>object_navigation_card_v2 (v3)"]
-    P --> R["对象对业务关系 + 图谱 Revision 发布<br/>matching_network_snapshot_v2<br/>【正式已有: 两域90对象/57绑定/196边】"]
-    R -->|"config_hash + 显式绑定"| V["领域监控 / 题材 / 节点 / 个股 / 3D·2D 工作台"]
+    P --> R["对象对业务关系 + 图谱 Revision 发布<br/>matching_network_snapshot_v2<br/>【正式已有: 两域90对象/57绑定/196边 (rev 3)】"]
+    R -->|"config_hash + 显式绑定"| V["领域监控 (AnimatedBeam) / 题材 / 个股 / 图谱工作台 (3D·2D·深链)"]
 
+    style G fill:#e6f4ea,stroke:#1e8e3e
     style R fill:#e6f4ea,stroke:#1e8e3e
+    style V fill:#e6f4ea,stroke:#1e8e3e
     style U2 fill:#fef7e0,stroke:#f9ab00
-    style I fill:#fef7e0,stroke:#f9ab00
 ```
 
-**已通与断点核实**：
-- **已通**：正向两域（`ai_server`、`data_center_infrastructure`）已完成联合图 revision 2 发布（90 对象、57 绑定、196 边、90 简卡、363 分面向量）并接入只读投影与 3D/2D 工作台。
-- **断点 1**：反向发现建域代码与契约完备，但正式库两域均为主动创建，尚无真实业务异动候选走完“雷达→治理→反向建域→图谱发布”全链。
-- **断点 2**：人工身份澄清（`object_graph/manual.py`）仅在隔离夹具通过；新第三领域从零全自动生成至简卡/关系全通尚未实测。
+**已通与边界核实**：
+- **已通**：正向两域（`ai_server`、`data_center_infrastructure`）`revision 3`（90 对象、57 绑定、196 边）正式运行；领域配置已移除旧 Tushare 补数按钮，改为 QDC 只读覆盖核验；图谱工作台 `/?tool=visual-workbench` 已产品化（支持可拖拽三栏、`MagicCard` 与 `domain_id/object_id` 深链定位）。
+- **边界**：隔离库已验证东财板块直出反向发现候选，但正式库尚未从零实跑第三新领域全自动建图与真实人工身份澄清实例。
 
 ---
 
-## 链路三：新闻采集 / QDC 入库 → 时间守卫 → 筛选与轻导航 → 消费投影与按需研究
+## 链路三：QDC 新闻入库 → 时间守卫 → 手动/批处理轻导航 → 全站投影与按需研究
 
 ```mermaid
 flowchart LR
-    S1["传统多源增量采集<br/>(AkShare/Datahubco/Relay)<br/>【断点1: Relay 3端点404且上层吞kind】"] --> T["时间精度与可用时点守卫<br/>news_policy/batch.py + news_import.py"]
-    S2["QDC imai_news 隔离入库<br/>(qdc_news_version/current/pending)<br/>【断点2: 来源时区未知→published_at=NULL】"] --> T
+    S1["盘后一键更新 qdc_eod_update<br/>(imai_news 精选去转发入库 · 0 LLM)"] --> T["双分支时间精度守卫<br/>intraday_strict=True 硬阻断<br/>mode='eod_research' 盘后放行(intraday_usable=False)"]
+    S2["独立入口 ?view=news<br/>收件箱勾选 1–5 篇 + 显式确认<br/>(POST /news-policy/manual-navigate)"] --> T
     T -->|"通过守卫"| EP["源解析 v4 (source_low)<br/>news_event_profile_v2"]
     EP -->|"并行分支A"| MD["宏观/市场共享驱动<br/>driver_eligibility → market_driver_reading_v2"]
-    EP -->|"并行分支B"| SC["四通道召回 + 有限遍历筛选<br/>(DeepSeek非思考对象相邻装包 / JEV保留)"]
-    SC --> NV["文章级轻导航 (article_navigation_v1)<br/>对象简卡 + 机制分组(无A/B与数值分)"]
-    NV -->|"零模型只读投影<br/>formal_score_adjustment=False"| UI["领域/节点/个股/每日简报展示"]
+    EP -->|"并行分支B"| SC["四通道召回 + 有限遍历筛选<br/>(DeepSeek 402自动切槽+slot_health实时上报 / JEV保留)"]
+    SC --> NV["文章级轻导航 (article_navigation_v1)<br/>对象简卡 + 机制分组 (幂等冻结)"]
+    NV -->|"零模型只读投影<br/>formal_score_adjustment=False"| UI["工作台抽屉 & Top5 Citations / 领域 AnimatedBeam / 个股 / 图谱"]
     NV -->|"用户触发 /text-research/ask"| QA["按需多轮问答 (Qwen/DeepSeek)<br/>news_navigation_research_v2"]
-    QA -.->|"断点3: 同篇QDC新闻→报告未贯通"| RP["研究事件 AI 报告 / 受控知识提案"]
 
+    style S1 fill:#e6f4ea,stroke:#1e8e3e
     style EP fill:#e6f4ea,stroke:#1e8e3e
+    style NV fill:#e6f4ea,stroke:#1e8e3e
     style UI fill:#e6f4ea,stroke:#1e8e3e
-    style S1 fill:#fce8e6,stroke:#d93025
-    style S2 fill:#fce8e6,stroke:#d93025
-    style RP fill:#fef7e0,stroke:#f9ab00
 ```
 
-**已通与断点核实**：
-- **已通**：阶段二成本收敛后的“源解析 `low` → DeepSeek 非思考对象相邻装包筛选 → `article_navigation_v1` 轻导航 → 只读投影 → `/text-research/ask` 按需问答”已在限定正式小样本验证通过；旧文本加减分已退出正式量化调用。
-- **断点 1**：Relay 三端点返回伪 200 `"404 Not Found!"`，底层 `tushare_relay_client.py` 虽已识别 `kind="endpoint_not_found"`，但 `news_incremental.py` 吞掉了 `kind` 详情。
-- **断点 2（QDC 包 8 核心阻点）**：QDC `imai_news` 缺少来源时区声明，实入库样本被时间守卫安全阻断在解读门口（零模型调用），盘中可用性未建立。
-- **断点 3**：尚无同一篇真实 QDC 新闻走通“原文入库 → 源解析 → 筛选/导航 → 对象消费 → 完整研究报告”；自动调度与全量历史补处理保持关闭。
+**已通与边界核实**：
+- **已通**：单篇真实 `imai_news`（`cls_2552569`）已跑通 100% 真模型闭环（`source_low` → `driver_eligibility` → 138 次筛选 → 47 对象 5 组正负因果轻导航 → 跨两域去重投影 → 二次重复 0 调用，实耗 `¥1.07`）；独立「新闻情报」页 `?view=news`、收件箱勾选 1–5 篇手动轻导航、Relay 404 诊断透传及 `DeepSeekScreeningClient` 402 自动切槽 + `slot_health` 实时上报均已落地。
+- **边界**：`DEEPSEEK_API_KEY_2`（槽位 2）外部余额耗尽；默认关闭全量历史补处理与自动定时调用，必须由用户按需勾选或显式批准触发。
 
 ---
 
-## 链路四：单 Agent 量化研究闭环（探索 → 合成试跑 → 审批关口 → Docker 真实计算 → 交付）
+## 链路四：单 Agent 量化研究闭环（方案 A 桥接 → 合成试跑 → 审批关口 → Docker 实算 → 人工结项）
 
 ```mermaid
 flowchart LR
-    Q["自然语言研究问题<br/>(single_agent CLI / single_agent_web)"] --> EX["开发容器 (Docker · 无网)<br/>挂 /context:ro · /results:ro · /library:rw<br/>【绝不挂 /inputs 或 QDC源】"]
+    Q["主前端 /?tool=research-lab<br/>(+新建研究 / 多轮 Composer / 动作总线仅预填)"] -->|"方案 A 受控桥接<br/>single_agent_bridge.py (.venv + 互斥锁)"| EX["开发容器 (Docker · 无网)<br/>挂 /context:ro · /results:ro · /library:rw<br/>【绝不挂 /inputs 或 QDC源】"]
     EX -->|"catalogue / check_coverage<br/>prepare_dataset(仅存schema)"| TR["临时试跑容器 (零宿主机挂载)<br/>合成样例验证 method.py + assertions"]
     TR -->|"试跑通过"| SP["submit_plan 冻结代码与输入选择<br/>plan.json (awaiting_review)"]
     SP -->|"【强制人工关口】<br/>approved=True & start=True"| RUN["一次性私有正式容器<br/>materialize 派生只读副本→/inputs<br/>执行唯一一次 (execution-<plan_id>.json)"]
-    RUN -->|"产物写入 /results"| REV["原会话自主 review_execution<br/>读成果分析并交付前端<br/>【断点1: 证据边界追问仅部分通过】"]
-    REV -.->|"断点2: 未接入 main.py 主API<br/>且旧多Agent 112路由仍挂载"| WEB["主平台前端统一入口"]
+    RUN -->|"产物写入 /results"| REV["原会话自主 review_execution<br/>交付主前端成果下载 + 人工结项 closure.json"]
 
+    style Q fill:#e6f4ea,stroke:#1e8e3e
     style EX fill:#e6f4ea,stroke:#1e8e3e
     style RUN fill:#e6f4ea,stroke:#1e8e3e
-    style REV fill:#fef7e0,stroke:#f9ab00
-    style WEB fill:#fef7e0,stroke:#f9ab00
+    style REV fill:#e6f4ea,stroke:#1e8e3e
 ```
 
-**已通与断点核实**：
-- **已通**：包 0–4 完整审批隔离与计算主链已真验（含 1 次通用 404 异常修复），重复启动零重算、零新增模型调用，开发容器无真实输入旁路。
-- **断点 1**：包 4 证据边界追问仅部分通过（模型夹带未取证的股权结构及偏强表述），需保持人工审阅边界；已验两项研究均尚未结项。
-- **断点 2**：单 Agent 仍运行在独立 `single_agent_web.py` / CLI，尚未整合进主平台 `main.py`；反倒是已封存的多 Agent 112 个路由仍挂在 `main.py`。
+**已通与边界核实**：
+- **已通**：包 S8 获 G4 批准完成 `qdc-s8-amount-yuan-202612` 无网正式容器唯一执行（6/6 日 `600519` VWAP 落入区间、3 份成果、重复启动 0 重算）；包 P0 完成方案 A 主后端 `.venv` 桥接、并发互斥、脱敏 `turn_status.json`、前端新建/多轮 Composer 与人工结项闭环；封存多 Agent 112 路由默认 0 导入 0 挂载。
+- **边界**：方案 A `.venv` 桥接在测试与浏览器验收中走 mock 验证（`llm_calls=0`），真实端到端模型提问联调（FP1）待用户按需触发；既有未结项会话维持 `closed=false` 等待用户人工结项。
 
 ---
 
-## 链路五：受控知识出口 / 手动收藏 / 动态图表 → 审核提案 → Obsidian 个人知识主库
+## 链路五：全站研究动作总线 / 手动收藏 / 动态图表 → 审核提案 → Obsidian 个人知识主库
 
 ```mermaid
 flowchart LR
-    subgraph SRC["三类上游输入"]
-        K1["Serendipity 平台新闻/工作流<br/>(queue_news / deliver_research)<br/>【默认关闭 · 仅合成隔离库】"]
+    subgraph SRC["受控上游输入（零自动写主库）"]
+        K0["全站 6 大业务面<br/>&lt;ResearchActionBar /&gt;<br/>(纯前端剪贴板复制 Markdown 卡片)"]
         K2["手动剪藏与个人收藏<br/>(Web Clipper + PDF 附件)<br/>【正式空分区已建 · 手动触发】"]
-        K3["只读动态/固定图表服务<br/>start_charts.py (8874)<br/>【正式已启 · 手动启停】"]
+        K3["只读动态/固定图表服务<br/>live_chart.py / start_charts.py (8874)<br/>【已切 qdc_market.sqlite · 手动启停】"]
     end
 
-    K1 -->|"S5限批已永久关闭"| IN["入口区/Serendipity/ 或<br/>入口区/个人收藏/"]
+    K0 -.->|"用户手动粘贴"| IN["入口区/Serendipity/ 或<br/>入口区/个人收藏/"]
     K2 -->|"personal_clips.py --formal"| IN
     K3 -->|"不可变 SHA-256 归档"| AR["分区/Serendipity/来源/动态图版本"]
 
-    IN -->|"手动调用 Codex 维护"| DIFF["生成维护段差异提案<br/>(四重点页 更新需审核: true)"]
+    IN -->|"手动维护"| DIFF["生成维护段差异提案<br/>(四重点页 更新需审核: true)"]
     DIFF -->|"【强制人工审核】<br/>精确提案ID + 页面基线"| APPLY["仅修改 maintained 段<br/>保留手写/历史/固定原件"]
     APPLY --> READ["Obsidian 1.15.1 阅读视图<br/>首页总览 / 待我审核 / PDF原句定位 / 白板"]
 
-    K4["旧后端托管导出器<br/>v2/backend/app/knowledge/*<br/>(01_Sources/02_Knowledge)"] -.->|"严禁指向 D:/个人知识库"| LEG["旧托管 Vault 体系"]
+    K4["旧后端托管导出器<br/>v2/backend/app/knowledge/*"] -.->|"包 D1 已物理下线 + vault_guard 拦截"| DEAD["已退役"]
 
+    style K0 fill:#e6f4ea,stroke:#1e8e3e
     style K3 fill:#e6f4ea,stroke:#1e8e3e
     style APPLY fill:#e6f4ea,stroke:#1e8e3e
-    style K1 fill:#fce8e6,stroke:#d93025
-    style LEG fill:#fef7e0,stroke:#f9ab00
+    style DEAD fill:#f1f3f4,stroke:#5f6368
 ```
 
-**已通与断点核实**：
-- **已通**：正式库 `D:/个人知识库` 骨架、四重点页基线、手动动态图（8874）、空「个人收藏」独立分区、`《昇腾产业链》`白板、首页阅读与 PDF 原句回查已部署；S5 AKShare 央视单日试运行与 Web Clipper 正式单批均已验收并关闭。
-- **断点 1**：平台常态自动新闻投递（生产 hook/开关）与研究端输入保持关闭；`private` 禁读为规则/路径级软隔离，非操作系统级硬隔离。
-- **断点 2**：QDC `published_daily` 共享日线图表仅通过隔离浏览器实显，尚未做 Obsidian 应用内嵌与正式库交付；2026-12-01 正式原油待审差异的用户最终处置状态**未核实**。
+**已通与边界核实**：
+- **已通**：旧后端 `app/knowledge/*` 已于包 D1 物理下线并加防误写护栏；`live_chart.py` 已切换只读 `qdc_market.sqlite` 并实测 225 日收盘/元成交额与归档去重；包 P5 已在全站 6 大业务面挂载纯前端剪贴板 Obsidian Markdown 卡片导出。
+- **边界**：常态自动新闻投递保持关闭；`private` 禁读严格执行；Obsidian 1.15.1 桌面端内嵌动态图目视与 2026-12-01 原油待审差异处置标为`未核实`。

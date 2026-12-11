@@ -1,7 +1,7 @@
 # 模块 03 · 新闻与事件分析
 
-> **前端入口**：跨页只读影响展示（今日工作台 / 领域研究 / 个股研究 / 每日简报）；路由与处理记录管理见 `系统管理 → 路由配置 / 证据与文本`；流水线观察见 `/?tool=visual-workbench`  
-> **核对日期**：2026-12-09（源码静态审计 + 权威文档核验）  
+> **前端入口**：独立一级业务入口 `新闻情报`（`/?view=news`：情报收件箱 & 手动触发 / 对象影响与传导 / 处理记录与按需精读）及跨页投影（工作台抽屉 / 领域 `AnimatedBeam` / 个股 / 图谱）；路由与槽位健康见 `系统管理 → 任务路由`；流水线观察见 `/?tool=visual-workbench`  
+> **核对日期**：2026-12-11（`v2.3-product-closure` + `de396c2`：独立入口、`inbox` + `1–5` 篇手动轻导航、真实 `imai_news` 闭环、402 自动切槽与脱敏槽位健康看板）  
 > **动态进度参考**：[../05-status-and-gaps.md](../05-status-and-gaps.md)
 
 ---
@@ -44,11 +44,11 @@
 
 | 能力项 | 证据等级 | 真实核实状态与源码依据 |
 |---|---|---|
-| 源解析 v4 / DeepSeek 对象相邻装包 / JEV 保留 / 轻导航 / 按需问答 / 宏观共享 / 只读投影 | `代码已实现` + `正式小批已验` | 阶段二采用项、路由目录（19 任务/20 展示，仅 screening 与 research 可编辑）及限定正式小批消费已收口；**旧文本加减分已彻底退出正式量化与每日简报** |
-| QDC 新闻接入与时间守卫 | `代码已实现` + `隔离门禁已验` | `platform_data/news_import.py` 与 `batch.py` 已实现完整守卫；真实 QDC 候选在 `dispatch_profiled_channels` 被安全拦截在门口（`source_metadata_incomplete`，零模型调用） |
-| Relay 伪 200 `"404 Not Found!"` 识别 | `底层已实现` · **上层吞错** | `tushare_relay_client.py:110-114,181-185` 已抛 `kind="endpoint_not_found"`，但 `news_incremental.py:44-50` 仅记 `{"type":"TushareRelayError"}` 未透出 `kind` |
-| 同篇真实 QDC 新闻贯通对象消费与报告（包 8） | `未通过` | 缺 `imai_news` 时区依据，盘中消费与同篇正向链均未通过 |
-| 旧文本代码/接口物理清理 | `未完成` | `evidence/text_scores.py`、`formal_text_input.py`、`impact_summary.py`、`news_policy/standard_readings.py` 及 `api/evidence.py` 旧路由仍在源码树留存 |
+| 源解析 v4 / DeepSeek 对象相邻装包 / JEV 保留 / 轻导航 / 按需问答 / 宏观共享 / 只读投影 | `代码已实现` + `100% 真模型闭环已验` | 2026-12-10 完成单篇真实 `imai_news`（`cls_2552569`）隔离库全链闭环：DeepSeek 槽位 1 跑通 `source_low`/138 次筛选/47 对象 5 组正负因果轻导航/两域 `17+16-1=32` 去重/盘中 0 泄漏/二次 0 调用（实耗 `¥1.07`） |
+| 独立「新闻情报」页 & 受控手动精选轻导航（`?view=news`） | `代码已实现` + `隔离浏览器已验（mock 0 调用）` | `inbox_service.py` 提供 `GET /news-policy/inbox` 与 `POST /news-policy/manual-navigate`（`confirm_paid_llm=true` 门控、1–5 篇限制、幂等 0 重跑、进程互斥），前端已从系统管理独立为一级视图 |
+| DeepSeek 402 自动切槽与脱敏槽位健康实时联动 | `代码已实现` + `离线单测已验` | `deepseek_screening.py` 命中 402/401&403/429 或成功时实时回写 `slot_health.record_runtime_slot_status`，402 即禁故障槽位并切健康槽位重跑；`GET /text-research/slot-health` 严格零密钥泄露 |
+| Relay 伪 200 `"404 Not Found!"` 诊断透传 | `代码已实现` + `离线单测已验` | `news_incremental.py` 与 `datahubco_news_import.py` 均已透出结构化 `kind="endpoint_not_found"` 与 `retry_after` |
+| 旧后端托管知识补丁与旧证据路由清理 | `已完成物理下线` | 包 D1 已物理删除 `v2/backend/app/knowledge/`（18 文件）、42 条旧 `evidence.py` 路由与 4 条 `text_research.py` `knowledge/*` 路由 |
 | 全量 1475+ 篇留存原文补匹配 | `按决策暂停` | 不作为当前前置，按用户要求保持暂停 |
 
 ---
@@ -56,10 +56,8 @@
 ## 四、与其他模块的互动边界
 
 - **← 模块 02（领域与图谱）**：强依赖已发布 `matching_network_snapshot_v2`、版本匹配的对象简卡与分面向量；绝不读取未发布配置草稿。
-- **→ 模块 01（市场与简报） / 模块 04（个股与研究）**：通过 `projections.py` 提供只读文本影响与共享宏观解释，**严格不介入任何量化总分**。
-- **→ 模块 06（Obsidian 知识库）**：
-  - 按需问答可经 `/api/v2/text-research/knowledge/*` 走旧式受控变更集（仅限旧托管 Vault）；
-  - `news_policy/personal_knowledge.py`（`queue_news` / `deliver_research`）对接新个人库工作流，但源码硬门控 `SERENDIPITY_PERSONAL_VAULT_SYNTHETIC == '1'` + `isolated_root`，正式环境默认关闭。
+- **→ 模块 01 / 04 / 07**：通过 `projections.py` 向工作台抽屉、领域 `AnimatedBeam`、个股研究与图谱工作台提供只读文本影响与共享宏观解释，**严格不介入任何量化总分**。
+- **→ 模块 05 / 06**：情报收件箱详情已挂载 `<ResearchActionBar />`（仅预填单 Agent 或纯剪贴板复制 Obsidian 卡片）；旧后端托管 `app/knowledge/*` 已下线。
 - **→ 模块 07（可视化工作台）**：`workflow.py` 将处理状态与 1024 条环形事件写入独立 `news_observation.sqlite3` 供实时光点展示；主库阶段表与租约供 V3/V4 只读回查。
 
 ---
@@ -68,23 +66,16 @@
 
 - **主库核心表**：`news_policy_raw_v2`、`news_source_observation_v2`、`news_intake_state_v2`、`news_source_checkpoint_v2`、`news_archive_index_v2`、`news_event_profile_v2`、`news_driver_eligibility_v2`、`news_routing_scope_v2`、`news_screening_{task,call,run,consumption,supersession}_v2`、`news_navigation_{job,pair,lease,research}_v2`、`market_driver_reading_v2`；运行时动态表 `news_screening_route_v2`、`news_research_route_v2`；独立库 `news_observation.sqlite3`。
 - **QDC 辅助表（与主库同事务）**：`qdc_news_{import,version,current,pending}`。
-- **独立传输层**：`news_policy/model_transport.py` + `account_pool.py`（绕过通用 fallback，DeepSeek 16 并发/key，Typesafe 8 并发/key，Ark 8 并发全局）。
+- **独立传输层**：`news_policy/model_transport.py` + `account_pool.py`（DeepSeek 16 并发/key，Typesafe 8 并发/key，Ark 8 并发全局）。
 - **核心 API**：
-  - `/api/v2/news-policy/*`（13 端点：处理记录、新闻流、窗口、归档、个人库收藏触发、Relay 公告全文）；
-  - `/api/v2/text-research/*`（9 端点：路由目录、仅两项可编辑的工作流路由、按需问答与缓存、原生知识补丁）；
+  - `/api/v2/news-policy/*`（15 端点：含 `GET /inbox`、`POST /manual-navigate`、处理记录、新闻流、窗口、归档、个人库收藏触发、Relay 公告全文）；
+  - `/api/v2/text-research/*`（6 端点：`routes`、`slot-health`、`workflow-routes`、`ask`、`answers`）；
   - `/api/v2/object-graph/{target-impacts,shared-impacts,node-impacts}`（只读投影）。
 
 ---
 
-## 六、当前面临的真实缺口与建议动作
+## 六、当前保留的演进边界
 
-1. **【P0】`news_incremental.py` 吞掉 Relay `endpoint_not_found` 诊断信息**：
-   - `v2/backend/app/data_history/news_incremental.py:44-50` 捕获通用 `Exception` 后仅记录异常类名，导致运维无法区分“Relay 端点永久 404 失效”与普通超时；建议显式透出 `TushareRelayError.kind` 与错误摘要。
-2. **【P1 · QDC 包 8 阻点】`imai_news` 缺少来源时区依据**：
-   - 需从供应方或字典明确时区声明（或与用户敲定仅按日级材料进入非盘中消费的业务口径），才能推进同篇 QDC 新闻→对象解读→研究报告的端到端验收。
-3. **【P1】整日费用未做账单对账、真实并发未实测**：
-   - 14 篇离线分账证实筛选占已知 token 的 93.96%，且 386 项建图审计缺 usage、供应商账单未知；32 文章槽 + 32 筛选线程 + 8 方舟回退槽尚未在真实自然高峰下实测排队与异常恢复。
-4. **【P2】旧证据链模块与路由残留**：
-   - `api/evidence.py` 仍挂载 `/impact-summary`、`/relations/*`、`/text-quality` 等旧路由，`news_policy/standard_readings.py` 仍被 `news_lifecycle.py` 引用作历史保护。建议在明确历史数据只读保留边界后，逐步下线不再使用的旧写/汇总入口。
-5. **【P2】未实现的增强项（已明确暂缓）**：
-   - 跨报道事件去重、摘要正文扩展、精确 `run_id -> batch_id` 联动、前端单篇失败恢复入口。
+1. **外部上游密钥余额与权限**：`DEEPSEEK_API_KEY_2` 余额耗尽（`-¥0.01`）且方舟返回 403；目前由 402 自动切槽 + `LlmSlotHealthCard` 告警兜底，建议用户在 `.env` 清理或充值槽位 2。
+2. **全量历史新闻与自动化成本守卫**：保持全量历史补匹配与自动定时调用关闭，日常仅在 `?view=news` 手动勾选 1–5 篇高价值新闻触发盘后轻导航。
+3. **跨报道事件去重与单篇失败精细重试**：按按需演进路线保留为未来增强项。

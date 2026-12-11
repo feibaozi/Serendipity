@@ -1,7 +1,7 @@
 # 模块 06 · Obsidian 个人知识主库与受控知识出口
 
-> **物理主库**：`D:/个人知识库`（手动 Codex 维护，Obsidian 1.15.1 阅读）；图表本地服务 `127.0.0.1:8874`（隔离 `8896`）  
-> **核对日期**：2026-12-09（源码 `v2/backend/app/knowledge/` + `scripts/obsidian_market/` + 设计稿与当前 SOP 核验；**未访问任何 `private` 目录**）  
+> **物理主库**：`D:/个人知识库`（手动维护，Obsidian 1.15.1 阅读）；图表本地服务 `127.0.0.1:8874`（隔离 `8896`）  
+> **核对日期**：2026-12-11（`v2.3-product-closure`：旧 `app/knowledge/*` 已物理下线、`live_chart.py` 已切 `qdc_market.sqlite`、前端接入纯剪贴板 Obsidian 卡片复制）  
 > **权威设计与 SOP**：[../../2026-11-28-obsidian-personal-knowledge-design.md](../../2026-11-28-obsidian-personal-knowledge-design.md) · [../../obsidian-personal-knowledge-current-sop.md](../../obsidian-personal-knowledge-current-sop.md)
 
 ---
@@ -10,9 +10,9 @@
 
 本模块已经从早期的“Serendipity 附属笔记导出目录”升级为**独立演进的个人知识主库（`D:/个人知识库`）**。其核心设计哲学是：**“交付物是经得住反复阅读的长期文档，不是永远完整的原件垃圾场”**。
 
-架构上存在**必须严格区分的两套并存代码体系**（[ADR-10](../04-decisions-and-glossary.md)）：
-1. **新版个人主库维护体系（现行主线）**：位于仓库根 `scripts/obsidian_market/`，服务 `D:/个人知识库`，采用**统一入口区 + 分区维护 + 维护段差异提案 + 重点页强制人工审批 + 固定版本图表/剪藏**。
-2. **旧版后端托管导出体系（历史受控出口）**：位于 `v2/backend/app/knowledge/` 及 `api/evidence.py` / `api/text_research.py`，面向旧托管目录结构（`01_Sources/`、`02_Knowledge/`、`05_Review/`、`index.md`、`log.md`）。**严禁将旧导出器指向新的 `D:/个人知识库`**。
+架构上已清理旧并存体系，确立**单一主线 + 零写盘前端卡片**（[ADR-10](../04-decisions-and-glossary.md)）：
+1. **个人主库维护体系（唯一主线）**：位于仓库根 `scripts/obsidian_market/`，服务 `D:/个人知识库`，采用**统一入口区 + 分区维护 + 维护段差异提案 + 重点页强制人工审批 + 固定版本图表/剪藏**；前端通过 `obsidianCard.ts` 提供纯浏览器剪贴板 Markdown 研究卡片复制（含 Frontmatter、三时间口径与 `live_chart.py` 片段，零自动写盘）。
+2. **已退役的旧后端托管导出体系**：原 `v2/backend/app/knowledge/` 及 `api/evidence.py` / `api/text_research.py` 旧知识路由已于 **包 D1 物理下线**，严禁重新引入指向 `D:/个人知识库` 的后端写盘导出器。
 
 ---
 
@@ -40,8 +40,8 @@
 - **已关闭的受控单批执行器**：`limited_trial.py`（AKShare 央视 2026-11-30 限 20 条）与 `clipper_permit.py`（冻结单批许可），两者的状态文件均已永久置为 `phase: "closed"`。
 - **新闻时间契约（`news_time.py` / `delivery.py` / `preparation.py`）**：固化 6 个已审计来源契约，精确源转 UTC、日级源保留 `YYYY-MM-DD` 与上海半开区间，未知源无偏移直接拒绝；`preparation.py` 提供只读 S4 预检并硬标 `formal_delivery_enabled=False`。
 
-### 2.4 后端旧托管变更集体系（`v2/backend/app/knowledge/`）
-- 完整实现预览 → 登记变更集（`knowledge_change_set_v2`）→ 人工采纳/拒绝 → 快照回退（`05_Review/Snapshots/`），支持 `stdrel_`（标准文本影响）、`navresearch_`（按需导航研究）、`driver_reading_`（共享市场解释）及传统证据/摘要/研究综合补丁。
+### 2.4 前端研究卡片纯剪贴板出口（`obsidianCard.ts`）
+- 挂载于全站 6 大业务面 `<ResearchActionBar />`（今日工作台 / 市场发现 / 领域研究 / 个股研究 / 新闻情报 / 图谱工作台），纯客户端生成标准 Markdown（带 `trade_date` / `available_date` / `as_of`、QDC 事实要点、引用与 `live_chart.py` 命令），一键复制至剪贴板由用户人工决定粘贴归档，**零磁盘写入、零访问 `D:/个人知识库`**。
 
 ---
 
@@ -69,23 +69,16 @@
 
 ## 五、与数据层的交互
 
-- **只读数据消费**：`live_chart.py` 以 `?mode=ro` 读取 `data/serendipity_v2.db`（`quality_status in {'passed','verified'}`）、`platform_data/daily_store.py`（隔离固定发布）及 `D:/数据/QDCData` Parquet；`preparation.py` 与 `obsidian-contract.md` 预览只读主库新闻表及 `qdc_news_version`。
-- **主库变更集表（旧托管出口）**：`knowledge_change_{set,scope,operation,snapshot,rollback}_v2`、`knowledge_summary_proposal_v2`、`research_synthesis_proposal_v2`（仅存元数据与哈希，不存正文）。
+- **只读数据消费**：`live_chart.py` 已适配以 `?mode=ro` 读取 D 盘 `qdc_market.sqlite`（`stock_daily_{close,volume,amount}`）及 `D:/数据/QDCData` Parquet；`preparation.py` 只读应用库新闻表及 `qdc_news_version`。
+- **前端纯剪贴板出口**：`v2/frontend/src/utils/obsidianCard.ts`（0 后端请求、0 写盘）。
 - **核心接口与命令**：
-  - 主 API：`POST /api/v2/news-policy/processing-records/{run_key}/collect`、`POST /api/v2/news-policy/personal-library/retry`、`/api/v2/text-research/knowledge/*`、`/api/v2/evidence/*knowledge*`；
+  - 主 API 仅保留新闻收藏关联端点：`POST /api/v2/news-policy/processing-records/{run_key}/collect`、`POST /api/v2/news-policy/personal-library/retry`（旧 `app/knowledge/*` 与 `/api/v2/text-research/knowledge/*`、`/api/v2/evidence/*knowledge*` 已于包 D1 下线）；
   - 本地 CLI：`python -m scripts.obsidian_market.{start_charts,live_chart,personal_clips,clipper,preparation,vault,review}`。
 
 ---
 
-## 六、当前面临的真实缺口与建议动作
+## 六、当前保留的演进边界
 
-1. **【P1 · 未核实】2026-12-01 正式国际原油待审差异处置状态不明**：
-   - `obsidian-personal-knowledge-current-sop.md` L64 仍写等待用户审阅原油差异，但 12-02/03 后续更新未同步结果；接手时需先向用户核实该提案是否已审阅或仍待处置。
-2. **【P1】常态生产新闻投递 hook 与传输开关未施工**：
-   - 当前仅存在一次性关闭的 `limited_trial.py` 与限合成隔离库的 `queue_news()`；若未来要常态投递 AKShare 或 QDC 新闻，需单独获批后施工生产传输开关与白名单执行器。
-3. **【P1 · QDC 包 9 缺口】QDC 共享日线图表未验 Obsidian 应用内嵌与正式库交付**：
-   - 浏览器直接实显（`live_chart`）与 Obsidian 1.15.1 应用内嵌是两套验收级别，后者及真实正常入库新观测触发曲线刷新尚未在正式环境实测。
-4. **【P2】`private` 禁读目前为规则/路径级软隔离**：
-   - `D:/个人知识库/分区/private` 在侧栏仍可见，并非操作系统权限级硬隔离（且历史隔离演练曾发生一次初轮代理根递归枚举违规并已补强规则）；若存放高敏私人资料，按原设计应迁移至独立本地 Vault。
-5. **【P2】两套导出代码长期并存带来的误用风险**：
-   - 后端 `v2/backend/app/knowledge/*` 接受任意绝对 `vault_path`；建议在代码层面增加对 `D:/个人知识库` 路径的显式拒绝护栏，防止误操作污染个人主库目录结构。
+1. **【未核实】2026-12-01 正式国际原油待审差异处置 & Obsidian 桌面端内嵌目视**：待用户日常打开 Obsidian 1.15.1 桌面端并手动启停图表服务时顺便确认。
+2. **常态生产新闻自动投递保持关闭**：仅保留手动剪藏与前端纯剪贴板 Markdown 卡片导出。
+3. **`private` 禁读规则**：继续作为最高安全红线严格执行。
