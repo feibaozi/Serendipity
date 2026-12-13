@@ -52,6 +52,7 @@ from app.quant_studio.python_runner import (
     FactorExecutionTimeoutError,
     FactorSecurityError,
 )
+from app.quant_studio.attribution_barra import compute_run_barra_attribution
 from app.quant_studio.attribution_brinson import compute_run_brinson_attribution
 from app.quant_studio.backtest_event import run_event_backtest
 from app.quant_studio.backtest_vectorized import BacktestRunConfig, run_vectorized_backtest
@@ -62,6 +63,7 @@ from app.quant_studio.factor_combiner import FactorCombineConfig, combine_factor
 from app.quant_studio.optimizer_cvxpy import MvoConstraints, solve_mvo_cvxpy
 from app.quant_studio.optimizer_hrp import solve_hrp, solve_risk_parity
 from app.quant_studio.overfit_basic import get_trial_ledger_summary
+from app.quant_studio.overfit_cpcv import compute_run_cpcv_analysis
 from app.quant_studio.param_sweep import ParamSweepConfig, run_2d_param_sweep
 from app.quant_studio.risk_model_lite_barra import (
     estimate_ledoit_wolf_cov,
@@ -82,6 +84,7 @@ from app.quant_studio.strategy_sdk import (
     StrategySecurityError,
     run_python_sdk_backtest,
 )
+from app.quant_studio.stress_test import compute_run_stress_test
 from app.quant_studio.walk_forward import WalkForwardConfig, run_walk_forward
 
 router = APIRouter(prefix="/quant", tags=["quant-studio"])
@@ -1241,6 +1244,62 @@ def api_run_walk_forward(payload: WalkForwardConfig) -> dict[str, Any]:
         return run_walk_forward(payload)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+# ---------------------------------------------------------------------------
+# Package Q3C: Lite-Barra Attribution, CPCV/PBO/Bootstrap & Stress Testing
+# ---------------------------------------------------------------------------
+
+class CpcvRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    run_ids: list[str] = Field(..., min_length=1, max_length=20)
+    n_groups: int = Field(default=6, ge=3, le=12)
+    k_test_groups: int = Field(default=2, ge=1, le=6)
+    purge_days: int = Field(default=2, ge=0, le=20)
+    embargo_days: int = Field(default=2, ge=0, le=20)
+
+
+@router.get("/backtests/{run_id}/barra-attribution")
+def api_get_backtest_barra_attribution(run_id: str) -> dict[str, Any]:
+    meta, _ = _load_run_meta_and_dir(run_id)
+    try:
+        return compute_run_barra_attribution(
+            run_id,
+            benchmark_code=str(meta.get("benchmark_code") or "000300.XSHG"),
+            start_date=meta.get("start_date"),
+            end_date=meta.get("end_date"),
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/overfit/cpcv")
+def api_run_cpcv(payload: CpcvRequest) -> dict[str, Any]:
+    try:
+        return compute_run_cpcv_analysis(
+            payload.run_ids,
+            n_groups=payload.n_groups,
+            k_test_groups=payload.k_test_groups,
+            purge_days=payload.purge_days,
+            embargo_days=payload.embargo_days,
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/backtests/{run_id}/stress-test")
+def api_get_backtest_stress_test(run_id: str) -> dict[str, Any]:
+    _load_run_meta_and_dir(run_id)
+    try:
+        return compute_run_stress_test(run_id)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
