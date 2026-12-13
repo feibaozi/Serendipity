@@ -1,0 +1,778 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import * as echarts from 'echarts';
+import {
+  AlertOctagon,
+  BarChart3,
+  LineChart,
+  Play,
+  RefreshCw,
+  ShieldAlert,
+  TrendingUp,
+} from 'lucide-react';
+import {
+  fetchQuantBacktestBlockedOrders,
+  fetchQuantBacktestBrinson,
+  fetchQuantBacktestCapacity,
+  fetchQuantBacktestDetail,
+  fetchQuantBacktestPositions,
+  fetchQuantBacktests,
+  fetchQuantBacktestTrades,
+  fetchQuantStrategies,
+  fetchQuantTrialLedger,
+  runQuantBacktest,
+  type QuantBacktestRunItem,
+  type QuantBlockedOrderRecord,
+  type QuantBrinsonResponse,
+  type QuantCapacityResponse,
+  type QuantPositionRecord,
+  type QuantStrategyListItem,
+  type QuantTradeRecord,
+  type QuantTrialLedgerResponse,
+} from '../../api/quant';
+import { useECharts } from '../../components/charts/useECharts';
+import { toast } from '../../components/ui';
+
+interface BacktestLabTabProps {
+  initialStrategyId?: string;
+  refreshTick: number;
+}
+
+const CURVE_PALETTE = ['#3b82f6', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6'];
+
+function fmtPct(v: number | null | undefined, digits = 2): string {
+  if (v === null || v === undefined || !Number.isFinite(v)) return '—';
+  return `${(v * 100).toFixed(digits)}%`;
+}
+
+function fmtNum(v: number | null | undefined, digits = 2): string {
+  if (v === null || v === undefined || !Number.isFinite(v)) return '—';
+  return v.toFixed(digits);
+}
+
+function QuantSvgChart({
+  option,
+  height,
+  testId,
+  marginTop,
+}: {
+  option: echarts.EChartsOption | null;
+  height: number;
+  testId: string;
+  marginTop?: number;
+}) {
+  const ref = useECharts(echarts, option, 'svg');
+  return (
+    <div
+      ref={ref}
+      className="quant-chart-box"
+      style={{ height, marginTop }}
+      data-testid={testId}
+    />
+  );
+}
+
+export function BacktestLabTab({ initialStrategyId, refreshTick }: BacktestLabTabProps) {
+  const [strategies, setStrategies] = useState<QuantStrategyListItem[]>([]);
+  const [runs, setRuns] = useState<QuantBacktestRunItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [running, setRunning] = useState(false);
+
+  // Launcher params
+  const [strategyId, setStrategyId] = useState(initialStrategyId || '');
+  const [engineType, setEngineType] = useState<'vectorized' | 'event_astock'>('event_astock');
+  const [benchmarkCode, setBenchmarkCode] = useState('000300.XSHG');
+  const [initialCapital, setInitialCapital] = useState(1_000_000);
+  const [priceMode, setPriceMode] = useState<'next_open' | 'vwap' | 'close'>('next_open');
+
+  // Multi-run overlay selection (up to 5 runs)
+  const [checkedRunIds, setCheckedRunIds] = useState<string[]>([]);
+  const [runDetailsMap, setRunDetailsMap] = useState<Record<string, QuantBacktestRunItem>>({});
+  const [curveMetric, setCurveMetric] = useState<'nav' | 'excess_nav' | 'drawdown'>('nav');
+
+  // Active inspection run (first checked run)
+  const primaryRunId = checkedRunIds[0] || '';
+  const primaryRun = primaryRunId ? runDetailsMap[primaryRunId] || runs.find((r) => r.run_id === primaryRunId) : undefined;
+
+  const [trialLedger, setTrialLedger] = useState<QuantTrialLedgerResponse | null>(null);
+  const [brinson, setBrinson] = useState<QuantBrinsonResponse | null>(null);
+  const [capacity, setCapacity] = useState<QuantCapacityResponse | null>(null);
+  const [detailTab, setDetailTab] = useState<'blocked' | 'trades' | 'positions'>('blocked');
+  const [blockedData, setBlockedData] = useState<{ total: number; reason_counts: Record<string, number>; items: QuantBlockedOrderRecord[] }>({
+    total: 0,
+    reason_counts: {},
+    items: [],
+  });
+  const [tradesData, setTradesData] = useState<{ total: number; items: QuantTradeRecord[] }>({ total: 0, items: [] });
+  const [positionsData, setPositionsData] = useState<{ trade_day: string | null; total: number; items: QuantPositionRecord[] }>({
+    trade_day: null,
+    total: 0,
+    items: [],
+  });
+
+  useEffect(() => {
+    if (initialStrategyId) setStrategyId(initialStrategyId);
+  }, [initialStrategyId]);
+
+  const loadBase = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [sRes, bRes] = await Promise.all([fetchQuantStrategies(), fetchQuantBacktests({ limit: 50 })]);
+      setStrategies(sRes.items);
+      setRuns(bRes.items);
+      if (!strategyId && sRes.items.length > 0) {
+        setStrategyId(sRes.items[0].strategy_id);
+      }
+      setCheckedRunIds((prev) => {
+        if (prev.length > 0) return prev.filter((id) => bRes.items.some((r) => r.run_id === id));
+        return bRes.items.slice(0, 2).map((r) => r.run_id);
+      });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '加载回测列表失败');
+    } finally {
+      setLoading(false);
+    }
+  }, [strategyId]);
+
+  useEffect(() => {
+    void loadBase();
+  }, [loadBase, refreshTick]);
+
+  // Fetch equity curves for all checked runs
+  useEffect(() => {
+    let cancelled = false;
+    const missing = checkedRunIds.filter((id) => !runDetailsMap[id]?.equity_curve);
+    if (missing.length === 0) return;
+    Promise.all(missing.map((id) => fetchQuantBacktestDetail(id)))
+      .then((fetched) => {
+        if (cancelled) return;
+        setRunDetailsMap((prev) => {
+          const next = { ...prev };
+          for (const item of fetched) next[item.run_id] = item;
+          return next;
+        });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [checkedRunIds, runDetailsMap]);
+
+  // Fetch deep analytics (Trial Counter, Brinson, Capacity, Blocked Orders, Trades, Positions) for primary run
+  useEffect(() => {
+    if (!primaryRunId || !primaryRun) {
+      setTrialLedger(null);
+      setBrinson(null);
+      setCapacity(null);
+      return;
+    }
+    let cancelled = false;
+    Promise.allSettled([
+      fetchQuantTrialLedger(primaryRun.strategy_id),
+      fetchQuantBacktestBrinson(primaryRunId),
+      fetchQuantBacktestCapacity(primaryRunId),
+      fetchQuantBacktestBlockedOrders(primaryRunId, { limit: 100 }),
+      fetchQuantBacktestTrades(primaryRunId, { limit: 100 }),
+      fetchQuantBacktestPositions(primaryRunId, { limit: 100 }),
+    ]).then(([tRes, brRes, capRes, blkRes, trRes, posRes]) => {
+      if (cancelled) return;
+      if (tRes.status === 'fulfilled') setTrialLedger(tRes.value);
+      if (brRes.status === 'fulfilled') setBrinson(brRes.value);
+      if (capRes.status === 'fulfilled') setCapacity(capRes.value);
+      if (blkRes.status === 'fulfilled') setBlockedData(blkRes.value);
+      if (trRes.status === 'fulfilled') setTradesData(trRes.value);
+      if (posRes.status === 'fulfilled') setPositionsData(posRes.value);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [primaryRunId, primaryRun?.strategy_id]);
+
+  const handleRunBacktest = async () => {
+    if (!strategyId) {
+      toast.error('请先在 Tab 3 创建或选择一个策略');
+      return;
+    }
+    setRunning(true);
+    try {
+      const res = await runQuantBacktest({
+        strategy_id: strategyId,
+        engine_type: engineType,
+        benchmark_code: benchmarkCode,
+        initial_capital: initialCapital,
+        execution_price_mode: priceMode,
+      });
+      toast.success(
+        `回测完成 (${res.engine_type === 'event_astock' ? 'A股高保真' : '极速向量化'}): 总收益 ${fmtPct(res.kpis.total_return)} · 夏普 ${fmtNum(res.kpis.sharpe_annual)}`,
+      );
+      setRunDetailsMap((prev) => ({ ...prev, [res.run_id]: res }));
+      setCheckedRunIds((prev) => [res.run_id, ...prev.filter((id) => id !== res.run_id)].slice(0, 5));
+      await loadBase();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '回测执行失败');
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  const toggleRunChecked = (runId: string) => {
+    setCheckedRunIds((prev) => {
+      if (prev.includes(runId)) return prev.filter((id) => id !== runId);
+      if (prev.length >= 5) {
+        toast.error('同图最多支持叠加对比 5 次回测运行');
+        return prev;
+      }
+      return [...prev, runId];
+    });
+  };
+
+  // Theme-aware chart colors
+  const isLight = typeof document !== 'undefined' && document.documentElement.dataset.theme === 'light';
+  const textColor = isLight ? '#334155' : '#cbd5e1';
+  const gridLineColor = isLight ? 'rgba(15,23,42,0.08)' : 'rgba(148,163,184,0.14)';
+
+  // Chart 1: Multi-Run Overlay NAV / Excess / Drawdown (SVG)
+  const navOption = useMemo<echarts.EChartsOption>(() => {
+    const selectedDetails = checkedRunIds
+      .map((id) => runDetailsMap[id])
+      .filter((d): d is QuantBacktestRunItem => Boolean(d && d.equity_curve && d.equity_curve.length > 0));
+    if (selectedDetails.length === 0) return {};
+
+    const dates = selectedDetails[0].equity_curve!.map((p) => p.trade_day);
+    const series: echarts.SeriesOption[] = selectedDetails.map((run, idx) => ({
+      name: `${run.strategy_id} (${run.engine_type === 'event_astock' ? '高保真' : '向量化'} · ${run.run_id.slice(-6)})`,
+      type: 'line',
+      showSymbol: false,
+      smooth: false,
+      lineStyle: { width: 2, color: CURVE_PALETTE[idx % CURVE_PALETTE.length] },
+      itemStyle: { color: CURVE_PALETTE[idx % CURVE_PALETTE.length] },
+      data: run.equity_curve!.map((p) =>
+        curveMetric === 'nav'
+          ? Number(p.nav.toFixed(4))
+          : curveMetric === 'excess_nav'
+            ? Number(p.excess_nav.toFixed(4))
+            : Number((p.drawdown * 100).toFixed(2)),
+      ),
+    }));
+
+    if (curveMetric === 'nav') {
+      series.push({
+        name: `基准 (${selectedDetails[0].benchmark_code})`,
+        type: 'line',
+        showSymbol: false,
+        lineStyle: { width: 1.5, type: 'dashed', color: '#94a3b8' },
+        itemStyle: { color: '#94a3b8' },
+        data: selectedDetails[0].equity_curve!.map((p) => Number(p.benchmark_nav.toFixed(4))),
+      });
+    }
+
+    return {
+      backgroundColor: 'transparent',
+      tooltip: { trigger: 'axis' },
+      legend: { top: 4, textStyle: { color: textColor, fontSize: 11 } },
+      grid: { left: 56, right: 20, top: 44, bottom: 32 },
+      xAxis: { type: 'category', data: dates, axisLabel: { color: textColor, fontSize: 10 } },
+      yAxis: {
+        type: 'value',
+        scale: true,
+        axisLabel: {
+          color: textColor,
+          fontSize: 10,
+          formatter: curveMetric === 'drawdown' ? '{value}%' : '{value}',
+        },
+        splitLine: { lineStyle: { color: gridLineColor } },
+      },
+      series,
+    };
+  }, [checkedRunIds, runDetailsMap, curveMetric, textColor, gridLineColor]);
+
+  // Chart 2: Brinson-Fachler Attribution (SVG)
+  const brinsonOption = useMemo<echarts.EChartsOption>(() => {
+    if (!brinson || brinson.sectors.length === 0) return {};
+    const topSectors = brinson.sectors.slice(0, 12);
+    return {
+      backgroundColor: 'transparent',
+      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+      legend: { top: 4, textStyle: { color: textColor, fontSize: 11 } },
+      grid: { left: 86, right: 20, top: 38, bottom: 28 },
+      xAxis: {
+        type: 'value',
+        axisLabel: { color: textColor, fontSize: 10, formatter: '{value}%' },
+        splitLine: { lineStyle: { color: gridLineColor } },
+      },
+      yAxis: {
+        type: 'category',
+        data: topSectors.map((s) => s.sector_name),
+        axisLabel: { color: textColor, fontSize: 10 },
+      },
+      series: [
+        {
+          name: '配置效应',
+          type: 'bar',
+          stack: 'brinson',
+          itemStyle: { color: '#3b82f6' },
+          data: topSectors.map((s) => Number((s.allocation_effect * 100).toFixed(3))),
+        },
+        {
+          name: '选股效应',
+          type: 'bar',
+          stack: 'brinson',
+          itemStyle: { color: '#10b981' },
+          data: topSectors.map((s) => Number((s.selection_effect * 100).toFixed(3))),
+        },
+        {
+          name: '交互效应',
+          type: 'bar',
+          stack: 'brinson',
+          itemStyle: { color: '#f59e0b' },
+          data: topSectors.map((s) => Number((s.interaction_effect * 100).toFixed(3))),
+        },
+      ],
+    };
+  }, [brinson, textColor, gridLineColor]);
+
+  // Chart 3: 6-Tier Capacity Curve (SVG)
+  const capacityOption = useMemo<echarts.EChartsOption>(() => {
+    if (!capacity || capacity.tiers.length === 0) return {};
+    return {
+      backgroundColor: 'transparent',
+      tooltip: { trigger: 'axis' },
+      legend: { top: 4, textStyle: { color: textColor, fontSize: 11 } },
+      grid: { left: 56, right: 56, top: 38, bottom: 30 },
+      xAxis: {
+        type: 'category',
+        data: capacity.tiers.map((t) => t.label),
+        axisLabel: { color: textColor, fontSize: 11 },
+      },
+      yAxis: [
+        {
+          type: 'value',
+          name: '冲击成本(bps)',
+          nameTextStyle: { color: textColor, fontSize: 10 },
+          axisLabel: { color: textColor, fontSize: 10 },
+          splitLine: { lineStyle: { color: gridLineColor } },
+        },
+        {
+          type: 'value',
+          name: '净年化超额(%)',
+          nameTextStyle: { color: textColor, fontSize: 10 },
+          axisLabel: { color: textColor, fontSize: 10, formatter: '{value}%' },
+          splitLine: { show: false },
+        },
+      ],
+      series: [
+        {
+          name: '年化冲击成本 (bps)',
+          type: 'bar',
+          yAxisIndex: 0,
+          itemStyle: { color: '#f59e0b' },
+          data: capacity.tiers.map((t) => Number(t.annual_impact_cost_bps.toFixed(1))),
+        },
+        {
+          name: '净年化超额 (%)',
+          type: 'line',
+          yAxisIndex: 1,
+          smooth: true,
+          lineStyle: { width: 2.5, color: '#10b981' },
+          itemStyle: { color: '#10b981' },
+          data: capacity.tiers.map((t) => Number((t.net_annual_excess * 100).toFixed(2))),
+        },
+      ],
+    };
+  }, [capacity, textColor, gridLineColor]);
+
+  const kpis = primaryRun?.kpis;
+  const trialAudit = kpis?.trial_audit;
+
+  return (
+    <div className="quant-tab-body" data-testid="quant-backtest-lab-tab">
+      {/* Run Launcher Bar */}
+      <div className="quant-section-card">
+        <div className="quant-card-header">
+          <div className="quant-card-title">
+            <Play size={15} />
+            <span>双引擎回测发起（向量化极速 / A 股高保真事件撮合）</span>
+          </div>
+          <button type="button" className="quant-btn" onClick={() => void loadBase()} disabled={loading}>
+            <RefreshCw size={13} />
+            <span>刷新记录</span>
+          </button>
+        </div>
+
+        <div className="quant-launcher-grid">
+          <label className="quant-field">
+            <span>选择策略</span>
+            <select
+              className="quant-select"
+              value={strategyId}
+              onChange={(e) => setStrategyId(e.target.value)}
+              data-testid="quant-bt-strategy-select"
+            >
+              {strategies.length === 0 && <option value="">请先在 Tab 3 注册策略</option>}
+              {strategies.map((s) => (
+                <option key={s.strategy_id} value={s.strategy_id}>
+                  {s.name} ({s.strategy_id}@{s.active_version || 'v1'})
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="quant-field">
+            <span>回测引擎</span>
+            <select
+              className="quant-select"
+              value={engineType}
+              onChange={(e) => setEngineType(e.target.value as 'vectorized' | 'event_astock')}
+              data-testid="quant-bt-engine-select"
+            >
+              <option value="event_astock">A 股高保真事件撮合 (T+1/涨跌停/分红/冲击)</option>
+              <option value="vectorized">极速向量化引擎 (NumPy/Polars)</option>
+            </select>
+          </label>
+
+          <label className="quant-field">
+            <span>基准指数</span>
+            <select className="quant-select" value={benchmarkCode} onChange={(e) => setBenchmarkCode(e.target.value)}>
+              <option value="000300.XSHG">沪深300 (000300.XSHG)</option>
+              <option value="000905.XSHG">中证500 (000905.XSHG)</option>
+              <option value="000852.XSHG">中证1000 (000852.XSHG)</option>
+            </select>
+          </label>
+
+          <label className="quant-field">
+            <span>初始资金（元）</span>
+            <input
+              type="number"
+              className="quant-input"
+              step={100000}
+              min={50000}
+              value={initialCapital}
+              onChange={(e) => setInitialCapital(Number(e.target.value) || 1_000_000)}
+            />
+          </label>
+
+          <label className="quant-field">
+            <span>撮合价口径</span>
+            <select
+              className="quant-select"
+              value={priceMode}
+              onChange={(e) => setPriceMode(e.target.value as typeof priceMode)}
+            >
+              <option value="next_open">次日开盘价 (next_open)</option>
+              <option value="vwap">次日成交均价 (vwap)</option>
+              <option value="close">次日收盘价 (close)</option>
+            </select>
+          </label>
+
+          <div className="quant-field" style={{ justifyContent: 'flex-end' }}>
+            <button
+              type="button"
+              className="quant-btn quant-btn-primary"
+              onClick={handleRunBacktest}
+              disabled={running || !strategyId}
+              data-testid="quant-bt-run-btn"
+              style={{ height: 34 }}
+            >
+              <Play size={13} />
+              <span>{running ? '回测运行中…' : '发起回测'}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Multi-Run Selection Table */}
+      <div className="quant-section-card">
+        <div className="quant-card-header">
+          <div className="quant-card-title">
+            <LineChart size={15} />
+            <span>历史回测记录（勾选 2–5 条同图叠加 SVG 对比 · 已选 {checkedRunIds.length} 条）</span>
+          </div>
+          <div className="quant-toolbar">
+            {(['nav', 'excess_nav', 'drawdown'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                className={`quant-btn ${curveMetric === m ? 'quant-btn-primary' : ''}`}
+                onClick={() => setCurveMetric(m)}
+              >
+                {m === 'nav' ? '绝对净值' : m === 'excess_nav' ? '相对超额' : '动态回撤'}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {runs.length === 0 ? (
+          <div className="quant-empty">暂无回测记录，请点击上方「发起回测」运行向量化或高保真回测。</div>
+        ) : (
+          <div className="quant-table-wrap" style={{ maxHeight: 220, overflowY: 'auto' }}>
+            <table className="quant-table">
+              <thead>
+                <tr>
+                  <th style={{ width: 36 }}>对比</th>
+                  <th>运行 ID</th>
+                  <th>策略 / 引擎</th>
+                  <th>总收益 / 超额</th>
+                  <th>夏普 / 回撤</th>
+                  <th>成交 / 受阻</th>
+                  <th>Trial / DSR</th>
+                </tr>
+              </thead>
+              <tbody>
+                {runs.map((r) => {
+                  const checked = checkedRunIds.includes(r.run_id);
+                  return (
+                    <tr
+                      key={r.run_id}
+                      className={checked ? 'quant-row-selected' : ''}
+                      onClick={() => toggleRunChecked(r.run_id)}
+                    >
+                      <td>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleRunChecked(r.run_id)}
+                          onClick={(e) => e.stopPropagation()}
+                        />
+                      </td>
+                      <td style={{ fontFamily: 'var(--font-mono)', fontSize: 11.5 }}>{r.run_id}</td>
+                      <td>
+                        <strong>{r.strategy_id}</strong>@{r.strategy_version}{' '}
+                        <span className={`quant-badge ${r.engine_type === 'event_astock' ? 'quant-badge-ok' : ''}`}>
+                          {r.engine_type === 'event_astock' ? '高保真' : '向量化'}
+                        </span>
+                      </td>
+                      <td>
+                        {fmtPct(r.kpis.total_return)} / {fmtPct(r.kpis.excess_return)}
+                      </td>
+                      <td>
+                        {fmtNum(r.kpis.sharpe_annual)} / {fmtPct(r.kpis.max_drawdown)}
+                      </td>
+                      <td>
+                        {r.kpis.total_trades} / {r.kpis.blocked_order_count}
+                      </td>
+                      <td>
+                        {r.kpis.trial_audit
+                          ? `N=${r.kpis.trial_audit.n_trials} · DSR ${fmtPct(r.kpis.trial_audit.dsr_probability, 1)}`
+                          : '—'}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* Overlay SVG Chart */}
+        {checkedRunIds.length > 0 && (
+          <QuantSvgChart option={navOption} height={320} marginTop={12} testId="quant-bt-nav-chart" />
+        )}
+      </div>
+
+      {/* Primary Run KPI + Trial Counter / DSR + Brinson + Capacity */}
+      {primaryRun && kpis && (
+        <>
+          <div className="quant-kpi-grid" data-testid="quant-bt-kpi-strip">
+            <div className="quant-kpi-card">
+              <span className="quant-kpi-label">总收益 / 年化</span>
+              <strong>{fmtPct(kpis.total_return)} / {fmtPct(kpis.annual_return)}</strong>
+            </div>
+            <div className="quant-kpi-card">
+              <span className="quant-kpi-label">相对超额 / IR</span>
+              <strong>{fmtPct(kpis.excess_return)} / {fmtNum(kpis.information_ratio)}</strong>
+            </div>
+            <div className="quant-kpi-card">
+              <span className="quant-kpi-label">年化夏普 / 最大回撤</span>
+              <strong>{fmtNum(kpis.sharpe_annual)} / {fmtPct(kpis.max_drawdown)}</strong>
+            </div>
+            <div className="quant-kpi-card">
+              <span className="quant-kpi-label">
+                <ShieldAlert size={11} style={{ display: 'inline', marginRight: 3 }} />
+                不可删试参计数 / DSR
+              </span>
+              <strong>
+                N={trialLedger?.n_trials ?? trialAudit?.n_trials ?? 1} · DSR{' '}
+                {fmtPct(trialLedger?.latest_dsr_probability ?? trialAudit?.dsr_probability, 1)}
+              </strong>
+              <span className="quant-badge quant-badge-warn" style={{ marginTop: 3 }}>
+                {kpis.sample_adequacy?.badge || '短样本原型验证'}
+              </span>
+            </div>
+          </div>
+
+          {/* Brinson & Capacity Dual SVG Charts */}
+          <div className="quant-charts-two-col">
+            <div className="quant-section-card">
+              <div className="quant-card-header">
+                <div className="quant-card-title">
+                  <BarChart3 size={15} />
+                  <span>Brinson-Fachler 申万一级行业归因</span>
+                </div>
+                {brinson && (
+                  <span style={{ fontSize: 11.5, color: 'var(--fg-muted)' }}>
+                    配置 {fmtPct(brinson.allocation_effect)} · 选股 {fmtPct(brinson.selection_effect)} · 交互{' '}
+                    {fmtPct(brinson.interaction_effect)}（恒等误差 {brinson.identity_error.toExponential(1)}）
+                  </span>
+                )}
+              </div>
+              <QuantSvgChart option={brinsonOption} height={300} testId="quant-bt-brinson-chart" />
+            </div>
+
+            <div className="quant-section-card">
+              <div className="quant-card-header">
+                <div className="quant-card-title">
+                  <TrendingUp size={15} />
+                  <span>6 档资金容量衰减曲线（50万 → 5亿）</span>
+                </div>
+                {capacity && (
+                  <span style={{ fontSize: 11.5, color: 'var(--fg-muted)' }}>
+                    {capacity.breakeven_capacity_yuan
+                      ? `超额归零临界规模：${(capacity.breakeven_capacity_yuan / 1e4).toFixed(0)}万`
+                      : '5亿内未触及超额归零线'}
+                  </span>
+                )}
+              </div>
+              <QuantSvgChart option={capacityOption} height={300} testId="quant-bt-capacity-chart" />
+            </div>
+          </div>
+
+          {/* Blocked Orders / Trades / Positions Penetration Table */}
+          <div className="quant-section-card" data-testid="quant-bt-penetration-card">
+            <div className="quant-card-header">
+              <div className="quant-card-title">
+                <AlertOctagon size={15} />
+                <span>运行穿透审计：{primaryRun.run_id}</span>
+              </div>
+              <div className="quant-toolbar">
+                <button
+                  type="button"
+                  className={`quant-btn ${detailTab === 'blocked' ? 'quant-btn-primary' : ''}`}
+                  onClick={() => setDetailTab('blocked')}
+                >
+                  受阻委托 ({blockedData.total})
+                </button>
+                <button
+                  type="button"
+                  className={`quant-btn ${detailTab === 'trades' ? 'quant-btn-primary' : ''}`}
+                  onClick={() => setDetailTab('trades')}
+                >
+                  逐笔成交 ({tradesData.total})
+                </button>
+                <button
+                  type="button"
+                  className={`quant-btn ${detailTab === 'positions' ? 'quant-btn-primary' : ''}`}
+                  onClick={() => setDetailTab('positions')}
+                >
+                  最新持仓 ({positionsData.total})
+                </button>
+              </div>
+            </div>
+
+            {detailTab === 'blocked' && (
+              <>
+                {Object.keys(blockedData.reason_counts).length > 0 && (
+                  <div className="flex flex-wrap gap-2 mb-2">
+                    {Object.entries(blockedData.reason_counts).map(([reason, cnt]) => (
+                      <span key={reason} className="quant-badge quant-badge-warn">
+                        {reason}: {cnt}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {blockedData.items.length === 0 ? (
+                  <div className="quant-empty">本次运行无受阻委托记录（向量化引擎或无涨跌停/停牌拦截）。</div>
+                ) : (
+                  <div className="quant-table-wrap" style={{ maxHeight: 240, overflowY: 'auto' }}>
+                    <table className="quant-table">
+                      <thead>
+                        <tr>
+                          <th>交易日</th>
+                          <th>标的</th>
+                          <th>方向</th>
+                          <th>请求股数 / 成交股数</th>
+                          <th>阻断原因</th>
+                          <th>详情</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {blockedData.items.map((b, i) => (
+                          <tr key={`${b.trade_day}-${b.instrument_id}-${i}`}>
+                            <td>{b.trade_day}</td>
+                            <td>{b.instrument_id}</td>
+                            <td>{b.side}</td>
+                            <td>{b.requested_qty} / {b.filled_qty}</td>
+                            <td><span className="quant-badge quant-badge-warn">{b.block_reason}</span></td>
+                            <td style={{ fontSize: 11.5 }}>{b.detail}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </>
+            )}
+
+            {detailTab === 'trades' && (
+              <div className="quant-table-wrap" style={{ maxHeight: 240, overflowY: 'auto' }}>
+                <table className="quant-table">
+                  <thead>
+                    <tr>
+                      <th>交易日</th>
+                      <th>标的</th>
+                      <th>方向</th>
+                      <th>成交股数</th>
+                      <th>成交均价</th>
+                      <th>成交额</th>
+                      <th>佣金 / 印花税 / 冲击</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {tradesData.items.map((t, i) => (
+                      <tr key={`${t.trade_day}-${t.instrument_id}-${i}`}>
+                        <td>{t.trade_day}</td>
+                        <td>{t.instrument_id}</td>
+                        <td>{t.side}</td>
+                        <td>{t.filled_qty}</td>
+                        <td>{fmtNum(t.fill_price, 3)}</td>
+                        <td>{t.gross_amount.toLocaleString('zh-CN', { maximumFractionDigits: 2 })}</td>
+                        <td>
+                          {fmtNum(t.commission)} / {fmtNum(t.stamp_duty)} / {fmtNum(t.slippage_cost)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {detailTab === 'positions' && (
+              <div className="quant-table-wrap" style={{ maxHeight: 240, overflowY: 'auto' }}>
+                <table className="quant-table">
+                  <thead>
+                    <tr>
+                      <th>日期</th>
+                      <th>标的</th>
+                      <th>持股数</th>
+                      <th>市值（元）</th>
+                      <th>权重</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {positionsData.items.map((p, i) => (
+                      <tr key={`${p.trade_day}-${p.instrument_id}-${i}`}>
+                        <td>{p.trade_day}</td>
+                        <td>{p.instrument_id}</td>
+                        <td>{p.shares}</td>
+                        <td>{p.market_value.toLocaleString('zh-CN', { maximumFractionDigits: 2 })}</td>
+                        <td>{fmtPct(p.weight)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

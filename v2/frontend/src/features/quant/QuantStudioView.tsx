@@ -22,8 +22,10 @@ import {
   type QuantUniverseItem,
 } from '../../api/quant';
 import { FluidTabs, toast } from '../../components/ui';
+import { BacktestLabTab } from './BacktestLabTab';
 import { FactorRegistryTab } from './FactorRegistryTab';
 import { SingleFactorLabTab } from './SingleFactorLabTab';
+import { StrategyBuilderTab } from './StrategyBuilderTab';
 
 type QuantTabKey =
   | 'factors'
@@ -53,6 +55,7 @@ export default function QuantStudioView() {
     customs: [],
   });
   const [selectedFactorForEval, setSelectedFactorForEval] = useState<string>('style_value_bp');
+  const [selectedStrategyForBacktest, setSelectedStrategyForBacktest] = useState<string>('');
   const [refreshTick, setRefreshTick] = useState(0);
 
   const loadHeaderData = useCallback(async () => {
@@ -105,6 +108,11 @@ export default function QuantStudioView() {
   const handleOpenInSingleEval = (factorId: string) => {
     setSelectedFactorForEval(factorId);
     setActiveTab('single_eval');
+  };
+
+  const handleSendStrategyToBacktest = (strategyId: string) => {
+    setSelectedStrategyForBacktest(strategyId);
+    setActiveTab('backtest');
   };
 
   const guard = pitStatus?.sample_adequacy;
@@ -220,27 +228,18 @@ export default function QuantStudioView() {
       )}
 
       {activeTab === 'strategies' && (
-        <section className="quant-roadmap-card">
-          <div className="quant-card-title">
-            <Cpu size={16} />
-            <span>Tab 3 · 策略库与构建器（包 Q2A 后端 + 包 Q2D 前端点亮）</span>
-          </div>
-          <p style={{ margin: 0, fontSize: 13, color: 'var(--fg-secondary)' }}>
-            将承接多因子合成（等权 / 滚动 ICIR / 半衰期 / 对称与施密特正交）、声明式无代码策略配置（宇宙 → 因子 → 调仓周期与买卖 Rank Buffer → 规则权重 → 市场环境温度计仓位缩放器）与 <code>Data → Factor → Strategy → Run</code> 血缘图谱。
-          </p>
-        </section>
+        <StrategyBuilderTab
+          universes={universes}
+          refreshTick={refreshTick}
+          onSendToBacktest={handleSendStrategyToBacktest}
+        />
       )}
 
       {activeTab === 'backtest' && (
-        <section className="quant-roadmap-card">
-          <div className="quant-card-title">
-            <LineChart size={16} />
-            <span>Tab 4 · 双引擎回测实验室（包 Q2B–Q2D 点亮）</span>
-          </div>
-          <p style={{ margin: 0, fontSize: 13, color: 'var(--fg-secondary)' }}>
-            将提供极速向量化 + A 股高保真事件撮合双引擎（T+1 冻结、100 股整手、真实涨跌停与一字板拦截、停牌顺延、除权分红送转、参与率与平方根冲击成本、受阻委托审计穿透）及 2–5 次运行同图 SVG 对比。
-          </p>
-        </section>
+        <BacktestLabTab
+          initialStrategyId={selectedStrategyForBacktest}
+          refreshTick={refreshTick}
+        />
       )}
 
       {activeTab === 'attribution' && (

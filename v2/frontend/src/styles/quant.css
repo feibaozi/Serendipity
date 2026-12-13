@@ -335,9 +335,158 @@
   gap: 10px;
 }
 
+/* Q2D Tab 3-4: Strategy Builder, Lineage DAG & Backtest Lab */
+.quant-tab-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.quant-section-card {
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.2));
+  background: var(--bg-surface, rgba(255, 255, 255, 0.02));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.quant-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.quant-drawer-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 2px;
+}
+
+.quant-factor-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 140px;
+  overflow-y: auto;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.2));
+}
+
+.quant-chip-btn {
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  cursor: pointer;
+  border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.28));
+  background: transparent;
+  color: var(--fg-primary, inherit);
+}
+
+.quant-chip-btn.quant-chip-active {
+  border-color: var(--accent, #0ea5e9);
+  background: rgba(14, 165, 233, 0.14);
+  font-weight: 600;
+}
+
+.quant-chip {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 11px;
+  border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.24));
+  background: var(--bg-elevated, rgba(148, 163, 184, 0.06));
+}
+
+.quant-row-selected {
+  background: rgba(14, 165, 233, 0.09);
+}
+
+.quant-lineage-grid {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  align-items: start;
+  gap: 12px;
+}
+
+.quant-lineage-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.18));
+  background: var(--bg-elevated, rgba(148, 163, 184, 0.04));
+}
+
+.quant-lineage-col-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--fg-muted, #64748b);
+  margin-bottom: 2px;
+}
+
+.quant-lineage-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 28px;
+  color: var(--fg-muted, #64748b);
+}
+
+.quant-lineage-node {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.22));
+  background: var(--bg-surface, transparent);
+  font-size: 12px;
+}
+
+.quant-lineage-root {
+  border-color: var(--accent, #0ea5e9);
+}
+
+.quant-launcher-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+
+.quant-charts-two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.quant-empty,
+.quant-empty-sm {
+  padding: 18px 12px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--fg-muted, #64748b);
+}
+
+.quant-empty-sm {
+  padding: 10px 6px;
+}
+
 @media (max-width: 1024px) {
-  .quant-chart-grid {
+  .quant-chart-grid,
+  .quant-charts-two-col,
+  .quant-lineage-grid {
     grid-template-columns: 1fr;
+  }
+  .quant-lineage-arrow {
+    display: none;
   }
 }
 

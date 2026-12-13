@@ -506,3 +506,381 @@ export function runQuantCorrelationMatrix(payload: {
 }) {
   return postJson<QuantCorrelationMatrixResponse>('/api/v2/quant/evaluations/correlation-matrix', payload);
 }
+
+// ---------------------------------------------------------------------------
+// Package Q2A/Q2B/Q2C: Strategies, Lineage, Dual Backtests, DSR, Brinson & Capacity
+// ---------------------------------------------------------------------------
+
+export interface QuantFactorWeightSpec {
+  factor_id: string;
+  factor_version?: string | null;
+  direction?: number;
+  manual_weight?: number;
+}
+
+export interface QuantFactorCombineConfig {
+  factors: QuantFactorWeightSpec[];
+  method: 'equal' | 'manual' | 'rolling_ic' | 'rolling_icir' | 'half_life_ic' | 'half_life_icir';
+  orthogonalize: 'none' | 'symmetric' | 'gram_schmidt';
+  ic_window?: number;
+  ic_horizon?: number;
+  half_life_days?: number;
+  drop_invalid_ic_threshold?: number | null;
+}
+
+export interface QuantDeclarativeStrategyConfig {
+  universe_id: string;
+  combine_config: QuantFactorCombineConfig;
+  rebalance_freq: 'daily' | 'weekly' | 'biweekly' | 'monthly';
+  top_n: number;
+  buy_rank_limit: number;
+  hold_rank_limit: number;
+  weighting_method: 'equal' | 'score_linear' | 'softmax' | 'market_cap' | 'inv_volatility';
+  max_single_weight: number;
+  exclude_st?: boolean;
+  exclude_suspended?: boolean;
+  exclude_one_word_limit?: boolean;
+  use_regime_scaler: boolean;
+  order_type?: 'next_open' | 'vwap' | 'close';
+}
+
+export interface QuantStrategyListItem {
+  strategy_id: string;
+  name: string;
+  strategy_kind: string;
+  asset_scope: string;
+  source_kind: string;
+  source_metadata: Record<string, unknown>;
+  description: string;
+  status: string;
+  active_version: string | null;
+  config_sha256?: string | null;
+  upstream_factors: Array<{ factor_id: string; version: string }>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface QuantLineageDag {
+  root: { kind: string; id: string; version: string };
+  direction: string;
+  nodes: Array<{ node_key: string; kind: string; id: string; version: string; role: 'root' | 'upstream' | 'downstream' }>;
+  edges: Array<{ edge_id: string; source: string; target: string; relation_type: string; meta: Record<string, unknown> }>;
+  upstream_count: number;
+  downstream_count: number;
+}
+
+export interface QuantStrategyDetail extends QuantStrategyListItem {
+  versions: Array<{
+    strategy_id: string;
+    version: string;
+    config: QuantDeclarativeStrategyConfig;
+    config_sha256: string;
+    upstream_factors: Array<{ factor_id: string; version: string }>;
+    created_at: string;
+  }>;
+  lineage?: QuantLineageDag;
+}
+
+export interface QuantTrialAudit {
+  trial_id: string;
+  strategy_family_id: string;
+  run_id?: string | null;
+  n_trials: number;
+  observed_sharpe_annual: number;
+  expected_max_null_sharpe_annual: number;
+  dsr_z_score: number;
+  dsr_probability: number;
+  ledger_immutable: boolean;
+  sample_adequacy: SampleAdequacyDetail;
+}
+
+export interface QuantBacktestKpis {
+  trading_days: number;
+  initial_capital: number;
+  final_equity: number;
+  sample_adequacy: SampleAdequacyDetail;
+  total_return: number;
+  annual_return: number;
+  benchmark_return: number;
+  excess_return: number;
+  annual_excess_return: number;
+  volatility_annual: number;
+  sharpe_annual: number;
+  sortino_annual: number;
+  calmar_ratio: number;
+  max_drawdown: number;
+  max_drawdown_days: number;
+  information_ratio: number;
+  tracking_error: number;
+  win_rate_daily: number;
+  mean_daily_turnover: number;
+  annual_turnover: number;
+  total_trades: number;
+  blocked_order_count: number;
+  total_commission: number;
+  total_stamp_duty: number;
+  total_slippage_cost: number;
+  returns_skew: number;
+  returns_kurtosis: number;
+  trial_audit?: QuantTrialAudit;
+}
+
+export interface QuantEquityPoint {
+  trade_day: string;
+  equity: number;
+  cash: number;
+  nav: number;
+  benchmark_nav: number;
+  excess_nav: number;
+  daily_return: number;
+  benchmark_return: number;
+  drawdown: number;
+  turnover: number;
+  gross_exposure: number;
+  holding_count: number;
+}
+
+export interface QuantBacktestRunItem {
+  run_id: string;
+  strategy_id: string;
+  strategy_version: string;
+  engine_type: 'vectorized' | 'event_astock';
+  universe_id: string;
+  benchmark_code: string;
+  start_date: string;
+  end_date: string;
+  trading_days: number;
+  sample_adequacy: string;
+  status: string;
+  kpis: QuantBacktestKpis;
+  created_at: string;
+  finished_at?: string | null;
+  equity_curve?: QuantEquityPoint[];
+}
+
+export interface QuantTradeRecord {
+  trade_day: string;
+  instrument_id: string;
+  side: string;
+  filled_qty: number;
+  fill_price: number;
+  gross_amount: number;
+  commission: number;
+  stamp_duty: number;
+  transfer_fee: number;
+  slippage_cost: number;
+  reason: string;
+}
+
+export interface QuantBlockedOrderRecord {
+  trade_day: string;
+  instrument_id: string;
+  side: string;
+  requested_qty: number;
+  filled_qty: number;
+  block_reason: string;
+  detail: string;
+}
+
+export interface QuantPositionRecord {
+  trade_day: string;
+  instrument_id: string;
+  shares: number;
+  sellable_shares?: number;
+  market_value: number;
+  weight: number;
+}
+
+export interface QuantBrinsonResponse {
+  run_id?: string;
+  benchmark_code?: string;
+  benchmark_weight_col: string;
+  index_cons_mode: string;
+  trading_days: number;
+  portfolio_return: number;
+  benchmark_return: number;
+  total_excess_return: number;
+  allocation_effect: number;
+  selection_effect: number;
+  interaction_effect: number;
+  identity_error: number;
+  sectors: Array<{
+    sector_code: string;
+    sector_name: string;
+    avg_portfolio_weight: number;
+    avg_benchmark_weight: number;
+    avg_active_weight: number;
+    allocation_effect: number;
+    selection_effect: number;
+    interaction_effect: number;
+    total_effect: number;
+  }>;
+}
+
+export interface QuantCapacityResponse {
+  run_id?: string;
+  gross_annual_return: number;
+  gross_annual_excess: number;
+  trading_days: number;
+  trade_event_count?: number;
+  breakeven_capacity_yuan: number | null;
+  tiers: Array<{
+    label: string;
+    capital_yuan: number;
+    annual_fixed_cost_bps: number;
+    annual_impact_cost_bps: number;
+    annual_total_cost_bps: number;
+    avg_participation_pct: number;
+    clipped_trade_pct: number;
+    net_annual_return: number;
+    net_annual_excess: number;
+  }>;
+}
+
+export interface QuantTrialLedgerResponse {
+  strategy_family_id: string;
+  n_trials: number;
+  latest_dsr_probability: number | null;
+  latest_sharpe_annual: number | null;
+  sample_adequacy: SampleAdequacyDetail;
+  ledger_immutable: boolean;
+  trials: Array<{
+    trial_id: string;
+    run_id: string | null;
+    sharpe_annual: number;
+    dsr_probability: number;
+    trading_days: number;
+    created_at: string;
+  }>;
+}
+
+export function fetchQuantStrategies(params?: { status?: string; strategy_kind?: string }) {
+  const qs = new URLSearchParams();
+  if (params?.status) qs.set('status', params.status);
+  if (params?.strategy_kind) qs.set('strategy_kind', params.strategy_kind);
+  const query = qs.toString();
+  return getJson<{ count: number; items: QuantStrategyListItem[] }>(
+    `/api/v2/quant/strategies${query ? `?${query}` : ''}`,
+  );
+}
+
+export function registerQuantStrategy(payload: {
+  strategy_id: string;
+  name: string;
+  description?: string;
+  source_kind?: 'paid_vendor' | 'academic_paper' | 'broker_report' | 'in_house';
+  source_metadata?: Record<string, unknown>;
+  status?: 'draft' | 'testing' | 'validated' | 'production_paper' | 'deprecated';
+  config: QuantDeclarativeStrategyConfig;
+}) {
+  return postJson<{
+    strategy_id: string;
+    version: string;
+    name: string;
+    config_sha256: string;
+    universe_id: string;
+  }>('/api/v2/quant/strategies', payload);
+}
+
+export function fetchQuantStrategyDetail(strategyId: string) {
+  return getJson<QuantStrategyDetail>(`/api/v2/quant/strategies/${encodeURIComponent(strategyId)}`);
+}
+
+export function fetchQuantLineage(
+  kind: string,
+  entityId: string,
+  params?: { version?: string; direction?: 'upstream' | 'downstream' | 'both' },
+) {
+  const qs = new URLSearchParams();
+  if (params?.version) qs.set('version', params.version);
+  if (params?.direction) qs.set('direction', params.direction);
+  const query = qs.toString();
+  return getJson<QuantLineageDag>(
+    `/api/v2/quant/lineage/${encodeURIComponent(kind)}/${encodeURIComponent(entityId)}${query ? `?${query}` : ''}`,
+  );
+}
+
+export function runQuantBacktest(payload: {
+  strategy_id: string;
+  strategy_version?: string | null;
+  engine_type: 'vectorized' | 'event_astock';
+  universe_id?: string | null;
+  benchmark_code?: string;
+  start_date?: string | null;
+  end_date?: string | null;
+  initial_capital?: number;
+  execution_price_mode?: 'next_open' | 'vwap' | 'close';
+  commission_rate?: number;
+  min_commission?: number;
+  stamp_duty_rate?: number;
+  slippage_bps?: number;
+  max_participation_rate?: number;
+  impact_coeff?: number;
+}) {
+  return postJson<QuantBacktestRunItem>('/api/v2/quant/backtests/run', payload);
+}
+
+export function fetchQuantBacktests(params?: { strategy_id?: string; engine_type?: string; limit?: number }) {
+  const qs = new URLSearchParams();
+  if (params?.strategy_id) qs.set('strategy_id', params.strategy_id);
+  if (params?.engine_type) qs.set('engine_type', params.engine_type);
+  if (params?.limit) qs.set('limit', String(params.limit));
+  const query = qs.toString();
+  return getJson<{ count: number; items: QuantBacktestRunItem[] }>(
+    `/api/v2/quant/backtests${query ? `?${query}` : ''}`,
+  );
+}
+
+export function fetchQuantBacktestDetail(runId: string) {
+  return getJson<QuantBacktestRunItem>(`/api/v2/quant/backtests/${encodeURIComponent(runId)}`);
+}
+
+export function fetchQuantBacktestTrades(runId: string, params?: { offset?: number; limit?: number; side?: string }) {
+  const qs = new URLSearchParams();
+  if (params?.offset) qs.set('offset', String(params.offset));
+  if (params?.limit) qs.set('limit', String(params.limit));
+  if (params?.side) qs.set('side', params.side);
+  const query = qs.toString();
+  return getJson<{ run_id: string; total: number; items: QuantTradeRecord[] }>(
+    `/api/v2/quant/backtests/${encodeURIComponent(runId)}/trades${query ? `?${query}` : ''}`,
+  );
+}
+
+export function fetchQuantBacktestBlockedOrders(
+  runId: string,
+  params?: { offset?: number; limit?: number; reason?: string },
+) {
+  const qs = new URLSearchParams();
+  if (params?.offset) qs.set('offset', String(params.offset));
+  if (params?.limit) qs.set('limit', String(params.limit));
+  if (params?.reason) qs.set('reason', params.reason);
+  const query = qs.toString();
+  return getJson<{
+    run_id: string;
+    total: number;
+    reason_counts: Record<string, number>;
+    items: QuantBlockedOrderRecord[];
+  }>(`/api/v2/quant/backtests/${encodeURIComponent(runId)}/blocked-orders${query ? `?${query}` : ''}`);
+}
+
+export function fetchQuantBacktestPositions(runId: string, params?: { trade_day?: string; limit?: number }) {
+  const qs = new URLSearchParams();
+  if (params?.trade_day) qs.set('trade_day', params.trade_day);
+  if (params?.limit) qs.set('limit', String(params.limit));
+  const query = qs.toString();
+  return getJson<{ run_id: string; trade_day: string | null; total: number; items: QuantPositionRecord[] }>(
+    `/api/v2/quant/backtests/${encodeURIComponent(runId)}/positions${query ? `?${query}` : ''}`,
+  );
+}
+
+export function fetchQuantTrialLedger(strategyFamilyId: string) {
+  return getJson<QuantTrialLedgerResponse>(`/api/v2/quant/trials/${encodeURIComponent(strategyFamilyId)}`);
+}
+
+export function fetchQuantBacktestBrinson(runId: string) {
+  return getJson<QuantBrinsonResponse>(`/api/v2/quant/backtests/${encodeURIComponent(runId)}/brinson`);
+}
+
+export function fetchQuantBacktestCapacity(runId: string) {
+  return getJson<QuantCapacityResponse>(`/api/v2/quant/backtests/${encodeURIComponent(runId)}/capacity`);
+}
