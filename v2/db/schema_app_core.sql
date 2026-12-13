@@ -1311,3 +1311,182 @@ CREATE TABLE IF NOT EXISTS news_screening_supersession_v2 (
     created_at REAL NOT NULL,
     CHECK(run_key <> replacement_key)
 );
+
+-- ============================================================================
+-- Quant Studio Core Metadata Tables (Phase Q1-Q2, ADR-16 / ADR-17 / ADR-18 / ADR-19)
+-- Lightweight metadata, immutable versions, evaluation summaries, and audit ledgers.
+-- Large panels, factor matrices, and trade/position logs reside in quant_lake/ Parquet.
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS quant_universe_v1 (
+    universe_id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    source_type TEXT NOT NULL CHECK(source_type IN ('builtin_index','eastmoney_board','domain','research_event','custom_list')),
+    source_ref_json TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(source_ref_json)),
+    symbols_json TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(symbols_json)),
+    symbol_count INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_quant_universe_source_type
+    ON quant_universe_v1(source_type, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS quant_factor_v1 (
+    factor_id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'custom',
+    compute_mode TEXT NOT NULL CHECK(compute_mode IN ('qdc_native','dsl','python_code','external_parquet','serendipity_template')),
+    input_freq TEXT NOT NULL DEFAULT '1d',
+    asset_scope TEXT NOT NULL DEFAULT 'cn_stock',
+    output_granularity TEXT NOT NULL DEFAULT 'cross_sectional' CHECK(output_granularity IN ('cross_sectional','sector','market_timing')),
+    source_kind TEXT NOT NULL DEFAULT 'in_house' CHECK(source_kind IN ('paid_vendor','academic_paper','broker_report','qdc_native','in_house')),
+    source_metadata_json TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(source_metadata_json)),
+    hypothesis TEXT NOT NULL DEFAULT '',
+    direction INTEGER NOT NULL DEFAULT 1 CHECK(direction IN (-1, 1)),
+    status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','testing','validated','production_paper','deprecated')),
+    active_version TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_quant_factor_status_cat
+    ON quant_factor_v1(status, category, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS quant_factor_version_v1 (
+    factor_id TEXT NOT NULL REFERENCES quant_factor_v1(factor_id) ON DELETE CASCADE,
+    version TEXT NOT NULL,
+    code_or_expr TEXT NOT NULL DEFAULT '',
+    code_sha256 TEXT NOT NULL,
+    params_json TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(params_json)),
+    parquet_rel_path TEXT,
+    audit_status TEXT NOT NULL DEFAULT 'pending' CHECK(audit_status IN ('pending','passed','warning','blocked')),
+    lookahead_passed INTEGER NOT NULL DEFAULT 0 CHECK(lookahead_passed IN (0, 1)),
+    audit_report_json TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(audit_report_json)),
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (factor_id, version)
+);
+CREATE INDEX IF NOT EXISTS idx_quant_factor_version_sha
+    ON quant_factor_version_v1(factor_id, code_sha256);
+
+CREATE TABLE IF NOT EXISTS quant_preprocess_template_v1 (
+    template_id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    config_json TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(config_json)),
+    is_default INTEGER NOT NULL DEFAULT 0 CHECK(is_default IN (0, 1)),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS quant_factor_eval_run_v1 (
+    eval_run_id TEXT PRIMARY KEY,
+    factor_id TEXT NOT NULL REFERENCES quant_factor_v1(factor_id) ON DELETE CASCADE,
+    factor_version TEXT NOT NULL,
+    universe_id TEXT NOT NULL DEFAULT 'ALL_A',
+    template_id TEXT,
+    start_date TEXT NOT NULL,
+    end_date TEXT NOT NULL,
+    trading_days INTEGER NOT NULL DEFAULT 0,
+    sample_adequacy TEXT NOT NULL DEFAULT 'short_sample_prototype' CHECK(sample_adequacy IN ('sufficient','limited_warning','short_sample_prototype')),
+    ic_mean REAL,
+    rank_ic_mean REAL,
+    rank_icir REAL,
+    nw_t_stat REAL,
+    nw_p_value REAL,
+    monotonicity_score REAL,
+    top_turnover_mean REAL,
+    summary_json TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(summary_json)),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_quant_factor_eval_factor_time
+    ON quant_factor_eval_run_v1(factor_id, factor_version, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS quant_strategy_v1 (
+    strategy_id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    strategy_kind TEXT NOT NULL DEFAULT 'declarative' CHECK(strategy_kind IN ('declarative','python_event','multi_pod')),
+    asset_scope TEXT NOT NULL DEFAULT 'cn_stock',
+    source_kind TEXT NOT NULL DEFAULT 'in_house' CHECK(source_kind IN ('paid_vendor','academic_paper','broker_report','in_house')),
+    source_metadata_json TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(source_metadata_json)),
+    description TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','testing','validated','production_paper','deprecated')),
+    active_version TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_quant_strategy_status
+    ON quant_strategy_v1(status, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS quant_strategy_version_v1 (
+    strategy_id TEXT NOT NULL REFERENCES quant_strategy_v1(strategy_id) ON DELETE CASCADE,
+    version TEXT NOT NULL,
+    config_json TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(config_json)),
+    config_sha256 TEXT NOT NULL,
+    upstream_factors_json TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(upstream_factors_json)),
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (strategy_id, version)
+);
+
+CREATE TABLE IF NOT EXISTS quant_backtest_run_v1 (
+    run_id TEXT PRIMARY KEY,
+    strategy_id TEXT NOT NULL REFERENCES quant_strategy_v1(strategy_id) ON DELETE CASCADE,
+    strategy_version TEXT NOT NULL,
+    engine_type TEXT NOT NULL CHECK(engine_type IN ('vectorized','event_astock')),
+    universe_id TEXT NOT NULL DEFAULT 'ALL_A',
+    benchmark_code TEXT NOT NULL DEFAULT '000300.XSHG',
+    start_date TEXT NOT NULL,
+    end_date TEXT NOT NULL,
+    trading_days INTEGER NOT NULL DEFAULT 0,
+    sample_adequacy TEXT NOT NULL DEFAULT 'short_sample_prototype' CHECK(sample_adequacy IN ('sufficient','limited_warning','short_sample_prototype')),
+    status TEXT NOT NULL DEFAULT 'queued' CHECK(status IN ('queued','running','succeeded','failed')),
+    kpi_json TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(kpi_json)),
+    lake_run_rel_dir TEXT,
+    error_message TEXT,
+    created_at TEXT NOT NULL,
+    finished_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_quant_backtest_strategy_time
+    ON quant_backtest_run_v1(strategy_id, strategy_version, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS quant_trial_ledger_v1 (
+    trial_id TEXT PRIMARY KEY,
+    strategy_family_id TEXT NOT NULL,
+    run_id TEXT,
+    eval_run_id TEXT,
+    trial_kind TEXT NOT NULL DEFAULT 'backtest' CHECK(trial_kind IN ('backtest','factor_eval','param_sweep')),
+    params_hash TEXT NOT NULL,
+    sharpe_annual REAL,
+    returns_skew REAL,
+    returns_kurtosis REAL,
+    trading_days INTEGER NOT NULL DEFAULT 0,
+    sample_adequacy TEXT NOT NULL DEFAULT 'short_sample_prototype',
+    dsr_probability REAL,
+    meta_json TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(meta_json)),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_quant_trial_family_time
+    ON quant_trial_ledger_v1(strategy_family_id, created_at DESC);
+
+CREATE TRIGGER IF NOT EXISTS trg_quant_trial_ledger_no_delete
+BEFORE DELETE ON quant_trial_ledger_v1
+BEGIN
+    SELECT RAISE(ABORT, 'quant_trial_ledger_v1 is immutable and rows cannot be deleted');
+END;
+
+CREATE TABLE IF NOT EXISTS quant_lineage_edge_v1 (
+    edge_id TEXT PRIMARY KEY,
+    upstream_kind TEXT NOT NULL,
+    upstream_id TEXT NOT NULL,
+    upstream_version TEXT NOT NULL DEFAULT '',
+    downstream_kind TEXT NOT NULL,
+    downstream_id TEXT NOT NULL,
+    downstream_version TEXT NOT NULL DEFAULT '',
+    relation_type TEXT NOT NULL DEFAULT 'uses',
+    meta_json TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(meta_json)),
+    created_at TEXT NOT NULL,
+    UNIQUE(upstream_kind, upstream_id, upstream_version, downstream_kind, downstream_id, downstream_version, relation_type)
+);
+CREATE INDEX IF NOT EXISTS idx_quant_lineage_upstream
+    ON quant_lineage_edge_v1(upstream_kind, upstream_id, upstream_version);
+CREATE INDEX IF NOT EXISTS idx_quant_lineage_downstream
+    ON quant_lineage_edge_v1(downstream_kind, downstream_id, downstream_version);
