@@ -52,6 +52,8 @@ from app.quant_studio.python_runner import (
     FactorExecutionTimeoutError,
     FactorSecurityError,
 )
+from app.quant_studio.backtest_event import run_event_backtest
+from app.quant_studio.backtest_vectorized import BacktestRunConfig, run_vectorized_backtest
 from app.quant_studio.declarative_strategy import DeclarativeStrategyConfig
 from app.quant_studio.factor_combiner import FactorCombineConfig, combine_factors
 from app.quant_studio.serendipity_factors import list_serendipity_templates
@@ -755,3 +757,170 @@ def api_query_lineage(
         direction=direction,
         max_depth=max_depth,
     )
+
+
+# ---------------------------------------------------------------------------
+# Package Q2B: Vectorized + Event-Driven A-Share Dual Backtest Engines
+# ---------------------------------------------------------------------------
+
+def _load_run_meta_and_dir(run_id: str) -> tuple[dict[str, Any], Any]:
+    conn = get_conn()
+    try:
+        row = conn.execute(
+            "SELECT * FROM quant_backtest_run_v1 WHERE run_id = ?", (run_id,)
+        ).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail=f"Backtest run not found: {run_id}")
+        item = dict(row)
+        item["kpis"] = json.loads(item.pop("kpi_json", "{}") or "{}")
+    finally:
+        conn.close()
+    qcfg = get_quant_config()
+    rel = item.get("lake_run_rel_dir") or f"runs/{run_id}"
+    run_dir = qcfg.quant_lake_root / rel
+    return item, run_dir
+
+
+@router.post("/backtests/run")
+def api_run_backtest(payload: BacktestRunConfig) -> dict[str, Any]:
+    try:
+        if payload.engine_type == "event_astock":
+            res = run_event_backtest(payload)
+        else:
+            res = run_vectorized_backtest(payload)
+        return {
+            "run_id": res["run_id"],
+            "engine_type": res["engine_type"],
+            "strategy_id": res["strategy_id"],
+            "strategy_version": res["strategy_version"],
+            "universe_id": res["universe_id"],
+            "benchmark_code": res["benchmark_code"],
+            "kpis": res["kpis"],
+            "equity_curve": res["equity_curve"],
+        }
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/backtests")
+def api_list_backtests(
+    strategy_id: str | None = Query(default=None),
+    engine_type: str | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=200),
+) -> dict[str, Any]:
+    conn = get_conn()
+    try:
+        where: list[str] = []
+        args: list[Any] = []
+        if strategy_id:
+            where.append("strategy_id = ?")
+            args.append(strategy_id)
+        if engine_type:
+            where.append("engine_type = ?")
+            args.append(engine_type)
+        wsql = ("WHERE " + " AND ".join(where)) if where else ""
+        rows = conn.execute(
+            f"SELECT * FROM quant_backtest_run_v1 {wsql} ORDER BY created_at DESC LIMIT ?",
+            [*args, limit],
+        ).fetchall()
+        items = []
+        for r in rows:
+            d = dict(r)
+            d["kpis"] = json.loads(d.pop("kpi_json", "{}") or "{}")
+            items.append(d)
+        return {"count": len(items), "items": items}
+    finally:
+        conn.close()
+
+
+@router.get("/backtests/{run_id}")
+def api_get_backtest_detail(run_id: str) -> dict[str, Any]:
+    import polars as pl
+
+    meta, run_dir = _load_run_meta_and_dir(run_id)
+    eq_path = run_dir / "equity.parquet"
+    meta["equity_curve"] = pl.read_parquet(eq_path).to_dicts() if eq_path.is_file() else []
+    return meta
+
+
+@router.get("/backtests/{run_id}/trades")
+def api_get_backtest_trades(
+    run_id: str,
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=100, ge=1, le=1000),
+    side: str | None = Query(default=None),
+) -> dict[str, Any]:
+    import polars as pl
+
+    _, run_dir = _load_run_meta_and_dir(run_id)
+    p = run_dir / "trades.parquet"
+    if not p.is_file():
+        return {"run_id": run_id, "total": 0, "items": []}
+    df = pl.read_parquet(p)
+    if side:
+        df = df.filter(pl.col("side") == side)
+    total = df.height
+    items = df.slice(offset, limit).to_dicts()
+    return {"run_id": run_id, "total": total, "offset": offset, "limit": limit, "items": items}
+
+
+@router.get("/backtests/{run_id}/blocked-orders")
+def api_get_backtest_blocked_orders(
+    run_id: str,
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=100, ge=1, le=1000),
+    reason: str | None = Query(default=None),
+) -> dict[str, Any]:
+    import polars as pl
+
+    _, run_dir = _load_run_meta_and_dir(run_id)
+    p = run_dir / "blocked_orders.parquet"
+    if not p.is_file():
+        return {"run_id": run_id, "total": 0, "items": [], "reason_counts": {}}
+    df = pl.read_parquet(p)
+    reason_counts = (
+        {str(r["block_reason"]): int(r["len"]) for r in df.group_by("block_reason").len().to_dicts()}
+        if not df.is_empty()
+        else {}
+    )
+    if reason:
+        df = df.filter(pl.col("block_reason") == reason)
+    total = df.height
+    items = df.slice(offset, limit).to_dicts()
+    return {
+        "run_id": run_id,
+        "total": total,
+        "offset": offset,
+        "limit": limit,
+        "reason_counts": reason_counts,
+        "items": items,
+    }
+
+
+@router.get("/backtests/{run_id}/positions")
+def api_get_backtest_positions(
+    run_id: str,
+    trade_day: str | None = Query(default=None),
+    limit: int = Query(default=200, ge=1, le=2000),
+) -> dict[str, Any]:
+    import polars as pl
+
+    _, run_dir = _load_run_meta_and_dir(run_id)
+    p = run_dir / "positions.parquet"
+    if not p.is_file():
+        return {"run_id": run_id, "trade_day": trade_day, "total": 0, "items": []}
+    df = pl.read_parquet(p)
+    if df.is_empty():
+        return {"run_id": run_id, "trade_day": trade_day, "total": 0, "items": []}
+    target_day = trade_day or str(df["trade_day"].max())
+    sub = df.filter(pl.col("trade_day") == target_day).sort("weight", descending=True)
+    return {
+        "run_id": run_id,
+        "trade_day": target_day,
+        "total": sub.height,
+        "items": sub.head(limit).to_dicts(),
+    }

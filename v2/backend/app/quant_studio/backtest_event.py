@@ -1,0 +1,498 @@
+"""Event-driven daily A-share high-fidelity backtest engine (Package Q2B).
+
+Daily simulation loop (zero lookahead):
+1. Pre-market: unlock T+1 sellable shares & apply ``cn_dividend`` cash payouts / bonus shares.
+2. Execution: execute queued target intents emitted at close of ``t-1`` (plus deferred sells from
+   prior limit-down/suspension days) via ``AStockExecutionModel``.
+3. Mark-to-market: value holdings at today's close (holding last price if suspended) and record
+   daily equity, positions, fills, and blocked orders.
+4. Persistence: write 4 Parquet artifacts under ``quant_lake/runs/<run_id>/`` and lightweight KPIs
+   to ``quant_backtest_run_v1`` + lineage edge in ``quant_lineage_edge_v1``.
+"""
+from __future__ import annotations
+
+import math
+from typing import Any, Mapping, Sequence
+import uuid
+
+import duckdb
+import polars as pl
+
+from app.quant_studio.backtest_vectorized import (
+    BacktestRunConfig,
+    compute_backtest_kpis,
+    load_benchmark_returns,
+    persist_backtest_run_artifacts,
+)
+from app.quant_studio.config import QuantStudioConfig, get_quant_config, normalize_instrument_id
+from app.quant_studio.contracts import ExecutionContext, TargetIntent
+from app.quant_studio.data_provider import QdcDuckDbPanelProvider
+from app.quant_studio.declarative_strategy import DeclarativeStrategy
+from app.quant_studio.execution_astock import (
+    AStockExecutionModel,
+    CorporateAction,
+    PortfolioLedger,
+)
+from app.quant_studio.strategy_registry import load_declarative_strategy
+
+
+def load_corporate_actions(
+    start_date: str,
+    end_date: str,
+    *,
+    instruments: set[str] | None = None,
+    config: QuantStudioConfig | None = None,
+) -> dict[str, dict[str, CorporateAction]]:
+    """Read deduplicated ex-dividend corporate actions from read-only ``QDCData/cn_dividend``."""
+    qcfg = config or get_quant_config()
+    div_path = qcfg.qdc_root / "cn_dividend" / "full" / "all.parquet"
+    if not div_path.is_file():
+        return {}
+
+    p_str = str(div_path).replace("\\", "/")
+    con = duckdb.connect()
+    try:
+        rows = con.sql(
+            f"""
+            SELECT
+                symbol,
+                CAST(ex_date AS VARCHAR) AS ex_d,
+                COALESCE(CAST(realized_cash_per_share AS DOUBLE), CAST(cash_per_share AS DOUBLE), CAST(cash AS DOUBLE) / 10.0, 0.0) AS cps,
+                COALESCE(CAST(bonus_total AS DOUBLE), COALESCE(CAST(bonus_share AS DOUBLE), 0.0) + COALESCE(CAST(convert_share AS DOUBLE), 0.0), 0.0) / 10.0 AS bratio,
+                CASE WHEN progress = '实施分配' OR is_realized = TRUE THEN 2 ELSE 1 END AS prio
+            FROM read_parquet('{p_str}')
+            WHERE ex_date IS NOT NULL
+              AND CAST(ex_date AS VARCHAR) >= '{start_date}'
+              AND CAST(ex_date AS VARCHAR) <= '{end_date}'
+            """
+        ).fetchall()
+    except Exception:
+        return {}
+    finally:
+        con.close()
+
+    # Deduplicate per (ex_date, instrument_id) keeping highest priority (realized over announced)
+    best: dict[tuple[str, str], tuple[int, CorporateAction]] = {}
+    for sym, ex_d, cps, bratio, prio in rows:
+        inst = normalize_instrument_id(str(sym))
+        if not inst:
+            continue
+        if instruments is not None and inst not in instruments:
+            continue
+        cps_f = float(cps) if cps is not None and math.isfinite(float(cps)) else 0.0
+        br_f = float(bratio) if bratio is not None and math.isfinite(float(bratio)) else 0.0
+        if cps_f <= 0.0 and br_f <= 0.0:
+            continue
+        key = (str(ex_d), inst)
+        prev = best.get(key)
+        if prev is None or int(prio) >= prev[0]:
+            best[key] = (
+                int(prio),
+                CorporateAction(
+                    instrument_id=inst,
+                    ex_date=str(ex_d),
+                    cash_per_share=cps_f,
+                    bonus_ratio_per_share=br_f,
+                ),
+            )
+
+    by_day: dict[str, dict[str, CorporateAction]] = {}
+    for (ex_d, inst), (_, act) in best.items():
+        by_day.setdefault(ex_d, {})[inst] = act
+    return by_day
+
+
+def run_event_backtest(
+    config: BacktestRunConfig,
+    *,
+    strategy: DeclarativeStrategy | None = None,
+    provider: QdcDuckDbPanelProvider | None = None,
+    panel: pl.DataFrame | None = None,
+    factor_frames: Mapping[str, pl.DataFrame] | None = None,
+    intents: Sequence[TargetIntent] | None = None,
+    benchmark_returns: Mapping[str, float] | None = None,
+    corporate_actions: Mapping[str, Mapping[str, CorporateAction]] | None = None,
+    persist: bool = True,
+    write_db: bool = True,
+    quant_config: QuantStudioConfig | None = None,
+) -> dict[str, Any]:
+    """Run high-fidelity A-share event-driven backtest with full ledger & blocked-order audit."""
+    qcfg = quant_config or get_quant_config()
+    prov = provider or QdcDuckDbPanelProvider(qcfg)
+    strat = strategy
+    if strat is None and intents is None:
+        strat = load_declarative_strategy(config.strategy_id, version=config.strategy_version)
+
+    strat_ver = strat.version if strat is not None else (config.strategy_version or "v1")
+    universe_id = config.universe_id or (strat.config.universe_id if strat is not None else "ALL_A")
+
+    if panel is None:
+        panel = prov.get_panel(
+            start_date=config.start_date,
+            end_date=config.end_date,
+            universe=universe_id,
+            columns=[
+                "trade_day",
+                "instrument_id",
+                "open",
+                "high",
+                "low",
+                "close",
+                "hfq_close",
+                "volume_shares",
+                "amount_yuan",
+                "ret_1d",
+                "market_cap",
+                "listed_days",
+                "up_limit",
+                "down_limit",
+                "is_st",
+                "is_suspended",
+                "is_limit_up",
+                "is_limit_down",
+                "is_one_word_limit_up",
+                "is_one_word_limit_down",
+                "is_tradable",
+                "sw_l1_code",
+                "sw_l2_code",
+            ],
+        )
+
+    if panel.is_empty():
+        raise ValueError("Empty PIT panel for event backtest")
+
+    if intents is None:
+        assert strat is not None
+        intents, _ = strat.generate_all_intents(
+            prov,
+            panel=panel,
+            start_date=config.start_date,
+            end_date=config.end_date,
+            factor_frames=factor_frames,
+        )
+
+    trade_days = sorted(panel["trade_day"].unique().to_list())
+    bench_map = (
+        dict(benchmark_returns)
+        if benchmark_returns is not None
+        else load_benchmark_returns(config.benchmark_code, trade_days, config=qcfg)
+    )
+
+    # Group intents by signal trade_day
+    intents_by_day: dict[str, list[TargetIntent]] = {}
+    touched_insts: set[str] = set()
+    for it in intents:
+        intents_by_day.setdefault(it.trade_day, []).append(it)
+        touched_insts.add(it.instrument_id)
+
+    # Restrict market-bar slicing to instruments actually touched by strategy (massive speedup!)
+    sub_panel = panel.filter(pl.col("instrument_id").is_in(list(touched_insts))) if touched_insts else panel.head(0)
+
+    # Attach backward-looking 20d ADV & daily volatility for square-root market impact
+    if not sub_panel.is_empty():
+        exprs = []
+        if "amount_yuan" in sub_panel.columns:
+            exprs.append(
+                pl.col("amount_yuan")
+                .rolling_mean(window_size=20, min_samples=1)
+                .over("instrument_id")
+                .alias("adv_yuan")
+            )
+        else:
+            exprs.append(pl.lit(1e8).alias("adv_yuan"))
+        if "ret_1d" in sub_panel.columns:
+            exprs.append(
+                pl.col("ret_1d")
+                .rolling_std(window_size=20, min_samples=3)
+                .over("instrument_id")
+                .fill_null(0.02)
+                .alias("daily_vol")
+            )
+        else:
+            exprs.append(pl.lit(0.02).alias("daily_vol"))
+        sub_panel = sub_panel.sort(["instrument_id", "trade_day"]).with_columns(exprs)
+
+    # Build fast per-day market dict: day -> {inst: row_dict}
+    market_by_day: dict[str, dict[str, dict[str, Any]]] = {}
+    if not sub_panel.is_empty():
+        for rec in sub_panel.to_dicts():
+            td = str(rec["trade_day"])
+            inst = str(rec["instrument_id"])
+            market_by_day.setdefault(td, {})[inst] = rec
+
+    actions_by_day = (
+        corporate_actions
+        if corporate_actions is not None
+        else load_corporate_actions(
+            trade_days[0],
+            trade_days[-1],
+            instruments=touched_insts if touched_insts else None,
+            config=qcfg,
+        )
+    )
+
+    exec_model = AStockExecutionModel()
+    ledger = PortfolioLedger(cash=float(config.initial_capital))
+    prev_equity = float(config.initial_capital)
+    bench_nav = 1.0
+    peak_nav = 1.0
+
+    # Strict 1-day signal lag: target_intents_active carries latest desired target portfolio
+    queued_intents: list[TargetIntent] | None = None
+    has_deferred_sells = False
+    last_desired_intents: list[TargetIntent] = []
+
+    eq_rows: list[dict[str, Any]] = []
+    pos_rows: list[dict[str, Any]] = []
+    trade_rows: list[dict[str, Any]] = []
+    blocked_rows: list[dict[str, Any]] = []
+
+    for td in trade_days:
+        # 1. Pre-market: T+1 unlock & corporate actions (cash dividends / bonus shares)
+        ledger.unlock_t_plus_1()
+        day_actions = actions_by_day.get(td)
+        if day_actions:
+            ledger.apply_corporate_actions(day_actions)
+
+        day_market = market_by_day.get(td, {})
+
+        # 2. Execute queued intents from t-1 (or retry deferred sells from prior blocked days)
+        day_fills = []
+        day_blocked = []
+        intents_to_run: list[TargetIntent] | None = None
+        if queued_intents is not None:
+            intents_to_run = queued_intents
+            last_desired_intents = queued_intents
+            queued_intents = None
+        elif has_deferred_sells and last_desired_intents is not None:
+            # Retry only exit/reduce sells for holdings with zero/absent desired target
+            desired_set = {
+                it.instrument_id
+                for it in last_desired_intents
+                if (it.target_qty is not None and it.target_qty > 0)
+                or (it.target_weight is not None and it.target_weight > 0)
+            }
+            stale_holdings = [inst for inst in ledger.positions if inst not in desired_set]
+            if stale_holdings:
+                intents_to_run = [
+                    TargetIntent(
+                        trade_day=td,
+                        instrument_id=inst,
+                        target_qty=0.0,
+                        side="sell",
+                        order_type=config.execution_price_mode,
+                        reason="deferred_sell_retry",
+                    )
+                    for inst in stale_holdings
+                ] + [
+                    TargetIntent(
+                        trade_day=td,
+                        instrument_id=inst,
+                        target_qty=float(pos.total_shares),
+                        side="rebalance",
+                        order_type=config.execution_price_mode,
+                        reason="keep_existing",
+                    )
+                    for inst, pos in ledger.positions.items()
+                    if inst in desired_set
+                ]
+
+        if intents_to_run is not None:
+            ctx = ExecutionContext(
+                trade_day=td,
+                commission_rate=config.commission_rate,
+                min_commission=config.min_commission,
+                stamp_duty_rate=config.stamp_duty_rate,
+                transfer_fee_rate=config.transfer_fee_rate,
+                max_participation_rate=config.max_participation_rate,
+                impact_coeff=config.impact_coeff,
+                lot_size=config.lot_size,
+                execution_price_mode=config.execution_price_mode,
+            )
+            nav_pre = ledger.mark_to_market(
+                {inst: float(r.get("open") or r.get("close") or 0.0) for inst, r in day_market.items()}
+            )
+            day_fills, day_blocked = exec_model.execute_day(
+                intents_to_run,
+                day_market,
+                {"ledger": ledger, "nav_ref": nav_pre},
+                ctx,
+            )
+            has_deferred_sells = any(
+                b.side == "sell" and b.block_reason in {"limit_down", "one_word_limit", "suspended", "t_plus_1", "participation_cap"}
+                for b in day_blocked
+            )
+        else:
+            has_deferred_sells = False
+
+        # 3. End-of-day mark-to-market valuation
+        close_prices = {
+            inst: float(r["close"])
+            for inst, r in day_market.items()
+            if r.get("close") is not None and not bool(r.get("is_suspended"))
+        }
+        equity = ledger.mark_to_market(close_prices)
+        nav = equity / float(config.initial_capital)
+        daily_ret = (equity / prev_equity - 1.0) if prev_equity > 1e-12 else 0.0
+        prev_equity = equity
+
+        b_ret = float(bench_map.get(td, 0.0))
+        bench_nav = bench_nav * (1.0 + b_ret)
+        peak_nav = max(peak_nav, nav)
+        dd = (nav / peak_nav) - 1.0 if peak_nav > 0 else 0.0
+
+        day_traded_amt = sum(f.gross_amount for f in day_fills)
+        turnover = day_traded_amt / max(equity, 1e-6)
+        holdings_val = sum(pos.total_shares * pos.last_price for pos in ledger.positions.values())
+        gross_exp = holdings_val / max(equity, 1e-6)
+
+        eq_rows.append(
+            {
+                "trade_day": td,
+                "equity": round(equity, 2),
+                "cash": round(ledger.cash, 2),
+                "nav": round(nav, 6),
+                "benchmark_nav": round(bench_nav, 6),
+                "excess_nav": round(nav / max(bench_nav, 1e-12), 6),
+                "daily_return": round(daily_ret, 6),
+                "benchmark_return": round(b_ret, 6),
+                "drawdown": round(dd, 6),
+                "turnover": round(turnover, 6),
+                "gross_exposure": round(gross_exp, 6),
+                "holding_count": len(ledger.positions),
+            }
+        )
+
+        for inst, pos in sorted(ledger.positions.items()):
+            mv = pos.total_shares * pos.last_price
+            pos_rows.append(
+                {
+                    "trade_day": td,
+                    "instrument_id": inst,
+                    "shares": float(pos.total_shares),
+                    "sellable_shares": float(pos.sellable_shares),
+                    "market_value": round(mv, 2),
+                    "weight": round(mv / max(equity, 1e-6), 6),
+                }
+            )
+
+        for f in day_fills:
+            trade_rows.append(
+                {
+                    "trade_day": f.trade_day,
+                    "instrument_id": f.instrument_id,
+                    "side": f.side,
+                    "filled_qty": f.filled_qty,
+                    "fill_price": f.fill_price,
+                    "gross_amount": f.gross_amount,
+                    "commission": f.commission,
+                    "stamp_duty": f.stamp_duty,
+                    "transfer_fee": f.transfer_fee,
+                    "slippage_cost": f.slippage_cost,
+                    "reason": f.reason,
+                }
+            )
+
+        for b in day_blocked:
+            blocked_rows.append(
+                {
+                    "trade_day": b.trade_day,
+                    "instrument_id": b.instrument_id,
+                    "side": b.side,
+                    "requested_qty": b.requested_qty,
+                    "filled_qty": b.filled_qty,
+                    "block_reason": b.block_reason,
+                    "detail": b.detail,
+                }
+            )
+
+        # 4. Queue signals emitted at today's close for next trading day
+        if td in intents_by_day:
+            queued_intents = intents_by_day[td]
+
+    equity_df = pl.DataFrame(eq_rows)
+    positions_df = (
+        pl.DataFrame(pos_rows)
+        if pos_rows
+        else pl.DataFrame(
+            schema={
+                "trade_day": pl.Utf8,
+                "instrument_id": pl.Utf8,
+                "shares": pl.Float64,
+                "sellable_shares": pl.Float64,
+                "market_value": pl.Float64,
+                "weight": pl.Float64,
+            }
+        )
+    )
+    trades_df = (
+        pl.DataFrame(trade_rows)
+        if trade_rows
+        else pl.DataFrame(
+            schema={
+                "trade_day": pl.Utf8,
+                "instrument_id": pl.Utf8,
+                "side": pl.Utf8,
+                "filled_qty": pl.Float64,
+                "fill_price": pl.Float64,
+                "gross_amount": pl.Float64,
+                "commission": pl.Float64,
+                "stamp_duty": pl.Float64,
+                "transfer_fee": pl.Float64,
+                "slippage_cost": pl.Float64,
+                "reason": pl.Utf8,
+            }
+        )
+    )
+    blocked_df = (
+        pl.DataFrame(blocked_rows)
+        if blocked_rows
+        else pl.DataFrame(
+            schema={
+                "trade_day": pl.Utf8,
+                "instrument_id": pl.Utf8,
+                "side": pl.Utf8,
+                "requested_qty": pl.Float64,
+                "filled_qty": pl.Float64,
+                "block_reason": pl.Utf8,
+                "detail": pl.Utf8,
+            }
+        )
+    )
+
+    kpis = compute_backtest_kpis(
+        equity_df,
+        trades_df,
+        blocked_df,
+        initial_capital=config.initial_capital,
+    )
+    run_id = f"bt_evt_{uuid.uuid4().hex[:12]}"
+    if persist:
+        persist_backtest_run_artifacts(
+            run_id=run_id,
+            config=config.model_copy(update={"engine_type": "event_astock"}),
+            strategy_version=strat_ver,
+            universe_id=universe_id,
+            equity_df=equity_df,
+            positions_df=positions_df,
+            trades_df=trades_df,
+            blocked_df=blocked_df,
+            kpis=kpis,
+            quant_config=qcfg,
+            write_db=write_db,
+        )
+
+    return {
+        "run_id": run_id,
+        "engine_type": "event_astock",
+        "strategy_id": config.strategy_id,
+        "strategy_version": strat_ver,
+        "universe_id": universe_id,
+        "benchmark_code": config.benchmark_code,
+        "kpis": kpis,
+        "equity_curve": equity_df.to_dicts(),
+        "equity_df": equity_df,
+        "positions_df": positions_df,
+        "trades_df": trades_df,
+        "blocked_df": blocked_df,
+    }
