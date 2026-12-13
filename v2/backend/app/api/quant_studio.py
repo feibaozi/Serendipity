@@ -95,6 +95,8 @@ from app.quant_studio.subjective_bridge import (
     get_stock_quant_reference,
     get_workspace_quant_summary,
 )
+from app.quant_studio.dl_trainer import DlTrainConfig, train_dl_model
+from app.quant_studio.dl_worker import get_gpu_device_status
 from app.quant_studio.ml_splitter import DataLeakageError
 from app.quant_studio.ml_tabular import (
     MlTabularTrainConfig,
@@ -1419,4 +1421,25 @@ def api_train_tabular_ml(payload: MlTabularTrainConfig) -> dict[str, Any]:
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+# ---------------------------------------------------------------------------
+# Package Q4B: CUDA Deep Learning Track (MLP / GRU / Transformer / GAT)
+# ---------------------------------------------------------------------------
+
+@router.get("/ml/gpu-status")
+def api_ml_gpu_status() -> dict[str, Any]:
+    return get_gpu_device_status()
+
+
+@router.post("/ml/train-dl")
+def api_train_dl_model(payload: DlTrainConfig) -> dict[str, Any]:
+    try:
+        return train_dl_model(payload)
+    except DataLeakageError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (ValueError, RuntimeError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
