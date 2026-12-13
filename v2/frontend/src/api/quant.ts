@@ -535,13 +535,24 @@ export interface QuantDeclarativeStrategyConfig {
   top_n: number;
   buy_rank_limit: number;
   hold_rank_limit: number;
-  weighting_method: 'equal' | 'score_linear' | 'softmax' | 'market_cap' | 'inv_volatility';
+  weighting_method:
+    | 'equal'
+    | 'score_linear'
+    | 'softmax'
+    | 'market_cap'
+    | 'inv_volatility'
+    | 'mvo_cvxpy'
+    | 'hrp'
+    | 'risk_parity'
+    | 'black_litterman';
   max_single_weight: number;
   exclude_st?: boolean;
   exclude_suspended?: boolean;
   exclude_one_word_limit?: boolean;
   use_regime_scaler: boolean;
   order_type?: 'next_open' | 'vwap' | 'close';
+  optimizer_config?: Record<string, unknown>;
+  bl_views?: Array<Record<string, unknown>>;
 }
 
 export interface QuantStrategyListItem {
@@ -883,4 +894,309 @@ export function fetchQuantBacktestBrinson(runId: string) {
 
 export function fetchQuantBacktestCapacity(runId: string) {
   return getJson<QuantCapacityResponse>(`/api/v2/quant/backtests/${encodeURIComponent(runId)}/capacity`);
+}
+
+// ---------------------------------------------------------------------------
+// Package Q3A–Q3D: Risk Model, Optimizers, Python SDK, Sweep, Barra/CPCV, Paper Trading & Bridge
+// ---------------------------------------------------------------------------
+
+export interface QuantBarraAttributionResponse {
+  run_id?: string;
+  benchmark_code?: string;
+  benchmark_weight_col: string;
+  trading_days: number;
+  portfolio_return: number;
+  benchmark_return: number;
+  total_excess_return: number;
+  market_beta_effect: number;
+  industry_effect: number;
+  total_style_effect: number;
+  specific_alpha_effect: number;
+  identity_error: number;
+  style_effects: Record<string, number>;
+  avg_active_style_exposures: Record<string, number>;
+  daily_active_exposures: Array<Record<string, number | string>>;
+}
+
+export interface QuantCpcvResponse {
+  run_ids?: string[];
+  n_groups: number;
+  k_test_groups: number;
+  purge_days: number;
+  embargo_days: number;
+  path_count: number;
+  variant_count: number;
+  trading_days: number;
+  sample_adequacy: SampleAdequacyDetail;
+  pbo_probability: number;
+  mean_oos_sharpe: number;
+  median_oos_sharpe: number;
+  p05_oos_sharpe: number;
+  p95_oos_sharpe: number;
+  mean_oos_return: number;
+  block_bootstrap: {
+    n_boot: number;
+    block_size: number;
+    sharpe_ci: { p05: number; p50: number; p95: number };
+    return_ci: { p05: number; p50: number; p95: number };
+    prob_positive_sharpe: number;
+  };
+  paths: Array<{
+    path_id: number;
+    test_groups: number[];
+    train_days: number;
+    test_days: number;
+    overlap_days: number;
+    is_sharpe: number;
+    oos_sharpe: number;
+    oos_total_return: number;
+    oos_nav_curve: number[];
+  }>;
+}
+
+export interface QuantStressTestResponse {
+  run_id?: string;
+  start_date?: string;
+  end_date?: string;
+  trading_days: number;
+  sample_adequacy: SampleAdequacyDetail;
+  historical_crises: Array<{
+    window_id: string;
+    name: string;
+    start_date: string;
+    end_date: string;
+    status: 'covered' | 'data_not_covered';
+    covered_days?: number;
+    metrics: null | {
+      days: number;
+      cumulative_return: number;
+      benchmark_return: number;
+      excess_return: number;
+      max_drawdown: number;
+      daily_win_rate: number;
+      worst_day_return: number;
+    };
+  }>;
+  regime_stress_slices: Array<{
+    regime_label: string;
+    days: number;
+    cumulative_return: number;
+    benchmark_return: number;
+    excess_return: number;
+    max_drawdown: number;
+    daily_win_rate: number;
+    worst_day_return: number;
+  }>;
+}
+
+export interface QuantParamSweepResponse {
+  strategy_id: string;
+  strategy_version: string;
+  metric: string;
+  param_x_name: string;
+  param_x_values: Array<number | string>;
+  param_y_name: string;
+  param_y_values: Array<number | string>;
+  matrix: number[][];
+  plateau: {
+    plateau_score: number;
+    best_value: number | null;
+    mean_value: number | null;
+    std_value: number | null;
+  };
+  trials_recorded: number;
+}
+
+export interface QuantPaperPortfolioItem {
+  portfolio_id: string;
+  name: string;
+  strategy_id: string;
+  strategy_version: string;
+  universe_id: string;
+  benchmark_code: string;
+  initial_capital: number;
+  cash: number;
+  latest_equity: number;
+  latest_nav: number;
+  latest_trade_day: string | null;
+  execution_price_mode: string;
+  status: string;
+  created_at: string;
+  updated_at?: string;
+}
+
+export interface QuantPaperNavPoint {
+  portfolio_id: string;
+  trade_day: string;
+  equity: number;
+  cash: number;
+  nav: number;
+  daily_return: number;
+  benchmark_nav: number;
+  theoretical_nav: number;
+  implementation_shortfall_bps: number;
+  holding_count: number;
+}
+
+export interface QuantPaperOrderItem {
+  order_id: string;
+  portfolio_id: string;
+  signal_day: string;
+  exec_day: string | null;
+  instrument_id: string;
+  side: string;
+  target_weight: number | null;
+  requested_qty: number;
+  filled_qty: number;
+  fill_price: number;
+  gross_amount: number;
+  commission: number;
+  stamp_duty: number;
+  status: string;
+  block_reason: string | null;
+  detail: string;
+}
+
+export interface QuantPaperPortfolioDetail extends QuantPaperPortfolioItem {
+  nav_curve: QuantPaperNavPoint[];
+  positions: Array<{
+    instrument_id: string;
+    total_shares: number;
+    sellable_shares: number;
+    avg_cost: number;
+    last_price: number;
+    market_value: number;
+    weight: number;
+  }>;
+  pending_orders: QuantPaperOrderItem[];
+  recent_orders: QuantPaperOrderItem[];
+}
+
+export interface QuantStockReferenceResponse {
+  instrument_id: string;
+  as_of_day: string | null;
+  style_exposures: Array<{
+    factor_id: string;
+    name: string;
+    category: string;
+    trade_day: string;
+    raw_value: number;
+    z_score: number;
+    percentile: number;
+    cross_section_count: number;
+  }>;
+  paper_holdings: Array<{
+    portfolio_id: string;
+    name: string;
+    strategy_id: string;
+    latest_trade_day: string;
+    total_shares: number;
+    weight: number;
+    market_value: number;
+  }>;
+  adr_05_read_only: boolean;
+  adr_05_notice: string;
+}
+
+export function registerQuantPythonSdk(payload: {
+  strategy_id: string;
+  name: string;
+  code: string;
+  params?: Record<string, unknown>;
+  universe_id?: string;
+  description?: string;
+}) {
+  return postJson<{ strategy_id: string; version: string; code_sha256: string; strategy_kind: string }>(
+    '/api/v2/quant/strategies/python-sdk/register',
+    payload,
+  );
+}
+
+export function dryRunQuantPythonSdk(payload: {
+  strategy_id?: string;
+  code: string;
+  params?: Record<string, unknown>;
+  universe_id?: string;
+  initial_capital?: number;
+}) {
+  return postJson<{ run_id: string; code_sha256: string; sdk_elapsed_seconds: number; kpis: QuantBacktestKpis }>(
+    '/api/v2/quant/strategies/python-sdk/dry-run',
+    payload,
+  );
+}
+
+export function fetchQuantBacktestBarra(runId: string) {
+  return getJson<QuantBarraAttributionResponse>(
+    `/api/v2/quant/backtests/${encodeURIComponent(runId)}/barra-attribution`,
+  );
+}
+
+export function runQuantCpcv(payload: {
+  run_ids: string[];
+  n_groups?: number;
+  k_test_groups?: number;
+  purge_days?: number;
+  embargo_days?: number;
+}) {
+  return postJson<QuantCpcvResponse>('/api/v2/quant/overfit/cpcv', payload);
+}
+
+export function fetchQuantBacktestStressTest(runId: string) {
+  return getJson<QuantStressTestResponse>(
+    `/api/v2/quant/backtests/${encodeURIComponent(runId)}/stress-test`,
+  );
+}
+
+export function runQuantParamSweep(payload: {
+  strategy_id: string;
+  param_x_name: string;
+  param_x_values: Array<number | string>;
+  param_y_name: string;
+  param_y_values: Array<number | string>;
+  metric?: string;
+  universe_id?: string;
+}) {
+  return postJson<QuantParamSweepResponse>('/api/v2/quant/backtests/param-sweep', payload);
+}
+
+export function fetchQuantPaperPortfolios() {
+  return getJson<{ count: number; items: QuantPaperPortfolioItem[] }>('/api/v2/quant/paper/portfolios');
+}
+
+export function deployQuantPaperPortfolio(payload: {
+  name: string;
+  strategy_id: string;
+  strategy_version?: string | null;
+  initial_capital?: number;
+  benchmark_code?: string;
+  execution_price_mode?: 'next_open' | 'vwap' | 'close';
+}) {
+  return postJson<QuantPaperPortfolioItem>('/api/v2/quant/paper/portfolios', payload);
+}
+
+export function fetchQuantPaperPortfolioDetail(portfolioId: string) {
+  return getJson<QuantPaperPortfolioDetail>(
+    `/api/v2/quant/paper/portfolios/${encodeURIComponent(portfolioId)}`,
+  );
+}
+
+export function advanceQuantPaperPortfolio(portfolioId: string, tradeDay?: string) {
+  return postJson<{
+    portfolio_id: string;
+    trade_day: string;
+    already_processed: boolean;
+    orders_executed: number;
+    orders_blocked: number;
+    nav: number;
+    equity: number;
+    implementation_shortfall_bps: number;
+  }>(`/api/v2/quant/paper/portfolios/${encodeURIComponent(portfolioId)}/advance`, {
+    trade_day: tradeDay ?? null,
+  });
+}
+
+export function fetchQuantStockReference(symbol: string) {
+  return getJson<QuantStockReferenceResponse>(
+    `/api/v2/quant/subjective-bridge/stock/${encodeURIComponent(symbol)}`,
+  );
 }

@@ -1,4 +1,5 @@
 import React, { Suspense, lazy } from 'react';
+import { StockQuantReferenceCard } from '../quant/StockQuantReferenceCard';
 import {
   Activity,
   AlertTriangle,
@@ -515,6 +516,7 @@ export function StockPanel({ nodeOptions, chainNodeId, onChainNodeChange, symbol
             <p className="muted">当前暂无交易可执行性结果。</p>
           )}
         </article>}
+        {symbol ? <StockQuantReferenceCard symbol={symbol} /> : null}
       </DataState>
     </section>
   );

@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   Cpu,
   Database,
-  FlaskConical,
   Layers,
   LineChart,
   RefreshCw,
@@ -22,8 +21,10 @@ import {
   type QuantUniverseItem,
 } from '../../api/quant';
 import { FluidTabs, toast } from '../../components/ui';
+import { AttributionAndOverfitTab } from './AttributionAndOverfitTab';
 import { BacktestLabTab } from './BacktestLabTab';
 import { FactorRegistryTab } from './FactorRegistryTab';
+import { PaperTradingTab } from './PaperTradingTab';
 import { SingleFactorLabTab } from './SingleFactorLabTab';
 import { StrategyBuilderTab } from './StrategyBuilderTab';
 
@@ -243,27 +244,11 @@ export default function QuantStudioView() {
       )}
 
       {activeTab === 'attribution' && (
-        <section className="quant-roadmap-card">
-          <div className="quant-card-title">
-            <ShieldAlert size={16} />
-            <span>Tab 5 · 防过拟合与深度归因（SOP 14 · Phase Q3）</span>
-          </div>
-          <p style={{ margin: 0, fontSize: 13, color: 'var(--fg-secondary)' }}>
-            将提供 Trial Counter / DSR、CPCV &amp; PBO、Walk-Forward、Lite-Barra 8 风格 + 申万行业 WLS 归因、Brinson 归因与资金容量衰减曲线。
-          </p>
-        </section>
+        <AttributionAndOverfitTab refreshTick={refreshTick} />
       )}
 
       {activeTab === 'paper' && (
-        <section className="quant-roadmap-card">
-          <div className="quant-card-title">
-            <FlaskConical size={16} />
-            <span>Tab 6 · 盘后模拟盘 Paper Trading（SOP 14 · Phase Q3）</span>
-          </div>
-          <p style={{ margin: 0, fontSize: 13, color: 'var(--fg-secondary)' }}>
-            严守「非自动下单、自动调度默认关闭」，手动联动 <code>qdc_eod_update</code> 推进样本外记账、产出次日建议调仓清单与纯剪贴板 Obsidian 研报卡片导出。
-          </p>
-        </section>
+        <PaperTradingTab refreshTick={refreshTick} />
       )}
     </div>
   );

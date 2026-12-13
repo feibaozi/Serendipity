@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ArrowRight,
+  Code2,
+  Copy,
   Cpu,
   GitBranch,
   Layers,
@@ -9,9 +11,11 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import {
+  dryRunQuantPythonSdk,
   fetchQuantFactors,
   fetchQuantStrategies,
   fetchQuantStrategyDetail,
+  registerQuantPythonSdk,
   registerQuantStrategy,
   type QuantDeclarativeStrategyConfig,
   type QuantFactorListItem,
@@ -21,6 +25,10 @@ import {
   type QuantUniverseItem,
 } from '../../api/quant';
 import { SlideOverDrawer, toast } from '../../components/ui';
+import {
+  buildStrategyArchiveObsidianMarkdown,
+  copyMarkdownToClipboard,
+} from '../../utils/quantObsidianCard';
 
 interface StrategyBuilderTabProps {
   universes: { builtins: QuantUniverseItem[]; customs: QuantUniverseItem[] };
@@ -39,7 +47,17 @@ export function StrategyBuilderTab({
   const [selectedStrategyId, setSelectedStrategyId] = useState<string>('');
   const [detail, setDetail] = useState<QuantStrategyDetail | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [sdkDrawerOpen, setSdkDrawerOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [sdkSubmitting, setSdkSubmitting] = useState(false);
+
+  // Python SDK form state
+  const [sdkId, setSdkId] = useState('sdk_momentum_q3');
+  const [sdkName, setSdkName] = useState('Python SDK 事件驱动示例策略');
+  const [sdkUniverse, setSdkUniverse] = useState('HS300');
+  const [sdkCode, setSdkCode] = useState(
+    `class MomentumSdkStrategy(BaseEventStrategy):\n    def initialize(self, ctx):\n        ctx.user_data["rebal"] = 0\n\n    def handle_bar(self, ctx, bar_slice):\n        if ctx.user_data["rebal"] % 5 == 0:\n            top = sorted(bar_slice.keys())[:10]\n            w = 0.9 / max(1, len(top))\n            for inst in top:\n                ctx.order_target_percent(inst, w, reason="sdk_rebal")\n        ctx.user_data["rebal"] += 1\n`,
+  );
 
   // Builder form state
   const [strategyId, setStrategyId] = useState('strat_val_mom_q2');
@@ -54,9 +72,12 @@ export function StrategyBuilderTab({
   const [topN, setTopN] = useState(25);
   const [buyRankLimit, setBuyRankLimit] = useState(25);
   const [holdRankLimit, setHoldRankLimit] = useState(40);
-  const [weightingMethod, setWeightingMethod] = useState<'equal' | 'score_linear' | 'softmax' | 'market_cap' | 'inv_volatility'>('inv_volatility');
+  const [weightingMethod, setWeightingMethod] = useState<QuantDeclarativeStrategyConfig['weighting_method']>('inv_volatility');
   const [maxSingleWeight, setMaxSingleWeight] = useState(0.08);
   const [useRegimeScaler, setUseRegimeScaler] = useState(true);
+  const [maxIndustryDev, setMaxIndustryDev] = useState(0.05);
+  const [blBullSymbol, setBlBullSymbol] = useState('600519.XSHG');
+  const [blConfidence, setBlConfidence] = useState(0.6);
 
   const loadList = useCallback(async () => {
     setLoading(true);
@@ -129,6 +150,24 @@ export function StrategyBuilderTab({
         weighting_method: weightingMethod,
         max_single_weight: maxSingleWeight,
         use_regime_scaler: useRegimeScaler,
+        optimizer_config:
+          weightingMethod === 'mvo_cvxpy'
+            ? { risk_aversion: 2.0, max_industry_dev: maxIndustryDev, allow_relaxation: true }
+            : {},
+        bl_views:
+          weightingMethod === 'black_litterman' && blBullSymbol.trim()
+            ? [
+                {
+                  view_id: 'manual_bull_1',
+                  source: 'manual',
+                  view_type: 'absolute',
+                  long_instruments: [blBullSymbol.trim()],
+                  expected_return: 0.2,
+                  confidence: blConfidence,
+                  rationale: '策略构建器主观观点输入 (ADR-05)',
+                },
+              ]
+            : [],
       };
       const res = await registerQuantStrategy({
         strategy_id: strategyId.trim(),
@@ -167,6 +206,15 @@ export function StrategyBuilderTab({
             <button type="button" className="quant-btn" onClick={() => void loadList()} disabled={loading}>
               <RefreshCw size={13} />
               <span>刷新</span>
+            </button>
+            <button
+              type="button"
+              className="quant-btn"
+              onClick={() => setSdkDrawerOpen(true)}
+              data-testid="quant-open-sdk-drawer"
+            >
+              <Code2 size={13} />
+              <span>+ Python SDK 策略</span>
             </button>
             <button
               type="button"
@@ -271,9 +319,22 @@ export function StrategyBuilderTab({
               <GitBranch size={15} />
               <span>因子 ↔ 策略 ↔ 回测 双向血缘 DAG：{detail.name}（{detail.active_version}）</span>
             </div>
-            <span style={{ fontSize: 12, color: 'var(--fg-muted)' }}>
-              上游节点 {lineage?.upstream_count ?? 0} · 下游运行 {lineage?.downstream_count ?? 0} · 历史版本 {detail.versions.length}
-            </span>
+            <div className="quant-toolbar">
+              <button
+                type="button"
+                className="quant-btn"
+                onClick={async () => {
+                  const ok = await copyMarkdownToClipboard(buildStrategyArchiveObsidianMarkdown(detail));
+                  if (ok) toast.success('已复制策略 Obsidian 档案卡至剪贴板（零写盘）');
+                }}
+              >
+                <Copy size={12} />
+                <span>复制 Obsidian 档案卡</span>
+              </button>
+              <span style={{ fontSize: 12, color: 'var(--fg-muted)' }}>
+                上游节点 {lineage?.upstream_count ?? 0} · 下游运行 {lineage?.downstream_count ?? 0} · 历史版本 {detail.versions.length}
+              </span>
+            </div>
           </div>
 
           <div className="quant-lineage-grid">
@@ -489,9 +550,55 @@ export function StrategyBuilderTab({
                 <option value="softmax">Softmax 权重 (softmax)</option>
                 <option value="market_cap">市值加权 (market_cap)</option>
                 <option value="inv_volatility">波动率倒数 1/σ (inv_volatility)</option>
+                <option value="mvo_cvxpy">CVXPY 凸优化 MVO (mvo_cvxpy)</option>
+                <option value="hrp">分层风险平价 HRP (hrp)</option>
+                <option value="risk_parity">等风险贡献 (risk_parity)</option>
+                <option value="black_litterman">Black-Litterman 主客观融合 (black_litterman)</option>
               </select>
             </label>
           </div>
+
+          {weightingMethod === 'mvo_cvxpy' && (
+            <div className="quant-form-grid">
+              <label className="quant-field">
+                <span>申万一级行业偏离上限 (±δ_ind)</span>
+                <input
+                  type="number"
+                  step={0.01}
+                  min={0.01}
+                  max={0.5}
+                  className="quant-input"
+                  value={maxIndustryDev}
+                  onChange={(e) => setMaxIndustryDev(Number(e.target.value) || 0.05)}
+                />
+              </label>
+            </div>
+          )}
+
+          {weightingMethod === 'black_litterman' && (
+            <div className="quant-form-grid">
+              <label className="quant-field">
+                <span>BL 看多观点标的（ADR-05 审计留痕）</span>
+                <input
+                  className="quant-input"
+                  value={blBullSymbol}
+                  onChange={(e) => setBlBullSymbol(e.target.value)}
+                />
+              </label>
+              <label className="quant-field">
+                <span>观点置信度 (0–1)</span>
+                <input
+                  type="number"
+                  step={0.1}
+                  min={0}
+                  max={1}
+                  className="quant-input"
+                  value={blConfidence}
+                  onChange={(e) => setBlConfidence(Number(e.target.value) || 0.5)}
+                />
+              </label>
+            </div>
+          )}
 
           <div className="quant-form-grid">
             <label className="quant-field">
@@ -560,6 +667,105 @@ export function StrategyBuilderTab({
               data-testid="quant-submit-strategy-btn"
             >
               {submitting ? '注册中…' : '冻结并注册策略版本'}
+            </button>
+          </div>
+        </div>
+      </SlideOverDrawer>
+
+      {/* Python Event-Driven SDK Strategy Drawer */}
+      <SlideOverDrawer
+        open={sdkDrawerOpen}
+        onClose={() => setSdkDrawerOpen(false)}
+        title="Python 事件驱动策略 SDK（子进程隔离 + AST 预检 + 防未来函数）"
+      >
+        <div className="quant-drawer-form">
+          <div className="quant-form-grid">
+            <label className="quant-field">
+              <span>策略 ID</span>
+              <input className="quant-input" value={sdkId} onChange={(e) => setSdkId(e.target.value)} />
+            </label>
+            <label className="quant-field">
+              <span>策略名称</span>
+              <input className="quant-input" value={sdkName} onChange={(e) => setSdkName(e.target.value)} />
+            </label>
+          </div>
+          <label className="quant-field">
+            <span>股票池</span>
+            <select className="quant-select" value={sdkUniverse} onChange={(e) => setSdkUniverse(e.target.value)}>
+              {universes.builtins.map((u) => (
+                <option key={u.universe_id} value={u.universe_id}>
+                  {u.name} ({u.universe_id})
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="quant-field">
+            <span>Python 策略代码（支持 .py 文件导入，仅开放只读步进式 DataAPI）</span>
+            <input
+              type="file"
+              accept=".py"
+              style={{ fontSize: 11.5, marginBottom: 4 }}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                file.text().then((txt) => setSdkCode(txt)).catch(() => {});
+              }}
+            />
+            <textarea
+              className="quant-input"
+              rows={12}
+              style={{ fontFamily: 'var(--font-mono)', fontSize: 12 }}
+              value={sdkCode}
+              onChange={(e) => setSdkCode(e.target.value)}
+            />
+          </label>
+          <div className="quant-toolbar" style={{ justifyContent: 'flex-end' }}>
+            <button
+              type="button"
+              className="quant-btn"
+              disabled={sdkSubmitting}
+              onClick={async () => {
+                setSdkSubmitting(true);
+                try {
+                  const res = await dryRunQuantPythonSdk({
+                    strategy_id: sdkId,
+                    code: sdkCode,
+                    universe_id: sdkUniverse,
+                  });
+                  toast.success(`子进程试跑通过 (${res.sdk_elapsed_seconds}s) · 成交 ${res.kpis.total_trades} 笔`);
+                } catch (err) {
+                  toast.error(err instanceof Error ? err.message : 'Python SDK 试跑失败');
+                } finally {
+                  setSdkSubmitting(false);
+                }
+              }}
+            >
+              子进程安全试跑
+            </button>
+            <button
+              type="button"
+              className="quant-btn quant-btn-primary"
+              disabled={sdkSubmitting}
+              onClick={async () => {
+                setSdkSubmitting(true);
+                try {
+                  const res = await registerQuantPythonSdk({
+                    strategy_id: sdkId.trim(),
+                    name: sdkName.trim(),
+                    code: sdkCode,
+                    universe_id: sdkUniverse,
+                  });
+                  toast.success(`已注册 Python SDK 策略 ${res.strategy_id}@${res.version}`);
+                  setSdkDrawerOpen(false);
+                  await loadList();
+                } catch (err) {
+                  toast.error(err instanceof Error ? err.message : '注册失败');
+                } finally {
+                  setSdkSubmitting(false);
+                }
+              }}
+            >
+              AST 校验并注册
             </button>
           </div>
         </div>

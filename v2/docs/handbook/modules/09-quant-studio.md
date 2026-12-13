@@ -1,0 +1,44 @@
+# M9 · 独立量化工作坊（`/?view=quant`）设计、契约与边界
+
+> **定位**：Serendipity V2 独立一级模块「量化工作坊」（ADR-16 导航方案 B），与主观研究翼双向解耦、单向清晰融合（ADR-05），承载多因子研究、声明式与 Python SDK 策略构建、向量化/A股高保真双引擎回测、Lite-Barra 8 风格风险与归因、CPCV/PBO/DSR 防过拟合审计及手动盘后模拟盘（Paper Trading）全 6 大工作台闭环（收口基线 `v2.5-quant-pro`）。  
+> **阅读边界**：本文为静态架构与接口契约页；实时测试数据、构建体积与施工流水仅记录于 [05-status-and-gaps.md](../05-status-and-gaps.md)。
+
+---
+
+## 一、模块架构与数据流
+
+```mermaid
+flowchart LR
+    QDC["D:/数据/QDCData (只读)"] -->|DuckDB ASOF JOIN| PIT["quant_lake/pit_panels/*.parquet"]
+    APP["serendipity_app.sqlite (14 张 quant_* 表)"] -.->|只读桥接| PIT
+    PIT --> F5["Tab 1-2 · 5 入口因子库与单因子检验<br/>QDC 414+ / DSL 60+ / Python 子进程 / Parquet / Serendipity"]
+    F5 -->|不可变 SHA-256 + 未来函数安检门| ST["Tab 3 · 策略构建器与血缘 DAG<br/>声明式 / CVXPY MVO / HRP / Black-Litterman / Python SDK"]
+    ST -->|TargetIntent| BT["Tab 4 · 双引擎回测实验室<br/>Vectorized / AStockExecutionModel (T+1/涨跌停/分红/冲击)"]
+    BT -->|Parquet 落盘 runs/| OV["Tab 5 · 防过拟合与深度归因<br/>Trial Counter·DSR / Brinson / Lite-Barra / CPCV·PBO / 2D 热力图 / 压力测试"]
+    ST -->|冻结版本部署| PT["Tab 6 · 盘后模拟盘 (手工 EOD)<br/>Implementation Shortfall + 明日建议单 + Obsidian 纯剪贴板"]
+    F5 -.->|ADR-05 只读风格分位卡| SUBJ["主观翼个股研究 (零修改总分)"]
+```
+
+---
+
+## 二、核心目录与后端模块清单（`v2/backend/app/quant_studio/`）
+
+| 层级 | 核心模块 | 职责与核心不变量 |
+|---|---|---|
+| **底座与 4 套抽象契约** | `config.py`, `contracts.py`, `pit_builder.py`, `data_provider.py` | 4 套前向兼容契约（`DataPanelProvider`, `FactorSpec`, `StrategyContract`/`TargetIntent`, `ExecutionModel`）；DuckDB `ASOF JOIN`（财报 `notice_date <= trade_day`、一致预期 `visible_from <= trade_day`、申万历史行业、宽基成分 `month_end_ffill`） |
+| **5 入口因子中心与检验** | `factor_catalog_qdc.py`, `dsl_engine.py`, `python_runner.py`, `external_import.py`, `serendipity_factors.py`, `factor_auditor.py`, `factor_registry.py`, `preprocessing.py`, `factor_evaluator.py` | 414+ QDC 原生基准 + 8 大 Lite-Barra 风格；60+ 算子零 `eval()` DSL；Python 独立子进程 + AST 预检 + 超时/内存熔断；截断微扰未来函数检测（`max_abs_diff > 1e-9` 红牌拦截）；OLS 行业/市值/风格中性化、Newey-West HAC、分层净值与成本衰减 |
+| **多因子、优化器与策略 SDK** | `factor_combiner.py`, `declarative_strategy.py`, `strategy_registry.py`, `risk_model_lite_barra.py`, `optimizer_cvxpy.py`, `optimizer_hrp.py`, `black_litterman.py`, `strategy_sdk.py` | 因果滚动 IC/ICIR（`<= T` 零前视）、对称/施密特正交、Rank Buffer 降换手、市场温度计仓位缩放；Lite-Barra WLS 风险模型 + Ledoit-Wolf 收缩；CVXPY MVO 硬约束与不可行松弛诊断；HRP/Risk Parity；Black-Litterman 主客观融合；Python 事件驱动 SDK（`TimeSteppedDataAPI` 阻断未来读取抛 `LookAheadViolationError`） |
+| **双引擎回测、防过拟合与归因** | `backtest_vectorized.py`, `execution_astock.py`, `backtest_event.py`, `overfit_basic.py`, `attribution_brinson.py`, `capacity_analyzer.py`, `param_sweep.py`, `walk_forward.py`, `attribution_barra.py`, `overfit_cpcv.py`, `stress_test.py` | 向量化 + A 股高保真事件撮合（T+1、100 股整手、真实涨跌停与一字板拦截、停牌顺延、除权分红送转、参与率上限、平方根冲击、最低 5 元佣金 + 印花税），大明细落盘 `quant_lake/runs/<run_id>/*.parquet`；不可删 `quant_trial_ledger_v1`（`BEFORE DELETE` 触发器）+ DSR + 2D 参数热力图 + Walk-Forward + Carino Brinson/Lite-Barra 归因 + CPCV/PBO/Block Bootstrap + 诚实 `data_not_covered` 压力测试 |
+| **盘后模拟盘与主观桥** | `paper_trading.py`, `subjective_bridge.py` | 手工 EOD 推进记账（同日严格幂等）、Implementation Shortfall 执行偏差跟踪、次日建议调仓单；向主观个股页提供只读 8 风格分位与模拟持仓参考 |
+
+---
+
+## 三、前端 6 大工作台与安全红线
+
+- **独立懒加载壳**：`v2/frontend/src/features/quant/QuantStudioView.tsx`（含 PIT 水位条 + ADR-19 `Sample-Adequacy Guard` 门禁条），下设 6 个完整工作台：`FactorRegistryTab`、`SingleFactorLabTab`、`StrategyBuilderTab`、`BacktestLabTab`、`AttributionAndOverfitTab`、`PaperTradingTab`。
+- **全量 SVG 图表红线**：所有 ECharts 实例强制传 `'svg'`（`SVGRenderer`），页面全局 `0 <canvas>`，完整适配 `dark`/`light` 双主题与 `prefers-reduced-motion`。
+- **四大硬红线**：
+  1. **零自动下单与关闭后台调度**：模拟盘仅人工点击「推进今日记账」，严禁接实盘自动下单或开启 `scheduler_runtime_v2`；
+  2. **ADR-05 单向融合**：Black-Litterman 主观观点流向量化权重须审计留痕；主观个股页挂载的 `StockQuantReferenceCard` 纯只读，绝不加减或覆盖 `stock_fact_rule_v3` 总分；
+  3. **ADR-10 Obsidian 零自动写盘**：`quantObsidianCard.ts` 仅纯前端剪贴板复制 Markdown，绝不写入 `D:/个人知识库`；
+  4. **ADR-19 短样本诚实门禁**：有效交易日 `< 250` 强挂 `short_sample_prototype`，未覆盖历史危机显式标 `data_not_covered`。
