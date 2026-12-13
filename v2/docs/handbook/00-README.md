@@ -41,7 +41,7 @@
 |---|---|---|---|
 | 00 | [00-README.md](00-README.md) | 总导航、阅读路径与维护约定 | 仅结构变动时 |
 | 01 | [01-project-overview.md](01-project-overview.md) | 项目设计初衷、解决的问题、预期效果、总架构、数据层总览与八大模块全景 | 架构演进时 |
-| 02 | [02-data-layer-and-apis.md](02-data-layer-and-apis.md) | 数据层架构（D 盘统一双库 `qdc_market.sqlite` 9 域 + `serendipity_app.sqlite` `63` 核心表/`74` 兼容表 + Parquet）、铺设标准、默认 `216` 活跃 API 清单与异常处理标准 | Schema/合同/接口变更时 |
+| 02 | [02-data-layer-and-apis.md](02-data-layer-and-apis.md) | 数据层架构（D 盘统一双库 `qdc_market.sqlite` 9 域 + `serendipity_app.sqlite` `73` 核心表/`74` 兼容表 + `quant_lake/` 列式湖）、铺设标准、默认 `253` 活跃 API 清单与异常处理标准 | Schema/合同/接口变更时 |
 | 03 | [03-end-to-end-flows.md](03-end-to-end-flows.md) | 5 条跨模块核心端到端业务链路时序/流程图，明确标出当前真实断点 | 链路打通或改道时 |
 | 04 | [04-decisions-and-glossary.md](04-decisions-and-glossary.md) | 已拍板架构决议录（ADR-01~ADR-19）与核心术语表（三时间、局部缺失、评分、权限与量化口径） | 新拍板口径时 |
 | 05 | [05-status-and-gaps.md](05-status-and-gaps.md) | **唯一动态台账**：全模块实现度矩阵、正式启用边界、真实缺口清单、旧文档冲突修正与优先级建议 | **每次施工后更新** |
@@ -52,7 +52,7 @@
 | 10 | [10-frontend-ui-productization-sop.md](10-frontend-ui-productization-sop.md) | **第三阶段施工 SOP（U0–U5 已收口 `v2.2-ui-productized`）**：Tailwind v4 + Motion + TradingView K 线 + Treemap/拖拽分栏 + 产业链光束 + 回测热力日历 + 双主题产品级 UI 翻新 | 归档参考 |
 | 11 | [11-product-closure-and-capability-expansion-sop.md](11-product-closure-and-capability-expansion-sop.md) | **第四阶段施工 SOP（P0–P5 已收口 `v2.3-product-closure`）**：单 Agent 方案 A 交互闭环、今日工作台瘦身、图谱工作台翻新、第一代包袱清扫、回测交互图与定期调仓、新闻情报独立化与槽位体检、市场发现 QDC 东财化、全站研究动作总线 | 归档参考 |
 | 12 | [12-quant-studio-blueprint-and-feasibility.md](12-quant-studio-blueprint-and-feasibility.md) | **第五阶段顶层蓝图与实证可行性**：独立量化工作坊（`/?view=quant`）全景设计、109-SKU `QDCData` / 宿主 Python / RTX 5060 实证盘点、SQLite+Parquet+DuckDB/Polars 存储选型、4 套扩展契约与 Q1–Q5 路线 | 阶段评审与演进时 |
-| 13 | [13-quant-studio-q1-q2-foundation-and-backtest-sop.md](13-quant-studio-q1-q2-foundation-and-backtest-sop.md) | **第五阶段待启施工 SOP（Q1–Q2 联程 · 包 Q1A–Q2D）**：PIT 数据湖与 4 套契约、5 入口因子注册与未来函数安检门、单因子检验室、多因子合成、声明式策略与双引擎高保真回测、Trial Counter/DSR/Brinson/容量、导航方案 B 与 Tab 1–4（计划打标 `v2.4-quant-core`） | 仅规则或判据变更时 |
+| 13 | [13-quant-studio-q1-q2-foundation-and-backtest-sop.md](13-quant-studio-q1-q2-foundation-and-backtest-sop.md) | **第五阶段第一程施工 SOP（Q1–Q2 已收口 `v2.4-quant-core` · 包 Q1A–Q2D）**：PIT 数据湖与 4 套契约、5 入口因子注册与未来函数安检门、单因子检验室、多因子合成、声明式策略与双引擎高保真回测、Trial Counter/DSR/Brinson/容量、导航方案 B 与 Tab 1–4 | 归档参考 |
 | 14 | [14-quant-studio-q3-optimization-attribution-and-paper-sop.md](14-quant-studio-q3-optimization-attribution-and-paper-sop.md) | **第五阶段待启施工 SOP（Q3 独立 · 包 Q3A–Q3E）**：Lite-Barra 协方差与 CVXPY 凸优化、HRP/Black-Litterman 主客观融合、Python 事件驱动策略 SDK、Lite-Barra 8 风格归因与 CPCV/PBO、盘后模拟盘与 Obsidian 纯剪贴板卡片、Tab 5–6 全闭环（计划打标 `v2.5-quant-pro`） | 仅规则或判据变更时 |
 | 15 | [15-quant-studio-q4-q5-ai-ml-and-multi-asset-sop.md](15-quant-studio-q4-q5-ai-ml-and-multi-asset-sop.md) | **第五阶段待启施工 SOP（Q4–Q5 联程 · 包 Q4A–Q5D）**：Purged+Embargo 金融 ML/SHAP、RTX 5060 CUDA 深度学习与产业链 GAT、GP 挖因子、Multi-Pod、分钟/逐笔聚合微观结构因子、Event Study (CAR) 与 ETF/可转债/股指期货对冲插件（计划打标 `v2.6-quant-frontier`） | 仅规则或判据变更时 |
 | M1 | [modules/01-market-tracking.md](modules/01-market-tracking.md) | 市场跟踪、机会发现与每日简报（含第 29 轮简报日期控件与板块越界根因） | 模块设计/缺口变动时 |
