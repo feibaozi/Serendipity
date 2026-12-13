@@ -20,6 +20,7 @@
 | **7. Obsidian 个人知识库** | 完整（`scripts/obsidian_market/live_chart.py` 已适配 `qdc_market.sqlite`；全站 6 大业务面挂载纯前端剪贴板 Obsidian Markdown 卡片导出，零自动写盘；旧后端 `app/knowledge/` 已物理下线） | **包 S9 离线单测 + 真实 `qdc_market.sqlite` 回环服务实测**（225 日收盘/元成交额、三窗口切换 0 增归档）+ P5 纯剪贴板卡片浏览器实测 | 正式 `D:/个人知识库` 骨架/四重点页/空「个人收藏」分区/`昇腾`白板保持完好，**零修改四重点页正文、零访问 `private`** | ① 常态新闻自动投递保持关闭；② Obsidian 桌面 GUI 内嵌目视待用户日常打开桌面端时手动启动图表服务确认；③ 2026-12-01 原油待审差异处置`未核实` | 手动按需启停 |
 | **8. 可视化工作台与系统管理** | 完整（图谱工作台 `/?tool=visual-workbench` 升级玻璃态顶栏、3D/2D/子图切换、`react-resizable-panels` 可拖拽三栏、`MagicCard` 与深链聚焦；管理页聚焦 QDC 9 域水位、`qdc_eod_update`、`LlmSlotHealthCard` 脱敏槽位健康与数据浏览，旧 Choice/海外折叠诊断；默认 **216** 活跃路由、`main.tsx < 800` 行、`client.ts`/`styles.css` 9 行薄出口、`DataSourcesPanel` 0 `: any`） | S7/S9/D0–D4/U0–U5/P0–P5 全部验收通过；前端 `tsc -b && vite build` `1.27 s`，主包 **`449.30 kB < 500 KB`**，`pytest -m core` **105/105（`28.38 s`）** | **已正式由 D 盘双库驱动**：`/?tool=visual-workbench`（90 对象 / 196 边 / `revision 3`）与 `/?view=admin`（9/9 域就绪、进入 `non-GET=0`、自动调度关闭）全部正常 | ① 真实高并发活动与槽位排队未自然实测；② 大规模图谱/物理 GPU 未测 | **已上线（新版本待重启 `8703/5173`）** |
 | **9. 个人云端与部署** | 仅设计文档（未创建 `v2/deploy/personal-cloud/`） | 本地组件实测与预算测算（2026-11-07；双库精简至 ~3.3 GB 后云端存储需求显著降低） | **未开通云资源、未施工、未迁移** | C0–C8 全部待启；Choice 云端 OS/许可、CPU 向量正式入口对照、本地 Vault 同步策略待核 | 未部署 |
+| **10. 独立量化工作坊（`/?view=quant`）** | **仅顶层蓝图与全套 SOP 定稿（`设计预期`）**：[12 蓝图与可行性](12-quant-studio-blueprint-and-feasibility.md) + [13 Q1–Q2 SOP](13-quant-studio-q1-q2-foundation-and-backtest-sop.md) + [14 Q3 SOP](14-quant-studio-q3-optimization-attribution-and-paper-sop.md) + [15 Q4–Q5 SOP](15-quant-studio-q4-q5-ai-ml-and-multi-asset-sop.md) | 2026-12-13 完成只读盘点：`D:\数据\QDCData` 109 SKU / 29.92 GB、宿主 Python（`C:\veighna_studio\python.exe` 已含 `sklearn 1.9.1`/`statsmodels 0.14.6`/`numba 0.65.1`/`torch 2.13.0+cu130`）与本机 `RTX 5060 8 GB` 实证 | **尚未落代码、未启用**（`设计预期`） | 待按 SOP 13（Q1–Q2）→ SOP 14（Q3）→ SOP 15（Q4–Q5）依次施工；宿主 Python Q1 待补装 `duckdb`+`polars`；日频历史跨度当前为 2026 年 225 日，多年年卷待后续按需补拉 | 未施工 |
 
 ---
 
@@ -42,7 +43,10 @@
 6. **按 [09 瘦身还债 SOP](09-slimming-and-debt-repayment-sop.md) 分包清理工程债（包 D0–D4，`已全部收口打标 v2.1-slim-clean`）**：已完成 V1 根目录遗产清除、旧知识库补丁器/旧多源维护/旧试点库下线、前端三大单体拆分、Schema 分离与后端超长单文件解耦、测试分级提速（详见第六节）。
 7. **前端产品化视觉与交互翻新（按 [10-frontend-ui-productization-sop.md](10-frontend-ui-productization-sop.md) 包 U0–U5，`已全部收口打标 v2.2-ui-productized`）**：已完成双主题/动效原语与应用壳（U0）、今日简报首屏 Bento 与溯源（U1）、东财 1,094 板块 Treemap + 可拖拽分栏 + TanStack 数据表（U2）、个股 TradingView v5 K 线 + 3D 五维雷达与领域 `AnimatedBeam` 光束传导（U3）、静态回测 `ReturnsCalendar` + 单 Agent 审批卡/曲线树 + 管理页盘后一键更新工作台（U4），以及 413 条冗余 CSS 清理、全站 9×2 双主题对比度精修与 `prefers-reduced-motion` 无障碍适配（U5，详见第七节）。
 8. **产品闭环对齐与高价值能力拓展（按 [11-product-closure-and-capability-expansion-sop.md](11-product-closure-and-capability-expansion-sop.md) 包 P0–P5 + `de396c2`，`已全部收口打标 v2.3-product-closure`）**：已完成单 Agent 方案 A `.venv` 受控桥接与新建/多轮/结项闭环（P0）、今日工作台抽屉瘦身与图谱工作台产品化翻新（P1）、个股一级入口提级/领域 QDC 覆盖核验/回测交互净值图与板块规则选篮及周月定期调仓（P2）、新闻情报独立化与脱敏 LLM 槽位健康实时联动（P3 + `de396c2`）、市场发现 QDC 东财 1,094 板块多周期轮动与直出候选（P4）、全站 6 业务面研究动作总线与纯前端 Obsidian 卡片复制及 10×2 总验收（P5，详见第八节）。
-9. **后续按需演进**：非等权权重与逐笔撮合排队回测、正式库新第三领域建图实战、Obsidian 桌面端内嵌目视与 2026-12-01 原油待审差异处置；若有跨设备刚需，再按 C0–C8 评估个人云端短租。
+9. **第五阶段：独立量化工作坊全栈建设（`设计预期` · 全套规划与 Q1–Q5 SOP 已定稿入册）**：
+   - 顶层蓝图与实证可行性：[12-quant-studio-blueprint-and-feasibility.md](12-quant-studio-blueprint-and-feasibility.md)（ADR-16 ~ ADR-19 已入录 [04 决议录](04-decisions-and-glossary.md)）；
+   - 三程完整施工 SOP（均未动工）：[13 Q1–Q2 SOP](13-quant-studio-q1-q2-foundation-and-backtest-sop.md)（`Q1A–Q2D` → `v2.4-quant-core`）→ [14 Q3 SOP](14-quant-studio-q3-optimization-attribution-and-paper-sop.md)（`Q3A–Q3E` → `v2.5-quant-pro`）→ [15 Q4–Q5 SOP](15-quant-studio-q4-q5-ai-ml-and-multi-asset-sop.md)（`Q4A–Q5D` → `v2.6-quant-frontier`）。
+10. **其他按需演进**：正式库新第三领域建图实战、Obsidian 桌面端内嵌目视与 2026-12-01 原油待审差异处置；若有跨设备刚需，再按 C0–C8 评估个人云端短租。
 
 ---
 

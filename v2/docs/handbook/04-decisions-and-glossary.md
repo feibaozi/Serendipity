@@ -1,7 +1,7 @@
 # 04 · 关键口径决议录（ADR）与核心术语表
 
 > **文档角色**：集中冻结已经用户或架构拍板、跨模块必须共同遵守的底层规则与标准术语，防止后续迭代发生“旧口径回流”或“语义混用”。  
-> **核对日期**：2026-12-11（同步 `v2.0-qdc-unified` → `v2.3-product-closure` 已确认口径演进）
+> **核对日期**：2026-12-13（同步 `v2.0-qdc-unified` → `v2.3-product-closure` + 第五阶段量化工作坊已确认口径 ADR-16~ADR-19）
 
 ---
 
@@ -24,6 +24,10 @@
 | **ADR-13** | **QDC 优先对齐、D 盘统一双库与旧库只读参考** | 当前处于开发阶段，以 QDC 统一业务数据库为核心主线，早期业务模块（市场/个股/结算/回测/管理）直接向 QDC 原生字段与口径对齐；**`qdc_market.sqlite`（市场事实库）与 `serendipity_app.sqlite`（精简业务应用库）统一落地于 `D:\数据\SerendipityDATAbase\`**，原 `data/serendipity_v2.db` 仅只读留作参考。保留领域配置、全局标准对象图谱、标准画像/简卡及回测复盘独立职责（选择性迁移至新业务库），旧开发期研究事件/评分/快照彻底解耦不迁移。 | 禁止为迁就旧开发测试数据或旧多源字段名而扭曲新 QDC 数据库设计；禁止直接向原 40GB `data/serendipity_v2.db` 写入新架构表。 | 2026-12-09 用户战略确认、[07 蓝图](07-qdc-database-and-module-alignment-blueprint.md) |
 | **ADR-14** | **日级/未知时区新闻盘后放行 + 严禁盘中** | 日级精度或未知时区的 QDC 新闻允许进入盘后轻导航与对象消费（显式标注 `intraday_usable=False`）；严格盘中与盘中回测用途继续硬阻断，不补午夜伪造盘中首发。同时 `cn_daily_full.amount` 经 15/15 跨价位均价实证确认为「元（`yuan`）」，已写入 `first-contract.md` 并以 `amount_yuan` 正式启用。 | 禁止以盘中时区缺口无限期阻塞盘后题材研究链路；禁止将盘后日级材料混作盘中事件。 | 2026-12-09 用户确认、包 S0/S1 合同实证、[07 蓝图](07-qdc-database-and-module-alignment-blueprint.md) |
 | **ADR-15** | **封存多 Agent 零删除物理隔离** | 多 Agent 协同代码与历史工作区继续完整保留封存，不物理删除；但通过显式开关（默认关闭）从 `main.py` 摘除其路由与 `research_lifespan` 后台轮询线程，确保对平台正常运行零影响。 | 禁止在未授权下删除封存多 Agent 资产，也不应让封存后台线程在正常主服务启动时持续空转。 | 2026-12-09 用户确认与 `main.py` 源码实查、[07 蓝图](07-qdc-database-and-module-alignment-blueprint.md) |
+| **ADR-16** | **量化工作坊三翼独立与导航方案 B** | 正式划出独立一级视图 **「量化工作坊（`/?view=quant`）」**，原顶栏「回测复盘（`/?view=backtest`）」更名为 **「题材快检」** 完整保留（支持一键将题材/领域/东财板块导入量化自定义股票池）；量化工作坊运行在宿主 V2 后端环境，**严格与单 Agent 研究实验室保持零强耦合**；向主观研究翼输出只读参考卡片且严守 ADR-05 不加减主观总分。 | 禁止将量化引擎强耦合进尚在独立演进的单 Agent 实验室；禁止把复杂因子/策略工作坊塞入题材快检页或破坏既有静态篮子历史。 | 2026-12-12/13 用户战略拍板、[12 量化蓝图](12-quant-studio-blueprint-and-feasibility.md) |
+| **ADR-17** | **量化三层存储与零拷贝 Parquet 湖契约** | `D:\数据\QDCData`（109 SKUs / 29.92 GB）永久零拷贝只读直连；`qdc_market.sqlite` 保持精简专供主观 Web 点查；`serendipity_app.sqlite` 仅增轻量 `quant_*` 元数据与审计账本；所有派生 PIT 面板、因子值矩阵、回测逐笔流水与 AI 模型产物统一落盘 `D:\数据\SerendipityDATAbase\quant_lake\` 分区 Parquet（环境变量 `SERENDIPITY_QUANT_LAKE_ROOT`），配合进程内 DuckDB + Polars 引擎。 | 禁止引入 MySQL/PostgreSQL 复制大宽表；禁止把 183 列技术因子、431 列财报三表、分钟线或逐笔回测流水塞进 SQLite 造成膨胀。 | 2026-12-13 用户确认与原卷盘点、[12 量化蓝图](12-quant-studio-blueprint-and-feasibility.md) |
+| **ADR-18** | **Python 因子/策略子进程隔离与未来函数安检门** | 用户自写或从付费库/论文导入的 Python 代码因子与事件驱动策略一律在**独立 Python 子进程**中执行，注入只读 `DataAPI`、经 AST 危险操作预检并设超时/内存熔断；新注册因子入库前强制通过**截断微扰未来函数检测**，发现任何 T 日未来数据泄漏即红牌阻断。 | 禁止在 FastAPI 主进程裸 `exec()` 用户代码；禁止跳过未来函数安检门将未验因子标为 `validated`。 | 2026-12-13 架构拍板、[12 量化蓝图](12-quant-studio-blueprint-and-feasibility.md)、[13 SOP](13-quant-studio-q1-q2-foundation-and-backtest-sop.md) |
+| **ADR-19** | **短样本自感知门禁与 PIT 诚实口径** | 所有单因子检验、回测、CPCV/PBO 与 ML/DL 训练强制附带 **Sample-Adequacy Guard**：有效交易日 `< 250` 时显式挂「短样本原型验证」徽章（Q4 模型仅允许联调、禁止直上模拟盘），待用户补齐多年历史年卷后自动解锁完整跨周期评级；`cn_index_cons` 显式标注月末快照前向填充口径；`cn_tick` 不含五档盘口，仅计算主买/主卖成交失衡，绝不造假盘口 OFI。 | 禁止拿 1 年短样本宣称跨牛熊统计显著；禁止把月末指数权重冒充每日实时权重或用分时逐笔伪造 L2 盘口价差。 | 2026-12-13 原卷只读实证、[12 量化蓝图](12-quant-studio-blueprint-and-feasibility.md) |
 
 ---
 
