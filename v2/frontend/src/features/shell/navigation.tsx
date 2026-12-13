@@ -19,7 +19,7 @@ import type { StockResearchContext } from '../research/useStockResearchState';
 import { FluidTabs } from '../../components/ui/FluidTabs';
 import { numberValue, textValue } from '../../utils/display';
 
-export type ViewKey = 'workspace' | 'discovery' | 'domain' | 'stock' | 'news' | 'research' | 'backtest' | 'admin';
+export type ViewKey = 'workspace' | 'discovery' | 'domain' | 'stock' | 'news' | 'research' | 'backtest' | 'quant' | 'admin';
 export type SectionKey =
   | 'overview'
   | 'market'
@@ -49,7 +49,8 @@ export const viewLabels: Record<ViewKey, string> = {
   stock: '个股研究',
   news: '新闻情报',
   research: '研究跟踪',
-  backtest: '回测复盘',
+  backtest: '题材快检',
+  quant: '量化工作坊',
   admin: '系统管理',
 };
 
@@ -83,6 +84,7 @@ export const sectionOptions: Record<ViewKey, SectionOption[]> = {
     { id: 'result', label: '结果分析', icon: <LineChart size={15} /> },
     { id: 'attribution', label: '归因约束', icon: <ShieldCheck size={15} /> },
   ],
+  quant: [],
   admin: [],
 };
 
@@ -94,6 +96,7 @@ export const defaultSections: Record<ViewKey, SectionKey> = {
   news: 'overview',
   research: 'projects',
   backtest: 'run',
+  quant: 'overview',
   admin: 'overview',
 };
 
@@ -133,9 +136,11 @@ export function PageContextBar({ view, section, domainName, contextDate, control
   const sectionLabel = sectionOptions[view].find((option) => option.id === section)?.label;
   const contextLabel = view === 'admin'
     ? '管理员视图'
-    : view === 'discovery'
-      ? '全市场板块'
-      : domainName || '未选择领域';
+    : view === 'quant'
+      ? '全市场 PIT 量化湖'
+      : view === 'discovery'
+        ? '全市场板块'
+        : domainName || '未选择领域';
   const dateLabel = view === 'backtest' ? '回测截止日' : view === 'research' ? '事件/观察日' : '分析日期';
   return (
     <div className="page-context-bar" aria-label="当前页面上下文">

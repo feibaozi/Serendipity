@@ -4,6 +4,7 @@ import {
   Activity,
   BarChart3,
   CalendarClock,
+  Cpu,
   Database,
   LineChart,
   Network,
@@ -71,6 +72,7 @@ const NewsIntelligencePage = lazy(() =>
     default: Component,
   })),
 );
+const QuantStudioView = lazy(() => import('./features/quant/QuantStudioView'));
 
 function App() {
   const [objectResearch] = useState(() => {
@@ -611,6 +613,7 @@ function App() {
                 {key === 'news' && <Newspaper size={18} />}
                 {key === 'research' && <CalendarClock size={18} />}
                 {key === 'backtest' && <LineChart size={18} />}
+                {key === 'quant' && <Cpu size={18} />}
                 {key === 'admin' && <Database size={18} />}
                 {viewLabels[key]}
               </button>
@@ -744,6 +747,12 @@ function App() {
             {view === 'discovery' && <MarketDiscoveryView section={section} />}
 
             {view === 'backtest' && <BacktestView section={section} panelProps={backtest.panelProps} />}
+
+            {view === 'quant' && (
+              <React.Suspense fallback={<div className="panel-loading">加载量化工作坊…</div>}>
+                <QuantStudioView />
+              </React.Suspense>
+            )}
 
             {view === 'admin' && (
               <AdminPage>

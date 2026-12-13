@@ -16,6 +16,7 @@ import {
   ArrowUpDown,
   ChevronDown,
   ChevronRight,
+  Cpu,
   Filter,
   LayoutGrid,
   RotateCcw,
@@ -24,9 +25,9 @@ import {
   Sparkles,
   Table2,
 } from 'lucide-react';
-import type { PublishedBoardMemberObservation } from '../../api/client';
+import { createQuantUniverse, type PublishedBoardMemberObservation } from '../../api/client';
 import { useTheme } from '../../features/theme/ThemeProvider';
-import { FluidTabs, MagicCard, ResearchActionBar } from '../ui';
+import { FluidTabs, MagicCard, ResearchActionBar, toast } from '../ui';
 import type { EastmoneyBoardRow } from './SectorTreemapPanel';
 
 const SectorTreemapPanel = lazy(() => import('./SectorTreemapPanel'));
@@ -768,6 +769,31 @@ export function EastmoneySectorWorkbench({
               <span>
                 ADR-02 诚实口径：<code>expected_member_count=NULL</code>、<code>member_ranking_ready=False</code>，以下为「仅已观测成员统计」，不代表全体历史成分排名。
               </span>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                className="quiet-button inline-flex items-center gap-1.5 text-xs"
+                data-action="import-board-to-quant"
+                onClick={async () => {
+                  try {
+                    const bName = selectedBoard.name || selectedBoard.board_code;
+                    const created = await createQuantUniverse({
+                      name: `${bName}（东财板块）`,
+                      source_type: 'eastmoney_board',
+                      board_code: selectedBoard.board_code,
+                      entry_date: tradeDate || undefined,
+                    });
+                    toast.success(`已将东财板块「${bName}」导入量化工作坊股票池（${created.symbol_count ?? 0} 只）`);
+                  } catch (err) {
+                    toast.error(err instanceof Error ? err.message : '导入量化股票池失败');
+                  }
+                }}
+              >
+                <Cpu size={13} />
+                <span>导入量化股票池</span>
+              </button>
             </div>
 
             <ResearchActionBar

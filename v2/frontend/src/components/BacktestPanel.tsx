@@ -1,6 +1,7 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Filter, LineChart, Play, RefreshCw } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Cpu, Filter, LineChart, Play, RefreshCw } from 'lucide-react';
 import {
+  createQuantUniverse,
   resolveBacktestBasket,
   type BacktestAnalytics,
   type BacktestBenchmarkCoverage,
@@ -580,6 +581,40 @@ export function BacktestPanel({
           <Play size={14} />
           {loading ? '执行中' : '执行新回测'}
         </ShimmerButton>
+        <button
+          type="button"
+          className="quiet-button"
+          data-action="import-basket-to-quant"
+          onClick={async () => {
+            const parsedSymbols = (symbolsText || '')
+              .split(/[\s,，;；]+/)
+              .map((s) => s.trim())
+              .filter(Boolean);
+            const fallbackSymbols = (run?.positions ?? [])
+              .map((p) => String(p.stock_code || '').trim())
+              .filter(Boolean);
+            const targetSymbols = parsedSymbols.length ? parsedSymbols : fallbackSymbols;
+            if (!targetSymbols.length) {
+              toast.info('请先填写组合标的或解析板块/领域篮子后再导入量化工作坊');
+              return;
+            }
+            try {
+              const created = await createQuantUniverse({
+                name: `题材快检导入池 (${entryDate || '最新'})`,
+                source_type: 'custom_list',
+                symbols: targetSymbols,
+                source_ref: { from: 'backtest_quick_check', entry_date: entryDate || null },
+              });
+              toast.success(`已导入量化工作坊股票池「${created.name}」（${created.symbol_count ?? targetSymbols.length} 只 A 股）`);
+            } catch (err) {
+              toast.error(err instanceof Error ? err.message : '导入量化股票池失败');
+            }
+          }}
+          title="将当前题材快检篮子一键导入量化工作坊自定义股票池（0 LLM / 0 外部抓取）"
+        >
+          <Cpu size={14} />
+          <span>导入量化股票池</span>
+        </button>
       </div>
 
       {/* Package P2: Quick QDC Basket Resolver (Eastmoney board / Domain theme + rule filters) */}

@@ -6,4 +6,5 @@
 @import './styles/research.css' layer(legacy);
 @import './styles/backtest.css' layer(legacy);
 @import './styles/admin.css' layer(legacy);
+@import './styles/quant.css' layer(legacy);
 @import './styles/responsive.css' layer(legacy);

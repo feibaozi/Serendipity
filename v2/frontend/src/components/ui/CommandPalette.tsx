@@ -4,6 +4,7 @@ import {
   Activity,
   BarChart3,
   CalendarClock,
+  Cpu,
   Database,
   FlaskConical,
   Layers,
@@ -49,7 +50,8 @@ const VIEW_COMMANDS: Array<{ id: ViewKey; label: string; hint: string; keywords:
   { id: 'stock', label: '个股研究 · QDC K线与五维雷达', hint: '视图', keywords: 'stock kline radar profile 个股 茅台 雷达' },
   { id: 'news', label: '新闻情报 · 收件箱与盘后轻导航', hint: '视图', keywords: 'news inbox eod 新闻 情报 轻导航' },
   { id: 'research', label: '研究跟踪 · 项目与结算复盘', hint: '视图', keywords: 'research projects settlement 研究 跟踪 结算' },
-  { id: 'backtest', label: '回测复盘 · 静态篮子与归因', hint: '视图', keywords: 'backtest return hfq 回测 复盘 归因' },
+  { id: 'backtest', label: '题材快检 · 静态篮子与归因', hint: '视图', keywords: 'backtest return hfq 题材 快检 回测 复盘 归因' },
+  { id: 'quant', label: '量化工作坊 · 因子库与单因子检验', hint: '视图', keywords: 'quant studio factor ic barra 量化 工作坊 因子 检验' },
   { id: 'admin', label: '系统管理 · QDC 水位与盘后更新', hint: '管理', keywords: 'admin qdc watermark eod 管理 水位 更新' },
 ];
 
@@ -181,6 +183,7 @@ export function CommandPalette({
                     {item.id === 'news' && <Newspaper size={15} />}
                     {item.id === 'research' && <CalendarClock size={15} />}
                     {item.id === 'backtest' && <LineChart size={15} />}
+                    {item.id === 'quant' && <Cpu size={15} />}
                     {item.id === 'admin' && <Database size={15} />}
                     <span>{item.label}</span>
                   </span>

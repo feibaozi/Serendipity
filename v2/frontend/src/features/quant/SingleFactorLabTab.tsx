@@ -1,0 +1,867 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import * as echarts from 'echarts/core';
+import { BarChart, HeatmapChart, LineChart } from 'echarts/charts';
+import {
+  AxisPointerComponent,
+  GridComponent,
+  LegendComponent,
+  TooltipComponent,
+  VisualMapComponent,
+} from 'echarts/components';
+import { SVGRenderer } from 'echarts/renderers';
+import { BarChart3, Grid3X3, Play, Save } from 'lucide-react';
+import {
+  fetchQuantFactors,
+  fetchQuantPreprocessTemplates,
+  runQuantCorrelationMatrix,
+  runQuantSingleFactorEval,
+  saveQuantPreprocessTemplate,
+  type QuantCorrelationMatrixResponse,
+  type QuantFactorListItem,
+  type QuantPreprocessConfig,
+  type QuantPreprocessTemplate,
+  type QuantSingleFactorEvalResponse,
+  type QuantUniverseItem,
+} from '../../api/quant';
+import { useECharts } from '../../components/charts/useECharts';
+import type { EChartsCoreOption } from '../../components/charts/chartRuntimeTypes';
+import { FluidTabs, toast } from '../../components/ui';
+import { useTheme } from '../theme/ThemeProvider';
+
+echarts.use([
+  BarChart,
+  HeatmapChart,
+  LineChart,
+  AxisPointerComponent,
+  GridComponent,
+  LegendComponent,
+  TooltipComponent,
+  VisualMapComponent,
+  SVGRenderer,
+]);
+
+interface SingleFactorLabTabProps {
+  initialFactorId: string;
+  universes: { builtins: QuantUniverseItem[]; customs: QuantUniverseItem[] };
+  refreshTick: number;
+  onUniversesChanged: () => void;
+}
+
+interface Palette {
+  axis: string;
+  grid: string;
+  tooltipBg: string;
+  tooltipBorder: string;
+  tooltipText: string;
+  up: string;
+  down: string;
+  accent: string;
+  series: string[];
+}
+
+function getPalette(isDark: boolean): Palette {
+  return isDark
+    ? {
+        axis: '#94a3b8',
+        grid: 'rgba(148, 163, 184, 0.14)',
+        tooltipBg: 'rgba(15, 23, 42, 0.94)',
+        tooltipBorder: 'rgba(148, 163, 184, 0.25)',
+        tooltipText: '#f1f5f9',
+        up: '#fb7185',
+        down: '#34d399',
+        accent: '#38bdf8',
+        series: ['#64748b', '#38bdf8', '#a78bfa', '#f59e0b', '#fb7185', '#34d399', '#f472b6', '#2dd4bf', '#facc15', '#fb923c'],
+      }
+    : {
+        axis: '#526575',
+        grid: '#e6eef2',
+        tooltipBg: 'rgba(255, 255, 255, 0.96)',
+        tooltipBorder: '#cbd5e1',
+        tooltipText: '#0f172a',
+        up: '#e11d48',
+        down: '#059669',
+        accent: '#0f766e',
+        series: ['#64748b', '#0284c7', '#7c3aed', '#d97706', '#e11d48', '#059669', '#db2777', '#0d9488', '#ca8a04', '#ea580c'],
+      };
+}
+
+function SvgChartCard({
+  title,
+  option,
+  tall = false,
+  headerRight,
+  testId,
+}: {
+  title: string;
+  option: EChartsCoreOption | null;
+  tall?: boolean;
+  headerRight?: React.ReactNode;
+  testId?: string;
+}) {
+  // Strictly SVGRenderer ('svg') to prevent Windows Chromium canvas white-box artifacts
+  const ref = useECharts(echarts, option, 'svg');
+  return (
+    <div className="quant-card" data-testid={testId}>
+      <div className="quant-card-header" style={{ marginBottom: 6 }}>
+        <h3 className="quant-card-title" style={{ fontSize: 13.5 }}>{title}</h3>
+        {headerRight}
+      </div>
+      <div ref={ref} className={tall ? 'quant-chart-box-tall' : 'quant-chart-box'} />
+    </div>
+  );
+}
+
+const DEFAULT_PP: QuantPreprocessConfig = {
+  universe_id: 'ALL_A',
+  min_listed_days: 60,
+  exclude_st: true,
+  exclude_suspended: true,
+  exclude_one_word_limit: true,
+  exclude_limit_up_down: false,
+  liquidity_bottom_pct: 0,
+  winsorize_method: 'mad',
+  winsorize_n: 3.0,
+  winsorize_lower_q: 0.01,
+  winsorize_upper_q: 0.99,
+  nan_policy: 'keep',
+  neutralize_industry: 'sw_l1',
+  neutralize_size: true,
+  neutralize_styles: [],
+  standardize_method: 'zscore',
+};
+
+function fmt(v: number | null | undefined, digits = 4): string {
+  return v != null && Number.isFinite(v) ? v.toFixed(digits) : '—';
+}
+
+function fmtPct(v: number | null | undefined, digits = 2): string {
+  return v != null && Number.isFinite(v) ? `${(v * 100).toFixed(digits)}%` : '—';
+}
+
+export function SingleFactorLabTab({
+  initialFactorId,
+  universes,
+  refreshTick,
+}: SingleFactorLabTabProps) {
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
+  const palette = useMemo(() => getPalette(isDark), [isDark]);
+
+  const [factors, setFactors] = useState<QuantFactorListItem[]>([]);
+  const [templates, setTemplates] = useState<QuantPreprocessTemplate[]>([]);
+  const [factorId, setFactorId] = useState(initialFactorId || 'style_value_bp');
+  const [pp, setPp] = useState<QuantPreprocessConfig>(DEFAULT_PP);
+  const [primaryHorizon, setPrimaryHorizon] = useState(5);
+  const [nQuantiles, setNQuantiles] = useState(5);
+  const [navMode, setNavMode] = useState<'equal_weight' | 'cap_weight'>('equal_weight');
+
+  const [running, setRunning] = useState(false);
+  const [evalResult, setEvalResult] = useState<QuantSingleFactorEvalResponse | null>(null);
+  const [evalError, setEvalError] = useState<string | null>(null);
+
+  // Correlation matrix state
+  const [corrSelected, setCorrSelected] = useState<string[]>([]);
+  const [corrResult, setCorrResult] = useState<QuantCorrelationMatrixResponse | null>(null);
+  const [corrLoading, setCorrLoading] = useState(false);
+
+  useEffect(() => {
+    if (initialFactorId) setFactorId(initialFactorId);
+  }, [initialFactorId]);
+
+  const loadMeta = useCallback(async () => {
+    try {
+      const [fResp, tResp] = await Promise.all([
+        fetchQuantFactors(),
+        fetchQuantPreprocessTemplates(),
+      ]);
+      const usable = fResp.items.filter((f) => Boolean(f.parquet_rel_path));
+      setFactors(usable);
+      setTemplates(tResp.items);
+      if (usable.length > 0) {
+        if (!usable.some((u) => u.factor_id === factorId)) {
+          setFactorId(usable[0].factor_id);
+        }
+        setCorrSelected((prev) => (prev.length >= 2 ? prev : usable.slice(0, Math.min(5, usable.length)).map((u) => u.factor_id)));
+      }
+    } catch {
+      // handled in UI
+    }
+  }, [factorId]);
+
+  useEffect(() => {
+    void loadMeta();
+  }, [loadMeta, refreshTick]);
+
+  const handleRunEval = useCallback(
+    async (targetFid?: string) => {
+      const fid = targetFid || factorId;
+      if (!fid) return;
+      setRunning(true);
+      setEvalError(null);
+      try {
+        const res = await runQuantSingleFactorEval({
+          factor_id: fid,
+          preprocess_config: pp,
+          primary_horizon: primaryHorizon,
+          horizons: [1, 3, 5, 10, 20, 60],
+          n_quantiles: nQuantiles,
+          cost_bps_list: [0, 10, 20, 30],
+          persist_run: true,
+        });
+        setEvalResult(res);
+        toast.success(`单因子检验完成（${res.elapsed_seconds}s · RankIC=${fmt(res.ic_summary.rank_ic_mean, 4)}）`);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        setEvalError(msg);
+        toast.error(msg);
+      } finally {
+        setRunning(false);
+      }
+    },
+    [factorId, pp, primaryHorizon, nQuantiles],
+  );
+
+  // Auto-run once when factors are loaded and no result yet
+  useEffect(() => {
+    if (!evalResult && !running && factors.length > 0 && factors.some((f) => f.factor_id === factorId)) {
+      void handleRunEval(factorId);
+    }
+  }, [factors, factorId, evalResult, running, handleRunEval]);
+
+  const handleSaveTemplate = async () => {
+    const name = `${pp.universe_id}_${pp.neutralize_industry}_${pp.winsorize_method}`;
+    try {
+      await saveQuantPreprocessTemplate({ name, config: pp, is_default: false });
+      toast.success(`已保存预处理模板：${name}`);
+      void loadMeta();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '保存预处理模板失败');
+    }
+  };
+
+  const handleRunCorr = async () => {
+    if (corrSelected.length < 2) {
+      toast.info('请至少勾选 2 个因子计算相关性矩阵');
+      return;
+    }
+    setCorrLoading(true);
+    try {
+      const res = await runQuantCorrelationMatrix({ factor_ids: corrSelected });
+      setCorrResult(res);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '相关性矩阵计算失败');
+    } finally {
+      setCorrLoading(false);
+    }
+  };
+
+  // --- Chart 1: Daily Rank IC Bar + Cumulative Rank IC Line ---
+  const icOption = useMemo<EChartsCoreOption | null>(() => {
+    if (!evalResult || !evalResult.ic_series.length) return null;
+    const days = evalResult.ic_series.map((d) => d.trade_day);
+    const rics = evalResult.ic_series.map((d) => d.rank_ic ?? 0);
+    const cums = evalResult.ic_series.map((d) => d.cum_rank_ic);
+    return {
+      tooltip: {
+        trigger: 'axis',
+        backgroundColor: palette.tooltipBg,
+        borderColor: palette.tooltipBorder,
+        textStyle: { color: palette.tooltipText, fontSize: 12 },
+      },
+      legend: { top: 0, textStyle: { color: palette.axis, fontSize: 11 } },
+      grid: { left: 48, right: 52, top: 30, bottom: 28 },
+      xAxis: { type: 'category', data: days, axisLabel: { color: palette.axis, fontSize: 10 } },
+      yAxis: [
+        {
+          type: 'value',
+          name: 'RankIC',
+          axisLabel: { color: palette.axis, fontSize: 10 },
+          splitLine: { lineStyle: { color: palette.grid } },
+        },
+        {
+          type: 'value',
+          name: '累计',
+          axisLabel: { color: palette.axis, fontSize: 10 },
+          splitLine: { show: false },
+        },
+      ],
+      series: [
+        {
+          name: '日 RankIC',
+          type: 'bar',
+          data: rics.map((v) => ({ value: v, itemStyle: { color: v >= 0 ? palette.up : palette.down } })),
+        },
+        {
+          name: '累计 RankIC',
+          type: 'line',
+          yAxisIndex: 1,
+          showSymbol: false,
+          lineStyle: { width: 2, color: palette.accent },
+          data: cums,
+        },
+      ],
+    };
+  }, [evalResult, palette]);
+
+  // --- Chart 2: Multi-Horizon IC Decay ---
+  const horizonOption = useMemo<EChartsCoreOption | null>(() => {
+    if (!evalResult || !evalResult.horizon_decay.length) return null;
+    const labels = evalResult.horizon_decay.map((h) => `${h.horizon_days}D`);
+    return {
+      tooltip: {
+        trigger: 'axis',
+        backgroundColor: palette.tooltipBg,
+        borderColor: palette.tooltipBorder,
+        textStyle: { color: palette.tooltipText, fontSize: 12 },
+      },
+      legend: { top: 0, textStyle: { color: palette.axis, fontSize: 11 } },
+      grid: { left: 48, right: 20, top: 30, bottom: 28 },
+      xAxis: { type: 'category', data: labels, axisLabel: { color: palette.axis, fontSize: 11 } },
+      yAxis: {
+        type: 'value',
+        axisLabel: { color: palette.axis, fontSize: 10 },
+        splitLine: { lineStyle: { color: palette.grid } },
+      },
+      series: [
+        {
+          name: 'RankIC 均值',
+          type: 'bar',
+          data: evalResult.horizon_decay.map((h) => h.rank_ic_mean ?? 0),
+          itemStyle: { color: palette.accent },
+        },
+        {
+          name: 'Normal IC 均值',
+          type: 'bar',
+          data: evalResult.horizon_decay.map((h) => h.ic_mean ?? 0),
+          itemStyle: { color: palette.up, opacity: 0.75 },
+        },
+      ],
+    };
+  }, [evalResult, palette]);
+
+  // --- Chart 3: Stratified Quantile NAV ---
+  const quantileOption = useMemo<EChartsCoreOption | null>(() => {
+    if (!evalResult) return null;
+    const pack = evalResult.quantiles[navMode];
+    if (!pack || !pack.series.length) return null;
+    const days = pack.series.map((pt) => String(pt.trade_day));
+    const nq = evalResult.quantiles.n_quantiles;
+    const seriesList: Array<Record<string, unknown>> = [];
+    for (let q = 1; q <= nq; q += 1) {
+      const key = `Q${q}`;
+      seriesList.push({
+        name: key,
+        type: 'line',
+        showSymbol: false,
+        lineStyle: { width: q === 1 || q === nq ? 2.2 : 1.4, color: palette.series[(q - 1) % palette.series.length] },
+        data: pack.series.map((pt) => Number(pt[key] ?? 1)),
+      });
+    }
+    seriesList.push({
+      name: '多空 (Qn-Q1)',
+      type: 'line',
+      showSymbol: false,
+      lineStyle: { width: 2.2, type: 'dashed', color: palette.accent },
+      data: pack.series.map((pt) => Number(pt.long_short_nav ?? 1)),
+    });
+    return {
+      tooltip: {
+        trigger: 'axis',
+        backgroundColor: palette.tooltipBg,
+        borderColor: palette.tooltipBorder,
+        textStyle: { color: palette.tooltipText, fontSize: 12 },
+      },
+      legend: { top: 0, textStyle: { color: palette.axis, fontSize: 10.5 } },
+      grid: { left: 48, right: 20, top: 34, bottom: 28 },
+      xAxis: { type: 'category', data: days, axisLabel: { color: palette.axis, fontSize: 10 } },
+      yAxis: {
+        type: 'value',
+        scale: true,
+        axisLabel: { color: palette.axis, fontSize: 10 },
+        splitLine: { lineStyle: { color: palette.grid } },
+      },
+      series: seriesList,
+    };
+  }, [evalResult, navMode, palette]);
+
+  // --- Chart 4: Transaction Cost Decay (0-30 bps) ---
+  const costOption = useMemo<EChartsCoreOption | null>(() => {
+    if (!evalResult || !evalResult.quantiles.cost_decay.length) return null;
+    const cd = evalResult.quantiles.cost_decay;
+    return {
+      tooltip: {
+        trigger: 'axis',
+        backgroundColor: palette.tooltipBg,
+        borderColor: palette.tooltipBorder,
+        textStyle: { color: palette.tooltipText, fontSize: 12 },
+      },
+      legend: { top: 0, textStyle: { color: palette.axis, fontSize: 11 } },
+      grid: { left: 52, right: 20, top: 30, bottom: 28 },
+      xAxis: { type: 'category', data: cd.map((c) => `${c.cost_bps} bps`), axisLabel: { color: palette.axis, fontSize: 11 } },
+      yAxis: {
+        type: 'value',
+        axisLabel: { color: palette.axis, fontSize: 10, formatter: (v: number) => `${(v * 100).toFixed(0)}%` },
+        splitLine: { lineStyle: { color: palette.grid } },
+      },
+      series: [
+        {
+          name: 'Top 组年化净收益',
+          type: 'line',
+          symbolSize: 7,
+          lineStyle: { width: 2.2, color: palette.up },
+          data: cd.map((c) => c.top_annualized_return ?? 0),
+        },
+        {
+          name: '多空年化净收益',
+          type: 'line',
+          symbolSize: 7,
+          lineStyle: { width: 2.2, color: palette.accent },
+          data: cd.map((c) => c.ls_annualized_return ?? 0),
+        },
+      ],
+    };
+  }, [evalResult, palette]);
+
+  // --- Chart 5: Serendipity Market Environment Thermometer Regime Slicing ---
+  const regimeOption = useMemo<EChartsCoreOption | null>(() => {
+    if (!evalResult || !evalResult.regime_slices.length) return null;
+    const slices = evalResult.regime_slices;
+    return {
+      tooltip: {
+        trigger: 'axis',
+        backgroundColor: palette.tooltipBg,
+        borderColor: palette.tooltipBorder,
+        textStyle: { color: palette.tooltipText, fontSize: 12 },
+      },
+      legend: { top: 0, textStyle: { color: palette.axis, fontSize: 11 } },
+      grid: { left: 48, right: 20, top: 30, bottom: 28 },
+      xAxis: {
+        type: 'category',
+        data: slices.map((s) => `${s.regime_label}\n(${s.days}日)`),
+        axisLabel: { color: palette.axis, fontSize: 10.5 },
+      },
+      yAxis: {
+        type: 'value',
+        axisLabel: { color: palette.axis, fontSize: 10 },
+        splitLine: { lineStyle: { color: palette.grid } },
+      },
+      series: [
+        {
+          name: 'RankIC 均值',
+          type: 'bar',
+          data: slices.map((s) => ({
+            value: s.rank_ic_mean ?? 0,
+            itemStyle: { color: (s.rank_ic_mean ?? 0) >= 0 ? palette.up : palette.down },
+          })),
+        },
+      ],
+    };
+  }, [evalResult, palette]);
+
+  // --- Chart 6: Multi-Factor Spearman Correlation Heatmap ---
+  const corrOption = useMemo<EChartsCoreOption | null>(() => {
+    if (!corrResult || corrResult.factors.length < 2) return null;
+    const fids = corrResult.factors;
+    const data: Array<[number, number, number]> = [];
+    for (let i = 0; i < fids.length; i += 1) {
+      for (let j = 0; j < fids.length; j += 1) {
+        const val = corrResult.matrix[i]?.[j];
+        data.push([j, i, val != null ? Number(val.toFixed(2)) : 0]);
+      }
+    }
+    return {
+      tooltip: {
+        position: 'top',
+        backgroundColor: palette.tooltipBg,
+        borderColor: palette.tooltipBorder,
+        textStyle: { color: palette.tooltipText, fontSize: 12 },
+      },
+      grid: { left: 130, right: 20, top: 14, bottom: 96 },
+      xAxis: { type: 'category', data: fids, axisLabel: { color: palette.axis, fontSize: 10, rotate: 24 } },
+      yAxis: { type: 'category', data: fids, axisLabel: { color: palette.axis, fontSize: 10 } },
+      visualMap: {
+        min: -1,
+        max: 1,
+        calculable: false,
+        orient: 'horizontal',
+        left: 'center',
+        bottom: 0,
+        inRange: { color: ['#059669', '#64748b', '#e11d48'] },
+        textStyle: { color: palette.axis, fontSize: 10 },
+      },
+      series: [
+        {
+          name: 'Spearman 相关性',
+          type: 'heatmap',
+          data,
+          label: { show: true, fontSize: 10, color: '#ffffff' },
+        },
+      ],
+    };
+  }, [corrResult, palette]);
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }} data-testid="quant-single-factor-lab-tab">
+      {/* Control Panel */}
+      <section className="quant-card">
+        <div className="quant-card-header">
+          <div className="quant-card-title">
+            <BarChart3 size={15} />
+            <span>单因子横截面预处理与检验配置</span>
+          </div>
+          <div className="quant-toolbar">
+            {templates.length > 0 && (
+              <select
+                className="quant-select"
+                defaultValue=""
+                onChange={(e) => {
+                  const found = templates.find((t) => t.template_id === e.target.value);
+                  if (found) setPp(found.config);
+                }}
+              >
+                <option value="">套用已存预处理模板…</option>
+                {templates.map((t) => (
+                  <option key={t.template_id} value={t.template_id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            <button type="button" className="quant-btn" onClick={handleSaveTemplate}>
+              <Save size={13} />
+              <span>存为模板</span>
+            </button>
+            <button
+              type="button"
+              className="quant-btn quant-btn-primary"
+              onClick={() => void handleRunEval()}
+              disabled={running || !factorId}
+              data-testid="quant-run-single-eval-btn"
+            >
+              <Play size={13} />
+              <span>{running ? '检验计算中…' : '运行单因子检验'}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="quant-form-grid">
+          <div className="quant-field">
+            <label>待检因子</label>
+            <select
+              className="quant-select font-mono"
+              value={factorId}
+              onChange={(e) => setFactorId(e.target.value)}
+              data-testid="quant-eval-factor-select"
+            >
+              {factors.map((f) => (
+                <option key={f.factor_id} value={f.factor_id}>
+                  {f.factor_id} · {f.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="quant-field">
+            <label>股票池宇宙（含主站导入池）</label>
+            <select
+              className="quant-select"
+              value={pp.universe_id}
+              onChange={(e) => setPp((prev) => ({ ...prev, universe_id: e.target.value }))}
+              data-testid="quant-eval-universe-select"
+            >
+              <optgroup label="内置全A与9大宽基（月末前向填充）">
+                {(universes.builtins.length > 0
+                  ? universes.builtins
+                  : [{ universe_id: 'ALL_A', name: '全 A 股' }]
+                ).map((u) => (
+                  <option key={u.universe_id} value={u.universe_id}>
+                    {u.name}
+                  </option>
+                ))}
+              </optgroup>
+              {universes.customs.length > 0 && (
+                <optgroup label="自定义 / 主站一键导入股票池">
+                  {universes.customs.map((u) => (
+                    <option key={u.universe_id} value={u.universe_id}>
+                      {u.name} ({u.symbol_count ?? 0}只)
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </select>
+          </div>
+
+          <div className="quant-field">
+            <label>主持有期 / 分层组数</label>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <select
+                className="quant-select"
+                style={{ flex: 1 }}
+                value={String(primaryHorizon)}
+                onChange={(e) => setPrimaryHorizon(Number(e.target.value))}
+              >
+                <option value="1">T+1</option>
+                <option value="3">T+3</option>
+                <option value="5">T+5</option>
+                <option value="10">T+10</option>
+                <option value="20">T+20</option>
+              </select>
+              <select
+                className="quant-select"
+                style={{ flex: 1 }}
+                value={String(nQuantiles)}
+                onChange={(e) => setNQuantiles(Number(e.target.value))}
+              >
+                <option value="5">5 组</option>
+                <option value="10">10 组</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="quant-field">
+            <label>去极值 / 缺失策略</label>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <select
+                className="quant-select"
+                style={{ flex: 1 }}
+                value={pp.winsorize_method}
+                onChange={(e) => setPp((prev) => ({ ...prev, winsorize_method: e.target.value as QuantPreprocessConfig['winsorize_method'] }))}
+              >
+                <option value="mad">MAD 3×去极值</option>
+                <option value="sigma">3σ 去极值</option>
+                <option value="quantile">1–99% 分位</option>
+                <option value="none">不去极值</option>
+              </select>
+              <select
+                className="quant-select"
+                style={{ flex: 1 }}
+                value={pp.nan_policy}
+                onChange={(e) => setPp((prev) => ({ ...prev, nan_policy: e.target.value as QuantPreprocessConfig['nan_policy'] }))}
+              >
+                <option value="keep">保留 NaN</option>
+                <option value="industry_median">行业中位数</option>
+                <option value="market_median">全市场中位数</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="quant-field">
+            <label>中性化与标准化</label>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <select
+                className="quant-select"
+                style={{ flex: 1 }}
+                value={pp.neutralize_industry}
+                onChange={(e) => setPp((prev) => ({ ...prev, neutralize_industry: e.target.value as QuantPreprocessConfig['neutralize_industry'] }))}
+              >
+                <option value="sw_l1">申万一级 OLS</option>
+                <option value="sw_l2">申万二级 OLS</option>
+                <option value="none">不中性化行业</option>
+              </select>
+              <select
+                className="quant-select"
+                style={{ flex: 1 }}
+                value={pp.standardize_method}
+                onChange={(e) => setPp((prev) => ({ ...prev, standardize_method: e.target.value as QuantPreprocessConfig['standardize_method'] }))}
+              >
+                <option value="zscore">Z-Score</option>
+                <option value="rank">Rank [0,1]</option>
+                <option value="rank_gaussian">Rank-Gaussian</option>
+                <option value="none">不标准化</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="quant-field">
+            <label>过滤与市值中性</label>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, paddingTop: 5, fontSize: 12 }}>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <input
+                  type="checkbox"
+                  checked={pp.neutralize_size}
+                  onChange={(e) => setPp((prev) => ({ ...prev, neutralize_size: e.target.checked }))}
+                />
+                市值中性
+              </label>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <input
+                  type="checkbox"
+                  checked={pp.exclude_st}
+                  onChange={(e) => setPp((prev) => ({ ...prev, exclude_st: e.target.checked }))}
+                />
+                剔除 ST
+              </label>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <input
+                  type="checkbox"
+                  checked={pp.exclude_one_word_limit}
+                  onChange={(e) => setPp((prev) => ({ ...prev, exclude_one_word_limit: e.target.checked }))}
+                />
+                剔一字板
+              </label>
+            </div>
+          </div>
+        </div>
+
+        {evalError && (
+          <div className="quant-badge quant-badge-err" style={{ marginTop: 10, padding: '6px 10px', borderRadius: 8 }}>
+            {evalError}
+          </div>
+        )}
+      </section>
+
+      {/* Evaluation Results */}
+      {evalResult && (
+        <>
+          <section className="quant-kpi-grid" data-testid="quant-eval-kpi-grid">
+            <div className="quant-kpi-card">
+              <span>Rank IC 均值（T+{evalResult.primary_horizon}）</span>
+              <strong>{fmt(evalResult.ic_summary.rank_ic_mean, 4)}</strong>
+              <small>Normal IC {fmt(evalResult.ic_summary.ic_mean, 4)} · 胜率 {fmtPct(evalResult.ic_summary.rank_ic_win_rate, 1)}</small>
+            </div>
+            <div className="quant-kpi-card">
+              <span>Rank ICIR</span>
+              <strong>{fmt(evalResult.ic_summary.rank_icir, 3)}</strong>
+              <small>Newey-West t = {fmt(evalResult.ic_summary.rank_ic_nw_t, 2)} (p={fmt(evalResult.ic_summary.rank_ic_nw_p, 4)})</small>
+            </div>
+            <div className="quant-kpi-card">
+              <span>分层单调性 MR</span>
+              <strong>{fmt(evalResult.quantiles.monotonicity.score, 2)}</strong>
+              <small>{evalResult.quantiles.monotonicity.is_strictly_monotonic ? '严格单调' : '非严格单调'}</small>
+            </div>
+            <div className="quant-kpi-card">
+              <span>Top 组日均双边换手</span>
+              <strong>{fmtPct(evalResult.quantiles.turnover.top_mean, 2)}</strong>
+              <small>半衰期 {evalResult.autocorrelation.half_life_days != null ? `${evalResult.autocorrelation.half_life_days} 日` : '—'}</small>
+            </div>
+            <div className="quant-kpi-card">
+              <span>预处理与 ADR-02 披露</span>
+              <strong>{evalResult.preprocessing.valid_output_rows.toLocaleString('zh-CN')}</strong>
+              <small>NaN 填充率 {fmtPct(evalResult.preprocessing.nan_fill_rate, 2)} · 耗时 {evalResult.elapsed_seconds}s</small>
+            </div>
+            <div className="quant-kpi-card">
+              <span>ADR-19 样本门禁</span>
+              <strong style={{ fontSize: 14 }}>{evalResult.sample_adequacy_detail.badge}</strong>
+              <small>{evalResult.trading_days} 有效日 ({evalResult.start_date} ~ {evalResult.end_date})</small>
+            </div>
+          </section>
+
+          <section className="quant-chart-grid">
+            <SvgChartCard title="每日 RankIC 与累计 RankIC 曲线（SVG）" option={icOption} testId="quant-chart-ic" />
+            <SvgChartCard title="多持有期 IC 衰减（1/3/5/10/20/60 日 · SVG）" option={horizonOption} testId="quant-chart-horizon" />
+            <SvgChartCard
+              title={`${evalResult.quantiles.n_quantiles} 组分层净值与多空曲线（SVG）`}
+              option={quantileOption}
+              tall
+              testId="quant-chart-quantile"
+              headerRight={
+                <FluidTabs<'equal_weight' | 'cap_weight'>
+                  options={[
+                    { id: 'equal_weight', label: '等权 EW' },
+                    { id: 'cap_weight', label: '市值加权 VW' },
+                  ]}
+                  value={navMode}
+                  onChange={setNavMode}
+                  ariaLabel="分层加权口径"
+                  layoutId="quant-nav-weight-mode"
+                  size="sm"
+                />
+              }
+            />
+            <SvgChartCard title="交易成本衰减曲线（0–30 bps · SVG）" option={costOption} tall testId="quant-chart-cost" />
+            <SvgChartCard
+              title="Serendipity 市场环境温度计分状态切片（SVG）"
+              option={regimeOption}
+              testId="quant-chart-regime"
+            />
+            <div className="quant-card">
+              <div className="quant-card-header" style={{ marginBottom: 8 }}>
+                <h3 className="quant-card-title" style={{ fontSize: 13.5 }}>市值分层 &amp; 申万一级行业 RankIC</h3>
+              </div>
+              <div className="quant-table-wrap" style={{ maxHeight: 295, overflowY: 'auto' }}>
+                <table className="quant-table">
+                  <thead>
+                    <tr>
+                      <th>分层 / 申万行业</th>
+                      <th>样本日</th>
+                      <th>日均股数</th>
+                      <th>RankIC</th>
+                      <th>RankICIR</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {evalResult.size_ic_heatmap.map((s) => (
+                      <tr key={`sz-${s.tier_id}`}>
+                        <td style={{ fontWeight: 600 }}>{s.tier_label}</td>
+                        <td>{s.days}</td>
+                        <td>{s.avg_stocks}</td>
+                        <td className="font-mono">{fmt(s.rank_ic_mean, 4)}</td>
+                        <td className="font-mono">{fmt(s.rank_icir, 2)}</td>
+                      </tr>
+                    ))}
+                    {evalResult.industry_ic_heatmap.slice(0, 12).map((ind) => (
+                      <tr key={`ind-${ind.sw_l1_name}`}>
+                        <td>{ind.sw_l1_name}</td>
+                        <td>{ind.days}</td>
+                        <td>{ind.avg_stocks}</td>
+                        <td className="font-mono">{fmt(ind.rank_ic_mean, 4)}</td>
+                        <td className="font-mono">{fmt(ind.rank_icir, 2)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </>
+      )}
+
+      {/* Multi-Factor Correlation Matrix */}
+      <section className="quant-card">
+        <div className="quant-card-header">
+          <div className="quant-card-title">
+            <Grid3X3 size={15} />
+            <span>多因子 Spearman 相关性矩阵（SVG 热力图）</span>
+          </div>
+          <button
+            type="button"
+            className="quant-btn"
+            onClick={handleRunCorr}
+            disabled={corrLoading || corrSelected.length < 2}
+          >
+            <Play size={13} />
+            <span>{corrLoading ? '计算中…' : `计算相关性 (${corrSelected.length} 因子)`}</span>
+          </button>
+        </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+          {factors.slice(0, 16).map((f) => {
+            const checked = corrSelected.includes(f.factor_id);
+            return (
+              <label
+                key={f.factor_id}
+                className="quant-op-chip"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+              >
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={() =>
+                    setCorrSelected((prev) =>
+                      prev.includes(f.factor_id)
+                        ? prev.filter((x) => x !== f.factor_id)
+                        : [...prev, f.factor_id],
+                    )
+                  }
+                />
+                <span>{f.factor_id}</span>
+              </label>
+            );
+          })}
+        </div>
+
+        {corrOption && <SvgChartCard title="因子秩相关性热力图（SVG）" option={corrOption} testId="quant-chart-corr" />}
+      </section>
+    </div>
+  );
+}

@@ -7,3 +7,4 @@ export * from './research';
 export * from './backtests';
 export * from './news';
 export * from './admin';
+export * from './quant';

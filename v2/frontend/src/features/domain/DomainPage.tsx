@@ -1,7 +1,8 @@
 import { Suspense, useState } from 'react';
-import { Network } from 'lucide-react';
+import { Cpu, Network } from 'lucide-react';
+import { createQuantUniverse } from '../../api/client';
 import { DomainTextEvidence } from '../../components/DomainTextEvidence';
-import { ResearchActionBar } from '../../components/ui';
+import { ResearchActionBar, toast } from '../../components/ui';
 
 type PageContext = Record<string, any>;
 
@@ -76,14 +77,38 @@ export function DomainPage({ components, context }: { components: PageContext; c
                 summary: `研究领域 ${selectedDomain}${selectedTheme ? ` · 题材 ${themeDetail?.theme?.name || selectedTheme}` : ''}`,
               }}
             />
-            <a
-              href={`/?tool=visual-workbench&domain_id=${encodeURIComponent(selectedDomain)}`}
-              className="quiet-button inline-flex items-center gap-1.5"
-              data-action="open-domain-in-workbench"
-            >
-              <Network size={14} />
-              <span>在图谱工作台打开本领域</span>
-            </a>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                className="quiet-button inline-flex items-center gap-1.5"
+                data-action="import-domain-to-quant"
+                onClick={async () => {
+                  try {
+                    const label = overview?.domain?.name || selectedDomain;
+                    const created = await createQuantUniverse({
+                      name: `${label}（领域成分）`,
+                      source_type: 'domain',
+                      domain_id: selectedDomain,
+                      theme_id: selectedTheme || undefined,
+                    });
+                    toast.success(`已将领域「${label}」导入量化工作坊股票池（${created.symbol_count ?? 0} 只）`);
+                  } catch (err) {
+                    toast.error(err instanceof Error ? err.message : '导入量化股票池失败');
+                  }
+                }}
+              >
+                <Cpu size={14} />
+                <span>导入量化股票池</span>
+              </button>
+              <a
+                href={`/?tool=visual-workbench&domain_id=${encodeURIComponent(selectedDomain)}`}
+                className="quiet-button inline-flex items-center gap-1.5"
+                data-action="open-domain-in-workbench"
+              >
+                <Network size={14} />
+                <span>在图谱工作台打开本领域</span>
+              </a>
+            </div>
           </div>
         )}
         {section === 'monitor' && <>
