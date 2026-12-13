@@ -64,6 +64,12 @@ from app.quant_studio.optimizer_cvxpy import MvoConstraints, solve_mvo_cvxpy
 from app.quant_studio.optimizer_hrp import solve_hrp, solve_risk_parity
 from app.quant_studio.overfit_basic import get_trial_ledger_summary
 from app.quant_studio.overfit_cpcv import compute_run_cpcv_analysis
+from app.quant_studio.paper_trading import (
+    advance_paper_portfolio_eod,
+    deploy_paper_portfolio,
+    get_paper_portfolio_detail,
+    list_paper_portfolios,
+)
 from app.quant_studio.param_sweep import ParamSweepConfig, run_2d_param_sweep
 from app.quant_studio.risk_model_lite_barra import (
     estimate_ledoit_wolf_cov,
@@ -85,6 +91,10 @@ from app.quant_studio.strategy_sdk import (
     run_python_sdk_backtest,
 )
 from app.quant_studio.stress_test import compute_run_stress_test
+from app.quant_studio.subjective_bridge import (
+    get_stock_quant_reference,
+    get_workspace_quant_summary,
+)
 from app.quant_studio.walk_forward import WalkForwardConfig, run_walk_forward
 
 router = APIRouter(prefix="/quant", tags=["quant-studio"])
@@ -1304,3 +1314,79 @@ def api_get_backtest_stress_test(run_id: str) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+# ---------------------------------------------------------------------------
+# Package Q3D: Manual EOD Paper Trading & ADR-05 Subjective Read-Only Bridge
+# ---------------------------------------------------------------------------
+
+class PaperPortfolioCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(..., min_length=1, max_length=200)
+    strategy_id: str = Field(..., min_length=1, max_length=120)
+    strategy_version: str | None = None
+    initial_capital: float = Field(default=1_000_000.0, gt=1000.0)
+    benchmark_code: str = Field(default="000300.XSHG")
+    execution_price_mode: Literal["next_open", "vwap", "close"] = Field(default="next_open")
+    universe_id: str | None = None
+
+
+class PaperAdvanceRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    trade_day: str | None = None
+
+
+@router.get("/paper/portfolios")
+def api_list_paper_portfolios(status: str | None = Query(default=None)) -> dict[str, Any]:
+    items = list_paper_portfolios(status=status)
+    return {"count": len(items), "items": items}
+
+
+@router.post("/paper/portfolios")
+def api_create_paper_portfolio(payload: PaperPortfolioCreateRequest) -> dict[str, Any]:
+    try:
+        return deploy_paper_portfolio(
+            name=payload.name,
+            strategy_id=payload.strategy_id,
+            strategy_version=payload.strategy_version,
+            initial_capital=payload.initial_capital,
+            benchmark_code=payload.benchmark_code,
+            execution_price_mode=payload.execution_price_mode,
+            universe_id=payload.universe_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/paper/portfolios/{portfolio_id}")
+def api_get_paper_portfolio(portfolio_id: str) -> dict[str, Any]:
+    detail = get_paper_portfolio_detail(portfolio_id)
+    if detail is None:
+        raise HTTPException(status_code=404, detail=f"Paper portfolio not found: {portfolio_id}")
+    return detail
+
+
+@router.post("/paper/portfolios/{portfolio_id}/advance")
+def api_advance_paper_portfolio(
+    portfolio_id: str,
+    payload: PaperAdvanceRequest | None = None,
+) -> dict[str, Any]:
+    try:
+        td = payload.trade_day if payload is not None else None
+        return advance_paper_portfolio_eod(portfolio_id, trade_day=td)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/subjective-bridge/stock/{symbol}")
+def api_subjective_bridge_stock(symbol: str) -> dict[str, Any]:
+    return get_stock_quant_reference(symbol)
+
+
+@router.get("/subjective-bridge/workspace")
+def api_subjective_bridge_workspace() -> dict[str, Any]:
+    return get_workspace_quant_summary()

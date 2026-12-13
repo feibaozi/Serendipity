@@ -1490,3 +1490,81 @@ CREATE INDEX IF NOT EXISTS idx_quant_lineage_upstream
     ON quant_lineage_edge_v1(upstream_kind, upstream_id, upstream_version);
 CREATE INDEX IF NOT EXISTS idx_quant_lineage_downstream
     ON quant_lineage_edge_v1(downstream_kind, downstream_id, downstream_version);
+
+-- ---------------------------------------------------------------------------
+-- Quant Studio Q3D: EOD Manual Paper Trading Tables (Zero Auto-Order)
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS quant_paper_portfolio_v1 (
+    portfolio_id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    strategy_id TEXT NOT NULL,
+    strategy_version TEXT NOT NULL DEFAULT 'v1',
+    universe_id TEXT NOT NULL DEFAULT 'HS300',
+    benchmark_code TEXT NOT NULL DEFAULT '000300.XSHG',
+    initial_capital REAL NOT NULL DEFAULT 1000000.0,
+    cash REAL NOT NULL DEFAULT 1000000.0,
+    latest_equity REAL NOT NULL DEFAULT 1000000.0,
+    latest_nav REAL NOT NULL DEFAULT 1.0,
+    latest_trade_day TEXT,
+    execution_price_mode TEXT NOT NULL DEFAULT 'next_open' CHECK(execution_price_mode IN ('next_open','vwap','close')),
+    status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','paused','archived')),
+    config_json TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(config_json)),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_quant_paper_portfolio_status
+    ON quant_paper_portfolio_v1(status, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS quant_paper_nav_v1 (
+    portfolio_id TEXT NOT NULL REFERENCES quant_paper_portfolio_v1(portfolio_id) ON DELETE CASCADE,
+    trade_day TEXT NOT NULL,
+    equity REAL NOT NULL,
+    cash REAL NOT NULL,
+    nav REAL NOT NULL,
+    daily_return REAL NOT NULL DEFAULT 0.0,
+    benchmark_nav REAL NOT NULL DEFAULT 1.0,
+    theoretical_nav REAL NOT NULL DEFAULT 1.0,
+    implementation_shortfall_bps REAL NOT NULL DEFAULT 0.0,
+    holding_count INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (portfolio_id, trade_day)
+);
+
+CREATE TABLE IF NOT EXISTS quant_paper_position_v1 (
+    portfolio_id TEXT NOT NULL REFERENCES quant_paper_portfolio_v1(portfolio_id) ON DELETE CASCADE,
+    trade_day TEXT NOT NULL,
+    instrument_id TEXT NOT NULL,
+    total_shares INTEGER NOT NULL,
+    sellable_shares INTEGER NOT NULL,
+    avg_cost REAL NOT NULL DEFAULT 0.0,
+    last_price REAL NOT NULL DEFAULT 0.0,
+    market_value REAL NOT NULL DEFAULT 0.0,
+    weight REAL NOT NULL DEFAULT 0.0,
+    PRIMARY KEY (portfolio_id, trade_day, instrument_id)
+);
+
+CREATE TABLE IF NOT EXISTS quant_paper_order_v1 (
+    order_id TEXT PRIMARY KEY,
+    portfolio_id TEXT NOT NULL REFERENCES quant_paper_portfolio_v1(portfolio_id) ON DELETE CASCADE,
+    signal_day TEXT NOT NULL,
+    exec_day TEXT,
+    instrument_id TEXT NOT NULL,
+    side TEXT NOT NULL CHECK(side IN ('buy','sell','rebalance')),
+    target_weight REAL,
+    requested_qty REAL NOT NULL DEFAULT 0.0,
+    filled_qty REAL NOT NULL DEFAULT 0.0,
+    fill_price REAL NOT NULL DEFAULT 0.0,
+    gross_amount REAL NOT NULL DEFAULT 0.0,
+    commission REAL NOT NULL DEFAULT 0.0,
+    stamp_duty REAL NOT NULL DEFAULT 0.0,
+    transfer_fee REAL NOT NULL DEFAULT 0.0,
+    slippage_cost REAL NOT NULL DEFAULT 0.0,
+    status TEXT NOT NULL DEFAULT 'pending_next_day' CHECK(status IN ('pending_next_day','filled','partially_filled','blocked','cancelled')),
+    block_reason TEXT,
+    detail TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_quant_paper_order_port_status
+    ON quant_paper_order_v1(portfolio_id, status, signal_day DESC);
