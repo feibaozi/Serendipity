@@ -1,6 +1,6 @@
 # M9 · 独立量化工作坊（`/?view=quant`）设计、契约与边界
 
-> **定位**：Serendipity V2 独立一级模块「量化工作坊」（ADR-16 导航方案 B），与主观研究翼双向解耦、单向清晰融合（ADR-05），承载多因子研究、声明式与 Python SDK 策略构建、向量化/A股高保真双引擎回测、Lite-Barra 8 风格风险与归因、CPCV/PBO/DSR 防过拟合审计及手动盘后模拟盘（Paper Trading）全 6 大工作台闭环（收口基线 `v2.5-quant-pro`）。  
+> **定位**：Serendipity V2 独立一级模块「量化工作坊」（ADR-16 导航方案 B），与主观研究翼双向解耦、单向清晰融合（ADR-05），承载多因子研究、声明式与 Python SDK 策略构建、向量化/A股高保真双引擎回测、Lite-Barra 8 风格风险与归因、CPCV/PBO/DSR 防过拟合审计、手工盘后模拟盘（Paper Trading），以及 **Q4 防泄漏金融 ML/RTX 5060 CUDA 深度学习/GP 挖因子/Multi-Pod 与 Q5 分钟逐笔微观结构/Event Study CAR/ETF·可转债·股指期货对冲与期权 IV 择时** 全栈能力（收官基线 `v2.6-quant-frontier`）。  
 > **阅读边界**：本文为静态架构与接口契约页；实时测试数据、构建体积与施工流水仅记录于 [05-status-and-gaps.md](../05-status-and-gaps.md)。
 
 ---
@@ -30,6 +30,8 @@ flowchart LR
 | **多因子、优化器与策略 SDK** | `factor_combiner.py`, `declarative_strategy.py`, `strategy_registry.py`, `risk_model_lite_barra.py`, `optimizer_cvxpy.py`, `optimizer_hrp.py`, `black_litterman.py`, `strategy_sdk.py` | 因果滚动 IC/ICIR（`<= T` 零前视）、对称/施密特正交、Rank Buffer 降换手、市场温度计仓位缩放；Lite-Barra WLS 风险模型 + Ledoit-Wolf 收缩；CVXPY MVO 硬约束与不可行松弛诊断；HRP/Risk Parity；Black-Litterman 主客观融合；Python 事件驱动 SDK（`TimeSteppedDataAPI` 阻断未来读取抛 `LookAheadViolationError`） |
 | **双引擎回测、防过拟合与归因** | `backtest_vectorized.py`, `execution_astock.py`, `backtest_event.py`, `overfit_basic.py`, `attribution_brinson.py`, `capacity_analyzer.py`, `param_sweep.py`, `walk_forward.py`, `attribution_barra.py`, `overfit_cpcv.py`, `stress_test.py` | 向量化 + A 股高保真事件撮合（T+1、100 股整手、真实涨跌停与一字板拦截、停牌顺延、除权分红送转、参与率上限、平方根冲击、最低 5 元佣金 + 印花税），大明细落盘 `quant_lake/runs/<run_id>/*.parquet`；不可删 `quant_trial_ledger_v1`（`BEFORE DELETE` 触发器）+ DSR + 2D 参数热力图 + Walk-Forward + Carino Brinson/Lite-Barra 归因 + CPCV/PBO/Block Bootstrap + 诚实 `data_not_covered` 压力测试 |
 | **盘后模拟盘与主观桥** | `paper_trading.py`, `subjective_bridge.py` | 手工 EOD 推进记账（同日严格幂等）、Implementation Shortfall 执行偏差跟踪、次日建议调仓单；向主观个股页提供只读 8 风格分位与模拟持仓参考 |
+| **Q4 金融 ML / CUDA DL / GP / Multi-Pod** | `ml_splitter.py`, `ml_shap.py`, `ml_tabular.py`, `dl_models.py`, `dl_worker.py`, `dl_trainer.py`, `gp_miner.py`, `multi_pod.py` | `PurgedEmbargoSplitter` 零重叠防泄漏与训练集独占缩放；Ridge/Lasso/ElasticNet/LightGBM LambdaRank + SHAP 漂移；RTX 5060 独立子进程 AMP 训练（`<= 6 GB` 显存封顶、退出归零释放）支持 MLP/GRU/Transformer/产业链 GAT；树深 `<= 4` 安全 GP 符号挖掘强制安检门且仅入人工审阅队列；2–10 子策略 Multi-Pod 分配与因果回撤阶梯减仓；ADR-19 硬阻断 `< 250` 日短样本 ML 部署模拟盘 |
+| **Q5 高频微观结构 / 事件研究 / 多资产对冲** | `intraday_aggregator.py`, `event_study.py`, `event_strategy.py`, `execution_multi_asset.py`, `options_iv_timing.py` | DuckDB 流式聚合 `stocks_5m` / `cn_tick`（`< 2 GB` 峰值内存，严守 `cn_tick` 排序/剔除 `bs=8`/识别 `09:25`&`bs=2`/手×100/零伪造五档 OFI）；Event Study `[-10, +20]` AAR/CAR 置信带与 T+1 事件驱动策略；`ETFExecutionModel`（0 印花税/跨境 T+0）、`CBExecutionModel`（T+0/0 印花税/10 张/手）、`FuturesExecutionModel`（IF/IH/IC/IM 真实合约乘数、保证金、每日盯市与主力移仓基差核算）与期权 ATM IV 择时缩放器 |
 
 ---
 

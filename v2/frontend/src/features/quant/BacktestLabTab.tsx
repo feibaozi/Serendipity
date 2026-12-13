@@ -31,6 +31,7 @@ import {
 } from '../../api/quant';
 import { useECharts } from '../../components/charts/useECharts';
 import { toast } from '../../components/ui';
+import { HedgeAndAssetPanel } from './HedgeAndAssetPanel';
 
 interface BacktestLabTabProps {
   initialStrategyId?: string;
@@ -773,6 +774,8 @@ export function BacktestLabTab({ initialStrategyId, refreshTick }: BacktestLabTa
           </div>
         </>
       )}
+
+      <HedgeAndAssetPanel runs={runs} selectedRunId={primaryRunId} />
     </div>
   );
 }

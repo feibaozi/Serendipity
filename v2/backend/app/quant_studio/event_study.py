@@ -231,11 +231,10 @@ def run_event_study(
     if bench_override is not None:
         bdf = bench_override.sort("trade_day")
     else:
-        bdf = load_benchmark_returns(
+        bdf = provider.get_index_returns(
             cfg.benchmark_code,
             start_date=all_days[0],
             end_date=all_days[-1],
-            config=qcfg,
         )
     bench_map: dict[str, float] = {}
     if not bdf.is_empty():

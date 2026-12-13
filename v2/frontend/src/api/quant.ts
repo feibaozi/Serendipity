@@ -1427,3 +1427,158 @@ export function composeQuantMultiPod(payload: {
 export function fetchQuantMultiPods() {
   return getJson<{ count: number; items: QuantMultiPodItem[] }>('/api/v2/quant/multipod');
 }
+
+// ---------------------------------------------------------------------------
+// Package Q5A–Q5C: Intraday Microstructure, Event Study CAR & Multi-Asset Hedge
+// ---------------------------------------------------------------------------
+
+export interface QuantIntradayCatalog {
+  factor_count: number;
+  factors: Array<{
+    factor_id: string;
+    name: string;
+    source_freq: string;
+    category: string;
+    description: string;
+  }>;
+  available_partitions: { stocks_5m: string[]; cn_tick: string[] };
+  tick_red_lines: string[];
+}
+
+export interface QuantEventStudyResponse {
+  event_source: string;
+  model: 'market_adjusted' | 'capm';
+  benchmark_code?: string;
+  pre_days?: number;
+  post_days?: number;
+  matched_events: number;
+  final_car?: number;
+  final_t_stat?: number;
+  final_p_value?: number;
+  curve: Array<{
+    tau: number;
+    n_valid: number;
+    aar: number;
+    car: number;
+    t_stat: number;
+    p_value: number;
+    ci95_low: number;
+    ci95_high: number;
+  }>;
+  regime_slices: Record<string, { n_events: number; final_car: number; t_stat: number }>;
+  sub_type_slices: Record<string, { n_events: number; final_car: number; t_stat: number }>;
+}
+
+export interface QuantMultiAssetBacktestResponse {
+  asset_class: 'cn_etf' | 'cn_cb';
+  stamp_duty_paid: number;
+  lot_size: number;
+  t_plus_0: boolean;
+  kpis: {
+    total_return: number;
+    annual_return: number;
+    sharpe: number;
+    max_drawdown: number;
+    total_trades: number;
+    trading_days: number;
+  };
+  curve: Array<{ trade_day: string; nav: number; positions: number }>;
+}
+
+export interface QuantFuturesHedgeResponse {
+  run_id: string;
+  variety: 'IF' | 'IH' | 'IC' | 'IM';
+  multiplier: number;
+  hedge_ratio: number;
+  dynamic_beta: boolean;
+  summary: {
+    unhedged_total_return: number;
+    hedged_total_return: number;
+    hedged_max_drawdown: number;
+    unhedged_beta: number;
+    hedged_beta: number;
+    roll_count: number;
+    total_futures_fees_yuan: number;
+    total_basis_roll_drag_yuan: number;
+  };
+  curve: Array<{
+    trade_day: string;
+    unhedged_nav: number;
+    hedged_nav: number;
+    futures_lots: number;
+    contract_code?: string;
+    margin_ratio_used: number;
+  }>;
+}
+
+export interface QuantOptionsIvTimingResponse {
+  source: string;
+  variety: string | null;
+  count: number;
+  latest: {
+    trade_day: string;
+    atm_iv: number;
+    iv_percentile: number;
+    timing_scaler: number;
+    iv_regime: string;
+  } | null;
+  series: Array<{
+    trade_day: string;
+    atm_iv: number;
+    iv_percentile: number;
+    timing_scaler: number;
+    iv_regime: string;
+  }>;
+}
+
+export function fetchQuantIntradayCatalog() {
+  return getJson<QuantIntradayCatalog>('/api/v2/quant/intraday/catalog');
+}
+
+export function runQuantIntradayAggregate(payload: {
+  source: '5m' | 'tick' | 'both';
+  month?: string | null;
+  persist_to_lake?: boolean;
+  max_files?: number;
+}) {
+  return postJson<{
+    source: string;
+    month: string | null;
+    elapsed_seconds: number;
+    factors: Array<{ factor_id: string; source_freq: string; files_processed: number; rows: number; non_null_rows: number }>;
+  }>('/api/v2/quant/intraday/aggregate', payload);
+}
+
+export function runQuantEventStudy(payload: {
+  event_source: 'cn_lhb' | 'cn_earnings_preann' | 'cn_equity_holdertrade' | 'imai_revision' | 'serendipity_news';
+  model: 'market_adjusted' | 'capm';
+  pre_days?: number;
+  post_days?: number;
+  max_events?: number;
+}) {
+  return postJson<QuantEventStudyResponse>('/api/v2/quant/event-study/run', payload);
+}
+
+export function runQuantMultiAssetBacktest(payload: {
+  asset_class: 'cn_etf' | 'cn_cb';
+  top_k?: number;
+  lookback_days?: number;
+  rebalance_interval?: number;
+  initial_capital?: number;
+}) {
+  return postJson<QuantMultiAssetBacktestResponse>('/api/v2/quant/multi-asset/backtest', payload);
+}
+
+export function runQuantFuturesHedge(payload: {
+  run_id: string;
+  variety: 'IF' | 'IH' | 'IC' | 'IM';
+  hedge_ratio: number;
+  dynamic_beta?: boolean;
+  margin_ratio?: number;
+}) {
+  return postJson<QuantFuturesHedgeResponse>('/api/v2/quant/multi-asset/futures-hedge', payload);
+}
+
+export function fetchQuantOptionsIvTiming(source: 'index' | 'etf' = 'index') {
+  return getJson<QuantOptionsIvTimingResponse>(`/api/v2/quant/options/iv-timing?source=${source}`);
+}

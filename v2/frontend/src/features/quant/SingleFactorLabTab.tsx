@@ -27,6 +27,7 @@ import { useECharts } from '../../components/charts/useECharts';
 import type { EChartsCoreOption } from '../../components/charts/chartRuntimeTypes';
 import { FluidTabs, toast } from '../../components/ui';
 import { useTheme } from '../theme/ThemeProvider';
+import { EventStudyPanel } from './EventStudyPanel';
 
 echarts.use([
   BarChart,
@@ -147,6 +148,7 @@ export function SingleFactorLabTab({
   const isDark = theme === 'dark';
   const palette = useMemo(() => getPalette(isDark), [isDark]);
 
+  const [labMode, setLabMode] = useState<'factor' | 'event_study'>('factor');
   const [factors, setFactors] = useState<QuantFactorListItem[]>([]);
   const [templates, setTemplates] = useState<QuantPreprocessTemplate[]>([]);
   const [factorId, setFactorId] = useState(initialFactorId || 'style_value_bp');
@@ -502,6 +504,24 @@ export function SingleFactorLabTab({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }} data-testid="quant-single-factor-lab-tab">
+      <div className="quant-toolbar">
+        <FluidTabs<'factor' | 'event_study'>
+          options={[
+            { id: 'factor', label: '横截面单因子检验', icon: <BarChart3 size={13} /> },
+            { id: 'event_study', label: '事件研究 CAR & 微观结构 1m→1d', icon: <Grid3X3 size={13} /> },
+          ]}
+          value={labMode}
+          onChange={setLabMode}
+          ariaLabel="单因子与事件研究切换"
+          layoutId="quant-single-lab-mode"
+          size="sm"
+        />
+      </div>
+
+      {labMode === 'event_study' ? (
+        <EventStudyPanel />
+      ) : (
+        <>
       {/* Control Panel */}
       <section className="quant-card">
         <div className="quant-card-header">
@@ -862,6 +882,8 @@ export function SingleFactorLabTab({
 
         {corrOption && <SvgChartCard title="因子秩相关性热力图（SVG）" option={corrOption} testId="quant-chart-corr" />}
       </section>
+        </>
+      )}
     </div>
   );
 }
