@@ -1,7 +1,7 @@
 # 02 · 数据层架构、铺设标准、接口清单与特殊情况处理
 
 > **文档角色**：全站数据架构、存储契约、后端完整 API 清单、核心实体关系图谱及异常处理标准  
-> **核对日期**：2026-12-11（`v2.3-product-closure` + `de396c2`：D 盘统一双库 `qdc_market.sqlite` + `serendipity_app.sqlite`、分离 Schema `schema_app_core.sql`/`schema_legacy_compat.sql`、默认 216 活跃 `/api/v2` 路由与最新前后端契约核实）
+> **核对日期**：2026-12-13（`v2.3-product-closure` + 第五阶段量化工作坊包 Q1A–Q1C：D 盘统一双库 `qdc_market.sqlite` + `serendipity_app.sqlite` + `quant_lake/` 列式湖、分离 Schema `schema_app_core.sql` 73 核心表 / `schema_legacy_compat.sql` 74 兼容表、默认 238 活跃 `/api/v2` 路由核实）
 
 ---
 
@@ -13,7 +13,8 @@ Serendipity V2 已完成 **“D 盘统一双库（`qdc_market.sqlite` 市场事�
 |---|---|---|---|---|
 | **本地 QDC 源目录** | `D:\数据\QDCData`（可通过 `SERENDIPITY_QDC_ROOT` 覆盖） | 多市场 Parquet 分卷 + `数据字典.json` + `.sku.json` | **平台全程只读**（由外部下载器维护） | 统一市场原始观测源；读取前后均核对大小、mtime 与全文件 SHA-256 |
 | **QDC 统一市场事实库（正式生效）** | `D:\数据\SerendipityDATAbase\qdc_market.sqlite`（经 `SERENDIPITY_MARKET_DB` 配置；旧 `*-pilot.sqlite` 保留只读留痕） | `platform_data/market_store.py` 统一 **9 核心域**（2026 全年 `6,050,032` 修订行 + 内容寻址板块成员表，约 1.56 GB） | 写路径单写者短事务 `BEGIN IMMEDIATE`（`platform_data/sync/` 7 子模块，经 `sync_engine.py` 兼容重导出）；读路径强制 SQLite URI `?mode=ro` + `PRAGMA query_only=ON`（`platform_data/queries/` 6 子模块，经 `query_facade.py` 兼容重导出）；调度封装位于 `scheduler/qdc_runs.py` | 不可变发布批次（`dataset_publication`）、Append-Only 修订、产品指针（`product_pointer`）、证券身份/日历/复权/ST/停牌/股票日线（含已实证 `amount_yuan` 元口径）/指数/涨跌停/东财板块/估值主力/当前财务/海外宏观 |
-| **V2 精简业务应用库（正式生效）** | `D:\数据\SerendipityDATAbase\serendipity_app.sqlite`（经 `SERENDIPITY_APP_DB` 配置，约 1.60 GB；原 `data/serendipity_v2.db` 40.1 GB 保留只读回滚基线） | 默认 `init_db()` 加载 `v2/db/schema_app_core.sql`（**63 张核心表**：含 28 张 S2 白名单表 + 35 张活跃运行表）；`v2/db/schema_legacy_compat.sql`（**74 张兼容表 + 1 视图**）仅开启 `SERENDIPITY_ENABLE_SEALED_MULTI_AGENT=1` 或 `SERENDIPITY_INCLUDE_LEGACY_SCHEMA=1` 时按需加载，永不对既有库执行 `DROP TABLE` | `PRAGMA journal_mode=WAL`、`PRAGMA foreign_keys=ON` | 全局标准对象图谱（`revision 3`）、新文本筛选/轻导航/QDC 新闻双分支状态、研究事件/结算、回测、调度与审计 |
+| **V2 精简业务应用库（正式生效）** | `D:\数据\SerendipityDATAbase\serendipity_app.sqlite`（经 `SERENDIPITY_APP_DB` 配置，约 1.60 GB；原 `data/serendipity_v2.db` 40.1 GB 保留只读回滚基线） | 默认 `init_db()` 加载 `v2/db/schema_app_core.sql`（**73 张核心表**：含 28 张 S2 白名单表 + 35 张活跃运行表 + 10 张量化工作坊 `quant_*` 元数据/账本表）；`v2/db/schema_legacy_compat.sql`（**74 张兼容表 + 1 视图**）仅开启 `SERENDIPITY_ENABLE_SEALED_MULTI_AGENT=1` 或 `SERENDIPITY_INCLUDE_LEGACY_SCHEMA=1` 时按需加载，永不对既有库执行 `DROP TABLE` | `PRAGMA journal_mode=WAL`、`PRAGMA foreign_keys=ON` | 全局标准对象图谱（`revision 3`）、新文本筛选/轻导航/QDC 新闻双分支状态、研究事件/结算、回测、调度与审计、量化工作坊元数据与不可变实验计数账本（`quant_trial_ledger_v1` 含防删触发器） |
+| **量化派生列式湖（Q1A–Q1C 生效）** | `D:\数据\SerendipityDATAbase\quant_lake\`（经 `SERENDIPITY_QUANT_LAKE_ROOT` 配置，严禁指向 `QDCData` 或 `D:\个人知识库` 内） | 分区 Parquet（`pit_panels/2026.parquet` `232.9 MB` / `1,241,345` 行 × 101 列 + `factors/style_*/v1.parquet` 8 大 Lite-Barra 风格缓存 + `runs/` + `models/`） | DuckDB + Polars 进程内零拷贝只读扫描与原子 `.tmp -> replace` 写入 | 按年分区 A 股日频 PIT 面板（严格 `notice_date`/`visible_from` `ASOF JOIN`、申万历史行业、9 大宽基月末前向填充 `month_end_ffill`、ST/停牌/涨跌停掩码）与因子矩阵缓存 |
 | **实时观测独立库** | `news_observation.sqlite3`（`news_policy/live_snapshot.py`） | 1 张 `snapshots` 表 | 写入方维护，可视化工作台只读（永不初始化） | 承接实时流水线光点与 1024 条环形状态转移事件，隔离主库写锁 |
 | **研究实验室独立存储** | `data/single_agent/<session>/`（及已封存历史 `research_lab` SQLite） | 单 Agent 以 JSON + Parquet + SQLite checkpoint | 强会话隔离；开发容器仅挂 `/context:ro`、`/results:ro`、`/library:rw`（零 `/inputs`）；正式无网容器仅只读挂载本次派生副本 `/inputs` | 单 Agent 逻辑选材元数据（接入 `qdc_market.sqlite`）、不可变输入副本、方法代码快照、审批执行记录与成果文件 |
 
@@ -102,8 +103,8 @@ flowchart LR
 
 ## 三、数据层详细铺设逻辑与合同标准
 
-### 3.1 应用库 Schema 分层清册（`schema_app_core.sql` 63 核心表 + `schema_legacy_compat.sql` 74 兼容表/1 视图）
-`v2/backend/app/db/connection.py:init_db()` 默认仅加载 `v2/db/schema_app_core.sql`（**63 张核心表**：含 28 张 S2 白名单迁移表 + 35 张活跃运行表），`v2/db/schema_legacy_compat.sql`（**74 张兼容表 + 1 视图**）仅在开启 `SERENDIPITY_ENABLE_SEALED_MULTI_AGENT=1` 或 `SERENDIPITY_INCLUDE_LEGACY_SCHEMA=1` 时按需加载，永不对既有库执行 `DROP TABLE`（原 `v2/db/schema.sql` 仅作指引注释入口）。按业务域分类如下（涵盖核心与按需兼容总计 137 表 + 1 视图）：
+### 3.1 应用库 Schema 分层清册（`schema_app_core.sql` 73 核心表 + `schema_legacy_compat.sql` 74 兼容表/1 视图）
+`v2/backend/app/db/connection.py:init_db()` 默认仅加载 `v2/db/schema_app_core.sql`（**73 张核心表**：含 28 张 S2 白名单迁移表 + 35 张活跃运行表 + 10 张量化工作坊 `quant_*` 元数据/账本表），`v2/db/schema_legacy_compat.sql`（**74 张兼容表 + 1 视图**）仅在开启 `SERENDIPITY_ENABLE_SEALED_MULTI_AGENT=1` 或 `SERENDIPITY_INCLUDE_LEGACY_SCHEMA=1` 时按需加载，永不对既有库执行 `DROP TABLE`（原 `v2/db/schema.sql` 仅作指引注释入口）。按业务域分类如下（涵盖核心与按需兼容总计 147 表 + 1 视图）：
 
 | 业务域 | 表数 | 代表性核心表 | 主键与存储特征 |
 |---|---|---|---|
@@ -113,6 +114,7 @@ flowchart LR
 | **研究跟踪、反向发现与回测** | 18 表 | `research_event_v2`, `research_basket_v2`, `research_basket_return_v2`, `daily_brief_comment_v2`, `research_event_ai_report_v2`, `market_discovery_candidate*_v2`, `backtest_{run,position,order_fact,equity_curve,analytics}_v2` | 固定篮子权重与事件签名；多次结算保留历史行，读时取最新 |
 | **知识库变更集** | 7 表 | `knowledge_change_{set,scope,operation,snapshot,rollback}_v2`, `knowledge_summary_proposal_v2`, `research_synthesis_proposal_v2` | 仅存元数据与哈希，不存 Markdown 正文；采纳前落盘文件快照支持精确回退 |
 | **调度、审计、异常与作业** | 24 表 | `scheduler_runtime_v2`, `pipeline_run_v2`, `data_source_{audit_run,audit_item,audit_job,baseline}_v2`, `data_exception_case_v2`, `llm_task_run_v2`, 各类 `*_job_v2` | 持久化全量 LLM 调用审计、源基线闸门与异步作业状态 |
+| **量化工作坊元数据与账本（Q1A）** | 10 表 | `quant_universe_v1`, `quant_factor_v1`, `quant_factor_version_v1`, `quant_preprocess_template_v1`, `quant_factor_eval_run_v1`, `quant_strategy_v1`, `quant_strategy_version_v1`, `quant_backtest_run_v1`, `quant_trial_ledger_v1`, `quant_lineage_edge_v1` | 轻量元数据与不可变版本指纹；`quant_trial_ledger_v1` 挂 `BEFORE DELETE` 触发器防删；大矩阵与流水均落盘 `quant_lake/` Parquet（ADR-17） |
 
 **旧主库局限（推动 QDC 底座建设的根因）**：同源重抓原地覆写无法复现历史修订；缺乏统一自然键与强单位约束（大量 `source_native`）；缺少严格市场可知时间（`fetched_at` 不可作回测可见时刻）；无法原子联动“共享事实 + 产品当前指针 + 消费待办”。
 
@@ -130,9 +132,9 @@ flowchart LR
 
 ---
 
-## 四、后端有效 API 路由清单（216 个默认活跃路由 + 1 隐藏路由）
+## 四、后端有效 API 路由清单（238 个默认活跃路由 + 1 隐藏路由）
 
-所有活跃业务接口由 `v2/backend/app/main.py` 挂载于 `/api/v2`（**21 个活跃路由模块，共 216 条默认路由**；较包 D1 前 387 条净减，且在 D1 收敛至 204 条后于 P0–P4 净增 12 条新业务闭环接口）。封存多 Agent 的 4 个路由模块（112 条路由）已于包 D0 改为条件内真正懒加载，默认 `SERENDIPITY_ENABLE_SEALED_MULTI_AGENT=0` 下既不挂载也不加载任何封存模块。
+所有活跃业务接口由 `v2/backend/app/main.py` 挂载于 `/api/v2`（**22 个活跃路由模块，共 238 条默认路由**；在 `v2.3-product-closure` 216 条基础上于包 Q1C 净增 22 条 `/api/v2/quant/*` 量化工作坊接口）。封存多 Agent 的 4 个路由模块（112 条路由）已于包 D0 改为条件内真正懒加载，默认 `SERENDIPITY_ENABLE_SEALED_MULTI_AGENT=0` 下既不挂载也不加载任何封存模块。
 
 ### 4.1 主平台活跃路由模块全量清册
 
@@ -159,6 +161,7 @@ flowchart LR
 | `llm.py` | `/llm` | 1 | `POST /theme-preview-chat` | 题材预览对话（记入 `llm_task_run_v2`） |
 | `scheduler.py` | `/scheduler` | 31 | `GET /status`, `GET /qdc-watermarks`（只读 9 域水位）, `GET/POST /runtime`, `GET/POST /runs*`（含显式 `qdc_platform_sync` 与 `qdc_eod_update`，已移除旧 `qdc_daily_publish`）、上线与日闭环评估、历史回放接口 | 调度运行时与 QDC 增量同步中心（自动调度默认关闭，`enabled=False`） |
 | `single_agent.py` | `/single-agent` | 10 | `GET /catalogue`, `GET /runtime-status`（只读探测 `.venv` 0 LLM）, `GET /sessions`, `POST /sessions`（202，需 `confirm_paid_llm=true`；并发 409 / 缺 `.venv` 503）, `GET /sessions/{id}`, `POST /sessions/{id}/messages`（202，需 `confirm_paid_llm=true` 且未结项）, `GET /sessions/{id}/turn-status`, `POST /sessions/{id}/close`（需 `confirmed=true`，写 `closure.json` 阻断后续发言但保留历史/成果）, `GET /sessions/{id}/artifacts/{path}`, `POST /sessions/{id}/execute`（需 `approved=true & start=true`） | **活跃单 Agent 实验室主平台入口（方案 A 受控 `.venv` 桥接）**（独立挂载、进程级单任务互斥锁，严守 `submit_plan` 人工审批计算红线，支撑 `/?tool=research-lab`） |
+| `quant_studio.py` | `/quant` | 22 | `GET /pit/status`、`POST /pit/refresh`、`GET /market-regime`、`GET/POST /universes`、`DELETE /universes/{id}`、`GET /factors`、`GET /factors/catalog/qdc`（414+ 原生基准列与 8 大 Lite-Barra 风格）、`GET /factors/dsl/operators`（60+ 算子）、`GET /factors/templates/serendipity`（3 个特色另类模板）、`POST /factors/seed-lite-barra`、`POST /factors/dry-run`、`POST /factors/register`（5 入口 + 4 项安检门）、`GET /factors/{id}`、`POST /factors/{id}/promote`（未来函数拦截返 403）、`GET/POST/DELETE /preprocess-templates*`、`POST/GET /evaluations/single-factor*`（含 Sample-Adequacy Guard）、`POST /evaluations/correlation-matrix` | **量化工作坊 Q1 后端接口**（直连只读 `QDCData` + `quant_lake/` + `serendipity_app.sqlite` `quant_*` 表；0 LLM、0 外部抓取、0 写 `qdc_market.sqlite`、Python 因子独立子进程隔离） |
 | *(已下线)* `data_sources.py` / `data_router.py` | — | 0 | 已于包 D1 物理下线（原共 12 条死路由；共享工具 `data_sources/router.py:normalize_stock_code` 保留供后端内部复用） | 已被 QDC 统一双库与管理页精简运维中枢替代 |
 | *(封存懒加载)* `research_lab.py` 等 4 模块 | `/research-lab` | 112（默认 0） | `research_lab.py` (100) + `research_team_inbox.py` (8) + `research_team_alignment.py` (2) + `research_result_dialogue.py` (2) | 封存多 Agent 路由（源码零删除；`SERENDIPITY_ENABLE_SEALED_MULTI_AGENT=0` 默认不导入也不挂载，设为 `1` 时完整恢复） |
 

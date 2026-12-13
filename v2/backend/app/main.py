@@ -63,6 +63,7 @@ from app.api.stocks import router as stocks_router
 from app.api.scores import router as scores_router
 from app.api.signals import router as signals_router
 from app.api.scheduler import router as scheduler_router
+from app.api.quant_studio import router as quant_studio_router
 
 # Lazy-loaded only when SERENDIPITY_ENABLE_SEALED_MULTI_AGENT=1 (kept overridable for tests)
 local_reviewer_lifespan = None
@@ -156,6 +157,7 @@ def create_app() -> FastAPI:
     app.include_router(scores_router, prefix="/api/v2")
     app.include_router(signals_router, prefix="/api/v2")
     app.include_router(scheduler_router, prefix="/api/v2")
+    app.include_router(quant_studio_router, prefix="/api/v2")
     return app
 
 
