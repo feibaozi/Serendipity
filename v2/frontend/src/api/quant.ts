@@ -1200,3 +1200,230 @@ export function fetchQuantStockReference(symbol: string) {
     `/api/v2/quant/subjective-bridge/stock/${encodeURIComponent(symbol)}`,
   );
 }
+
+// ---------------------------------------------------------------------------
+// Package Q4A–Q4C: Anti-Leakage Tabular ML, CUDA DL, GP Miner & Multi-Pod
+// ---------------------------------------------------------------------------
+
+export interface QuantGpuStatus {
+  torch_installed: boolean;
+  torch_version: string | null;
+  cuda_available: boolean;
+  cuda_version: string | null;
+  device_name: string;
+  total_vram_mb: number;
+  allocated_vram_mb: number;
+  reserved_vram_mb: number;
+  vram_cap_gb: number;
+  recommended_device: 'cuda' | 'cpu';
+}
+
+export interface QuantMlModelItem {
+  model_id: string;
+  name: string;
+  model_family: string;
+  active_version: string;
+  feature_ids: string[];
+  target_horizon: number;
+  sample_adequacy: string;
+  not_for_live_paper: boolean;
+  status: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface QuantShapDrift {
+  overall_importance: Record<string, number>;
+  top_features: Array<{ feature: string; mean_abs_shap: number }>;
+  drift_series: Array<Record<string, unknown> & { fold_id?: number; val_start?: string; val_end?: string }>;
+}
+
+export interface QuantTabularTrainResponse {
+  train_run_id: string;
+  model_id: string;
+  model_version: string;
+  model_family: string;
+  trading_days: number;
+  fold_count: number;
+  oos_rank_ic: number;
+  oos_rank_icir: number;
+  sample_adequacy: { level: string; label: string; warnings?: string[] };
+  not_for_live_paper: boolean;
+  shap: QuantShapDrift;
+  folds: Array<Record<string, unknown>>;
+}
+
+export interface QuantDlTrainResponse {
+  model_id: string;
+  train_run_id: string;
+  name: string;
+  architecture: string;
+  effective_days: number;
+  sample_adequacy: { level: string; label: string; warnings?: string[] };
+  not_for_live_paper: boolean;
+  metrics: {
+    oos_rank_ic_mean: number;
+    oos_icir: number;
+    device_used: string;
+    peak_vram_mb: number;
+    post_cleanup_vram_mb: number;
+    graph_edge_count: number;
+  };
+  epoch_history: Array<{
+    epoch: number;
+    train_loss: number;
+    val_ic: number;
+    vram_allocated_mb: number;
+    vram_peak_mb: number;
+  }>;
+  gat_top_edges: Array<{ upstream: string; downstream: string; attention_weight: number }>;
+}
+
+export interface QuantGpCandidate {
+  candidate_id: string;
+  expression: string;
+  depth: number;
+  train_rank_ic: number;
+  train_rank_icir: number;
+  oos_rank_ic: number;
+  oos_rank_icir: number;
+  max_corr_existing: number;
+  most_similar_factor: string | null;
+  fitness: number;
+  audit_passed: boolean;
+  lookahead_max_diff: number;
+  review_status: 'candidate' | 'adopted' | 'discarded';
+  adopted_factor_id: string | null;
+}
+
+export interface QuantGpJobItem {
+  job_id: string;
+  name: string;
+  universe_id: string;
+  generations_completed: number;
+  total_evaluated: number;
+  candidates: QuantGpCandidate[];
+  status: string;
+  created_at: string;
+}
+
+export interface QuantMultiPodItem {
+  multipod_id: string;
+  name: string;
+  allocation_method: 'fixed' | 'inv_volatility' | 'risk_parity' | 'max_diversification';
+  run_ids: string[];
+  weights: Record<string, number>;
+  correlation: { pod_ids: string[]; matrix: number[][] };
+  dd_control: {
+    dd_step1_threshold: number;
+    dd_step1_scale: number;
+    dd_step2_threshold: number;
+    dd_step2_scale: number;
+  };
+  kpis: {
+    total_return: number;
+    annual_return: number;
+    annual_volatility: number;
+    sharpe: number;
+    max_drawdown: number;
+    calmar: number;
+    trading_days: number;
+    dd_scaling_days: number;
+    avg_exposure: number;
+  };
+  curve: Array<{
+    trade_day: string;
+    nav: number;
+    unscaled_nav: number;
+    drawdown: number;
+    exposure: number;
+  }>;
+  created_at: string;
+}
+
+export function fetchQuantMlGpuStatus() {
+  return getJson<QuantGpuStatus>('/api/v2/quant/ml/gpu-status');
+}
+
+export function fetchQuantMlModels() {
+  return getJson<{ count: number; items: QuantMlModelItem[] }>('/api/v2/quant/ml/models');
+}
+
+export function trainQuantTabularMl(payload: {
+  model_id: string;
+  name: string;
+  model_family: 'ridge' | 'lasso' | 'elasticnet' | 'lightgbm_reg' | 'lightgbm_binary' | 'lightgbm_lambdarank';
+  feature_ids: string[];
+  universe_id?: string;
+  target_horizon?: number;
+  train_days?: number;
+  val_days?: number;
+  embargo_days?: number;
+  mode?: 'rolling' | 'expanding';
+}) {
+  return postJson<QuantTabularTrainResponse>('/api/v2/quant/ml/train-tabular', payload);
+}
+
+export function trainQuantDlModel(payload: {
+  model_name: string;
+  architecture: 'mlp' | 'gru' | 'transformer' | 'industry_chain_gat';
+  feature_factor_ids: string[];
+  universe_id?: string;
+  horizon_days?: number;
+  seq_len?: number;
+  hidden_dim?: number;
+  epochs?: number;
+  loss_type?: 'ic_loss' | 'cosine_rank';
+  device?: 'auto' | 'cuda' | 'cpu';
+  max_vram_gb?: number;
+  train_window_days?: number;
+  val_window_days?: number;
+  step_days?: number;
+  embargo_days?: number;
+}) {
+  return postJson<QuantDlTrainResponse>('/api/v2/quant/ml/train-dl', payload);
+}
+
+export function runQuantGpMining(payload: {
+  job_name: string;
+  universe_id?: string;
+  population_size?: number;
+  generations?: number;
+  max_depth?: number;
+  horizon_days?: number;
+  top_k_candidates?: number;
+}) {
+  return postJson<QuantGpJobItem>('/api/v2/quant/gp/mine', payload);
+}
+
+export function fetchQuantGpJobs() {
+  return getJson<{ count: number; items: QuantGpJobItem[] }>('/api/v2/quant/gp/jobs');
+}
+
+export function reviewQuantGpCandidate(
+  jobId: string,
+  payload: { candidate_id: string; action: 'adopt' | 'discard'; factor_name?: string },
+) {
+  return postJson<{
+    job_id: string;
+    candidate_id: string;
+    review_status: string;
+    adopted_factor_id: string | null;
+  }>(`/api/v2/quant/gp/jobs/${encodeURIComponent(jobId)}/review`, payload);
+}
+
+export function composeQuantMultiPod(payload: {
+  name: string;
+  run_ids: string[];
+  allocation_method: 'fixed' | 'inv_volatility' | 'risk_parity' | 'max_diversification';
+  dd_step1_threshold?: number;
+  dd_step1_scale?: number;
+  dd_step2_threshold?: number;
+  dd_step2_scale?: number;
+}) {
+  return postJson<QuantMultiPodItem>('/api/v2/quant/multipod/compose', payload);
+}
+
+export function fetchQuantMultiPods() {
+  return getJson<{ count: number; items: QuantMultiPodItem[] }>('/api/v2/quant/multipod');
+}

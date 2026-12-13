@@ -1419,14 +1419,17 @@ def api_subjective_bridge_workspace() -> dict[str, Any]:
 
 @router.get("/ml/models")
 def api_list_ml_models(status: str | None = Query(default=None)) -> dict[str, Any]:
-    items = list_ml_models(status=status)
+    items = list_ml_models()
+    if status:
+        items = [m for m in items if m.get("status") == status]
     return {"count": len(items), "items": items}
 
 
 @router.post("/ml/train-tabular")
 def api_train_tabular_ml(payload: MlTabularTrainConfig) -> dict[str, Any]:
     try:
-        return train_tabular_ml_model(payload)
+        res = train_tabular_ml_model(payload)
+        return {k: v for k, v in res.items() if k != "pred_df"}
     except DataLeakageError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except FileNotFoundError as exc:

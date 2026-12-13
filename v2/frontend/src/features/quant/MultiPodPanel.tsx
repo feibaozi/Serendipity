@@ -1,0 +1,269 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import * as echarts from 'echarts';
+import { Layers, Play, RefreshCw } from 'lucide-react';
+import {
+  composeQuantMultiPod,
+  fetchQuantBacktests,
+  fetchQuantMultiPods,
+  type QuantBacktestRunItem,
+  type QuantMultiPodItem,
+} from '../../api/quant';
+import { useECharts } from '../../components/charts/useECharts';
+import { toast } from '../../components/ui';
+
+function MultiPodSvgChart({
+  option,
+  height,
+  testId,
+}: {
+  option: echarts.EChartsOption | null;
+  height: number;
+  testId: string;
+}) {
+  const ref = useECharts(echarts, option, 'svg');
+  return <div ref={ref} className="quant-chart-box" style={{ height }} data-testid={testId} />;
+}
+
+export function MultiPodPanel({ refreshTick }: { refreshTick: number }) {
+  const [runs, setRuns] = useState<QuantBacktestRunItem[]>([]);
+  const [pods, setPods] = useState<QuantMultiPodItem[]>([]);
+  const [selectedRunIds, setSelectedRunIds] = useState<string[]>([]);
+  const [name, setName] = useState('多策略 Multi-Pod 组合');
+  const [method, setMethod] = useState<'inv_volatility' | 'risk_parity' | 'max_diversification' | 'fixed'>(
+    'inv_volatility',
+  );
+  const [composing, setComposing] = useState(false);
+  const [activePod, setActivePod] = useState<QuantMultiPodItem | null>(null);
+
+  const loadData = useCallback(async () => {
+    try {
+      const [rRes, pRes] = await Promise.all([fetchQuantBacktests({ limit: 30 }), fetchQuantMultiPods()]);
+      setRuns(rRes.items);
+      setPods(pRes.items);
+      if (pRes.items.length > 0 && !activePod) {
+        setActivePod(pRes.items[0]);
+      }
+      if (selectedRunIds.length === 0 && rRes.items.length >= 2) {
+        setSelectedRunIds(rRes.items.slice(0, 2).map((r) => r.run_id));
+      }
+    } catch {
+      // ignore
+    }
+  }, [activePod, selectedRunIds.length]);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData, refreshTick]);
+
+  const toggleRun = (rid: string) => {
+    setSelectedRunIds((prev) => (prev.includes(rid) ? prev.filter((x) => x !== rid) : [...prev, rid].slice(0, 10)));
+  };
+
+  const handleCompose = async () => {
+    if (selectedRunIds.length < 2) {
+      toast.error('请至少勾选 2 个回测子策略以合成 Multi-Pod 组合');
+      return;
+    }
+    setComposing(true);
+    try {
+      const res = await composeQuantMultiPod({
+        name: name.trim() || 'Multi-Pod 组合',
+        run_ids: selectedRunIds,
+        allocation_method: method,
+        dd_step1_threshold: -0.05,
+        dd_step1_scale: 0.7,
+        dd_step2_threshold: -0.1,
+        dd_step2_scale: 0.4,
+      });
+      setActivePod(res);
+      toast.success(`Multi-Pod 合成完成：年化 ${(res.kpis.annual_return * 100).toFixed(2)}%，Sharpe ${res.kpis.sharpe.toFixed(2)}`);
+      void loadData();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Multi-Pod 合成失败');
+    } finally {
+      setComposing(false);
+    }
+  };
+
+  const corrHeatmapOption = useMemo<echarts.EChartsOption | null>(() => {
+    if (!activePod?.correlation?.pod_ids?.length) return null;
+    const labels = activePod.correlation.pod_ids.map((id) => id.slice(-8));
+    const data: Array<[number, number, number]> = [];
+    activePod.correlation.matrix.forEach((row, i) => {
+      row.forEach((val, j) => {
+        data.push([j, i, Number(val.toFixed(2))]);
+      });
+    });
+    return {
+      tooltip: { position: 'top' },
+      grid: { left: 72, right: 20, top: 18, bottom: 42 },
+      xAxis: { type: 'category', data: labels, axisLabel: { fontSize: 10 } },
+      yAxis: { type: 'category', data: labels, axisLabel: { fontSize: 10 } },
+      visualMap: {
+        min: -1,
+        max: 1,
+        calculable: false,
+        orient: 'horizontal',
+        left: 'center',
+        bottom: 0,
+        itemHeight: 80,
+        textStyle: { fontSize: 10 },
+      },
+      series: [
+        {
+          type: 'heatmap',
+          data,
+          label: { show: true, fontSize: 10 },
+        },
+      ],
+    };
+  }, [activePod]);
+
+  const navOption = useMemo<echarts.EChartsOption | null>(() => {
+    if (!activePod?.curve?.length) return null;
+    const days = activePod.curve.map((c) => c.trade_day);
+    return {
+      tooltip: { trigger: 'axis' },
+      legend: { top: 0, textStyle: { fontSize: 11 } },
+      grid: { left: 48, right: 44, top: 32, bottom: 26 },
+      xAxis: { type: 'category', data: days, axisLabel: { fontSize: 10 } },
+      yAxis: [
+        { type: 'value', name: 'NAV', scale: true, nameTextStyle: { fontSize: 10 } },
+        { type: 'value', name: '仓位', min: 0, max: 1.1, nameTextStyle: { fontSize: 10 } },
+      ],
+      series: [
+        { name: '回撤控仓净值', type: 'line', showSymbol: false, data: activePod.curve.map((c) => c.nav) },
+        {
+          name: '原始合成净值',
+          type: 'line',
+          showSymbol: false,
+          lineStyle: { type: 'dashed' },
+          data: activePod.curve.map((c) => c.unscaled_nav),
+        },
+        {
+          name: '仓位系数',
+          type: 'line',
+          step: 'end',
+          yAxisIndex: 1,
+          showSymbol: false,
+          data: activePod.curve.map((c) => c.exposure),
+        },
+      ],
+    };
+  }, [activePod]);
+
+  return (
+    <section className="quant-card" style={{ marginTop: 14 }} data-testid="quant-multipod-panel">
+      <div className="quant-card-header">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
+          <Layers size={15} />
+          <span>Multi-Pod 多策略组合与组合级回撤阶梯减仓（2–10 子策略）</span>
+        </div>
+        <button type="button" className="quant-btn" onClick={() => void loadData()}>
+          <RefreshCw size={12} />
+          <span>刷新</span>
+        </button>
+      </div>
+
+      <div className="quant-form-grid" style={{ marginBottom: 10 }}>
+        <label className="quant-field">
+          <span>组合名称</span>
+          <input className="quant-input" value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <label className="quant-field">
+          <span>资金分配方式（含 -5%/0.7x 与 -10%/0.4x 阶梯减仓）</span>
+          <select
+            className="quant-select"
+            value={method}
+            onChange={(e) => setMethod(e.target.value as typeof method)}
+          >
+            <option value="inv_volatility">逆波动率加权 (inv_volatility)</option>
+            <option value="risk_parity">风险平价 (risk_parity)</option>
+            <option value="max_diversification">最大分散化 (max_diversification)</option>
+            <option value="fixed">等权固定 (fixed)</option>
+          </select>
+        </label>
+      </div>
+
+      <div className="quant-field" style={{ marginBottom: 10 }}>
+        <span>勾选参与合成的子策略回测运行（已选 {selectedRunIds.length} / {runs.length}）</span>
+        <div className="quant-factor-picker">
+          {runs.slice(0, 12).map((r) => {
+            const active = selectedRunIds.includes(r.run_id);
+            return (
+              <button
+                key={r.run_id}
+                type="button"
+                className={`quant-chip-btn ${active ? 'quant-chip-active' : ''}`}
+                onClick={() => toggleRun(r.run_id)}
+              >
+                {r.strategy_id} · {r.run_id.slice(-6)} ({r.engine_type})
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="quant-toolbar" style={{ marginBottom: 12 }}>
+        <button
+          type="button"
+          className="quant-btn quant-btn-primary"
+          disabled={composing || selectedRunIds.length < 2}
+          onClick={() => void handleCompose()}
+          data-testid="quant-multipod-compose-btn"
+        >
+          <Play size={13} />
+          <span>{composing ? '合成计算中…' : '合成 Multi-Pod 组合'}</span>
+        </button>
+        {pods.length > 0 && (
+          <select
+            className="quant-select"
+            style={{ width: 240 }}
+            value={activePod?.multipod_id ?? ''}
+            onChange={(e) => setActivePod(pods.find((p) => p.multipod_id === e.target.value) ?? null)}
+          >
+            {pods.map((p) => (
+              <option key={p.multipod_id} value={p.multipod_id}>
+                {p.name} ({p.allocation_method})
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+
+      {activePod && (
+        <div className="quant-form-stack" data-testid="quant-multipod-result">
+          <div className="quant-kpi-grid">
+            <div className="quant-kpi-card">
+              <div className="quant-kpi-label">组合年化 / Sharpe</div>
+              <div className="quant-kpi-value">
+                {(activePod.kpis.annual_return * 100).toFixed(2)}% / {activePod.kpis.sharpe.toFixed(2)}
+              </div>
+            </div>
+            <div className="quant-kpi-card">
+              <div className="quant-kpi-label">最大回撤 / 触发减仓天数</div>
+              <div className="quant-kpi-value">
+                {(activePod.kpis.max_drawdown * 100).toFixed(2)}% · {activePod.kpis.dd_scaling_days} 日
+              </div>
+            </div>
+            <div className="quant-kpi-card">
+              <div className="quant-kpi-label">平均资金暴露</div>
+              <div className="quant-kpi-value">{(activePod.kpis.avg_exposure * 100).toFixed(1)}%</div>
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 12 }}>
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>子策略日超额相关性热力图（SVG）</div>
+              <MultiPodSvgChart option={corrHeatmapOption} height={240} testId="quant-multipod-corr-heatmap" />
+            </div>
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>组合净值与回撤控仓暴露（SVG）</div>
+              <MultiPodSvgChart option={navOption} height={240} testId="quant-multipod-nav-chart" />
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

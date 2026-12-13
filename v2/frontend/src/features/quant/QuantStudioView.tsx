@@ -213,6 +213,7 @@ export default function QuantStudioView() {
       {/* Tab Content */}
       {activeTab === 'factors' && (
         <FactorRegistryTab
+          universes={universes}
           refreshTick={refreshTick}
           onEvaluateFactor={handleOpenInSingleEval}
           onFactorChanged={() => setRefreshTick((t) => t + 1)}

@@ -9,6 +9,7 @@ import {
   Play,
   Plus,
   RefreshCw,
+  Sparkles,
 } from 'lucide-react';
 import {
   dryRunQuantPythonSdk,
@@ -29,6 +30,8 @@ import {
   buildStrategyArchiveObsidianMarkdown,
   copyMarkdownToClipboard,
 } from '../../utils/quantObsidianCard';
+import { MlModelDrawer } from './MlModelDrawer';
+import { MultiPodPanel } from './MultiPodPanel';
 
 interface StrategyBuilderTabProps {
   universes: { builtins: QuantUniverseItem[]; customs: QuantUniverseItem[] };
@@ -48,6 +51,7 @@ export function StrategyBuilderTab({
   const [detail, setDetail] = useState<QuantStrategyDetail | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [sdkDrawerOpen, setSdkDrawerOpen] = useState(false);
+  const [mlDrawerOpen, setMlDrawerOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [sdkSubmitting, setSdkSubmitting] = useState(false);
 
@@ -206,6 +210,15 @@ export function StrategyBuilderTab({
             <button type="button" className="quant-btn" onClick={() => void loadList()} disabled={loading}>
               <RefreshCw size={13} />
               <span>刷新</span>
+            </button>
+            <button
+              type="button"
+              className="quant-btn"
+              onClick={() => setMlDrawerOpen(true)}
+              data-testid="quant-open-ml-drawer"
+            >
+              <Sparkles size={13} />
+              <span>AI 模型工坊 (ML/DL)</span>
             </button>
             <button
               type="button"
@@ -770,6 +783,15 @@ export function StrategyBuilderTab({
           </div>
         </div>
       </SlideOverDrawer>
+
+      <MultiPodPanel refreshTick={refreshTick} />
+
+      <MlModelDrawer
+        open={mlDrawerOpen}
+        onClose={() => setMlDrawerOpen(false)}
+        factors={factors}
+        universes={universes}
+      />
     </div>
   );
 }

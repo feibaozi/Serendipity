@@ -31,16 +31,19 @@ import {
   type QuantQdcCatalogEntry,
   type QuantSerendipityTemplate,
   type QuantSourceKind,
+  type QuantUniverseItem,
 } from '../../api/quant';
 import { FluidTabs, SlideOverDrawer, toast } from '../../components/ui';
+import { GpCandidatesPanel } from './GpCandidatesPanel';
 
 interface FactorRegistryTabProps {
+  universes: { builtins: QuantUniverseItem[]; customs: QuantUniverseItem[] };
   refreshTick: number;
   onEvaluateFactor: (factorId: string) => void;
   onFactorChanged: () => void;
 }
 
-type RegistrySubView = 'registered' | 'qdc_catalog';
+type RegistrySubView = 'registered' | 'qdc_catalog' | 'gp_candidates';
 type DrawerIntakeMode = 'dsl' | 'python_code' | 'external_parquet' | 'serendipity_template';
 
 const DEFAULT_PYTHON_SNIPPET = `import polars as pl
@@ -171,6 +174,7 @@ function AuditPanel({ audit }: { audit: QuantAuditReport }) {
 }
 
 export function FactorRegistryTab({
+  universes,
   refreshTick,
   onEvaluateFactor,
   onFactorChanged,
@@ -405,6 +409,7 @@ export function FactorRegistryTab({
             options={[
               { id: 'registered', label: `已注册因子库 (${factors.length})`, icon: <Layers size={13} /> },
               { id: 'qdc_catalog', label: `QDC 原生基准目录 (${qdcTotal || '414+'})`, icon: <Database size={13} /> },
+              { id: 'gp_candidates', label: 'GP 符号挖掘候选队列', icon: <Sparkles size={13} /> },
             ]}
             value={subView}
             onChange={setSubView}
@@ -579,6 +584,14 @@ export function FactorRegistryTab({
             </table>
           </div>
         </>
+      ) : subView === 'gp_candidates' ? (
+        <GpCandidatesPanel
+          universes={universes}
+          onAdopted={() => {
+            onFactorChanged();
+            void loadRegistered();
+          }}
+        />
       ) : (
         <>
           <div className="quant-toolbar" style={{ marginBottom: 12 }}>

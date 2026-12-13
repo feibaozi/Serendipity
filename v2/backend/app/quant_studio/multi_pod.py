@@ -100,9 +100,11 @@ def _compute_pod_weights(
 
 def _load_run_equity_curve(run_id: str, qcfg: QuantStudioConfig) -> pl.DataFrame:
     run_dir = qcfg.runs_dir / run_id
-    eq_path = run_dir / "equity_curve.parquet"
+    eq_path = run_dir / "equity.parquet"
     if not eq_path.exists():
-        raise FileNotFoundError(f"Equity curve parquet not found for run_id={run_id}: {eq_path}")
+        eq_path = run_dir / "equity_curve.parquet"
+    if not eq_path.exists():
+        raise FileNotFoundError(f"Equity parquet not found for run_id={run_id} under {run_dir}")
     df = pl.read_parquet(eq_path).sort("trade_day")
     cols = set(df.columns)
     nav_col = "nav" if "nav" in cols else ("portfolio_nav" if "portfolio_nav" in cols else None)
