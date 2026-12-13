@@ -1568,3 +1568,44 @@ CREATE TABLE IF NOT EXISTS quant_paper_order_v1 (
 );
 CREATE INDEX IF NOT EXISTS idx_quant_paper_order_port_status
     ON quant_paper_order_v1(portfolio_id, status, signal_day DESC);
+
+-- ---------------------------------------------------------------------------
+-- Quant Studio Q4A: Anti-Leakage ML/DL Model Registry & Training Runs
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS quant_ml_model_v1 (
+    model_id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    model_family TEXT NOT NULL CHECK(model_family IN ('ridge','lasso','elasticnet','lightgbm_reg','lightgbm_binary','lightgbm_lambdarank','mlp','gru','transformer','industry_gat')),
+    active_version TEXT NOT NULL DEFAULT 'v1',
+    feature_ids_json TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(feature_ids_json)),
+    target_horizon INTEGER NOT NULL DEFAULT 5,
+    sample_adequacy TEXT NOT NULL DEFAULT 'short_sample_prototype',
+    not_for_live_paper INTEGER NOT NULL DEFAULT 1,
+    status TEXT NOT NULL DEFAULT 'prototype' CHECK(status IN ('prototype','validated','deprecated')),
+    meta_json TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(meta_json)),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS quant_ml_train_run_v1 (
+    train_run_id TEXT PRIMARY KEY,
+    model_id TEXT NOT NULL REFERENCES quant_ml_model_v1(model_id) ON DELETE CASCADE,
+    model_version TEXT NOT NULL DEFAULT 'v1',
+    device TEXT NOT NULL DEFAULT 'cpu',
+    trading_days INTEGER NOT NULL DEFAULT 0,
+    fold_count INTEGER NOT NULL DEFAULT 0,
+    oos_rank_ic REAL,
+    oos_rank_icir REAL,
+    peak_vram_mb REAL,
+    pred_parquet_rel_path TEXT,
+    shap_summary_json TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(shap_summary_json)),
+    metrics_json TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(metrics_json)),
+    sample_adequacy TEXT NOT NULL DEFAULT 'short_sample_prototype',
+    not_for_live_paper INTEGER NOT NULL DEFAULT 1,
+    status TEXT NOT NULL DEFAULT 'succeeded' CHECK(status IN ('queued','running','succeeded','failed','cancelled')),
+    created_at TEXT NOT NULL,
+    finished_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_quant_ml_train_model_time
+    ON quant_ml_train_run_v1(model_id, created_at DESC);

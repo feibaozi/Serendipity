@@ -95,6 +95,12 @@ from app.quant_studio.subjective_bridge import (
     get_stock_quant_reference,
     get_workspace_quant_summary,
 )
+from app.quant_studio.ml_splitter import DataLeakageError
+from app.quant_studio.ml_tabular import (
+    MlTabularTrainConfig,
+    list_ml_models,
+    train_tabular_ml_model,
+)
 from app.quant_studio.walk_forward import WalkForwardConfig, run_walk_forward
 
 router = APIRouter(prefix="/quant", tags=["quant-studio"])
@@ -1354,6 +1360,8 @@ def api_create_paper_portfolio(payload: PaperPortfolioCreateRequest) -> dict[str
             execution_price_mode=payload.execution_price_mode,
             universe_id=payload.universe_id,
         )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -1390,3 +1398,25 @@ def api_subjective_bridge_stock(symbol: str) -> dict[str, Any]:
 @router.get("/subjective-bridge/workspace")
 def api_subjective_bridge_workspace() -> dict[str, Any]:
     return get_workspace_quant_summary()
+
+
+# ---------------------------------------------------------------------------
+# Package Q4A: Anti-Leakage Rolling Tabular ML & SHAP Drift
+# ---------------------------------------------------------------------------
+
+@router.get("/ml/models")
+def api_list_ml_models(status: str | None = Query(default=None)) -> dict[str, Any]:
+    items = list_ml_models(status=status)
+    return {"count": len(items), "items": items}
+
+
+@router.post("/ml/train-tabular")
+def api_train_tabular_ml(payload: MlTabularTrainConfig) -> dict[str, Any]:
+    try:
+        return train_tabular_ml_model(payload)
+    except DataLeakageError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc

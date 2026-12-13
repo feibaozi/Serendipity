@@ -22,6 +22,7 @@ from app.quant_studio.config import QuantStudioConfig, get_quant_config, utc_now
 from app.quant_studio.contracts import ExecutionContext, TargetIntent
 from app.quant_studio.data_provider import QdcDuckDbPanelProvider
 from app.quant_studio.execution_astock import AStockExecutionModel, PortfolioLedger, PositionLot
+from app.quant_studio.ml_tabular import assert_ml_model_paper_eligible
 from app.quant_studio.strategy_registry import get_strategy_detail, load_declarative_strategy, record_lineage_edge
 
 
@@ -38,6 +39,7 @@ def deploy_paper_portfolio(
     config_overrides: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Deploy a frozen strategy version as an independent manual EOD paper portfolio."""
+    assert_ml_model_paper_eligible(strategy_id)
     detail = get_strategy_detail(strategy_id)
     ver = strategy_version or (detail.get("active_version") if detail else "v1") or "v1"
     univ = universe_id or "HS300"
