@@ -46,7 +46,13 @@ class DeclarativeStrategyConfig(BaseModel):
         "softmax",
         "market_cap",
         "inv_volatility",
+        "mvo_cvxpy",
+        "hrp",
+        "risk_parity",
+        "black_litterman",
     ] = Field(default="equal")
+    optimizer_config: dict[str, Any] = Field(default_factory=dict)
+    bl_views: list[dict[str, Any]] = Field(default_factory=list)
     softmax_temperature: float = Field(default=1.0, gt=0.01)
     vol_window: int = Field(default=20, ge=5, le=120)
     max_single_weight: float = Field(default=0.10, gt=0.0, le=1.0)
@@ -182,6 +188,70 @@ def _compute_rule_weights(
                 if (vol is not None and np.isfinite(vol) and vol > 0)
                 else 1.0
             )
+    elif method in {"mvo_cvxpy", "hrp", "risk_parity", "black_litterman"}:
+        from app.quant_studio.black_litterman import BlViewSpec, solve_black_litterman
+        from app.quant_studio.optimizer_cvxpy import MvoConstraints, solve_mvo_cvxpy
+        from app.quant_studio.optimizer_hrp import solve_hrp, solve_risk_parity
+
+        insts = [str(r["instrument_id"]) for r in selected_rows]
+        n = len(insts)
+        vols = np.array(
+            [
+                max(float(r.get("rolling_vol") or 0.02), 0.005) * math.sqrt(252.0)
+                for r in selected_rows
+            ],
+            dtype=np.float64,
+        )
+        # Diagonal + modest common-market correlation structure when full cov is not supplied
+        corr = np.full((n, n), 0.25, dtype=np.float64)
+        np.fill_diagonal(corr, 1.0)
+        cov = np.outer(vols, vols) * corr
+        alpha = np.array([float(r.get("composite_score") or 0.0) * 0.05 for r in selected_rows], dtype=np.float64)
+
+        if method == "hrp":
+            res = solve_hrp(instruments=insts, cov=cov, target_gross=target_gross)
+            return _cap_and_normalize_weights(res["weights"], target_gross=target_gross, max_single=cfg.max_single_weight)
+        if method == "risk_parity":
+            res = solve_risk_parity(instruments=insts, cov=cov, target_gross=target_gross)
+            return _cap_and_normalize_weights(res["weights"], target_gross=target_gross, max_single=cfg.max_single_weight)
+        if method == "black_litterman":
+            views = [BlViewSpec.model_validate(v) for v in cfg.bl_views]
+            mvo_c = MvoConstraints(
+                target_gross=target_gross,
+                max_single_weight=max(cfg.max_single_weight, target_gross / max(1, n) + 1e-4),
+                risk_aversion=float(cfg.optimizer_config.get("risk_aversion", 2.5)),
+                allow_relaxation=True,
+            )
+            res = solve_black_litterman(
+                instruments=insts,
+                cov=cov,
+                prior_returns=alpha,
+                views=views,
+                constraints=mvo_c,
+            )
+            if res.get("weights"):
+                return res["weights"]
+        else:
+            mvo_c = MvoConstraints(
+                target_gross=target_gross,
+                max_single_weight=max(cfg.max_single_weight, target_gross / max(1, n) + 1e-4),
+                risk_aversion=float(cfg.optimizer_config.get("risk_aversion", 2.0)),
+                turnover_penalty=float(cfg.optimizer_config.get("turnover_penalty", 0.002)),
+                max_industry_dev=cfg.optimizer_config.get("max_industry_dev"),
+                allow_relaxation=bool(cfg.optimizer_config.get("allow_relaxation", True)),
+            )
+            ind_labels = [str(r.get("sw_l1_code") or "IND_OTHER") for r in selected_rows]
+            res = solve_mvo_cvxpy(
+                instruments=insts,
+                alpha=alpha,
+                cov=cov,
+                constraints=mvo_c,
+                industry_labels=ind_labels if mvo_c.max_industry_dev is not None else None,
+            )
+            if res.get("feasible") and res.get("weights"):
+                return res["weights"]
+        # Explicit fallback if solver infeasible without relaxation
+        raw = {r["instrument_id"]: 1.0 for r in selected_rows}
     else:
         raw = {r["instrument_id"]: 1.0 for r in selected_rows}
 

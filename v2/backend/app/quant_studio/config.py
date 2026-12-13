@@ -183,6 +183,10 @@ class QuantStudioConfig:
     def models_dir(self) -> Path:
         return self.quant_lake_root / "models"
 
+    @property
+    def risk_models_dir(self) -> Path:
+        return self.quant_lake_root / "risk_models"
+
     def ensure_lake_dirs(self) -> None:
         for directory in (
             self.quant_lake_root,
@@ -190,6 +194,7 @@ class QuantStudioConfig:
             self.factors_dir,
             self.runs_dir,
             self.models_dir,
+            self.risk_models_dir,
         ):
             directory.mkdir(parents=True, exist_ok=True)
 

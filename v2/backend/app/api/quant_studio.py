@@ -55,10 +55,18 @@ from app.quant_studio.python_runner import (
 from app.quant_studio.attribution_brinson import compute_run_brinson_attribution
 from app.quant_studio.backtest_event import run_event_backtest
 from app.quant_studio.backtest_vectorized import BacktestRunConfig, run_vectorized_backtest
+from app.quant_studio.black_litterman import BlViewSpec, solve_black_litterman
 from app.quant_studio.capacity_analyzer import compute_run_capacity_curve
 from app.quant_studio.declarative_strategy import DeclarativeStrategyConfig
 from app.quant_studio.factor_combiner import FactorCombineConfig, combine_factors
+from app.quant_studio.optimizer_cvxpy import MvoConstraints, solve_mvo_cvxpy
+from app.quant_studio.optimizer_hrp import solve_hrp, solve_risk_parity
 from app.quant_studio.overfit_basic import get_trial_ledger_summary
+from app.quant_studio.risk_model_lite_barra import (
+    estimate_ledoit_wolf_cov,
+    estimate_lite_barra_risk_model,
+    load_lite_barra_risk_model,
+)
 from app.quant_studio.serendipity_factors import list_serendipity_templates
 from app.quant_studio.strategy_registry import (
     get_strategy_detail,
@@ -974,3 +982,153 @@ def api_get_backtest_capacity(run_id: str) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+# ---------------------------------------------------------------------------
+# Package Q3A: Lite-Barra Risk Model, CVXPY MVO, HRP/Risk-Parity & Black-Litterman
+# ---------------------------------------------------------------------------
+
+class LiteBarraRefreshRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    model_id: str = Field(default="lite_barra_default", min_length=1, max_length=64)
+    start_date: str | None = None
+    end_date: str | None = None
+    half_life_factor: float = Field(default=63.0, gt=2.0, le=500.0)
+    half_life_specific: float = Field(default=42.0, gt=2.0, le=500.0)
+    nw_lags: int = Field(default=2, ge=0, le=10)
+
+
+class PortfolioOptimizeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    method: Literal["mvo_cvxpy", "hrp", "risk_parity"] = Field(default="mvo_cvxpy")
+    instruments: list[str] = Field(..., min_length=2, max_length=500)
+    alpha: list[float] | None = None
+    w_bench: list[float] | None = None
+    w_prev: list[float] | None = None
+    industry_labels: list[str] | None = None
+    start_date: str | None = None
+    end_date: str | None = None
+    constraints: MvoConstraints = Field(default_factory=MvoConstraints)
+
+
+class BlackLittermanRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    instruments: list[str] = Field(..., min_length=2, max_length=300)
+    market_weights: list[float] | None = None
+    prior_returns: list[float] | None = None
+    views: list[BlViewSpec] = Field(default_factory=list)
+    risk_aversion: float = Field(default=2.5, gt=0.0, le=20.0)
+    tau: float = Field(default=0.05, gt=0.0, le=1.0)
+    start_date: str | None = None
+    end_date: str | None = None
+    constraints: MvoConstraints | None = None
+
+
+def _estimate_cov_for_instruments(
+    instruments: list[str],
+    start_date: str | None = None,
+    end_date: str | None = None,
+) -> Any:
+    import numpy as np
+
+    prov = QdcDuckDbPanelProvider()
+    panel = prov.get_panel(
+        start_date=start_date,
+        end_date=end_date,
+        instruments=instruments,
+        columns=["trade_day", "instrument_id", "ret_1d"],
+    )
+    if panel.is_empty():
+        return np.eye(len(instruments), dtype=np.float64) * 0.09
+    piv = panel.pivot(values="ret_1d", index="trade_day", on="instrument_id").sort("trade_day")
+    cols = []
+    for inst in instruments:
+        if inst in piv.columns:
+            cols.append(piv[inst].to_numpy().astype(np.float64))
+        else:
+            cols.append(np.zeros(piv.height, dtype=np.float64))
+    mat = np.column_stack(cols)
+    if mat.shape[0] < 5:
+        return np.eye(len(instruments), dtype=np.float64) * 0.09
+    return estimate_ledoit_wolf_cov(mat, annualize=True)["covariance"]
+
+
+@router.post("/risk-models/lite-barra/refresh")
+def api_refresh_lite_barra(payload: LiteBarraRefreshRequest) -> dict[str, Any]:
+    try:
+        res = estimate_lite_barra_risk_model(
+            start_date=payload.start_date,
+            end_date=payload.end_date,
+            half_life_factor=payload.half_life_factor,
+            half_life_specific=payload.half_life_specific,
+            nw_lags=payload.nw_lags,
+            model_id=payload.model_id,
+            persist=True,
+        )
+        return {"status": "ok", "meta": res["meta"]}
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/risk-models/lite-barra")
+def api_get_lite_barra(model_id: str = Query(default="lite_barra_default")) -> dict[str, Any]:
+    try:
+        res = load_lite_barra_risk_model(model_id=model_id)
+        return {
+            "meta": res["meta"],
+            "factor_count": len(res["factor_names"]),
+            "factor_names": res["factor_names"],
+        }
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/optimize/portfolio")
+def api_optimize_portfolio(payload: PortfolioOptimizeRequest) -> dict[str, Any]:
+    import numpy as np
+
+    norm_insts = [normalize_instrument_id(x) or x for x in payload.instruments]
+    cov = _estimate_cov_for_instruments(norm_insts, payload.start_date, payload.end_date)
+    if payload.method == "hrp":
+        return solve_hrp(instruments=norm_insts, cov=cov, target_gross=payload.constraints.target_gross)
+    if payload.method == "risk_parity":
+        return solve_risk_parity(instruments=norm_insts, cov=cov, target_gross=payload.constraints.target_gross)
+
+    alpha = (
+        np.asarray(payload.alpha, dtype=np.float64)
+        if payload.alpha is not None
+        else np.zeros(len(norm_insts), dtype=np.float64)
+    )
+    wb = np.asarray(payload.w_bench, dtype=np.float64) if payload.w_bench is not None else None
+    wp = np.asarray(payload.w_prev, dtype=np.float64) if payload.w_prev is not None else None
+    return solve_mvo_cvxpy(
+        instruments=norm_insts,
+        alpha=alpha,
+        cov=cov,
+        constraints=payload.constraints,
+        w_bench=wb,
+        w_prev=wp,
+        industry_labels=payload.industry_labels,
+    )
+
+
+@router.post("/optimize/black-litterman")
+def api_optimize_black_litterman(payload: BlackLittermanRequest) -> dict[str, Any]:
+    import numpy as np
+
+    norm_insts = [normalize_instrument_id(x) or x for x in payload.instruments]
+    cov = _estimate_cov_for_instruments(norm_insts, payload.start_date, payload.end_date)
+    w_mkt = np.asarray(payload.market_weights, dtype=np.float64) if payload.market_weights is not None else None
+    prior = np.asarray(payload.prior_returns, dtype=np.float64) if payload.prior_returns is not None else None
+    return solve_black_litterman(
+        instruments=norm_insts,
+        cov=cov,
+        market_weights=w_mkt,
+        prior_returns=prior,
+        views=payload.views,
+        risk_aversion=payload.risk_aversion,
+        tau=payload.tau,
+        constraints=payload.constraints,
+    )
