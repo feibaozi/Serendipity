@@ -97,6 +97,8 @@ from app.quant_studio.subjective_bridge import (
 )
 from app.quant_studio.dl_trainer import DlTrainConfig, train_dl_model
 from app.quant_studio.dl_worker import get_gpu_device_status
+from app.quant_studio.event_strategy import EventStrategyConfig, run_event_driven_backtest
+from app.quant_studio.event_study import EventStudyConfig, run_event_study
 from app.quant_studio.gp_miner import (
     GpMineConfig,
     list_gp_jobs,
@@ -1535,6 +1537,30 @@ def api_intraday_catalog() -> dict[str, Any]:
 def api_intraday_aggregate(payload: IntradayAggregateRequest) -> dict[str, Any]:
     try:
         return run_intraday_aggregation(payload)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+# ---------------------------------------------------------------------------
+# Package Q5B: Event Study (CAR) & Event-Driven Strategy Backtest
+# ---------------------------------------------------------------------------
+
+@router.post("/event-study/run")
+def api_run_event_study(payload: EventStudyConfig) -> dict[str, Any]:
+    try:
+        return run_event_study(payload)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/event-strategy/backtest")
+def api_run_event_strategy(payload: EventStrategyConfig) -> dict[str, Any]:
+    try:
+        return run_event_driven_backtest(payload)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
