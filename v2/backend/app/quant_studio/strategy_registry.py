@@ -212,6 +212,107 @@ def register_declarative_strategy(
     }
 
 
+def register_python_sdk_strategy(
+    *,
+    strategy_id: str,
+    name: str,
+    code: str,
+    params: dict[str, Any] | None = None,
+    universe_id: str = "HS300",
+    description: str = "",
+    source_kind: Literal["paid_vendor", "academic_paper", "broker_report", "in_house"] = "in_house",
+    source_metadata: dict[str, Any] | None = None,
+    asset_scope: str = "cn_stock",
+    status: Literal["draft", "testing", "validated", "production_paper", "deprecated"] = "testing",
+) -> dict[str, Any]:
+    """AST-verify and freeze an immutable Python SDK event-driven strategy version."""
+    from app.quant_studio.strategy_sdk import validate_python_strategy_ast
+
+    sid = str(strategy_id).strip()
+    if not sid:
+        raise ValueError("strategy_id must be non-empty")
+    code_sha = validate_python_strategy_ast(code)
+
+    cfg_dict = {
+        "paradigm": "python_sdk",
+        "universe_id": universe_id,
+        "code": code,
+        "code_sha256": code_sha,
+        "params": dict(params or {}),
+    }
+    cfg_canonical = json.dumps(cfg_dict, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    cfg_sha = hashlib.sha256(cfg_canonical.encode("utf-8")).hexdigest()
+    now = utc_now_iso()
+
+    conn = get_conn()
+    try:
+        version = _next_strategy_version(conn, sid)
+        conn.execute(
+            """
+            INSERT INTO quant_strategy_v1 (
+                strategy_id, name, strategy_kind, asset_scope, source_kind,
+                source_metadata_json, description, status, active_version, created_at, updated_at
+            ) VALUES (?, ?, 'python_event', ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(strategy_id) DO UPDATE SET
+                name = excluded.name,
+                strategy_kind = 'python_event',
+                source_kind = excluded.source_kind,
+                source_metadata_json = excluded.source_metadata_json,
+                description = excluded.description,
+                status = excluded.status,
+                active_version = excluded.active_version,
+                updated_at = excluded.updated_at
+            """,
+            (
+                sid,
+                name.strip(),
+                asset_scope,
+                source_kind,
+                json.dumps(source_metadata or {}, ensure_ascii=False),
+                description.strip(),
+                status,
+                version,
+                now,
+                now,
+            ),
+        )
+        conn.execute(
+            """
+            INSERT INTO quant_strategy_version_v1 (
+                strategy_id, version, config_json, config_sha256, upstream_factors_json, created_at
+            ) VALUES (?, ?, ?, ?, '[]', ?)
+            """,
+            (sid, version, cfg_canonical, cfg_sha, now),
+        )
+        record_lineage_edge(
+            upstream_kind="universe",
+            upstream_id=universe_id,
+            upstream_version="",
+            downstream_kind="strategy",
+            downstream_id=sid,
+            downstream_version=version,
+            relation_type="filters",
+            meta={"paradigm": "python_sdk", "code_sha256": code_sha},
+            conn=conn,
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    return {
+        "strategy_id": sid,
+        "version": version,
+        "name": name.strip(),
+        "strategy_kind": "python_event",
+        "paradigm": "python_sdk",
+        "status": status,
+        "code_sha256": code_sha,
+        "config_sha256": cfg_sha,
+        "universe_id": universe_id,
+        "created_at": now,
+    }
+
+
 def list_strategies(
     *,
     status: str | None = None,

@@ -62,6 +62,7 @@ from app.quant_studio.factor_combiner import FactorCombineConfig, combine_factor
 from app.quant_studio.optimizer_cvxpy import MvoConstraints, solve_mvo_cvxpy
 from app.quant_studio.optimizer_hrp import solve_hrp, solve_risk_parity
 from app.quant_studio.overfit_basic import get_trial_ledger_summary
+from app.quant_studio.param_sweep import ParamSweepConfig, run_2d_param_sweep
 from app.quant_studio.risk_model_lite_barra import (
     estimate_ledoit_wolf_cov,
     estimate_lite_barra_risk_model,
@@ -74,7 +75,14 @@ from app.quant_studio.strategy_registry import (
     load_declarative_strategy,
     query_lineage_dag,
     register_declarative_strategy,
+    register_python_sdk_strategy,
 )
+from app.quant_studio.strategy_sdk import (
+    LookAheadViolationError,
+    StrategySecurityError,
+    run_python_sdk_backtest,
+)
+from app.quant_studio.walk_forward import WalkForwardConfig, run_walk_forward
 
 router = APIRouter(prefix="/quant", tags=["quant-studio"])
 
@@ -1132,3 +1140,108 @@ def api_optimize_black_litterman(payload: BlackLittermanRequest) -> dict[str, An
         tau=payload.tau,
         constraints=payload.constraints,
     )
+
+
+# ---------------------------------------------------------------------------
+# Package Q3B: Python Event-Driven SDK, 2D Parameter Sweep & Walk-Forward
+# ---------------------------------------------------------------------------
+
+class PythonSdkDryRunRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    strategy_id: str = Field(default="sdk_dry_run", min_length=1, max_length=120)
+    code: str = Field(..., min_length=10)
+    params: dict[str, Any] = Field(default_factory=dict)
+    universe_id: str = Field(default="HS300")
+    benchmark_code: str = Field(default="000300.XSHG")
+    start_date: str | None = None
+    end_date: str | None = None
+    initial_capital: float = Field(default=1_000_000.0, gt=1000.0)
+    timeout_seconds: float = Field(default=60.0, gt=1.0, le=180.0)
+
+
+class PythonSdkRegisterRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    strategy_id: str = Field(..., min_length=1, max_length=120)
+    name: str = Field(..., min_length=1, max_length=200)
+    code: str = Field(..., min_length=10)
+    params: dict[str, Any] = Field(default_factory=dict)
+    universe_id: str = Field(default="HS300")
+    description: str = ""
+    source_kind: Literal["paid_vendor", "academic_paper", "broker_report", "in_house"] = "in_house"
+    source_metadata: dict[str, Any] = Field(default_factory=dict)
+    status: Literal["draft", "testing", "validated", "production_paper", "deprecated"] = "testing"
+
+
+@router.post("/strategies/python-sdk/dry-run")
+def api_python_sdk_dry_run(payload: PythonSdkDryRunRequest) -> dict[str, Any]:
+    try:
+        res = run_python_sdk_backtest(
+            strategy_id=payload.strategy_id,
+            code=payload.code,
+            params=payload.params,
+            universe_id=payload.universe_id,
+            benchmark_code=payload.benchmark_code,
+            start_date=payload.start_date,
+            end_date=payload.end_date,
+            initial_capital=payload.initial_capital,
+            persist=False,
+            write_db=False,
+            timeout_seconds=payload.timeout_seconds,
+        )
+        return {
+            "run_id": res["run_id"],
+            "code_sha256": res["code_sha256"],
+            "sdk_elapsed_seconds": res["sdk_elapsed_seconds"],
+            "kpis": res["kpis"],
+            "equity_curve": res["equity_curve"],
+        }
+    except (StrategySecurityError, LookAheadViolationError) as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except (FactorExecutionTimeoutError, FactorExecutionMemoryError, FactorExecutionError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/strategies/python-sdk/register")
+def api_python_sdk_register(payload: PythonSdkRegisterRequest) -> dict[str, Any]:
+    try:
+        return register_python_sdk_strategy(
+            strategy_id=payload.strategy_id,
+            name=payload.name,
+            code=payload.code,
+            params=payload.params,
+            universe_id=payload.universe_id,
+            description=payload.description,
+            source_kind=payload.source_kind,
+            source_metadata=payload.source_metadata,
+            status=payload.status,
+        )
+    except StrategySecurityError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/backtests/param-sweep")
+def api_run_param_sweep(payload: ParamSweepConfig) -> dict[str, Any]:
+    try:
+        return run_2d_param_sweep(payload)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/backtests/walk-forward")
+def api_run_walk_forward(payload: WalkForwardConfig) -> dict[str, Any]:
+    try:
+        return run_walk_forward(payload)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
