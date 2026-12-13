@@ -24,6 +24,7 @@ from app.quant_studio.config import QuantStudioConfig, get_quant_config, utc_now
 from app.quant_studio.contracts import TargetIntent, classify_sample_adequacy
 from app.quant_studio.data_provider import QdcDuckDbPanelProvider
 from app.quant_studio.declarative_strategy import DeclarativeStrategy
+from app.quant_studio.overfit_basic import record_backtest_trial
 from app.quant_studio.strategy_registry import load_declarative_strategy, record_lineage_edge
 
 
@@ -317,6 +318,23 @@ def persist_backtest_run_artifacts(
                     now,
                     now,
                 ),
+            )
+            trial_audit = record_backtest_trial(
+                strategy_family_id=config.strategy_id,
+                run_id=run_id,
+                trial_kind="backtest",
+                params=config.model_dump(),
+                sharpe_annual=float(kpis.get("sharpe_annual") or 0.0),
+                returns_skew=float(kpis.get("returns_skew") or 0.0),
+                returns_kurtosis=float(kpis.get("returns_kurtosis") or 3.0),
+                trading_days=int(kpis.get("trading_days") or 0),
+                meta={"engine_type": config.engine_type, "strategy_version": strategy_version},
+                conn=conn,
+            )
+            kpis["trial_audit"] = trial_audit
+            conn.execute(
+                "UPDATE quant_backtest_run_v1 SET kpi_json = ? WHERE run_id = ?",
+                (json.dumps(kpis, ensure_ascii=False), run_id),
             )
             record_lineage_edge(
                 upstream_kind="strategy",

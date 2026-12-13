@@ -52,10 +52,13 @@ from app.quant_studio.python_runner import (
     FactorExecutionTimeoutError,
     FactorSecurityError,
 )
+from app.quant_studio.attribution_brinson import compute_run_brinson_attribution
 from app.quant_studio.backtest_event import run_event_backtest
 from app.quant_studio.backtest_vectorized import BacktestRunConfig, run_vectorized_backtest
+from app.quant_studio.capacity_analyzer import compute_run_capacity_curve
 from app.quant_studio.declarative_strategy import DeclarativeStrategyConfig
 from app.quant_studio.factor_combiner import FactorCombineConfig, combine_factors
+from app.quant_studio.overfit_basic import get_trial_ledger_summary
 from app.quant_studio.serendipity_factors import list_serendipity_templates
 from app.quant_studio.strategy_registry import (
     get_strategy_detail,
@@ -924,3 +927,50 @@ def api_get_backtest_positions(
         "total": sub.height,
         "items": sub.head(limit).to_dicts(),
     }
+
+
+# ---------------------------------------------------------------------------
+# Package Q2C: Trial Counter / DSR, Brinson Attribution & Capacity Curve
+# ---------------------------------------------------------------------------
+
+@router.get("/trials/{strategy_family_id}")
+def api_get_trial_ledger(
+    strategy_family_id: str,
+    limit: int = Query(default=50, ge=1, le=200),
+) -> dict[str, Any]:
+    return get_trial_ledger_summary(strategy_family_id, limit=limit)
+
+
+@router.get("/backtests/{run_id}/brinson")
+def api_get_backtest_brinson(run_id: str) -> dict[str, Any]:
+    meta, _ = _load_run_meta_and_dir(run_id)
+    try:
+        return compute_run_brinson_attribution(
+            run_id,
+            benchmark_code=str(meta.get("benchmark_code") or "000300.XSHG"),
+            start_date=meta.get("start_date"),
+            end_date=meta.get("end_date"),
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/backtests/{run_id}/capacity")
+def api_get_backtest_capacity(run_id: str) -> dict[str, Any]:
+    meta, _ = _load_run_meta_and_dir(run_id)
+    kpis = meta.get("kpis") or {}
+    ann_ret = float(kpis.get("annual_return") or 0.0)
+    ann_exc = float(kpis.get("annual_excess_return") or 0.0)
+    bench_ann = ann_ret - ann_exc
+    try:
+        return compute_run_capacity_curve(
+            run_id,
+            gross_annual_return=ann_ret,
+            benchmark_annual_return=bench_ann,
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
