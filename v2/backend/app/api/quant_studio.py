@@ -99,6 +99,12 @@ from app.quant_studio.dl_trainer import DlTrainConfig, train_dl_model
 from app.quant_studio.dl_worker import get_gpu_device_status
 from app.quant_studio.event_strategy import EventStrategyConfig, run_event_driven_backtest
 from app.quant_studio.event_study import EventStudyConfig, run_event_study
+from app.quant_studio.execution_multi_asset import (
+    FuturesHedgeRequest,
+    MultiAssetBacktestRequest,
+    apply_futures_hedge_to_equity_run,
+    run_multi_asset_rotation_backtest,
+)
 from app.quant_studio.gp_miner import (
     GpMineConfig,
     list_gp_jobs,
@@ -121,6 +127,7 @@ from app.quant_studio.multi_pod import (
     compose_multipod_portfolio,
     list_multipods,
 )
+from app.quant_studio.options_iv_timing import compute_options_iv_timing
 from app.quant_studio.walk_forward import WalkForwardConfig, run_walk_forward
 
 router = APIRouter(prefix="/quant", tags=["quant-studio"])
@@ -1561,6 +1568,44 @@ def api_run_event_study(payload: EventStudyConfig) -> dict[str, Any]:
 def api_run_event_strategy(payload: EventStrategyConfig) -> dict[str, Any]:
     try:
         return run_event_driven_backtest(payload)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+# ---------------------------------------------------------------------------
+# Package Q5C: Multi-Asset (ETF / CB / Index Futures Hedge) & Options IV Timing
+# ---------------------------------------------------------------------------
+
+@router.post("/multi-asset/backtest")
+def api_multi_asset_backtest(payload: MultiAssetBacktestRequest) -> dict[str, Any]:
+    try:
+        return run_multi_asset_rotation_backtest(payload)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/multi-asset/futures-hedge")
+def api_futures_hedge(payload: FuturesHedgeRequest) -> dict[str, Any]:
+    try:
+        return apply_futures_hedge_to_equity_run(payload)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/options/iv-timing")
+def api_options_iv_timing(
+    source: Literal["index", "etf"] = Query(default="index"),
+    variety: str | None = Query(default=None),
+    lookback_days: int = Query(default=60, ge=10, le=250),
+) -> dict[str, Any]:
+    try:
+        return compute_options_iv_timing(source=source, variety=variety, lookback_days=lookback_days)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
