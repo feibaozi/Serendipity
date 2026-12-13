@@ -1,0 +1,437 @@
+"""No-Code Declarative Strategy implementing StrategyContract -> TargetIntent.
+
+Pipeline:
+  Universe -> Multi-Factor Combine -> Rebalance Schedule (daily/weekly/biweekly/monthly)
+  -> Buy/Sell Rank Buffer (turnover suppression)
+  -> Weighting Rule (equal / score_linear / softmax / market_cap / inv_volatility)
+  -> Serendipity Market Environment Thermometer Position Scaler
+  -> Standardized TargetIntent stream
+"""
+from __future__ import annotations
+
+from datetime import date
+import math
+from typing import Any, Literal, Mapping
+
+import numpy as np
+import polars as pl
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.quant_studio.contracts import AssetClass, TargetIntent
+from app.quant_studio.data_provider import QdcDuckDbPanelProvider
+from app.quant_studio.factor_combiner import FactorCombineConfig, combine_factors
+
+
+DEFAULT_REGIME_EXPOSURE_MAP: dict[str, float] = {
+    "主升环境": 1.0,
+    "可交易环境": 0.9,
+    "震荡环境": 0.7,
+    "弱势环境": 0.4,
+    "退潮环境": 0.2,
+}
+
+
+class DeclarativeStrategyConfig(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    universe_id: str = Field(default="ALL_A")
+    combine_config: FactorCombineConfig
+    rebalance_freq: Literal["daily", "weekly", "biweekly", "monthly"] = Field(default="weekly")
+    top_n: int = Field(default=30, ge=1, le=500)
+    buy_rank_limit: int = Field(default=30, ge=1, le=1000)
+    hold_rank_limit: int = Field(default=50, ge=1, le=2000)
+    weighting_method: Literal[
+        "equal",
+        "score_linear",
+        "softmax",
+        "market_cap",
+        "inv_volatility",
+    ] = Field(default="equal")
+    softmax_temperature: float = Field(default=1.0, gt=0.01)
+    vol_window: int = Field(default=20, ge=5, le=120)
+    max_single_weight: float = Field(default=0.10, gt=0.0, le=1.0)
+    exclude_st: bool = Field(default=True)
+    exclude_suspended: bool = Field(default=True)
+    exclude_one_word_limit: bool = Field(default=True)
+    use_regime_scaler: bool = Field(default=True)
+    regime_exposure_map: dict[str, float] = Field(
+        default_factory=lambda: dict(DEFAULT_REGIME_EXPOSURE_MAP)
+    )
+    order_type: Literal["next_open", "vwap", "close"] = Field(default="next_open")
+    fee_config: dict[str, float] = Field(
+        default_factory=lambda: {
+            "commission_rate": 0.00025,
+            "min_commission": 5.0,
+            "stamp_duty_rate": 0.0005,
+            "transfer_fee_rate": 0.00001,
+            "slippage_bps": 5.0,
+        }
+    )
+
+
+def select_rebalance_days(trade_days: list[str], freq: str) -> set[str]:
+    """Deterministically pick rebalance dates from sorted trading calendar."""
+    if not trade_days:
+        return set()
+    if freq == "daily":
+        return set(trade_days)
+    rebal: set[str] = {trade_days[0]}
+    if freq == "weekly":
+        prev_iso = date.fromisoformat(trade_days[0]).isocalendar()[:2]
+        for td in trade_days[1:]:
+            cur_iso = date.fromisoformat(td).isocalendar()[:2]
+            if cur_iso != prev_iso:
+                rebal.add(td)
+                prev_iso = cur_iso
+        return rebal
+    if freq == "biweekly":
+        week_starts: list[str] = [trade_days[0]]
+        prev_iso = date.fromisoformat(trade_days[0]).isocalendar()[:2]
+        for td in trade_days[1:]:
+            cur_iso = date.fromisoformat(td).isocalendar()[:2]
+            if cur_iso != prev_iso:
+                week_starts.append(td)
+                prev_iso = cur_iso
+        return set(week_starts[::2])
+    if freq == "monthly":
+        prev_ym = trade_days[0][:7]
+        for td in trade_days[1:]:
+            cur_ym = td[:7]
+            if cur_ym != prev_ym:
+                rebal.add(td)
+                prev_ym = cur_ym
+        return rebal
+    return set(trade_days)
+
+
+def _cap_and_normalize_weights(
+    raw_weights: dict[str, float],
+    *,
+    target_gross: float,
+    max_single: float,
+) -> dict[str, float]:
+    """Normalize positive weights to sum to ``target_gross`` with per-stock cap ``max_single``."""
+    if not raw_weights or target_gross <= 1e-12:
+        return {}
+    clean = {k: max(0.0, float(v)) for k, v in raw_weights.items() if np.isfinite(v) and v > 0}
+    if not clean:
+        eq = target_gross / len(raw_weights)
+        clean = {k: eq for k in raw_weights}
+
+    # Ensure cap is feasible (at least target_gross / len(clean))
+    eff_cap = max(max_single, target_gross / max(1, len(clean)))
+    total = sum(clean.values())
+    weights = {k: (v / total) * target_gross for k, v in clean.items()}
+
+    # Iterative water-filling cap (track permanently capped keys to avoid oscillation)
+    capped: set[str] = set()
+    for _ in range(len(weights) + 2):
+        over = {k: v for k, v in weights.items() if k not in capped and v > eff_cap + 1e-12}
+        if not over:
+            break
+        excess = sum(v - eff_cap for v in over.values())
+        for k in over:
+            weights[k] = eff_cap
+            capped.add(k)
+        under_keys = [k for k in weights if k not in capped]
+        if not under_keys:
+            break
+        under_sum = sum(weights[k] for k in under_keys)
+        if under_sum <= 1e-12:
+            share = excess / len(under_keys)
+            for k in under_keys:
+                weights[k] += share
+        else:
+            for k in under_keys:
+                weights[k] += excess * (weights[k] / under_sum)
+    return weights
+
+
+def _compute_rule_weights(
+    selected_rows: list[dict[str, Any]],
+    cfg: DeclarativeStrategyConfig,
+    target_gross: float,
+) -> dict[str, float]:
+    if not selected_rows or target_gross <= 1e-12:
+        return {}
+    method = cfg.weighting_method
+    raw: dict[str, float] = {}
+
+    if method == "equal":
+        raw = {r["instrument_id"]: 1.0 for r in selected_rows}
+    elif method == "score_linear":
+        scores = np.asarray([float(r["composite_score"]) for r in selected_rows], dtype=np.float64)
+        min_s = float(np.min(scores))
+        shifted = scores - min_s + 1e-3
+        raw = {r["instrument_id"]: float(shifted[i]) for i, r in enumerate(selected_rows)}
+    elif method == "softmax":
+        scores = np.asarray([float(r["composite_score"]) for r in selected_rows], dtype=np.float64)
+        temp = float(cfg.softmax_temperature)
+        scaled = (scores - float(np.max(scores))) / temp
+        exps = np.exp(np.clip(scaled, -50.0, 50.0))
+        raw = {r["instrument_id"]: float(exps[i]) for i, r in enumerate(selected_rows)}
+    elif method == "market_cap":
+        for r in selected_rows:
+            mc = r.get("market_cap")
+            raw[r["instrument_id"]] = float(mc) if (mc is not None and np.isfinite(mc) and mc > 0) else 1.0
+    elif method == "inv_volatility":
+        for r in selected_rows:
+            vol = r.get("rolling_vol")
+            raw[r["instrument_id"]] = (
+                1.0 / max(float(vol), 1e-4)
+                if (vol is not None and np.isfinite(vol) and vol > 0)
+                else 1.0
+            )
+    else:
+        raw = {r["instrument_id"]: 1.0 for r in selected_rows}
+
+    return _cap_and_normalize_weights(
+        raw,
+        target_gross=target_gross,
+        max_single=cfg.max_single_weight,
+    )
+
+
+class DeclarativeStrategy:
+    """Contract #3 implementation: No-Code Declarative Multi-Factor Strategy."""
+
+    def __init__(
+        self,
+        *,
+        strategy_id: str,
+        version: str,
+        config: DeclarativeStrategyConfig,
+    ) -> None:
+        self.strategy_id = strategy_id
+        self.version = version
+        self.config = config
+
+    def generate_intents(
+        self,
+        panel: pl.DataFrame,
+        trade_day: str,
+        context: Mapping[str, Any] | None = None,
+    ) -> list[TargetIntent]:
+        """Generate TargetIntent list for a single trade_day given pre-scored panel slice."""
+        ctx = context or {}
+        current_holdings: set[str] = set(ctx.get("current_holdings") or [])
+        regime_label: str | None = ctx.get("regime_label")
+        cfg = self.config
+
+        day_df = panel.filter(
+            (pl.col("trade_day") == trade_day) & pl.col("composite_score").is_finite()
+        )
+        if cfg.exclude_st and "is_st" in day_df.columns:
+            day_df = day_df.filter(pl.col("is_st").fill_null(0) == 0)
+        if cfg.exclude_suspended and "is_suspended" in day_df.columns:
+            day_df = day_df.filter(pl.col("is_suspended").fill_null(0) == 0)
+        if cfg.exclude_one_word_limit:
+            if "is_one_word_limit_up" in day_df.columns:
+                day_df = day_df.filter(pl.col("is_one_word_limit_up").fill_null(0) == 0)
+            if "is_one_word_limit_down" in day_df.columns:
+                day_df = day_df.filter(pl.col("is_one_word_limit_down").fill_null(0) == 0)
+
+        if day_df.is_empty():
+            return []
+
+        ranked = day_df.sort(["composite_score", "instrument_id"], descending=[True, False])
+        rows = ranked.to_dicts()
+        rank_by_inst = {str(r["instrument_id"]): idx + 1 for idx, r in enumerate(rows)}
+        row_by_inst = {str(r["instrument_id"]): r for r in rows}
+
+        # Buy/Sell Rank Buffer logic (suppresses unnecessary turnover)
+        hold_limit = max(cfg.hold_rank_limit, cfg.buy_rank_limit, cfg.top_n)
+        buy_limit = max(1, cfg.buy_rank_limit)
+
+        kept: list[str] = []
+        for inst in sorted(current_holdings, key=lambda x: rank_by_inst.get(x, 10**9)):
+            rk = rank_by_inst.get(inst)
+            if rk is not None and rk <= hold_limit:
+                kept.append(inst)
+
+        # Trim if kept exceeds top_n (keep best-ranked)
+        kept = kept[: cfg.top_n]
+        kept_set = set(kept)
+
+        # Fill remaining slots from top candidates within buy_rank_limit
+        selected_ids = list(kept)
+        for r in rows:
+            if len(selected_ids) >= cfg.top_n:
+                break
+            inst = str(r["instrument_id"])
+            if inst in kept_set:
+                continue
+            if rank_by_inst[inst] <= buy_limit:
+                selected_ids.append(inst)
+                kept_set.add(inst)
+
+        # Apply Serendipity Market Environment Thermometer Position Scaler
+        exposure_scale = 1.0
+        if cfg.use_regime_scaler and regime_label:
+            exposure_scale = float(cfg.regime_exposure_map.get(regime_label, 1.0))
+            exposure_scale = max(0.0, min(1.0, exposure_scale))
+
+        selected_rows = [row_by_inst[i] for i in selected_ids if i in row_by_inst]
+        weights = _compute_rule_weights(selected_rows, cfg, target_gross=exposure_scale)
+
+        intents: list[TargetIntent] = []
+        for inst, w in sorted(weights.items()):
+            intents.append(
+                TargetIntent(
+                    trade_day=trade_day,
+                    asset_class=AssetClass.CN_STOCK,
+                    instrument_id=inst,
+                    target_weight=round(float(w), 6),
+                    side="rebalance",
+                    order_type=cfg.order_type,
+                    urgency="normal",
+                    reason=(
+                        f"rank={rank_by_inst.get(inst)}, "
+                        f"regime={regime_label or 'unscaled'}({exposure_scale:.2f}), "
+                        f"buffer={buy_limit}/{hold_limit}"
+                    ),
+                    metadata={
+                        "rank": rank_by_inst.get(inst),
+                        "composite_score": round(float(row_by_inst[inst]["composite_score"]), 6),
+                        "regime_label": regime_label,
+                        "exposure_scale": exposure_scale,
+                    },
+                )
+            )
+        return intents
+
+    def generate_all_intents(
+        self,
+        provider: QdcDuckDbPanelProvider | None = None,
+        *,
+        panel: pl.DataFrame | None = None,
+        start_date: str | None = None,
+        end_date: str | None = None,
+        factor_frames: Mapping[str, pl.DataFrame] | None = None,
+        regime_series: pl.DataFrame | None = None,
+    ) -> tuple[list[TargetIntent], dict[str, Any]]:
+        """Run full multi-day pipeline from PIT panel -> composite score -> TargetIntent schedule."""
+        cfg = self.config
+        if panel is None:
+            prov = provider if provider is not None else QdcDuckDbPanelProvider()
+            req_cols = [
+                "trade_day",
+                "instrument_id",
+                "hfq_close",
+                "ret_1d",
+                "market_cap",
+                "amount_yuan",
+                "listed_days",
+                "is_st",
+                "is_suspended",
+                "is_one_word_limit_up",
+                "is_one_word_limit_down",
+                "is_tradable",
+                "sw_l1_code",
+                "sw_l2_code",
+            ]
+            panel = prov.get_panel(
+                start_date=start_date,
+                end_date=end_date,
+                universe=cfg.universe_id,
+                columns=req_cols,
+            )
+        else:
+            prov = provider
+        if panel.is_empty():
+            return [], {"rebalance_days": 0, "mean_two_sided_turnover": 0.0, "combine_report": {}}
+
+        # Attach backward-looking rolling volatility for inv_volatility weighting
+        panel = (
+            panel.sort(["instrument_id", "trade_day"])
+            .with_columns(
+                pl.col("ret_1d")
+                .rolling_std(window_size=cfg.vol_window, min_samples=max(3, cfg.vol_window // 2))
+                .over("instrument_id")
+                .alias("rolling_vol")
+            )
+        )
+
+        comp_df, combine_report = combine_factors(
+            cfg.combine_config,
+            provider=prov,
+            panel=panel,
+            factor_frames=factor_frames,
+            start_date=start_date,
+            end_date=end_date,
+            universe_id=cfg.universe_id,
+        )
+        scored_panel = panel.join(comp_df, on=["trade_day", "instrument_id"], how="left")
+
+        reg_df = (
+            regime_series
+            if regime_series is not None
+            else (
+                (prov or QdcDuckDbPanelProvider()).get_market_regime_series(
+                    start_date=start_date, end_date=end_date
+                )
+                if cfg.use_regime_scaler
+                else pl.DataFrame(schema={"trade_day": pl.Utf8, "regime_label": pl.Utf8, "regime_score": pl.Float64})
+            )
+        )
+        regime_map: dict[str, str] = {}
+        if not reg_df.is_empty():
+            for d, lbl in zip(reg_df["trade_day"].to_list(), reg_df["regime_label"].to_list()):
+                regime_map[str(d)] = str(lbl)
+
+        trade_days = sorted(scored_panel["trade_day"].unique().to_list())
+        rebal_days = select_rebalance_days(trade_days, cfg.rebalance_freq)
+
+        all_intents: list[TargetIntent] = []
+        prev_weights: dict[str, float] = {}
+        turnovers: list[float] = []
+        exposure_log: list[dict[str, Any]] = []
+
+        for td in trade_days:
+            if td not in rebal_days:
+                continue
+            day_intents = self.generate_intents(
+                scored_panel,
+                td,
+                context={
+                    "current_holdings": set(prev_weights.keys()),
+                    "regime_label": regime_map.get(td),
+                },
+            )
+            cur_weights = {it.instrument_id: float(it.target_weight or 0.0) for it in day_intents}
+            if prev_weights:
+                all_keys = set(prev_weights.keys()) | set(cur_weights.keys())
+                to = sum(abs(cur_weights.get(k, 0.0) - prev_weights.get(k, 0.0)) for k in all_keys)
+                turnovers.append(to)
+            prev_weights = cur_weights
+            all_intents.extend(day_intents)
+            exposure_log.append(
+                {
+                    "trade_day": td,
+                    "regime_label": regime_map.get(td),
+                    "gross_exposure": round(sum(cur_weights.values()), 6),
+                    "holding_count": len(cur_weights),
+                }
+            )
+
+        summary = {
+            "strategy_id": self.strategy_id,
+            "version": self.version,
+            "universe_id": cfg.universe_id,
+            "rebalance_freq": cfg.rebalance_freq,
+            "rebalance_days": len(rebal_days),
+            "total_intents": len(all_intents),
+            "mean_two_sided_turnover": round(float(np.mean(turnovers)), 6) if turnovers else 0.0,
+            "buy_rank_limit": cfg.buy_rank_limit,
+            "hold_rank_limit": cfg.hold_rank_limit,
+            "weighting_method": cfg.weighting_method,
+            "use_regime_scaler": cfg.use_regime_scaler,
+            "exposure_log": exposure_log,
+            "combine_report": {
+                "method": combine_report.get("method"),
+                "orthogonalize": combine_report.get("orthogonalize"),
+                "average_weights": combine_report.get("average_weights"),
+                "causal_ic_lag_days": combine_report.get("causal_ic_lag_days"),
+            },
+        }
+        return all_intents, summary

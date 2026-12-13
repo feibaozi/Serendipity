@@ -52,7 +52,16 @@ from app.quant_studio.python_runner import (
     FactorExecutionTimeoutError,
     FactorSecurityError,
 )
+from app.quant_studio.declarative_strategy import DeclarativeStrategyConfig
+from app.quant_studio.factor_combiner import FactorCombineConfig, combine_factors
 from app.quant_studio.serendipity_factors import list_serendipity_templates
+from app.quant_studio.strategy_registry import (
+    get_strategy_detail,
+    list_strategies,
+    load_declarative_strategy,
+    query_lineage_dag,
+    register_declarative_strategy,
+)
 
 router = APIRouter(prefix="/quant", tags=["quant-studio"])
 
@@ -601,3 +610,148 @@ def api_factor_correlation_matrix(payload: CorrelationMatrixRequest) -> dict[str
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+# ---------------------------------------------------------------------------
+# Package Q2A: Multi-Factor Combine, Declarative Strategy Registry & Lineage DAG
+# ---------------------------------------------------------------------------
+
+class FactorCombinePreviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    combine_config: FactorCombineConfig
+    start_date: str | None = None
+    end_date: str | None = None
+    universe_id: str = "ALL_A"
+    sample_limit: int = Field(default=50, ge=1, le=500)
+
+
+class StrategyCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    strategy_id: str = Field(..., min_length=1, max_length=120)
+    name: str = Field(..., min_length=1, max_length=200)
+    description: str = ""
+    source_kind: Literal["paid_vendor", "academic_paper", "broker_report", "in_house"] = "in_house"
+    source_metadata: dict[str, Any] = Field(default_factory=dict)
+    asset_scope: str = "cn_stock"
+    status: Literal["draft", "testing", "validated", "production_paper", "deprecated"] = "testing"
+    config: DeclarativeStrategyConfig
+
+
+class StrategyPreviewIntentsRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    version: str | None = None
+    start_date: str | None = None
+    end_date: str | None = None
+    sample_limit: int = Field(default=100, ge=1, le=1000)
+
+
+@router.post("/factors/combine/preview")
+def api_preview_factor_combine(payload: FactorCombinePreviewRequest) -> dict[str, Any]:
+    try:
+        comp_df, report = combine_factors(
+            payload.combine_config,
+            start_date=payload.start_date,
+            end_date=payload.end_date,
+            universe_id=payload.universe_id,
+        )
+        valid_df = comp_df.filter(comp_df["composite_score"].is_not_null())
+        latest_day = str(valid_df["trade_day"].max()) if not valid_df.is_empty() else None
+        sample_rows: list[dict[str, Any]] = []
+        if latest_day is not None:
+            sample_rows = (
+                valid_df.filter(valid_df["trade_day"] == latest_day)
+                .sort("composite_score", descending=True)
+                .head(payload.sample_limit)
+                .to_dicts()
+            )
+        return {
+            "report": report,
+            "total_rows": comp_df.height,
+            "valid_rows": valid_df.height,
+            "latest_trade_day": latest_day,
+            "top_sample": sample_rows,
+        }
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/strategies")
+def api_list_strategies(
+    status: str | None = Query(default=None),
+    strategy_kind: str | None = Query(default=None),
+) -> dict[str, Any]:
+    items = list_strategies(status=status, strategy_kind=strategy_kind)
+    return {"count": len(items), "items": items}
+
+
+@router.post("/strategies")
+def api_register_strategy(payload: StrategyCreateRequest) -> dict[str, Any]:
+    try:
+        return register_declarative_strategy(
+            strategy_id=payload.strategy_id,
+            name=payload.name,
+            config=payload.config,
+            description=payload.description,
+            source_kind=payload.source_kind,
+            source_metadata=payload.source_metadata,
+            asset_scope=payload.asset_scope,
+            status=payload.status,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/strategies/{strategy_id}")
+def api_get_strategy(strategy_id: str) -> dict[str, Any]:
+    detail = get_strategy_detail(strategy_id)
+    if detail is None:
+        raise HTTPException(status_code=404, detail=f"Strategy not found: {strategy_id}")
+    detail["lineage"] = query_lineage_dag(
+        "strategy",
+        strategy_id,
+        version=detail.get("active_version"),
+        direction="both",
+    )
+    return detail
+
+
+@router.post("/strategies/{strategy_id}/preview-intents")
+def api_preview_strategy_intents(
+    strategy_id: str,
+    payload: StrategyPreviewIntentsRequest,
+) -> dict[str, Any]:
+    try:
+        strat = load_declarative_strategy(strategy_id, version=payload.version)
+        intents, summary = strat.generate_all_intents(
+            start_date=payload.start_date,
+            end_date=payload.end_date,
+        )
+        return {
+            "summary": summary,
+            "sample_intents": [it.model_dump() for it in intents[-payload.sample_limit:]],
+        }
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/lineage/{kind}/{entity_id}")
+def api_query_lineage(
+    kind: str,
+    entity_id: str,
+    version: str | None = Query(default=None),
+    direction: Literal["upstream", "downstream", "both"] = Query(default="both"),
+    max_depth: int = Query(default=5, ge=1, le=12),
+) -> dict[str, Any]:
+    return query_lineage_dag(
+        kind,
+        entity_id,
+        version=version,
+        direction=direction,
+        max_depth=max_depth,
+    )
