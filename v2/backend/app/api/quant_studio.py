@@ -97,11 +97,22 @@ from app.quant_studio.subjective_bridge import (
 )
 from app.quant_studio.dl_trainer import DlTrainConfig, train_dl_model
 from app.quant_studio.dl_worker import get_gpu_device_status
+from app.quant_studio.gp_miner import (
+    GpMineConfig,
+    list_gp_jobs,
+    review_gp_candidate,
+    run_gp_factor_mining,
+)
 from app.quant_studio.ml_splitter import DataLeakageError
 from app.quant_studio.ml_tabular import (
     MlTabularTrainConfig,
     list_ml_models,
     train_tabular_ml_model,
+)
+from app.quant_studio.multi_pod import (
+    MultiPodConfig,
+    compose_multipod_portfolio,
+    list_multipods,
 )
 from app.quant_studio.walk_forward import WalkForwardConfig, run_walk_forward
 
@@ -1443,3 +1454,61 @@ def api_train_dl_model(payload: DlTrainConfig) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except (ValueError, RuntimeError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+# ---------------------------------------------------------------------------
+# Package Q4C: Constrained GP Factor Mining & Multi-Pod Composition
+# ---------------------------------------------------------------------------
+
+class GpReviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    candidate_id: str = Field(..., min_length=1, max_length=80)
+    action: Literal["adopt", "discard"]
+    factor_name: str | None = None
+
+
+@router.post("/gp/mine")
+def api_gp_mine(payload: GpMineConfig) -> dict[str, Any]:
+    try:
+        return run_gp_factor_mining(payload)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/gp/jobs")
+def api_list_gp_jobs(limit: int = Query(default=30, ge=1, le=100)) -> dict[str, Any]:
+    items = list_gp_jobs(limit=limit)
+    return {"count": len(items), "items": items}
+
+
+@router.post("/gp/jobs/{job_id}/review")
+def api_review_gp_candidate(job_id: str, payload: GpReviewRequest) -> dict[str, Any]:
+    try:
+        return review_gp_candidate(
+            job_id=job_id,
+            candidate_id=payload.candidate_id,
+            action=payload.action,
+            factor_name=payload.factor_name,
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/multipod/compose")
+def api_compose_multipod(payload: MultiPodConfig) -> dict[str, Any]:
+    try:
+        return compose_multipod_portfolio(payload)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/multipod")
+def api_list_multipods(limit: int = Query(default=30, ge=1, le=100)) -> dict[str, Any]:
+    items = list_multipods(limit=limit)
+    return {"count": len(items), "items": items}

@@ -21,7 +21,7 @@ def test_default_init_db_loads_only_core_schema(monkeypatch) -> None:
                 "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
             ).fetchall()
         }
-        assert len(tables) == 79
+        assert len(tables) == 81
         assert "standard_object_v2" in tables
         assert "pipeline_run_v2" in tables
         assert "backtest_run_v2" in tables
@@ -33,6 +33,8 @@ def test_default_init_db_loads_only_core_schema(monkeypatch) -> None:
         assert "quant_paper_order_v1" in tables
         assert "quant_ml_model_v1" in tables
         assert "quant_ml_train_run_v1" in tables
+        assert "quant_gp_job_v1" in tables
+        assert "quant_multipod_v1" in tables
         assert "stock_daily_v2" not in tables
         assert "knowledge_change_set_v2" not in tables
         assert "market_universe_snapshot_v2" not in tables
@@ -54,7 +56,7 @@ def test_legacy_compat_schema_loads_only_when_opted_in(monkeypatch) -> None:
                 "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
             ).fetchall()
         }
-        assert len(tables) == 153
+        assert len(tables) == 155
         assert "stock_daily_v2" in tables
         assert "knowledge_change_set_v2" in tables
         assert "market_universe_snapshot_v2" in tables

@@ -1609,3 +1609,35 @@ CREATE TABLE IF NOT EXISTS quant_ml_train_run_v1 (
 );
 CREATE INDEX IF NOT EXISTS idx_quant_ml_train_model_time
     ON quant_ml_train_run_v1(model_id, created_at DESC);
+
+-- Package Q4C: Constrained GP Symbolic Factor Mining & Multi-Pod Composition
+CREATE TABLE IF NOT EXISTS quant_gp_job_v1 (
+    job_id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    universe_id TEXT NOT NULL DEFAULT 'ALL_A',
+    config_json TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(config_json)),
+    candidates_json TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(candidates_json)),
+    generations_completed INTEGER NOT NULL DEFAULT 0,
+    total_evaluated INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'completed' CHECK(status IN ('queued','running','completed','failed')),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_quant_gp_job_created
+    ON quant_gp_job_v1(created_at DESC);
+
+CREATE TABLE IF NOT EXISTS quant_multipod_v1 (
+    multipod_id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    allocation_method TEXT NOT NULL CHECK(allocation_method IN ('fixed','inv_volatility','risk_parity','max_diversification')),
+    run_ids_json TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(run_ids_json)),
+    weights_json TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(weights_json)),
+    corr_matrix_json TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(corr_matrix_json)),
+    dd_control_json TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(dd_control_json)),
+    kpis_json TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(kpis_json)),
+    curve_json TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(curve_json)),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_quant_multipod_created
+    ON quant_multipod_v1(created_at DESC);
