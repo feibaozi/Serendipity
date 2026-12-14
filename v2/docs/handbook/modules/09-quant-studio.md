@@ -1,7 +1,7 @@
 # M9 · 独立量化工作坊（`/?view=quant`）设计、契约与边界
 
 > **定位**：Serendipity V2 独立一级模块「量化工作坊」（ADR-16 导航方案 B），与主观研究翼双向解耦、单向清晰融合（ADR-05），承载多因子研究、声明式与 Python SDK 策略构建、向量化/A股高保真双引擎回测、Lite-Barra 8 风格风险与归因、CPCV/PBO/DSR 防过拟合审计、手工盘后模拟盘（Paper Trading），以及 **Q4 防泄漏金融 ML/RTX 5060 CUDA 深度学习/GP 挖因子/Multi-Pod 与 Q5 分钟逐笔微观结构/Event Study CAR/ETF·可转债·股指期货对冲与期权 IV 择时** 全栈能力（收官基线 `v2.6-quant-frontier`）。  
-> **阅读边界**：本文为静态架构与接口契约页；实时测试数据、构建体积与施工流水仅记录于 [05-status-and-gaps.md](../05-status-and-gaps.md)。
+> **阅读边界**：本文为静态架构与接口契约页；实时测试数据、构建体积与施工流水仅记录于 [05-status-and-gaps.md](../05-status-and-gaps.md)；后续改良与拓展构想暂存于 [16-quant-studio-evolution-backlog.md](../16-quant-studio-evolution-backlog.md)。
 
 ---
 

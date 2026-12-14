@@ -35,7 +35,7 @@
 3. 然后读 **[01-project-overview.md](01-project-overview.md)** 与 **[03-end-to-end-flows.md](03-end-to-end-flows.md)**（掌握产品目标、架构分层与 5 条端到端链路断点）；
 4. 动工前按需精读 **[02-data-layer-and-apis.md](02-data-layer-and-apis.md)**、**[04-decisions-and-glossary.md](04-decisions-and-glossary.md)** 及对应 **`modules/*.md`**。
 
-### 全套文档总目（25 份）
+### 全套文档总目（26 份）
 
 | 序号 | 文档 | 核心职责 | 更新频率 |
 |---|---|---|---|
@@ -55,6 +55,7 @@
 | 13 | [13-quant-studio-q1-q2-foundation-and-backtest-sop.md](13-quant-studio-q1-q2-foundation-and-backtest-sop.md) | **第五阶段第一程施工 SOP（Q1–Q2 已收口 `v2.4-quant-core` · 包 Q1A–Q2D）**：PIT 数据湖与 4 套契约、5 入口因子注册与未来函数安检门、单因子检验室、多因子合成、声明式策略与双引擎高保真回测、Trial Counter/DSR/Brinson/容量、导航方案 B 与 Tab 1–4 | 归档参考 |
 | 14 | [14-quant-studio-q3-optimization-attribution-and-paper-sop.md](14-quant-studio-q3-optimization-attribution-and-paper-sop.md) | **第五阶段第二程施工 SOP（Q3 已收口 `v2.5-quant-pro` · 包 Q3A–Q3E）**：Lite-Barra 协方差与 CVXPY 凸优化、HRP/Black-Litterman 主客观融合、Python 事件驱动策略 SDK、Lite-Barra 8 风格归因与 CPCV/PBO、盘后模拟盘与 Obsidian 纯剪贴板卡片、Tab 5–6 全闭环 | 归档参考 |
 | 15 | [15-quant-studio-q4-q5-ai-ml-and-multi-asset-sop.md](15-quant-studio-q4-q5-ai-ml-and-multi-asset-sop.md) | **第五阶段收官施工 SOP（Q4–Q5 已收口 `v2.6-quant-frontier` · 包 Q4A–Q5D）**：Purged+Embargo 金融 ML/SHAP、RTX 5060 CUDA 深度学习与产业链 GAT、GP 挖因子、Multi-Pod、分钟/逐笔聚合微观结构因子、Event Study (CAR) 与 ETF/可转债/股指期货对冲插件 | 归档参考 |
+| 16 | [16-quant-studio-evolution-backlog.md](16-quant-studio-evolution-backlog.md) | **量化工作坊后续改良与拓展方向暂存池**：顶部展示量化工作坊当前真实基线现状，下方按添加日期累积记录 AI 副驾、本地 NLP 因子、优化改良等候选方向 | 每次新增/调整想法时 |
 | M1 | [modules/01-market-tracking.md](modules/01-market-tracking.md) | 市场跟踪、机会发现与每日简报（含第 29 轮简报日期控件与板块越界根因） | 模块设计/缺口变动时 |
 | M2 | [modules/02-domain-and-graph.md](modules/02-domain-and-graph.md) | 领域配置、正向/反向统一创建与全局标准对象/产业链研究图谱 | 模块设计/缺口变动时 |
 | M3 | [modules/03-news-and-events.md](modules/03-news-and-events.md) | 新闻采集、时间守卫、多通道筛选、轻导航/按需精读与宏观共享解释 | 模块设计/缺口变动时 |
