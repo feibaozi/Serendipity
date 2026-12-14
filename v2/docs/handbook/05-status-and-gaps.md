@@ -26,6 +26,8 @@
 
 ## 二、当前最关键的真实缺口与建议优先级
 
+**模块 7 · 开源项目与工具分区（隔离）**。Codex 桌面新会话的只读冷启动通过。实读 README、skill、清单、五份固定原件及两份档案，独立完成归属和更新判断。CLI 子进程的 Windows 读取阻点仍有历史记录。下一批为隔离增量场景。[验收流水](milestones/closeout-ledger.md#开源项目分区冷启动隔离验收)
+
 ### P0（2026-12-10 全部收口通过）
 1. **QDC 包 7 每日简报前端日期控件 + 后端板块越界降级（`正式收口`：`离线单测` + `隔离实数验收` + `浏览器实显`）**：
    - 已在包 S3 隔离双库浏览器（`http://127.0.0.1:5196/` → `8726`）完整复验：窗口内 `2026-12-08` ↔ `2026-12-07` 不吞键不回弹、越界 `2025-01-02` 局部降级不崩页、恢复 `2026-12-08` 刷新同版（`0` 5xx、`0` 外部行情请求）。
@@ -46,7 +48,8 @@
 9. **第五阶段：独立量化工作坊全栈建设（[13 Q1–Q2 SOP](milestones/13-quant-studio-q1-q2-foundation-and-backtest-sop.md) `v2.4-quant-core`、[14 Q3 SOP](milestones/14-quant-studio-q3-optimization-attribution-and-paper-sop.md) `v2.5-quant-pro` 与 [15 Q4–Q5 SOP](milestones/15-quant-studio-q4-q5-ai-ml-and-multi-asset-sop.md) `v2.6-quant-frontier` 已全量收官，详见第九节与 [modules/09-quant-studio.md](modules/09-quant-studio.md)）**：
    - 顶层蓝图与实证可行性：[12-quant-studio-blueprint-and-feasibility.md](milestones/12-quant-studio-blueprint-and-feasibility.md)（ADR-16 ~ ADR-19 已入录 [04 决议录](04-decisions-and-glossary.md)）；
    - 当前进度：**`Q1A–Q5D` 全部 21 包已原子提交并打标 `v2.6-quant-frontier`**（独立复查 `pytest -m core` `166/166` 全绿、`286` 活跃路由含 `70` 量化路由、主包 `458.03 kB < 500 KB`、全页 `0 <canvas>`）；后续按需补拉 2018–2025（或 2021–2025）日频历史年卷并点「刷新 PIT 面板」即可自动解锁跨周期与正式 ML/DL 模拟盘资格。
-10. **其他按需演进**：正式库新第三领域建图实战、Obsidian 桌面端内嵌目视与 2026-12-01 原油待审差异处置；若有跨设备刚需，再按 C0–C8 评估个人云端短租。
+10. **第六阶段：量化工作坊 Q6 拓展（`设计预期 · 待启施工`，[16 Q6 SOP](milestones/16-quant-studio-q6-ai-copilot-and-nlp-sop.md) · 包 `Q6A–Q6F` → 计划打标 `v2.7-quant-ai`）**：涵盖 4 项受控 LLM 量化副驾（Paper-to-Factor 编译器、投委会诊断医生、假设驱动单步演进、冻结情报→BL 草案）、本地 RTX 5060 + `Qwen3-Embedding-0.6B` 零 Token 费用金融 NLP 因子工厂，以及因果 HMM / DFL 费后可微组合学习 / Multi-Pod Bandit 前沿数值 AI 升级（ADR-20 已入录 [04 决议录](04-decisions-and-glossary.md)，零新增 pip 依赖）。
+11. **其他按需演进**：正式库新第三领域建图实战、Obsidian 桌面端内嵌目视与 2026-12-01 原油待审差异处置；若有跨设备刚需，再按 C0–C8 评估个人云端短租。
 
 ---
 

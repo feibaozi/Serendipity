@@ -22,36 +22,36 @@
 
 ## 二、后续改良与拓展方向暂存池（按添加日期累积）
 
-### 批次 `2026-12-14`：量化 AI 副驾（Quant Copilot）与本地 RTX 5060 金融 NLP 拓展方向
+### 批次 `2026-12-14`：量化 AI 副驾（Quant Copilot）与本地 RTX 5060 金融 NLP 拓展方向（已于 `2026-12-15` 整体立项为 [16 · Phase Q6 SOP](../milestones/16-quant-studio-q6-ai-copilot-and-nlp-sop.md)）
 
-> **批次说明**：面向“持续从付费因子库、卖方研报与顶刊论文导入真实因子/策略”的核心使用场景，评估引入**独立于单 Agent 实验室、确定性受控、按需确认（`confirm_paid_llm=true`）**的 AI 副驾与零 API 成本的本地 GPU NLP 特征工坊。
+> **批次说明**：面向“持续从付费因子库、卖方研报与顶刊论文导入真实因子/策略”的核心使用场景，引入**独立于单 Agent 实验室、确定性受控、按需确认（`confirm_paid_llm=true`）**的 AI 副驾、基于本地 `D:\Serendipity_models\Qwen3-Embedding-0.6B` 的零 API 成本 GPU NLP 特征工坊，以及前沿因果数值 AI 升级。
 
 #### A. 生成式 LLM 量化副驾（复用 DeepSeek/Qwen 路由与 `slot_health`，确定性安检门兜底）
 
-1. **`[添加日期: 2026-12-14]` 论文 / 研报 → 因子与策略自动编译器（Paper-to-Factor Copilot）** · *状态：`候选构想`（最高优先级）*
+1. **`[添加日期: 2026-12-14]` 论文 / 研报 → 因子与策略自动编译器（Paper-to-Factor Copilot）** · *状态：`已立项 SOP 16（包 Q6A）`*
    - **目标痛点**：人工阅读学术论文、金工研报或付费因子说明后，手工将其转写为 60+ 算子 DSL / `BaseFactor` Python 代码并填写论文溯源元数据卡耗时高。
    - **设计思路**：在 Tab 1「+ 注册新因子」抽屉新增「AI 从论文/公式生成草稿」入口（显式 `confirm_paid_llm=true`）；将真实 `dsl_engine` 算子表与 `QDCData` 414 列原生字段字典作为上下文喂给 LLM，输出 **DSL 表达式或 Python 代码 + 经济学假设 + 论文溯源卡草案**；随后强制串过现有 **AST 安全预检 + 截断微扰未来函数安检门 + 单因子试算**（若出现语法/字段错误可限次 1–2 轮自动修复），**绝不绕过安检门直接转正**。
 
-2. **`[添加日期: 2026-12-14]` 回测 / 归因 / 模拟盘「一键投委会诊断医生」（Quant Post-Mortem Analyst）** · *状态：`候选构想`（高性价比）*
+2. **`[添加日期: 2026-12-14]` 回测 / 归因 / 模拟盘「一键投委会诊断医生」（Quant Post-Mortem Analyst）** · *状态：`已立项 SOP 16（包 Q6B）`*
    - **目标痛点**：Tab 4/5/6 产出净值、Lite-Barra 8 风格、Brinson、DSR/PBO、受阻委托、容量曲线与 Implementation Shortfall 十余项指标，人工逐项定位隐性风格赌博或执行瓶颈较费时。
    - **设计思路**：仅抽取精炼后的结构化摘要指标 JSON（不传原始大表，单次成本极低）送入 LLM，按投委会风格输出诊断备忘录（例如指出小盘暴露过高、跌停受阻集中、换手吞噬超额等具体参数收紧建议），并支持一键并入 Obsidian 研报卡片。
 
-3. **`[添加日期: 2026-12-14]` 假设驱动的 LLM 因子演进闭环（轻量版 Alpha-GPT / RD-Agent）** · *状态：`候选构想`*
+3. **`[添加日期: 2026-12-14]` 假设驱动的 LLM 因子演进闭环（轻量版 Alpha-GPT / RD-Agent）** · *状态：`已立项 SOP 16（包 Q6C）`*
    - **目标痛点**：Q4 现有的受限 GP 符号回归偏向无语义随机搜索，易产出缺乏金融可解释性的过拟合组合。
    - **设计思路**：构建「经济学假设 → LLM 构造可读 DSL 因子 → 确定性引擎跑单因子检验与库内相关性去重 → 把 IC/换手/市场状态切片结果反馈给 LLM → 提出针对性改进假设」的单步推进闭环；仅由用户手动点击「推进 1 轮」（设轮次上限），且每轮强制计入不可删 `quant_trial_ledger_v1` 防过拟合。
 
-4. **`[添加日期: 2026-12-14]` 冻结情报 → Black-Litterman 主观观点草案器（Serendipity 特色联动）** · *状态：`候选构想`*
+4. **`[添加日期: 2026-12-14]` 冻结情报 → Black-Litterman 主观观点草案器（Serendipity 特色联动）** · *状态：`已立项 SOP 16（包 Q6B）`*
    - **目标痛点**：Q3 已具备 Black-Litterman 求解器，但手工把左翼近期冻结新闻与领域景气度整理成 `(P, Q, Ω)` 观点矩阵仍有一定操作门槛。
    - **设计思路**：在 Tab 3 Black-Litterman 面板增加「从近期冻结情报草拟 Views」按钮，由 LLM 汇总带原文引用的行业/主题相对强弱观点草案，**必须经用户人工审阅、修改置信度并勾选确认后**方可注入优化器权重计算（严守 ADR-05，绝不反改主观总分）。
 
 #### B. 本地 RTX 5060 零 API 费用的金融文本 NLP 与前沿数值 AI
 
-5. **`[添加日期: 2026-12-14]` 本地 GPU 金融文本另类因子工厂（FinBERT / BGE Embedding）** · *状态：`候选构想`（强烈推荐 · 0 Token 费用）*
-   - **已有原料优势**：`D:\数据\QDCData` 已存有 `imai_research_sina`（6.9 万篇研报全文）、`imai_news`（98 万条新闻）、`cn_analyst_rating/report_rc`（12 万条研报标题），且宿主环境已有 `torch 2.13.0+cu130` + `sentence-transformers` + 本机 **RTX 5060 (8 GB)**。
+5. **`[添加日期: 2026-12-14]` 本地 GPU 金融文本另类因子工厂（`Qwen3-Embedding-0.6B` 本地零费用推理）** · *状态：`已立项 SOP 16（包 Q6D）`*
+   - **已有原料优势**：`D:\数据\QDCData` 已存有 `imai_research_sina`（6.9 万篇研报全文）、`imai_news`（98 万条新闻）、`cn_analyst_rating/report_rc`（12 万条研报标题），且本地已部署 `D:\Serendipity_models\Qwen3-Embedding-0.6B` + 宿主 `torch 2.13.0+cu130` + `sentence-transformers 6.1.0` + 本机 **RTX 5060 (8 GB)**（零联网、0 Token 费用）。
    - **设计思路**：完全离线本地 GPU 批处理提取三类严格防穿越（按 `available_date` 对齐）另类因子并落盘 `quant_lake/factors/`：① **研报情绪变化（Sentiment Delta）**；② **券商观点语义分歧度（Embedding 离散度）**；③ **新闻信息新颖度（与过去 30 日新闻向量的余弦距离）**。
 
-6. **`[添加日期: 2026-12-14]` 跨周期多年年卷补齐后的前沿数值 AI 升级** · *状态：`暂缓（待 2018–2025 历史年卷补齐后评估）`*
-   - **包含方向**：① **HMM 隐马尔可夫市场状态识别与因子动态择时**（与规则版市场温度计互补）；② **端到端费后可微组合学习（Decision-Focused Learning）**（在 PyTorch 中直接优化 `Sharpe Loss − 换手冲击惩罚` 而非仅优化 IC Loss）；③ **Multi-Pod 轻量 Contextual Bandit 动态风险预算微调**（仅限多策略间风险预算，不直接选个股）。
+6. **`[添加日期: 2026-12-14]` 前沿因果数值 AI 升级（因果 HMM / DFL / Multi-Pod Bandit）** · *状态：`已立项 SOP 16（包 Q6E · 受 ADR-19 短样本门禁守护）`*
+   - **包含方向**：① **纯 NumPy/SciPy 因果前向滤波 HMM 市场状态识别与因子动态择时**（严禁使用 Viterbi/Smoother，与规则版市场温度计互补）；② **端到端费后可微组合学习（Decision-Focused Learning）**（PyTorch CUDA 直接优化 `Sharpe Loss − 换手冲击惩罚`）；③ **Multi-Pod 轻量 Contextual Bandit 动态风险预算微调**（仅限多策略间风险预算，不直接选个股）。
 
 #### C. 明确排除红线（长期不纳入的方向）
 

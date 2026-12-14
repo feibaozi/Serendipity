@@ -35,7 +35,7 @@
 3. 然后读 **[01-project-overview.md](01-project-overview.md)** 与 **[03-end-to-end-flows.md](03-end-to-end-flows.md)**（掌握产品目标、架构分层与 6 条端到端链路断点）；
 4. 动工前按需精读 **[02-data-layer-and-apis.md](02-data-layer-and-apis.md)**、**[04-decisions-and-glossary.md](04-decisions-and-glossary.md)** 及对应 **`modules/*.md`**。
 
-### 全套文档结构（四区清晰分层 · 27 份）
+### 全套文档结构（四区清晰分层 · 28 份）
 
 #### 1. 核心活文档（`handbook/` 根目录 · 永远只保留 `00–06`）
 
@@ -45,7 +45,7 @@
 | 01 | [01-project-overview.md](01-project-overview.md) | 项目设计初衷、解决的问题、预期效果、总架构、数据层总览与九大模块全景 | 架构演进时 |
 | 02 | [02-data-layer-and-apis.md](02-data-layer-and-apis.md) | 数据层架构（D 盘统一双库 `qdc_market.sqlite` 9 域 + `serendipity_app.sqlite` `81` 核心表/`74` 兼容表 + `quant_lake/` 列式湖）、铺设标准、默认 `286` 活跃 API 清单与异常处理标准 | Schema/合同/接口变更时 |
 | 03 | [03-end-to-end-flows.md](03-end-to-end-flows.md) | 6 条跨模块核心端到端业务链路时序/流程图，明确标出当前真实断点 | 链路打通或改道时 |
-| 04 | [04-decisions-and-glossary.md](04-decisions-and-glossary.md) | 已拍板架构决议录（ADR-01~ADR-19）与核心术语表（三时间、局部缺失、评分、权限与量化口径） | 新拍板口径时 |
+| 04 | [04-decisions-and-glossary.md](04-decisions-and-glossary.md) | 已拍板架构决议录（ADR-01~ADR-20）与核心术语表（三时间、局部缺失、评分、权限与量化口径） | 新拍板口径时 |
 | 05 | [05-status-and-gaps.md](05-status-and-gaps.md) | **唯一动态台账（精简版）**：全模块实现度矩阵、正式启用边界、真实缺口清单、旧文档冲突修正与黄金里程碑索引 | **每次施工后更新** |
 | 06 | [06-operations-and-guardrails.md](06-operations-and-guardrails.md) | 三大隔离运行环境与多端口拓扑、环境变量清单、LLM 路由配置、运维脚本、安全红线与人工授权关口 | 环境或权限变化时 |
 
@@ -82,6 +82,7 @@
 | 13 | [milestones/13-quant-studio-q1-q2-foundation-and-backtest-sop.md](milestones/13-quant-studio-q1-q2-foundation-and-backtest-sop.md) | 第五阶段第一程 SOP（`Q1A–Q2D` 已收口 `v2.4-quant-core`） | 归档参考 |
 | 14 | [milestones/14-quant-studio-q3-optimization-attribution-and-paper-sop.md](milestones/14-quant-studio-q3-optimization-attribution-and-paper-sop.md) | 第五阶段第二程 SOP（`Q3A–Q3E` 已收口 `v2.5-quant-pro`） | 归档参考 |
 | 15 | [milestones/15-quant-studio-q4-q5-ai-ml-and-multi-asset-sop.md](milestones/15-quant-studio-q4-q5-ai-ml-and-multi-asset-sop.md) | 第五阶段收官 SOP（`Q4A–Q5D` 已收口 `v2.6-quant-frontier`） | 归档参考 |
+| 16 | [milestones/16-quant-studio-q6-ai-copilot-and-nlp-sop.md](milestones/16-quant-studio-q6-ai-copilot-and-nlp-sop.md) | **第六阶段待启施工 SOP（`Q6A–Q6F`）**：AI 量化副驾四件套、本地 RTX 5060 零费用 NLP 因子与因果数值 AI 升级（计划打标 `v2.7-quant-ai`） | 当前待启 |
 | 总账 | [milestones/closeout-ledger.md](milestones/closeout-ledger.md) | 五轮 45 个分包（`S0–Q5D`）完整实测指标与逐包收口详账 | 只增不删归档 |
 
 ---

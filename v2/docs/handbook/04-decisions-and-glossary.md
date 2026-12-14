@@ -1,7 +1,7 @@
 # 04 · 关键口径决议录（ADR）与核心术语表
 
 > **文档角色**：集中冻结已经用户或架构拍板、跨模块必须共同遵守的底层规则与标准术语，防止后续迭代发生“旧口径回流”或“语义混用”。  
-> **核对日期**：2026-12-14（同步 `v2.0-qdc-unified` → `v2.6-quant-frontier` 全量已拍板口径 ADR-01~ADR-19）
+> **核对日期**：2026-12-15（同步 `v2.0-qdc-unified` → `v2.6-quant-frontier` + 第六阶段量化 AI 副驾与本地 NLP 口径 ADR-01~ADR-20）
 
 ---
 
@@ -28,6 +28,7 @@
 | **ADR-17** | **量化三层存储与零拷贝 Parquet 湖契约** | `D:\数据\QDCData`（109 SKUs / 29.92 GB）永久零拷贝只读直连；`qdc_market.sqlite` 保持精简专供主观 Web 点查；`serendipity_app.sqlite` 仅增轻量 `quant_*` 元数据与审计账本；所有派生 PIT 面板、因子值矩阵、回测逐笔流水与 AI 模型产物统一落盘 `D:\数据\SerendipityDATAbase\quant_lake\` 分区 Parquet（环境变量 `SERENDIPITY_QUANT_LAKE_ROOT`），配合进程内 DuckDB + Polars 引擎。 | 禁止引入 MySQL/PostgreSQL 复制大宽表；禁止把 183 列技术因子、431 列财报三表、分钟线或逐笔回测流水塞进 SQLite 造成膨胀。 | 2026-12-13 用户确认与原卷盘点、[12 量化蓝图](milestones/12-quant-studio-blueprint-and-feasibility.md) |
 | **ADR-18** | **Python 因子/策略子进程隔离与未来函数安检门** | 用户自写或从付费库/论文导入的 Python 代码因子与事件驱动策略一律在**独立 Python 子进程**中执行，注入只读 `DataAPI`、经 AST 危险操作预检并设超时/内存熔断；新注册因子入库前强制通过**截断微扰未来函数检测**，发现任何 T 日未来数据泄漏即红牌阻断。 | 禁止在 FastAPI 主进程裸 `exec()` 用户代码；禁止跳过未来函数安检门将未验因子标为 `validated`。 | 2026-12-13 架构拍板、[12 量化蓝图](milestones/12-quant-studio-blueprint-and-feasibility.md)、[13 SOP](milestones/13-quant-studio-q1-q2-foundation-and-backtest-sop.md) |
 | **ADR-19** | **短样本自感知门禁与 PIT 诚实口径** | 所有单因子检验、回测、CPCV/PBO 与 ML/DL 训练强制附带 **Sample-Adequacy Guard**：有效交易日 `< 250` 时显式挂「短样本原型验证」徽章（Q4 模型仅允许联调、禁止直上模拟盘），待用户补齐多年历史年卷后自动解锁完整跨周期评级；`cn_index_cons` 显式标注月末快照前向填充口径；`cn_tick` 不含五档盘口，仅计算主买/主卖成交失衡，绝不造假盘口 OFI。 | 禁止拿 1 年短样本宣称跨牛熊统计显著；禁止把月末指数权重冒充每日实时权重或用分时逐笔伪造 L2 盘口价差。 | 2026-12-13 原卷只读实证、[12 量化蓝图](milestones/12-quant-studio-blueprint-and-feasibility.md) |
+| **ADR-20** | **量化 AI 副驾边界、本地零费用 NLP 与因果数值 AI 铁律** | 量化工作坊引入生成式 LLM 仅作为**确定性受控副驾**（Paper-to-Factor 编译器、投委会诊断医生、单步受限假设演进、冻结情报→BL 草案），必须强制 `confirm_paid_llm=true`、接入 `slot_health` 实时脱敏上报、独立于「单 Agent 实验室」（ADR-16）且由未来函数安检门与人工审阅兜底；本地 GPU 文本另类因子离线复用 `D:\Serendipity_models\Qwen3-Embedding-0.6B`（0 Token 费用、严格 `available_date` 防穿越）；HMM 市场隐状态仅允许使用因果前向滤波 `P(S_t \| x_{1:t})`。 | 禁止让 LLM 直接预测个股涨跌；禁止无人值守全自动 AI 挖因子直上模拟盘；禁止在回测中使用全区间 Viterbi / Smoother；禁止把量化副驾强耦合入单 Agent 实验室。 | 2026-12-15 用户确认、[backlog/quant-studio.md](backlog/quant-studio.md)、[16 Q6 SOP](milestones/16-quant-studio-q6-ai-copilot-and-nlp-sop.md) |
 
 ---
 
