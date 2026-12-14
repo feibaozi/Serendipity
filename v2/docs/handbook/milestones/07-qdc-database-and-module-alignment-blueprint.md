@@ -22,7 +22,7 @@
    - **日级或未知时区 QDC 新闻允许进入盘后轻导航与对象消费**（显式标注 `precision='day'` / `intraday_usable=False`）；
    - **严格盘中/盘中回测用途继续保持硬阻断**，绝不补午夜伪造盘中首发时刻。
 4. **局部缺失与三时间口径不变**：
-   - 继续严格执行 [ADR-01](04-decisions-and-glossary.md)（平台更新日 / 数据所属日 / 市场可见时间分离）与 [ADR-02](04-decisions-and-glossary.md)（局部缺失逐项标示、不静默造值、不阻断无关数据）。
+   - 继续严格执行 [ADR-01](../04-decisions-and-glossary.md)（平台更新日 / 数据所属日 / 市场可见时间分离）与 [ADR-02](../04-decisions-and-glossary.md)（局部缺失逐项标示、不静默造值、不阻断无关数据）。
 
 ### 1.1 关于“多 Agent 协同是否影响平台正常运行”的源码实查结论
 经核查 `v2/backend/app/main.py:40-55,96-99` 与 `v2/backend/app/api/research_team_worker.py:2055-2076`：

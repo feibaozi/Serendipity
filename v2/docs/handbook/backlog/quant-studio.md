@@ -2,15 +2,15 @@
 
 > **文档角色**：专门用于**暂存、累积与梳理**「量化工作坊（`/?view=quant`）」在 `v2.6-quant-frontier` 全栈收官之后的后续改良想法、AI/NLP 拓展方向、数据与工程优化提案。  
 > **维护约定**：
-> 1. 顶部**「一、当前模块真实基线现状」**始终与 [05-status-and-gaps.md](05-status-and-gaps.md) 及 [modules/09-quant-studio.md](modules/09-quant-studio.md) 保持一致，不代替 `05` 记录施工流水；
+> 1. 顶部**「一、当前模块真实基线现状」**始终与 [05-status-and-gaps.md](../05-status-and-gaps.md) 及 [modules/09-quant-studio.md](../modules/09-quant-studio.md) 保持一致，不代替 `05` 记录施工流水；
 > 2. 下方每条新增构想必须显式标注 **`[添加日期: YYYY-MM-DD]`** 与当前状态（`候选构想` / `评估中` / `已立项 SOP` / `已落地` / `暂缓`），便于长期演进追溯；
-> 3. 任何拓展均须继续严守 [04 决议录](04-decisions-and-glossary.md)（特别是 ADR-05 主观总分零污染、ADR-10 Obsidian 零自动写盘、ADR-16 与单 Agent 实验室零强耦合、ADR-18 未来函数硬拦截、ADR-19 短样本门禁）。
+> 3. 任何拓展均须继续严守 [04 决议录](../04-decisions-and-glossary.md)（特别是 ADR-05 主观总分零污染、ADR-10 Obsidian 零自动写盘、ADR-16 与单 Agent 实验室零强耦合、ADR-18 未来函数硬拦截、ADR-19 短样本门禁）。
 
 ---
 
 ## 一、量化工作坊当前真实基线现状（截至 `2026-12-14` · `v2.6-quant-frontier`）
 
-| 维度 | 当前已落地实态（权威索引见 [05-status-and-gaps.md](05-status-and-gaps.md)） |
+| 维度 | 当前已落地实态（权威索引见 [05-status-and-gaps.md](../05-status-and-gaps.md)） |
 | :--- | :--- |
 | **里程碑与架构** | **Q1–Q5 全部 21 包（`Q1A–Q5D`）已收官并打标 `v2.6-quant-frontier`**；后端 `v2/backend/app/quant_studio/` 共 **47 模块**、`/api/v2/quant/*` 共 **70 条**活跃路由（全站 286 条）；`serendipity_app.sqlite` 含 **18 张 `quant_*` 表**（`162` 表含 `sqlite_sequence`），`qdc_market.sqlite` 保持 `0` 量化膨胀表 |
 | **前端工作台（`/?view=quant`）** | 独立懒加载（`152.03 kB`，主包 `458.03 kB < 500 KB`），全 **6 个顶级 Tab** 完整点亮（`因子库与注册台` / `单因子检验室` / `策略库与构建器` / `回测实验室` / `防过拟合与归因` / `盘后模拟盘`），全站图表 **`0 <canvas>`（全 SVGRenderer）**，支持纯前端剪贴板 Obsidian 卡片与个股页 ADR-05 只读风格参考卡 |

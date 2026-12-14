@@ -2,8 +2,8 @@
 
 > **状态**：待启施工 SOP（第五阶段第一程，承接 [12 · 量化工作坊蓝图与可行性](12-quant-studio-blueprint-and-feasibility.md) 之 Phase Q1 + Phase Q2 联程；前置基线 `v2.3-product-closure`）  
 > **负责范围**：在宿主 V2 运行环（`C:\veighna_studio\python.exe`）建立 `DuckDB + Polars + quant_lake/` PIT 数据底座与 4 套统一留口子抽象契约，落地 5 入口因子注册中心（含 QDC 原生 300+ 基准目录、Lite-Barra 8 风格前置、子进程隔离与未来函数安检门）、横截面预处理与单因子检验室、多因子线性/正交合成、声明式策略注册中心、向量化 + A 股日频高保真撮合双回测引擎、Trial Counter / DSR / Brinson / 资金容量审计，以及导航方案 B + 前端 `/?view=quant` 前 4 个核心工作台（包 `Q1A–Q1D` + `Q2A–Q2D`，收口打标 **`v2.4-quant-core`**）。  
-> **本文权威定义**：分包施工动作、Schema/接口/契约边界、人工授权关口（QG1–QG3）、硬性验收判据与回滚规范；**本 SOP 绝不记录动态执行流水或“唯一下一步”**，逐包实测与收口回执统一写入 [05-status-and-gaps.md](05-status-and-gaps.md)。  
-> **并存关系**：本 SOP 与 [AGENTS.md](../../../AGENTS.md)、[04 决议录](04-decisions-and-glossary.md)（特别是 ADR-01/02/05/14/16/17/18/19）及 [06 运行与红线](06-operations-and-guardrails.md) 并行有效。
+> **本文权威定义**：分包施工动作、Schema/接口/契约边界、人工授权关口（QG1–QG3）、硬性验收判据与回滚规范；**本 SOP 绝不记录动态执行流水或“唯一下一步”**，逐包实测与收口回执统一写入 [05-status-and-gaps.md](../05-status-and-gaps.md)。  
+> **并存关系**：本 SOP 与 [AGENTS.md](../../../../AGENTS.md)、[04 决议录](../04-decisions-and-glossary.md)（特别是 ADR-01/02/05/14/16/17/18/19）及 [06 运行与红线](../06-operations-and-guardrails.md) 并行有效。
 
 ---
 
@@ -32,7 +32,7 @@
    - 用户 Python 代码因子必须在独立子进程中执行（注入只读 `DataAPI`、AST 禁用危险系统/写盘模块、强制超时与内存上限），绝不允许在 FastAPI 主进程裸 `exec()`；
    - 自动调度保持关闭（`scheduler_runtime_v2.enabled=False`），全链路 `llm_calls=0`，严禁向 `D:\个人知识库` 写盘。
 3. **口径诚实与架构红线**：
-   - 严守 [ADR-01](04-decisions-and-glossary.md)（三时间分离）、[ADR-02](04-decisions-and-glossary.md)（缺失不静默填 0）、[ADR-05](04-decisions-and-glossary.md)（量化指标绝不反向修改主观研究总分）、[ADR-18](04-decisions-and-glossary.md)（未来函数拦截）与 [ADR-19](04-decisions-and-glossary.md)（`cn_index_cons` 月末前向填充显式标注、`< 250` 日显式挂短样本原型门禁徽章）；
+   - 严守 [ADR-01](../04-decisions-and-glossary.md)（三时间分离）、[ADR-02](../04-decisions-and-glossary.md)（缺失不静默填 0）、[ADR-05](../04-decisions-and-glossary.md)（量化指标绝不反向修改主观研究总分）、[ADR-18](../04-decisions-and-glossary.md)（未来函数拦截）与 [ADR-19](../04-decisions-and-glossary.md)（`cn_index_cons` 月末前向填充显式标注、`< 250` 日显式挂短样本原型门禁徽章）；
    - 严禁使用 `datetime.utcnow()`（统一 `datetime.now(timezone.utc)`）；
    - 前端保持 `api/client.ts` / `styles.css` 薄出口、主包 `index-*.js < 500 KB`、`QuantStudioView` 与图表全部按需懒加载、Backtest/Quant ECharts 统一使用 **`SVGRenderer`**（防 Windows Chromium Canvas 悬停白块回归）。
 
@@ -135,7 +135,7 @@
 
 ### 包 Q1D · 导航方案 B 收口 + `/?view=quant` 前端框架与 Tab 1–2
 
-**目标**：按 [ADR-16](04-decisions-and-glossary.md) 落地导航方案 B，并以独立懒加载 chunk 点亮「量化工作坊」前两个核心工作台。
+**目标**：按 [ADR-16](../04-decisions-and-glossary.md) 落地导航方案 B，并以独立懒加载 chunk 点亮「量化工作坊」前两个核心工作台。
 
 **目标新增与修改文件**：
 - 前端新增：
@@ -216,7 +216,7 @@
   - `v2/frontend/src/features/quant/StrategyBuilderTab.tsx`（Tab 3：策略版本库、声明式无代码构建器抽屉、交互式因子↔策略血缘视图）
   - `v2/frontend/src/features/quant/BacktestLabTab.tsx`（Tab 4：双引擎运行配置、**2–5 次运行勾选同图 SVG 净值/超额/回撤对比**、Trial Counter + DSR + 样本门禁徽章、Brinson 拆解图、资金容量曲线、逐笔成交流水与受阻委托穿透表）
 - 前端修改：`v2/frontend/src/features/quant/QuantStudioView.tsx`、`v2/frontend/src/api/quant.ts`、`v2/frontend/src/styles/quant.css`
-- 文档同步：[02-data-layer-and-apis.md](02-data-layer-and-apis.md)、[05-status-and-gaps.md](05-status-and-gaps.md)（按 `serendipity-handbook-sync` 同步实际新增表、路由与收口回执）
+- 文档同步：[02-data-layer-and-apis.md](../02-data-layer-and-apis.md)、[05-status-and-gaps.md](../05-status-and-gaps.md)（按 `serendipity-handbook-sync` 同步实际新增表、路由与收口回执）
 
 **总验收判据（`v2.4-quant-core`）**：
 1. 后端 `pytest -m core`（含全部 `test_quant_*` 新增用例）100% 通过且耗时 `< 45s`，0 `utcnow()` 告警；

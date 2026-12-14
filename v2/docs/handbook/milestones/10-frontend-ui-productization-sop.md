@@ -2,8 +2,8 @@
 
 > **状态**：当前有效施工 SOP（继 [08 QDC 双库对齐 SOP](08-qdc-alignment-construction-sop.md) `v2.0-qdc-unified` 与 [09 瘦身还债 SOP](09-slimming-and-debt-repayment-sop.md) `v2.1-slim-clean` 收口后启用的第三阶段产品化翻新规范）  
 > **负责范围**：在保持全部后端业务契约、QDC 统一双库零污染、URL 路由协议兼容与主包 `<500 KB` 预算的前提下，渐进接入 **Tailwind CSS v4 + Motion (`motion/react`) + TradingView `lightweight-charts` v5 + `@tanstack/react-table` + `react-resizable-panels` + `cmdk` + `sonner`**，融合 **BoardUI / beUI / Magic UI / Aceternity UI / Watermelon UI / Libraries.dev / bencho** 的视觉与动效资产，将 Serendipity V2 从开发期预览全面升级为**产品级金融投研终端**（包 U0–U5）。  
-> **本文权威定义**：技术栈增量边界、视觉与动效规范、每包精确改造目标文件、硬性通过判据、性能与无障碍红线及回滚策略；**本 SOP 不记录动态进度或“唯一下一步”**，实际执行状态统一增量更新至 [05-status-and-gaps.md](05-status-and-gaps.md)。  
-> **并存关系**：本 SOP 与 [AGENTS.md](../../../AGENTS.md)、[06 运行与红线](06-operations-and-guardrails.md)、单 Agent 审批 SOP 及 Obsidian 独立 SOP 并行有效；翻新仅聚焦前端表现与交互层，**严禁突破数据口径、隔离边界与权限闸门**。  
+> **本文权威定义**：技术栈增量边界、视觉与动效规范、每包精确改造目标文件、硬性通过判据、性能与无障碍红线及回滚策略；**本 SOP 不记录动态进度或“唯一下一步”**，实际执行状态统一增量更新至 [05-status-and-gaps.md](../05-status-and-gaps.md)。  
+> **并存关系**：本 SOP 与 [AGENTS.md](../../../../AGENTS.md)、[06 运行与红线](../06-operations-and-guardrails.md)、单 Agent 审批 SOP 及 Obsidian 独立 SOP 并行有效；翻新仅聚焦前端表现与交互层，**严禁突破数据口径、隔离边界与权限闸门**。  
 > **最近核对**：2026-12-10（对照 `v2.1-slim-clean` / `efa68d5` 前端目录结构、Vite 8 构建产物与用户确认的 V2 旗舰交互预览方向）
 
 ---
@@ -36,7 +36,7 @@
 
 ### 1.3 全包绝对红线（不可违背）
 1. **业务数据口径零伪造、零降级破坏**：
-   - 严禁为“画面好看”伪造假行情、假涨跌分档或假成员分母；所有可视化必须真实绑定既有后端 API 数据，局部缺失严格遵守 [ADR-02](04-decisions-and-glossary.md)（如东财 `expected_member_count=NULL`、`member_ranking_ready=False`，财务 `current_revision`，新闻 `intraday_usable=False` 与「仅日级/盘后研究口径，不用于盘中时序」）。
+   - 严禁为“画面好看”伪造假行情、假涨跌分档或假成员分母；所有可视化必须真实绑定既有后端 API 数据，局部缺失严格遵守 [ADR-02](../04-decisions-and-glossary.md)（如东财 `expected_member_count=NULL`、`member_ranking_ready=False`，财务 `current_revision`，新闻 `intraday_usable=False` 与「仅日级/盘后研究口径，不用于盘中时序」）。
    - 严禁破坏已验收的交互防回弹契约（每日简报草稿日期输入不吞键不回弹、越界日期局部降级不崩页、刷新同版）。
 2. **主包体积与懒加载红线**：
    - 生产构建主包 `dist/assets/index-*.js` 必须始终 **`< 500 KB`**；
@@ -81,10 +81,10 @@
 **具体动作**：
 1. **渐进接入 Tailwind CSS v4 与拆包配置**：
    - 在 `v2/frontend` 安装 §1.2 所列开源依赖；
-   - 更新 [v2/frontend/vite.config.ts](../../frontend/vite.config.ts)：加入 `tailwindcss()` 插件，并在 `codeSplitting.groups` 新增 `vendor-motion`、`vendor-lightweight-charts`、`vendor-table`，保证主包 `index-*.js` 保持 `<500 KB`；
+   - 更新 [v2/frontend/vite.config.ts](../../../frontend/vite.config.ts)：加入 `tailwindcss()` 插件，并在 `codeSplitting.groups` 新增 `vendor-motion`、`vendor-lightweight-charts`、`vendor-table`，保证主包 `index-*.js` 保持 `<500 KB`；
    - 新增 `v2/frontend/src/styles/tailwind.css`（使用 `@import "tailwindcss";` 与 `@theme` 绑定语义 Token，**注意通过 `@layer` 与既有 `styles/*.css` 和平共处，避免 Tailwind preflight 破坏旧表/旧按钮排版**）。
 2. **语义化 Design Token 与明/暗双主题系统**：
-   - 重塑 [v2/frontend/src/styles/tokens.css](../../frontend/src/styles/tokens.css)：建立完整语义变量（3 级表面 `--surface-0/1/2`、细边框 `--border-subtle/strong`、3 级文字 `--fg-primary/secondary/muted`、A 股红涨绿跌语义色 `--up`/`--down`、金/青强调色、镜面高光 `--rim-highlight`、弹簧缓动变量 `--ease-spring`/`--ease-snap`），移除 28px 背景网格噪点；
+   - 重塑 [v2/frontend/src/styles/tokens.css](../../../frontend/src/styles/tokens.css)：建立完整语义变量（3 级表面 `--surface-0/1/2`、细边框 `--border-subtle/strong`、3 级文字 `--fg-primary/secondary/muted`、A 股红涨绿跌语义色 `--up`/`--down`、金/青强调色、镜面高光 `--rim-highlight`、弹簧缓动变量 `--ease-spring`/`--ease-snap`），移除 28px 背景网格噪点；
    - 新增 `v2/frontend/src/features/theme/ThemeProvider.tsx`：支持 `dark`（暗夜终端）/ `light`（浅色研报）一键切换并持久化 `localStorage`，同步设置 `document.documentElement.dataset.theme` 并派发 `serendipity-theme-change` 事件供 Canvas/ECharts 实时重绘；同步支持「减弱动效」开关与 `prefers-reduced-motion` 自动检测。
 3. **沉淀可复用动效原语库（`v2/frontend/src/components/ui/`）**：
    - `cn.ts`（`clsx` + `tailwind-merge`）；
@@ -103,7 +103,7 @@
    - `FloatingDock.tsx`（macOS 磁吸放大底部快捷栏，Aceternity UI 风格，支持折叠/展开）；
    - `ToastProvider.tsx`（接入 `sonner` 景深堆叠通知，同步联动主站操作反馈）。
 4. **应用壳升级**：
-   - 更新 [v2/frontend/src/main.tsx](../../frontend/src/main.tsx) 与 [v2/frontend/src/features/shell/navigation.tsx](../../frontend/src/features/shell/navigation.tsx)：集成毛玻璃侧边栏/顶栏、双主题切换、`Ctrl+K` 快捷入口、可选交互音效开关、顶部只读行情跑马灯与 `sonner` 通知，保持 `main.tsx` 简洁（`<800` 行）。
+   - 更新 [v2/frontend/src/main.tsx](../../../frontend/src/main.tsx) 与 [v2/frontend/src/features/shell/navigation.tsx](../../../frontend/src/features/shell/navigation.tsx)：集成毛玻璃侧边栏/顶栏、双主题切换、`Ctrl+K` 快捷入口、可选交互音效开关、顶部只读行情跑马灯与 `sonner` 通知，保持 `main.tsx` 简洁（`<800` 行）。
 
 **禁止事项**：不得破坏既有 6 主视图与 2 工具页的功能逻辑；不得让 Tailwind preflight 导致旧组件排版塌陷；不得在未操作时发出声音。
 
@@ -239,7 +239,7 @@
 3. **全站总复验与收口打标**：
    - 跑通后端 `pytest -m core --basetemp ../../_tmp/pytest-ui-u5`（`<30s` 全绿，清理临时目录）确认零后端回归；
    - 在隔离双库镜像（或重启后的正式 `8703/5173` 只读）完成 **9 视图 × 2 主题（暗夜 + 浅色）** 真实浏览器总复验：今日简报、市场发现（Treemap + 拖拽分栏）、领域研究（`AnimatedBeam` + 溯源）、个股研究（K 线 + 3D 雷达）、研究跟踪、静态回测（`Returns Calendar`）、可视化工作台（`/?tool=visual-workbench`）、单 Agent 实验室（`/?tool=research-lab`）、系统管理（`/?view=admin` + `qdc_eod_update`）以及全局 `Ctrl+K` / `FloatingDock` / `sonner` 通知，要求 **0 控制台错误、0 404/5xx、0 外部行情请求**；
-   - 清理全部 `_tmp/ui-*`，核验 `v2/docs/handbook/` 全套内链 0 失效，更新 [05-status-and-gaps.md](05-status-and-gaps.md) 收口台账；
+   - 清理全部 `_tmp/ui-*`，核验 `v2/docs/handbook/` 全套内链 0 失效，更新 [05-status-and-gaps.md](../05-status-and-gaps.md) 收口台账；
    - 提交 `chore(ui-u5): polish dual themes, reduced-motion accessibility, and close out U0-U5` 并创建附注里程碑标签 **`v2.2-ui-productized`**。
 
 **通过判据**：
@@ -258,8 +258,8 @@
    - `静态与类型检查（tsc -b）` ≠ `生产构建与体积检查（vite build）` ≠ `隔离双库浏览器实显（含双主题交互）` ≠ `正式 8703/5173 运行`。
 2. **隔离环境与零污染纪律**：
    - 浏览器验收如涉及写操作（如点击 `qdc_eod_update` 或运行回测），必须使用 `_tmp/ui-<包号>/` 下的 `serendipity_app.sqlite` 在线只读备份副本，绝不污染 D 盘正式库，验完即删；
-   - `v2/backend` 回归严格按 [AGENTS.md](../../../AGENTS.md) 使用 `--basetemp ../../_tmp/pytest-<tag>` 并在提交前清理。
+   - `v2/backend` 回归严格按 [AGENTS.md](../../../../AGENTS.md) 使用 `--basetemp ../../_tmp/pytest-<tag>` 并在提交前清理。
 3. **单包提交与秒级回滚**：
    - U0–U5 严格一包一提交（`feat(ui-u0)` … `chore(ui-u5)`），任意一包出现视觉或交互不满意可直接 `git revert <commit>`，或紧急退回 **`v2.1-slim-clean`** 稳定基线。
 4. **文档防腐化**：
-   - 逐包施工指标（构建时间、主包/分包体积、浏览器实测项、Git commit hash）一律写入 [05-status-and-gaps.md](05-status-and-gaps.md)；绝不向本 SOP 追加日期流水。
+   - 逐包施工指标（构建时间、主包/分包体积、浏览器实测项、Git commit hash）一律写入 [05-status-and-gaps.md](../05-status-and-gaps.md)；绝不向本 SOP 追加日期流水。

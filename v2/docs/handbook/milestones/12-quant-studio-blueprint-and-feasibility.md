@@ -3,13 +3,13 @@
 > **文档角色**：第五阶段（量化研究平台建设）顶层架构蓝图、本地数据与硬件实证可行性报告、存储选型论证与 Q1–Q5 分期路线图（静态规划权威稿）。  
 > **核对基准日**：2026-12-13（基于 `v2.3-product-closure` / `6b7e2f8` 代码基线 + 对 `D:\数据\QDCData`、`D:\数据\SerendipityDATAbase\qdc_market.sqlite`、宿主 Python `C:\veighna_studio\python.exe` 及本机 GPU 的只读实证盘点；**未读取 `.env` 密钥、未修改任何数据库或只读源**）。  
 > **证据等级声明**：本文涉及的 `QDCData` 原卷盘点、宿主 Python 依赖与 GPU 硬件为 **`只读实证`**；所有 Quant Studio 架构设计与 Q1–Q5 模块能力当前均属 **`设计预期`**（尚未落代码）；未来补拉 2018–2025 日频年卷的精确占盘体积标为 **`未核实（按 2026 年卷线性推算）`**。  
-> **不记录动态流水**：后续逐包施工进度、测试数与收口回执统一写入 [05-status-and-gaps.md](05-status-and-gaps.md)；已拍板跨模块硬口径已同步入录 [04-decisions-and-glossary.md](04-decisions-and-glossary.md)（ADR-16 ~ ADR-19）。
+> **不记录动态流水**：后续逐包施工进度、测试数与收口回执统一写入 [05-status-and-gaps.md](../05-status-and-gaps.md)；已拍板跨模块硬口径已同步入录 [04-decisions-and-glossary.md](../04-decisions-and-glossary.md)（ADR-16 ~ ADR-19）。
 
 ---
 
 ## 一、顶层定位与「一体双翼 + 独立探索环」架构（`设计预期`）
 
-为解决现有轻量静态篮子回测与机构级量化研发之间的代差，同时不破坏 Serendipity V2 已收口的主观产业投研闭环与单 Agent 独立定位，系统演进为三翼清晰解耦的整体架构（[ADR-16](04-decisions-and-glossary.md)）：
+为解决现有轻量静态篮子回测与机构级量化研发之间的代差，同时不破坏 Serendipity V2 已收口的主观产业投研闭环与单 Agent 独立定位，系统演进为三翼清晰解耦的整体架构（[ADR-16](../04-decisions-and-glossary.md)）：
 
 ```mermaid
 flowchart TB
@@ -49,7 +49,7 @@ flowchart TB
 ```
 
 ### 1.1 与既有「回测复盘」及「单 Agent 实验室」的边界
-1. **导航方案 B（[ADR-16](04-decisions-and-glossary.md)）**：主站顶栏原「回测复盘（`/?view=backtest`）」更名为 **「题材快检」**，完整保留研究事件/题材篮子轻量快检与既有历史记录，并新增「一键导入量化工作坊自定义股票池」快捷桥接；同时在顶栏新增独立一级视图 **「量化工作坊（`/?view=quant`）」**。
+1. **导航方案 B（[ADR-16](../04-decisions-and-glossary.md)）**：主站顶栏原「回测复盘（`/?view=backtest`）」更名为 **「题材快检」**，完整保留研究事件/题材篮子轻量快检与既有历史记录，并新增「一键导入量化工作坊自定义股票池」快捷桥接；同时在顶栏新增独立一级视图 **「量化工作坊（`/?view=quant`）」**。
 2. **单 Agent 实验室严格解耦**：单 Agent 继续聚焦抽象开放研究命题，运行在独立 `.venv` 与无网 Docker 容器中；量化工作坊归属 **宿主 V2 后端运行环（`C:\veighna_studio\python.exe`）**，双方零强制耦合。
 
 ---
@@ -69,7 +69,7 @@ flowchart TB
 | `cn_fin_statements` | 财务三表（**含退市**） | 7 表（资产负债 431 列 / 现金流 473 列 / 利润表 281 列 + `income_rev` + `*_delisted`） | `2001~至今` | `2024–2026` | `144.3 MB` | **强 PIT 就绪**：含 `report_date` 与 **`notice_date`**（`2024-04-03..2026-12-08`）及退市公司三表 |
 | `cn_financial_indicator` | A 股财务指标（**141 列**） | `27,664` 行 | `1990~至今` | `2026` | `14.0 MB` | 含 `NOTICE_DATE` 与 `UPDATE_DATE` |
 | `cn_estimates` | 一致性预期（5 表） | `consensus_pit_daily` `645K` 行、`eps_pit_events`、`rating_pit_events` | `2005~至今` | `2026` | `10.2 MB` | **原生 PIT 级别**：直接自带 **`visible_from`** 字段 |
-| `cn_index_cons` | 宽基指数历史成分与权重 | `707,866` 行（沪深300/中证500/800/1000/2000/A500/上证50/180/科创50） | `2005~至今` | `all` | `2.2 MB` | **全历史月末快照**（[ADR-19](04-decisions-and-glossary.md)：日频回测须按上月末前向填充并显式标注口径） |
+| `cn_index_cons` | 宽基指数历史成分与权重 | `707,866` 行（沪深300/中证500/800/1000/2000/A500/上证50/180/科创50） | `2005~至今` | `all` | `2.2 MB` | **全历史月末快照**（[ADR-19](../04-decisions-and-glossary.md)：日频回测须按上月末前向填充并显式标注口径） |
 | `cn_sw_index` | 申万一二三级行业（5 表） | `index_member_history` `7,932` 行（`1984..2026-11`）、日行情、日估值 | `1999~至今` | 历史成分 `all` / 行情 `2026` | `25.4 MB` | 含精确 `in_date`/`out_date`，可零前视还原任意历史日申万行业归属 |
 | `cn_st` / `cn_suspend` | ST 与停牌区间 | ST `1,490` 行 / 停牌 `60,553` 行 | `2005~至今` | `all` | `0.31 MB` | 全历史可交易掩码原料 |
 | `cn_limit_flag` | 涨跌停价与触板状态 | `limits` `1.26M` 行（含精确 `up_limit`/`down_limit`） | `2010~至今` | `2026` | `21.4 MB` | 高保真 A 股撮合阻断判定刚需 |
@@ -83,7 +83,7 @@ flowchart TB
 
 ### 2.2 宿主 Python 环境与本地 GPU 实证（`只读实证`）
 
-按 [06-operations-and-guardrails.md](06-operations-and-guardrails.md) 三大隔离运行环边界，量化工作坊挂在主后端 `8703` 的**宿主环境 `C:\veighna_studio\python.exe`**（严禁混动专供单 Agent 的 `.venv`）：
+按 [06-operations-and-guardrails.md](../06-operations-and-guardrails.md) 三大隔离运行环边界，量化工作坊挂在主后端 `8703` 的**宿主环境 `C:\veighna_studio\python.exe`**（严禁混动专供单 Agent 的 `.venv`）：
 - **宿主 Python**：`C:\veighna_studio\python.exe`（`Python 3.13.8`）
 - **本地 GPU**：`NVIDIA GeForce RTX 5060 Laptop GPU`（`8,151 MiB` 显存，Blackwell 架构，驱动 `616.56`）
 - **已装核心科学计算与 AI 栈**：`numpy 2.3.5`、`pandas 2.2.3`、`scipy 1.17.1`、`pyarrow 24.0.0`、`scikit-learn 1.9.1`、`statsmodels 0.14.6`（自带 Newey-West HAC t 检验）、`numba 0.65.1`、`torch 2.13.0+cu130`（原生支持本机 RTX 5060 CUDA！）
@@ -96,7 +96,7 @@ flowchart TB
 
 ---
 
-## 三、存储选型结论：SQLite + Parquet + DuckDB/Polars vs MySQL（[ADR-17](04-decisions-and-glossary.md)）
+## 三、存储选型结论：SQLite + Parquet + DuckDB/Polars vs MySQL（[ADR-17](../04-decisions-and-glossary.md)）
 
 **结论**：个人本地量化工作站**严禁盲目引入 MySQL/PostgreSQL**；现代列式嵌入组合 **SQLite + Parquet + DuckDB/Polars** 在性能、占盘、零服务运维与 PIT `ASOF JOIN` 上全面占优。
 
@@ -127,7 +127,7 @@ flowchart TB
 2. **L2 · 5 入口因子注册中心与未来函数安检门**：
    - ① **QDC 原生基准因子目录**（零重算直挂 300+ 基准因子，并预置 **8 大 Lite-Barra 风格因子**：Size / Beta / Momentum / Residual Volatility / Value(BP) / Liquidity(Turnover) / Growth / Earnings Yield）；
    - ② **表达式 DSL 因子**（60+ 时序/横截面向量化算子 + 即时试算）；
-   - ③ **Python 代码因子**（[ADR-18](04-decisions-and-glossary.md)：**独立 Python 子进程隔离 + 只读 `DataAPI` + 超时/内存熔断 + AST 危险操作预检** + SHA-256 不可变版本）；
+   - ③ **Python 代码因子**（[ADR-18](../04-decisions-and-glossary.md)：**独立 Python 子进程隔离 + 只读 `DataAPI` + 超时/内存熔断 + AST 危险操作预检** + SHA-256 不可变版本）；
    - ④ **外部预计算因子导入**（面向付费因子库/论文 Parquet/CSV）；
    - ⑤ **Serendipity 特色衍生模板**（产业链邻接动量溢出、正向新闻催化密度、东财板块领涨扩散分）；
    - 每条因子配 **付费库/论文溯源档案卡**、生命周期状态机（`draft → testing → validated → production_paper → deprecated`），入库前强制过 **截断微扰未来函数检测**、覆盖率分布体检与现有库相关性去重预警。
@@ -137,7 +137,7 @@ flowchart TB
    - 防泄漏金融 ML（Rolling/Expanding + Purged & Embargoed CV、Ridge/Lasso、LightGBM/LambdaRank/SHAP）与 **RTX 5060 CUDA 深度学习轨道**（MLP/GRU/Transformer/产业链 GAT）+ 可选 GP 符号回归；
    - 组合优化器：规则权重 + Rank Buffer 缓冲带、`CVXPY` MVO 指数增强（基于 Lite-Barra 协方差 + Ledoit-Wolf 收缩）、Risk Parity / HRP、**Black-Litterman 主客观融合**（把主观翼领域/新闻/人工观点编码为 `Views + Ω`）与市场温度计仓位缩放器。
 5. **L5 · 策略注册中心与双引擎回测**：支持 **声明式管道策略（No-Code）**、**Python 事件驱动策略 SDK**（`initialize / before_trading_start / handle_bar / after_trading_end`）与 **Multi-Pod 多策略组合**，维护 `Data → Factor(vN) → Model → Strategy(vM) → Run → Paper` 完整血缘；双引擎覆盖 **极速向量化** 与 **A 股高保真事件撮合**（T+1、100 股整手、真实 `cn_limit_flag` 涨跌停价阻断与一字板拦截、停牌顺延、分红送转、参与率上限、平方根市场冲击、真实税费与受阻委托审计日志）。
-6. **L6 · 学术级防过拟合与深度归因**：**Sample-Adequacy Guard（[ADR-19](04-decisions-and-glossary.md)）**、不可篡改 **Trial Counter**、**DSR**、**CPCV & PBO**、Walk-Forward 与二维参数热力图、Block Bootstrap 与压力测试；**Lite-Barra 8 风格 + 申万行业 WLS 归因**、**Brinson 归因**、**资金容量曲线（50 万 → 5 亿）**、2–5 次运行同图 SVG 叠加对比与逐笔流水穿透。
+6. **L6 · 学术级防过拟合与深度归因**：**Sample-Adequacy Guard（[ADR-19](../04-decisions-and-glossary.md)）**、不可篡改 **Trial Counter**、**DSR**、**CPCV & PBO**、Walk-Forward 与二维参数热力图、Block Bootstrap 与压力测试；**Lite-Barra 8 风格 + 申万行业 WLS 归因**、**Brinson 归因**、**资金容量曲线（50 万 → 5 亿）**、2–5 次运行同图 SVG 叠加对比与逐笔流水穿透。
 7. **L7 · 盘后模拟盘（Paper Trading）与研究沉淀**：严守「非自动下单、自动调度默认关闭」红线，手动联动 `qdc_eod_update` 一键推进当日记账，产出次日建议调仓清单、追踪回测 vs 模拟盘执行偏差（Implementation Shortfall），并提供纯前端剪贴板 Obsidian 研报卡片导出（零自动写盘）。
 
 ### 4.2 面向多类型策略的 4 套「留口子」抽象契约（Q1 固化）

@@ -2,7 +2,7 @@
 
 ## 1. Authoritative Context & Documentation Discipline
 - Start new tasks by checking `v2/docs/handbook/00-README.md`, `v2/docs/handbook/06-operations-and-guardrails.md` (red lines & topology), and `v2/docs/handbook/05-status-and-gaps.md` (live status).
-- **Strict static/dynamic separation**: Record progress logs, test counts, metrics, and closeouts **only** in `v2/docs/handbook/05-status-and-gaps.md` (keeping its §1 module matrix aligned with the latest milestone). Never append dated execution logs to design docs or archived SOPs (`07`–`11`).
+- **Strict static/dynamic separation**: Record progress logs, test counts, metrics, and closeouts **only** in `v2/docs/handbook/05-status-and-gaps.md` (keeping its §1 module matrix aligned with the latest milestone, with detailed historical per-package receipts archived in `v2/docs/handbook/milestones/closeout-ledger.md`). Never append dated execution logs to design docs or archived SOPs (`milestones/07`–`15`). Future enhancement ideas belong in `v2/docs/handbook/backlog/`.
 - Update `v2/docs/handbook/02-data-layer-and-apis.md` (and affected `01`/`03`/`04`/`06`/`modules/*`) whenever schemas, API routes, ADRs, or data contracts actually change; use the `serendipity-handbook-sync` skill for full static/dynamic reconciliation.
 - **Four-tier evidence rigor**: Never conflate `静态核验`, `离线单测`, `隔离实数/浏览器验收`, and `正式双库运行`. Explicitly label unverified runtime or external state as `未核实` — never guess.
 

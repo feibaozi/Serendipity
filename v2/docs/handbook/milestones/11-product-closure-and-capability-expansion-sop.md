@@ -2,8 +2,8 @@
 
 > **状态**：当前有效施工 SOP（继 [08 QDC 双库对齐 SOP](08-qdc-alignment-construction-sop.md) `v2.0-qdc-unified`、[09 瘦身还债 SOP](09-slimming-and-debt-repayment-sop.md) `v2.1-slim-clean` 与 [10 前端产品化翻新 SOP](10-frontend-ui-productization-sop.md) `v2.2-ui-productized` 收口后启用的第四阶段产品闭环规范）  
 > **负责范围**：彻底对齐全站各模块在 QDC 统一双库与产品化终端之间的“代际时间差”，清扫第一代多源/宇宙快照残留包袱，补齐**单 Agent 实验室（方案 A）交互闭环、今日工作台瘦身、图谱工作台产品化翻新**三大缺口，并落地四大高价值业务拓展——**新闻情报中心独立化、市场发现全面 QDC 东财化、回测交互图与规则/周期调仓、全站研究动作总线与 LLM 槽位健康度看板**（包 P0–P5，收口打标 `v2.3-product-closure`）。  
-> **本文权威定义**：功能对齐范围、接口契约边界、每包精确改造目标文件、人工授权关口（FP1–FP3）、硬性通过判据与回滚规范；**本 SOP 不记录动态执行流水或“唯一下一步”**，逐包执行指标与收口回执统一写入 [05-status-and-gaps.md](05-status-and-gaps.md)。  
-> **并存关系**：本 SOP 与 [AGENTS.md](../../../AGENTS.md)、[06 运行与红线](06-operations-and-guardrails.md)、单 Agent 审批计算 SOP 及 Obsidian 独立 SOP 并行有效。  
+> **本文权威定义**：功能对齐范围、接口契约边界、每包精确改造目标文件、人工授权关口（FP1–FP3）、硬性通过判据与回滚规范；**本 SOP 不记录动态执行流水或“唯一下一步”**，逐包执行指标与收口回执统一写入 [05-status-and-gaps.md](../05-status-and-gaps.md)。  
+> **并存关系**：本 SOP 与 [AGENTS.md](../../../../AGENTS.md)、[06 运行与红线](../06-operations-and-guardrails.md)、单 Agent 审批计算 SOP 及 Obsidian 独立 SOP 并行有效。  
 > **最近核对**：2026-12-11（对照 `v2.2-ui-productized` / `977c450` 全仓前后端实态与用户确认的方案 A + 全量建议清单）
 
 ---
@@ -41,7 +41,7 @@
    - **付费 LLM 零偷跑**：单 Agent 新建/追问与新闻情报手动轻导航均需用户主动操作并显式提示“将调用外部模型”；全站动作总线预填单 Agent 问题时**严禁自动点击发送**；全部自动化测试与隔离浏览器验收必须保持 `llm_calls=0`（mock 桥接/执行器）。
 3. **封存隔离与口径红线**：
    - 封存多 Agent 源码（`research_lab/` 非 `single_agent*`、`api/research_*`、`tests/sealed_multi_agent/`、`pages/Research*.tsx`）保持 **0 删除、默认 0 导入（`SERENDIPITY_ENABLE_SEALED_MULTI_AGENT=0`）**；
-   - 严格遵守 [ADR-01](04-decisions-and-glossary.md)（三时间分离）、[ADR-02](04-decisions-and-glossary.md)（局部缺失不填 0；东财 `expected_member_count=NULL`、`member_ranking_ready=False`）与 [ADR-14](04-decisions-and-glossary.md)（新闻盘中 `intraday_strict=True` 仍硬阻断，盘后显式标 `intraday_usable=False`）；
+   - 严格遵守 [ADR-01](../04-decisions-and-glossary.md)（三时间分离）、[ADR-02](../04-decisions-and-glossary.md)（局部缺失不填 0；东财 `expected_member_count=NULL`、`member_ranking_ready=False`）与 [ADR-14](../04-decisions-and-glossary.md)（新闻盘中 `intraday_strict=True` 仍硬阻断，盘后显式标 `intraday_usable=False`）；
    - 严禁使用已弃用的 `datetime.utcnow()`（统一 `datetime.now(timezone.utc)`）。
 4. **前端架构与性能红线**：
    - 生产构建主包 `dist/assets/index-*.js` 必须始终 **`< 500 KB`**；`lightweight-charts`、`echarts`、`GraphCanvas` 保持独立懒加载；
@@ -272,10 +272,10 @@
 
 1. **四级证据严禁混记**：
    - 严格区分 `静态核验（AST / tsc -b）`、`离线单测（pytest -m core）`、`隔离实数与浏览器验收（_tmp/p<N>/ 副本）` 与 `正式 8703/5173 运行`。
-2. **Windows 沙箱与环境纪律（遵 [AGENTS.md](../../../AGENTS.md)）**：
+2. **Windows 沙箱与环境纪律（遵 [AGENTS.md](../../../../AGENTS.md)）**：
    - 不在 Windows 沙箱内运行阻塞 `socketpair` 的 FastAPI `TestClient`，HTTP/浏览器验收使用隔离本地进程；
    - `pytest` 始终指定 `--basetemp ../../_tmp/pytest-<tag>` 并在提交前删除。
 3. **原子提交与随时回滚**：
    - P0–P5 严格一包一提交（`feat(p0)` … `chore(p5)`），每包均独立可 `git revert`，紧急情况下可秒级退回 **`v2.2-ui-productized`** 黄金基线（且不触碰既有黄金标签 `v2.0-qdc-unified`、`v2.1-slim-clean`、`v2.2-ui-productized`）。
 4. **文档防腐化**：
-   - 所有逐包测试数、构建体积、实测耗时与 commit hash 一律写入 [05-status-and-gaps.md](05-status-and-gaps.md)，绝不向本 SOP 追加日期日志。
+   - 所有逐包测试数、构建体积、实测耗时与 commit hash 一律写入 [05-status-and-gaps.md](../05-status-and-gaps.md)，绝不向本 SOP 追加日期日志。

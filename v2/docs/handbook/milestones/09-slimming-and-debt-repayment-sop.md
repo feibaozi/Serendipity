@@ -2,8 +2,8 @@
 
 > **状态**：当前有效施工 SOP（继 [08-qdc-alignment-construction-sop.md](08-qdc-alignment-construction-sop.md) 包 S0–S9 与工程稳固基线收口后启用的第二阶段施工规范）  
 > **负责范围**：在保持 D 盘统一双库运行稳定、6 大主业务模块 + 单 Agent 实验室 + 可视化工作台 + Obsidian 独立脚本零退化的前提下，系统性清除 V1 根目录遗产、退役旧多源与旧托管知识库补丁器、拆分前端三大单体、精简数据库 Schema 与后端超长单文件，并建立快速分级测试体系（包 D0–D4）。  
-> **本文权威定义**：施工顺序、依赖安全边界、必删/必留清单、人工授权关口、每包硬性通过判据与停止条件；**本 SOP 不记录动态进度或“唯一下一步”**，实际执行状态统一增量更新至 [05-status-and-gaps.md](05-status-and-gaps.md)。  
-> **并存关系**：本 SOP 与 [08 施工 SOP](08-qdc-alignment-construction-sop.md)（已完成归档参考）、单 Agent [approval-compute-sop.md](../research-lab/single-agent/approval-compute-sop.md) 及 Obsidian [obsidian-personal-knowledge-current-sop.md](../obsidian-personal-knowledge-current-sop.md) 并行有效，任何瘦身动作不得突破上述红线。  
+> **本文权威定义**：施工顺序、依赖安全边界、必删/必留清单、人工授权关口、每包硬性通过判据与停止条件；**本 SOP 不记录动态进度或“唯一下一步”**，实际执行状态统一增量更新至 [05-status-and-gaps.md](../05-status-and-gaps.md)。  
+> **并存关系**：本 SOP 与 [08 施工 SOP](08-qdc-alignment-construction-sop.md)（已完成归档参考）、单 Agent [approval-compute-sop.md](../../research-lab/single-agent/approval-compute-sop.md) 及 Obsidian [obsidian-personal-knowledge-current-sop.md](../../obsidian-personal-knowledge-current-sop.md) 并行有效，任何瘦身动作不得突破上述红线。  
 > **最近核对**：2026-12-10（对照 `v2.0-qdc-unified` / `263dad1` 源码定量扫描、AST 跨包依赖闭包追踪与前后端路由引用核查）
 
 ---
@@ -17,7 +17,7 @@
 | **根目录 V1 遗产** | ~37,600 行代码 + 11 个旧 `.log`/`.pid` | `app.py`、`run.py`、`components/`、`pages/`、`utils/`、`db/`、`tests/`、`core/`（96 文件，V2 仅间接依赖其中 14 模块） | 依赖内迁至 `v2/backend/app/shared/` 后，**100% 清除根目录 V1 代码与散落日志** |
 | **后端 `v2/backend/app`** | 567 文件 / 185,192 行 | 封存多 Agent 61,851 行（**保留隔离不删**，改懒加载）；旧多源/旧宇宙/旧知识补丁/旧证据 ~53,400 行（183 条旧路由）；旧试点库 ~1,200 行；5 个 >1,900 行巨文件 | 净减 **~120–160 条退役路由** 与 **~25,000+ 行旧债**；核心超长单文件按域拆分 |
 | **前端 `v2/frontend/src`** | 135 文件 / 65,060 行 | `styles.css` (23,638 行 / 374 KB)、`api/client.ts` (8,941 行 / 16 死函数)、`main.tsx` (8,289 行 / ~90 `:any` props)、旧维护与旧知识库面板、2 死页面 | 三大单体全部按业务域拆解；主包 `index-*.js` 从 855 KB 压至 **<500 KB**；消灭 `DataSourcesPanel` `:any` 透传 |
-| **数据库 Schema** | [v2/db/schema.sql](../../db/schema.sql) 3,220 行 / 137 表 | 正式精简库仅用 **34 张活跃表**（28 白名单 + 6 运行/新闻表），其余 ~103 张每次 `init_db()` 空建 | 拆为 `schema_app_core.sql`（34 活跃表）+ `schema_legacy_compat.sql`（按需兼容） |
+| **数据库 Schema** | [v2/db/schema.sql](../../../db/schema.sql) 3,220 行 / 137 表 | 正式精简库仅用 **34 张活跃表**（28 白名单 + 6 运行/新闻表），其余 ~103 张每次 `init_db()` 空建 | 拆为 `schema_app_core.sql`（34 活跃表）+ `schema_legacy_compat.sql`（按需兼容） |
 | **后端测试集** | 1,058 文件 / 163,633 行 | 核心 QDC/平台测试 34 文件被淹没在大量已退役旧多源、旧补丁与封存多 Agent 测试中 | 分层为 `core`（**<30 秒**快跑回归）/ `sealed_multi_agent` / `legacy` |
 
 ### 1.2 绝对不可触碰资产清单（全包红线）
@@ -29,7 +29,7 @@
 | `data/serendipity_v2.db`（~40.1 GB） | 原参考档案，全程只读零改动 |
 | `D:\个人知识库`（含 `private`）及 `scripts/obsidian_market/`、`启动知识库图表.cmd` | 独立 Obsidian 主库与动态图表工具链，**100% 原样保留不动** |
 | `.env` | **严禁读取、打印或修改 `.env` 密钥**；仅允许同步更新 `.env.example` 注释 |
-| 封存多 Agent 源码（`v2/backend/app/research_lab/` 182 文件、`v2/backend/app/api/research_*` 27 文件、前端封存页） | 严格遵守 [ADR-15](04-decisions-and-glossary.md)：**零删除、保持打包隔离**；仅在 `main.py` 改为条件内懒加载以消除默认启动开销 |
+| 封存多 Agent 源码（`v2/backend/app/research_lab/` 182 文件、`v2/backend/app/api/research_*` 27 文件、前端封存页） | 严格遵守 [ADR-15](../04-decisions-and-glossary.md)：**零删除、保持打包隔离**；仅在 `main.py` 改为条件内懒加载以消除默认启动开销 |
 | `v2/docs/audits/**`、`v2/docs/evidence/**`、`config/**`、`start_serendipity.cmd`、`start_research_lab.ps1` | 原始历史证据、配置文件与启动脚本保持完整，不误删 |
 | Git 黄金基线标签 `v2.0-qdc-unified` | 永久只读回滚锚点，严禁 `git push --force` 或重写历史 |
 
@@ -39,7 +39,7 @@
 3. **不回退、不削弱既有核心功能**：6 大主业务模块（今日简报/市场发现/领域图谱/个股评价 v3/研究结算与回测/新闻轻导航与投影）、单 Agent 实验室（`/?tool=research-lab`）、可视化工作台（`/?tool=visual-workbench`）、管理页 QDC 9 域水位与「今日盘后一键更新（`qdc_eod_update`）」功能 100% 完整无损。
 4. **零外部付费调用、零自动后台调度**：瘦身全过程不发起付费 LLM 调用（`llm_calls=0`），不开启 `scheduler_runtime_v2.enabled`。
 5. **一包一分支/一提交，原子可回滚**：每包收口前必须跑通对应回归单测与 `npm run build`（如涉前端），清理 `_tmp/debt-<包号>/`，再形成单笔干净 Git 提交。
-6. **严禁静态文档写流水**：每包完成情况只记录在 [05-status-and-gaps.md](05-status-and-gaps.md)（接口/Schema 变更同步更新 [02-data-layer-and-apis.md](02-data-layer-and-apis.md)），绝不往本 SOP 追加进度日记。
+6. **严禁静态文档写流水**：每包完成情况只记录在 [05-status-and-gaps.md](../05-status-and-gaps.md)（接口/Schema 变更同步更新 [02-data-layer-and-apis.md](../02-data-layer-and-apis.md)），绝不往本 SOP 追加进度日记。
 
 ---
 
@@ -100,10 +100,10 @@
    - 物理删除根目录散落的 11 个旧运行日志/PID 文件（`.streamlit_run.log`、`streamlit_8501.*`、`streamlit_8503.*`、`v2-backend-8703-current.*`、`v2_api_8703_restart.*`）；
    - 审阅根 `scripts/` 下早期一次性 V1 脚本（如 `backfill_theme_hot_score.py`、`backfill_stock_five_dim.py`、`run_backtest.py` 等），确认零 V2 引用后清理，**严禁触碰 `scripts/obsidian_market/`**。
 3. **阶段 C · 封存多 Agent 真正懒加载与 3 类小债修复**：
-   - 修改 [v2/backend/app/main.py](../../backend/app/main.py)：将第 25–30 行的 6 个封存多 Agent 导入（`research_lab_router`、`research_team_inbox_router`、`research_team_alignment_router`、`research_result_dialogue_router`、`team_worker_lifespan`、`local_reviewer_lifespan`）移入 `if enable_sealed_multi_agent:` 内部，确保默认启动时**既不挂载路由/线程，也不加载任何封存多 Agent 模块**（设 `SERENDIPITY_ENABLE_SEALED_MULTI_AGENT=1` 时仍 100% 原样恢复）；
+   - 修改 [v2/backend/app/main.py](../../../backend/app/main.py)：将第 25–30 行的 6 个封存多 Agent 导入（`research_lab_router`、`research_team_inbox_router`、`research_team_alignment_router`、`research_result_dialogue_router`、`team_worker_lifespan`、`local_reviewer_lifespan`）移入 `if enable_sealed_multi_agent:` 内部，确保默认启动时**既不挂载路由/线程，也不加载任何封存多 Agent 模块**（设 `SERENDIPITY_ENABLE_SEALED_MULTI_AGENT=1` 时仍 100% 原样恢复）；
    - 修复全部 7 文件 8 处 `datetime.utcnow()` → `datetime.now(timezone.utc)`，消除 Python 3.13 弃用告警；
-   - 改进 [deepseek_screening.py](../../backend/app/news_policy/deepseek_screening.py) `DeepSeekScreeningClient.post`：当某槽位返回 `402` 且池内仍有未禁用健康槽位时，禁用该 402 槽位并立即在同一请求内改用剩余健康槽位重试（补单测覆盖；仅当全部槽位耗尽才抛 `ModelTransportError`，且不破坏 `test_news_model_transport.py` 既有契约）；
-   - 清理 [explainable.py](../../backend/app/scoring/explainable.py) 中已退役的 `stock_alpha_rule_v1` 残留（确认无活跃调用后）。
+   - 改进 [deepseek_screening.py](../../../backend/app/news_policy/deepseek_screening.py) `DeepSeekScreeningClient.post`：当某槽位返回 `402` 且池内仍有未禁用健康槽位时，禁用该 402 槽位并立即在同一请求内改用剩余健康槽位重试（补单测覆盖；仅当全部槽位耗尽才抛 `ModelTransportError`，且不破坏 `test_news_model_transport.py` 既有契约）；
+   - 清理 [explainable.py](../../../backend/app/scoring/explainable.py) 中已退役的 `stock_alpha_rule_v1` 残留（确认无活跃调用后）。
 
 **禁止事项**：禁止删除 `config/`、`scripts/obsidian_market/`、`start_*.cmd/.ps1`、`启动知识库图表.cmd`、`README*.md`；禁止删除任何封存多 Agent 源码；禁止修改 `.env`。
 
@@ -133,7 +133,7 @@
 **具体动作**：
 1. 执行前先跑一次**全前端 API 路径引用对照脚本**，列出所有被前端实际请求的 `/api/v2/*` 路径，作为「不可误删路由白名单」；
 2. 按上表分 3 小步依次拆除：**① 旧知识库补丁器与旧证据路由 → ② QDC 旧试点库双轨壳 → ③ 旧多源补数与旧宇宙扫描面板/路由**，每小步单独跑通核心单测 + `npm run build`；
-3. 同步更新 [02-data-layer-and-apis.md](02-data-layer-and-apis.md) 中的有效路由清单与数据层模块清单。
+3. 同步更新 [02-data-layer-and-apis.md](../02-data-layer-and-apis.md) 中的有效路由清单与数据层模块清单。
 
 **禁止事项**：严禁未经调用链核查直接删除仍有活跃前端引用的路由；严禁删改 `scripts/obsidian_market/` 或 D 盘任何 `.sqlite` 文件；严禁在未抽离 `_read_partition` / `_market_identity` 前删除 `daily_import.py` / `daily_products.py`。
 
@@ -154,7 +154,7 @@
 **具体动作**：
 1. **死代码与死文件清理**：
    - 删除 2 个已核实无人引用的孤立页面组件：`v2/frontend/src/pages/ResearchDataCatalogue.tsx`、`v2/frontend/src/pages/ResearchDialogue.tsx`（先核实是否属于封存多 Agent——若属封存多 Agent 路由依赖则保留隔离，仅删确认非封存且零引用的死文件）；
-   - 删除 [api/client.ts](../../frontend/src/api/client.ts) 中 16 个已核实的死导出函数及包 D1 下线路由对应的全部客户端函数与冗余类型。
+   - 删除 [api/client.ts](../../../frontend/src/api/client.ts) 中 16 个已核实的死导出函数及包 D1 下线路由对应的全部客户端函数与冗余类型。
 2. **按业务域拆分 `api/client.ts`（8,941 行 → 多域模块）**：
    - 拆分为：`api/http.ts`（基础请求与 `ApiResponse`）、`api/qdc.ts`（水位/同步/盘后一键更新）、`api/market.ts`（大盘/宽度/环境/板块/异动/简报）、`api/domains.ts`（领域/题材/图谱）、`api/stocks.ts`（个股 v3 评价/信号）、`api/research.ts`（研究事件/结算/对比/报告）、`api/backtests.ts`（静态回测/基准/归因）、`api/news.ts`（新闻轻导航/工作台/路由）、`api/admin.ts`（海外事实/数据浏览/调度）；
    - 原 `api/client.ts` 收敛为干净的 `export * from './...'` 统一出口（<50 行），保证全站导入零破坏。
@@ -190,7 +190,7 @@
 
 **具体动作**：
 1. **Schema 拆分（需 SD3 批准）**：
-   - 将 [v2/db/schema.sql](../../db/schema.sql)（3,220 行 / 137 表）拆分为：
+   - 将 [v2/db/schema.sql](../../../db/schema.sql)（3,220 行 / 137 表）拆分为：
      - `v2/db/schema_app_core.sql`：仅包含当前精简应用库实际启用的 **34 张核心表**（28 白名单表 + 调度/研究事件/静态回测/QDC 新闻/动态路由等真实活跃表，精确对照当前 D 盘 `serendipity_app.sqlite` 与所有活跃模块 DDL）；
      - `v2/db/schema_legacy_compat.sql`：存放历史旧多源/旧评分/旧知识变更集/封存多 Agent 表定义，仅在显式开启 `SERENDIPITY_ENABLE_SEALED_MULTI_AGENT=1` 或历史兼容测试夹具中按需加载；
    - 更新 `v2/backend/app/db/connection.py:init_db()`：默认加载 `schema_app_core.sql`（若开启封存多 Agent 则追加加载其表）；对既有 D 盘 `serendipity_app.sqlite` **严禁执行 `DROP TABLE`**，保证 100% 向前兼容。
@@ -231,7 +231,7 @@
    - 核验 `v2/docs/handbook/` 全套内链 0 失效。
 3. **收口落账与打标**：
    - 清理全部 `_tmp/debt-*` 临时目录；
-   - 同步更新 [02-data-layer-and-apis.md](02-data-layer-and-apis.md) 与 [05-status-and-gaps.md](05-status-and-gaps.md)（补充瘦身前后定量对比表与最终验证结果）；
+   - 同步更新 [02-data-layer-and-apis.md](../02-data-layer-and-apis.md) 与 [05-status-and-gaps.md](../05-status-and-gaps.md)（补充瘦身前后定量对比表与最终验证结果）；
    - 在 `main` 分支创建新里程碑标签 **`v2.1-slim-clean`**。
 
 **禁止事项**：严禁删除任何封存多 Agent 测试文件（仅做目录/标记归类隔离）；严禁未经复验就打 `v2.1-slim-clean` 标签。
@@ -257,4 +257,4 @@
    - 每完成一包立即创建单笔语义化提交（如 `refactor(debt-d0): ...`、`refactor(debt-d1): ...`）；
    - 若某包在集成复验中暴露不可预期问题，直接执行 `git revert <commit>` 退回该包，或紧急退回 `v2.0-qdc-unified` 黄金基线，确保主线始终可运行。
 4. **文档防腐化**：
-   - 施工过程中的逐包进度、删减行数、测试通过数与回执摘要，**一律写入 [05-status-and-gaps.md](05-status-and-gaps.md)**；本 SOP 仅在分包范围或硬判据变更时修订。
+   - 施工过程中的逐包进度、删减行数、测试通过数与回执摘要，**一律写入 [05-status-and-gaps.md](../05-status-and-gaps.md)**；本 SOP 仅在分包范围或硬判据变更时修订。

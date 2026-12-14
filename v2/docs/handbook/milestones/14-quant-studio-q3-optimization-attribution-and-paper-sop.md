@@ -2,8 +2,8 @@
 
 > **状态**：待启施工 SOP（第五阶段第二程，承接 [12 · 量化工作坊蓝图与可行性](12-quant-studio-blueprint-and-feasibility.md) 之 Phase Q3；前置基线 [13 · Q1–Q2 SOP](13-quant-studio-q1-q2-foundation-and-backtest-sop.md) 收口标签 `v2.4-quant-core`）  
 > **负责范围**：补齐买方机构级四大支柱——**CVXPY 凸优化与 Black-Litterman 主客观融合、Python 事件驱动策略 SDK 与参数敏感性扫描、Lite-Barra 8 风格风险归因与 CPCV/PBO 防过拟合审计、盘后模拟盘（Paper Trading）与 Obsidian 研报卡片出口**，并点亮前端 `/?view=quant` **Tab 5 `防过拟合与归因`** 与 **Tab 6 `盘后模拟盘`**，完成量化工作坊全部 6 大工作台的完整产品闭环（包 `Q3A–Q3E`，收口打标 **`v2.5-quant-pro`**）。  
-> **本文权威定义**：分包动作、优化器/SDK/归因/模拟盘契约、人工授权关口（QG4–QG5）、硬验收判据与回滚规范；**本 SOP 不记录动态执行流水**，所有实测与收口回执写入 [05-status-and-gaps.md](05-status-and-gaps.md)。  
-> **并存关系**：本 SOP 与 [AGENTS.md](../../../AGENTS.md)、[04 决议录](04-decisions-and-glossary.md)（ADR-01~ADR-19）及 [06 运行与红线](06-operations-and-guardrails.md) 并行有效。
+> **本文权威定义**：分包动作、优化器/SDK/归因/模拟盘契约、人工授权关口（QG4–QG5）、硬验收判据与回滚规范；**本 SOP 不记录动态执行流水**，所有实测与收口回执写入 [05-status-and-gaps.md](../05-status-and-gaps.md)。  
+> **并存关系**：本 SOP 与 [AGENTS.md](../../../../AGENTS.md)、[04 决议录](../04-decisions-and-glossary.md)（ADR-01~ADR-19）及 [06 运行与红线](../06-operations-and-guardrails.md) 并行有效。
 
 ---
 
@@ -21,11 +21,11 @@
 
 ### 1.2 Q3 专属安全与口径红线
 1. **非自动下单与关闭自动调度铁律**：盘后模拟盘仅用于盘后手工点击「推进今日记账」与生成「明日建议调仓清单」，**严禁接入任何实盘券商自动下单接口**，**严禁开启后台自动调度**（`scheduler_runtime_v2.enabled=False`）。
-2. **主客观单向清晰融合铁律（[ADR-05](04-decisions-and-glossary.md)）**：
+2. **主客观单向清晰融合铁律（[ADR-05](../04-decisions-and-glossary.md)）**：
    - Black-Litterman 允许**主观观点流入量化组合权重**（且所有 Views 与置信度 Ω 必须显式审计留痕）；
    - 量化工作坊向主观个股/工作台展示因子分位、风格暴露或模拟持仓状态时，**严禁加减或覆盖 `stock_fact_rule_v3` 主观事实总分**。
-3. **Obsidian 零自动写盘铁律（[ADR-10](04-decisions-and-glossary.md)）**：因子报告、策略档案与模拟盘总结卡片一律纯前端剪贴板 Markdown 复制，严禁任何后端代码写入 `D:/个人知识库`。
-4. **短样本诚实性铁律（[ADR-19](04-decisions-and-glossary.md)）**：CPCV、PBO、Walk-Forward 与压力测试在有效交易日 `< 250` 时必须自动附带 `sample_adequacy="short_sample_prototype"` 警示且禁用“多年历史危机情景”断言，待用户后续补齐历史年卷后自动解除。
+3. **Obsidian 零自动写盘铁律（[ADR-10](../04-decisions-and-glossary.md)）**：因子报告、策略档案与模拟盘总结卡片一律纯前端剪贴板 Markdown 复制，严禁任何后端代码写入 `D:/个人知识库`。
+4. **短样本诚实性铁律（[ADR-19](../04-decisions-and-glossary.md)）**：CPCV、PBO、Walk-Forward 与压力测试在有效交易日 `< 250` 时必须自动附带 `sample_adequacy="short_sample_prototype"` 警示且禁用“多年历史危机情景”断言，待用户后续补齐历史年卷后自动解除。
 
 ---
 
@@ -122,7 +122,7 @@
   - `v2/frontend/src/features/quant/StrategyBuilderTab.tsx`（增配 CVXPY 约束面板、Black-Litterman 主观观点选择器、Python 事件驱动策略编辑器与 `.py` 上传）
   - `v2/frontend/src/features/quant/QuantStudioView.tsx`、`v2/frontend/src/api/quant.ts`、`v2/frontend/src/styles/quant.css`
   - 个股/工作台只读挂载「量化因子分位与风格参考」折叠卡片（不改动主评分）
-- 文档同步：[02-data-layer-and-apis.md](02-data-layer-and-apis.md)、[05-status-and-gaps.md](05-status-and-gaps.md)，并新建 `modules/09-quant-studio.md`（随 Q3 全 6 Tab 闭环建档）
+- 文档同步：[02-data-layer-and-apis.md](../02-data-layer-and-apis.md)、[05-status-and-gaps.md](../05-status-and-gaps.md)，并新建 `modules/09-quant-studio.md`（随 Q3 全 6 Tab 闭环建档）
 
 **总验收判据（`v2.5-quant-pro`）**：
 1. 后端 `pytest -m core` 全绿，前端 `tsc -b && vite build` 零错误且主包 `index-*.js < 500 KB`；

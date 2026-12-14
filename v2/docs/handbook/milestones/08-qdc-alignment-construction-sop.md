@@ -2,8 +2,8 @@
 
 > **状态**：当前有效施工 SOP  
 > **负责范围**：在 `D:\数据\SerendipityDATAbase\` 落地全新统一双库（`qdc_market.sqlite` + `serendipity_app.sqlite`），从只读参考库选择性迁移保留资产，并驱动各业务模块全面向 QDC 原生口径对齐（包 S0–S9）。  
-> **本文权威定义**：施工顺序、操作动作、权限/禁止红线、每包硬性通过判据与停止条件；**本 SOP 不记录动态进度或“唯一下一步”**，实际执行状态统一更新至 [05-status-and-gaps.md](05-status-and-gaps.md)。  
-> **替代与并存关系**：本 SOP 为 [07-qdc-database-and-module-alignment-blueprint.md](07-qdc-database-and-module-alignment-blueprint.md) 的唯一执行规范；早期 [QDC 试点分包 SOP](../plans/2026-12-08-qdc-platform-database-construction-sop.md) 保留作历史试点与包 0–6 既有证据追溯，不再作为后续扩面与模块对齐的主指令；单 Agent 审批计算边界继续服从 [approval-compute-sop.md](../research-lab/single-agent/approval-compute-sop.md)，Obsidian 个人主库操作边界继续服从 [obsidian-personal-knowledge-current-sop.md](../obsidian-personal-knowledge-current-sop.md)。  
+> **本文权威定义**：施工顺序、操作动作、权限/禁止红线、每包硬性通过判据与停止条件；**本 SOP 不记录动态进度或“唯一下一步”**，实际执行状态统一更新至 [05-status-and-gaps.md](../05-status-and-gaps.md)。  
+> **替代与并存关系**：本 SOP 为 [07-qdc-database-and-module-alignment-blueprint.md](07-qdc-database-and-module-alignment-blueprint.md) 的唯一执行规范；早期 [QDC 试点分包 SOP](../../plans/2026-12-08-qdc-platform-database-construction-sop.md) 保留作历史试点与包 0–6 既有证据追溯，不再作为后续扩面与模块对齐的主指令；单 Agent 审批计算边界继续服从 [approval-compute-sop.md](../../research-lab/single-agent/approval-compute-sop.md)，Obsidian 个人主库操作边界继续服从 [obsidian-personal-knowledge-current-sop.md](../../obsidian-personal-knowledge-current-sop.md)。  
 > **最近核对**：2026-12-09（对照 `D:\数据\QDCData` 实测、原 `data/serendipity_v2.db` 外键拓扑实查及 `v2/backend` 源码）
 
 ---
@@ -22,12 +22,12 @@
 | `D:\个人知识库` | Obsidian 个人知识主库 | 仅由 `scripts/obsidian_market/` 在获批边界内操作 | 严禁旧后端 `v2/backend/app/knowledge/*` 指向此目录；`private` 永久禁读 |
 
 ### 1.2 全包共用铁律（不可违背）
-1. **三时间严格分离**（[ADR-01](04-decisions-and-glossary.md)）：`平台更新日`、`数据所属日/期间`、`市场可见时间`绝不混写；回测按市场可见语义而非导入时间。
-2. **局部缺失不阻断、不静默造值**（[ADR-02](04-decisions-and-glossary.md)）：缺一只股/一日/一字段只标受影响项，不隐藏其他可用数据，不填 0 或伪造完整分母。
-3. **不向旧格式妥协**（[ADR-13](04-decisions-and-glossary.md)）：新模块直接消费 QDC 原生字段（元成交额、主力净额、加权 ROE 等），不伪造旧字段名，不迁移旧开发期评分/快照/研究事件。
-4. **多 Agent 封存零删除物理隔离**（[ADR-15](04-decisions-and-glossary.md)）：保留全部多 Agent 代码与历史工作区，但默认完全不挂载路由与后台轮询线程。
+1. **三时间严格分离**（[ADR-01](../04-decisions-and-glossary.md)）：`平台更新日`、`数据所属日/期间`、`市场可见时间`绝不混写；回测按市场可见语义而非导入时间。
+2. **局部缺失不阻断、不静默造值**（[ADR-02](../04-decisions-and-glossary.md)）：缺一只股/一日/一字段只标受影响项，不隐藏其他可用数据，不填 0 或伪造完整分母。
+3. **不向旧格式妥协**（[ADR-13](../04-decisions-and-glossary.md)）：新模块直接消费 QDC 原生字段（元成交额、主力净额、加权 ROE 等），不伪造旧字段名，不迁移旧开发期评分/快照/研究事件。
+4. **多 Agent 封存零删除物理隔离**（[ADR-15](../04-decisions-and-glossary.md)）：保留全部多 Agent 代码与历史工作区，但默认完全不挂载路由与后台轮询线程。
 5. **回测复盘保留独立职责**：回测复盘聚焦规则化/静态篮子历史检验，直接升级对接 `qdc_market.sqlite`（含复权与真实涨跌停/ST/停牌），与单 Agent 实验室（开放观点验证）明确分工。
-6. **新闻盘后日级放行 + 严禁盘中**（[ADR-14](04-decisions-and-glossary.md)）：日级/未知时区新闻显式标 `intraday_usable=False` 放行进入盘后轻导航与对象消费；严格盘中与盘中回测继续硬阻断。
+6. **新闻盘后日级放行 + 严禁盘中**（[ADR-14](../04-decisions-and-glossary.md)）：日级/未知时区新闻显式标 `intraday_usable=False` 放行进入盘后轻导航与对象消费；严格盘中与盘中回测继续硬阻断。
 7. **临时文件与密钥纪律**：所有隔离测试库、pytest `basetemp`、迁移演练副本统一放项目 `_tmp/qdc-alignment-<包号>/` 并在收包后清理；严禁读取或打印 `.env` 密钥。
 
 ---
@@ -35,7 +35,7 @@
 ## 二、前置复用证据与强制人工授权关口
 
 ### 2.1 可直接复用的既有实测证据（不重复浪费时间或模型调用）
-- **第一优先级 P0 代码修复已落地并通过 46 项后端单测 + 前端构建**：每日简报板块越界降级 + 前端草稿日期控件、Relay 404 两层透传、旧知识导出器 `vault_guard.py` 护栏（见 [05-status-and-gaps.md](05-status-and-gaps.md)）。
+- **第一优先级 P0 代码修复已落地并通过 46 项后端单测 + 前端构建**：每日简报板块越界降级 + 前端草稿日期控件、Relay 404 两层透传、旧知识导出器 `vault_guard.py` 护栏（见 [05-status-and-gaps.md](../05-status-and-gaps.md)）。
 - **本地 QDCData 实测基线（2026-12-09）**：109 数据集盘点、`cn_daily_full.amount` 15/15 跨价位均价验证为 `yuan`、`cn_financial_indicator` 2026-09 匹配 5,684 家 A 股、`imai_news` 2026-12 29,551 条（5 源 + `available_rule` + `is_repost`）、`cn_index_1d` 554 指数含 `000300.XSHG`（不含 `000985`）、`dc_daily` 1,094 东财板块。
 - **原库 28 表外键拓扑实查（2026-12-09）**：外部外键引用为 `0`，基线行数已锁定。
 - **单 Agent 包 0–4 审批计算主链与 Obsidian 既有关闭批次**：直接沿用，不重跑旧题或重开已关闭批次。
@@ -321,7 +321,7 @@
 3. **全站 6 大业务模块端到端总对账**：
    - 从一次真实 QDC 更新 → `qdc_platform_sync` 水位刷新 → 依次只读复核：今日工作台简报、市场发现 1,094 东财板块、领域研究两域图谱、个股评价 v3、研究结算与回测复盘、新闻轻导航投影、可视化 3D/2D 工作台、单 Agent 实验室目录；
    - 被动观测确认正常行情读取与缺数查询对外行情 API 请求为 `0`（单独注明既有实时自选报价边界）；
-   - 核对后清理全部 `_tmp/qdc-alignment-*` 临时演练目录，更新 [05-status-and-gaps.md](05-status-and-gaps.md) 与 [02-data-layer-and-apis.md](02-data-layer-and-apis.md) 正式收口。
+   - 核对后清理全部 `_tmp/qdc-alignment-*` 临时演练目录，更新 [05-status-and-gaps.md](../05-status-and-gaps.md) 与 [02-data-layer-and-apis.md](../02-data-layer-and-apis.md) 正式收口。
 
 **禁止事项**：切源错版时严禁悄悄切回旧 `data/serendipity_v2.db` 或联网补抓，必须暂停受影响产品指针并基于备份修复；未经确认不得删除原 `data/serendipity_v2.db` 或历史 `*-pilot.sqlite`。
 
@@ -341,7 +341,7 @@
    - 每次 `pytest` 必须带独立 `--basetemp ../../_tmp/pytest-<tag>` 并在结束后清理；
    - 遇 FastAPI `TestClient` 在 Windows 沙箱发生 `socketpair` 挂起时，禁止当作业务故障，应拆分纯单元测试在沙箱内跑、HTTP 路由测试在经批准的本地独立进程验证。
 3. **每包收口留痕要求**：
-   - 每包结束只在 [05-status-and-gaps.md](05-status-and-gaps.md) 增量记录：包号、通过级别（`通过` / `限定通过` / `阻断`）、改动文件清单、通过测试数、产物/回执路径与下一包前置状态；
+   - 每包结束只在 [05-status-and-gaps.md](../05-status-and-gaps.md) 增量记录：包号、通过级别（`通过` / `限定通过` / `阻断`）、改动文件清单、通过测试数、产物/回执路径与下一包前置状态；
    - 严禁把施工过程流水写回本 SOP 或 [07 蓝图](07-qdc-database-and-module-alignment-blueprint.md)。
 4. **错版与异常回滚**：
    - 市场库同步错版：调用产品暂停标记 `pause_reason`，保留最后可信 `publication_id`，隔离修复后发布新批次；

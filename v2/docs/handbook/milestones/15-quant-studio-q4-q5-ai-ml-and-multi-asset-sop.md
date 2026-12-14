@@ -2,8 +2,8 @@
 
 > **状态**：待启施工 SOP（第五阶段第三程，承接 [12 · 量化工作坊蓝图与可行性](12-quant-studio-blueprint-and-feasibility.md) 之 Phase Q4 + Phase Q5 联程；前置基线 [14 · Q3 SOP](14-quant-studio-q3-optimization-attribution-and-paper-sop.md) 收口标签 `v2.5-quant-pro`）  
 > **负责范围**：在不重构 Q1–Q3 核心底座的前提下，扩展两套前沿研究域——**Phase Q4（防泄漏表格金融 ML、本机 RTX 5060 CUDA 深度学习与产业链 GAT、受限 GP 符号回归挖因子、Multi-Pod 多策略组合管理）** 与 **Phase Q5（分钟/逐笔日内聚合微观结构因子、Event Study 事件研究 CAR 专项、ETF/可转债/股指期货对冲与期权 IV 择时插件）**（包 `Q4A–Q4D` + `Q5A–Q5D`，收口打标 **`v2.6-quant-frontier`**）。  
-> **本文权威定义**：分包动作、防泄漏金融 ML/GPU 纪律、Q5 实证数据口径边界（含 `cn_tick` 无 L2 盘口约束）、人工授权关口（QG6–QG7）、硬验收判据与回滚规范；**本 SOP 绝不记录动态执行流水**，所有实测回执统一写入 [05-status-and-gaps.md](05-status-and-gaps.md)。  
-> **并存关系**：本 SOP 与 [AGENTS.md](../../../AGENTS.md)、[04 决议录](04-decisions-and-glossary.md)（ADR-01~ADR-19）及 [06 运行与红线](06-operations-and-guardrails.md) 并行有效。
+> **本文权威定义**：分包动作、防泄漏金融 ML/GPU 纪律、Q5 实证数据口径边界（含 `cn_tick` 无 L2 盘口约束）、人工授权关口（QG6–QG7）、硬验收判据与回滚规范；**本 SOP 绝不记录动态执行流水**，所有实测回执统一写入 [05-status-and-gaps.md](../05-status-and-gaps.md)。  
+> **并存关系**：本 SOP 与 [AGENTS.md](../../../../AGENTS.md)、[04 决议录](../04-decisions-and-glossary.md)（ADR-01~ADR-19）及 [06 运行与红线](../06-operations-and-guardrails.md) 并行有效。
 
 ---
 
@@ -23,7 +23,7 @@
 | **阶段 2** | **Q5D** | **Q5 前端扩展视图与 Q4–Q5 总验收打标（`v2.6-quant-frontier`）** | 在 `SingleFactorLabTab` 集成 Event Study (CAR) 子模式，在 `StrategyBuilderTab`/`BacktestLabTab` 挂载多资产与期货对冲开关；全量回归 + 隔离双主题验收 + 打标 **`v2.6-quant-frontier`** | Q4D + Q5B + Q5C |
 
 ### 1.2 Q4–Q5 专属红线与纪律
-1. **短样本防过拟合铁律（[ADR-19](04-decisions-and-glossary.md)）**：
+1. **短样本防过拟合铁律（[ADR-19](../04-decisions-and-glossary.md)）**：
    - 在仅 225 个交易日（1 年）的数据条件下，Q4 机器学习、深度学习与 GP 挖因子**仅允许在 `prototype_pipeline_check` 模式下联调代码链路与显存稳定**，产出模型强制标 `not_for_live_paper` 且禁止一键部署至盘后模拟盘；
    - 待用户通过 QDC 下载器补齐 **≥ 3–5 年历史日频年卷** 并刷新 `quant_lake/pit_panels/` 后，Sample-Adequacy Guard 自动解锁正式跨周期训练与模拟盘部署资格。
 2. **防信息泄漏金融 ML 铁律（《AFML》标准）**：
@@ -31,7 +31,7 @@
    - 必须通过统一 `PurgedEmbargoSplitter` 按时间严格切分，清除跨界预测持有期 `H` 重叠样本并加隔离期 `embargo_days ≥ H`，预处理标准化参数（均值/方差/分位数）必须严格仅在训练集拟合再应用到验证/测试集。
 3. **本机 GPU 资源安全红线**：
    - `torch` 训练任务必须在独立工作进程运行，限制单任务最大 GPU 显存占用（默认 `≤ 6.0 GB`，给 Windows 桌面与浏览器留足 2 GB 余量），支持前端取消任务并立即释放 `torch.cuda.empty_cache()`。
-4. **`cn_tick` 与衍生品口径诚实红线（[ADR-04](04-decisions-and-glossary.md) / [ADR-19](04-decisions-and-glossary.md)）**：
+4. **`cn_tick` 与衍生品口径诚实红线（[ADR-04](../04-decisions-and-glossary.md) / [ADR-19](../04-decisions-and-glossary.md)）**：
    - `cn_tick` 严格遵循《数据字典》：读前必按 `(code, trade_date, seq)` 排序、剔除 `bs=8` 竞价撮合零量行、`volume` 单位为手（×100 为股）、`0` 为主买 / `1` 为主卖、**绝不伪造五档盘口价差或委托簿 OFI**；
    - 期货主连移仓换月必须按 `cn_futures_1m/main_map` 或 `cn_futures_1d/bars` 真实合约切换并扣除换月基差与保证金占用，不得拿未复权主连直接算收益。
 
@@ -175,7 +175,7 @@
   - `v2/frontend/src/features/quant/EventStudyPanel.tsx`（在 `SingleFactorLabTab` 顶部提供「横截面因子检验 / 事件研究 CAR」双模式切换，SVG 渲染 `[-10, +20]` CAR 曲线与置信带）
   - `v2/frontend/src/features/quant/HedgeAndAssetPanel.tsx`（在 `StrategyBuilderTab` 与 `BacktestLabTab` 挂载资产类型切换[A股/ETF/可转债]与「股指期货对冲开关（IF/IC/IM/IH + 对冲比例 + 贴水成本拆解）」）
 - 前端修改：`v2/frontend/src/api/quant.ts`、`v2/frontend/src/styles/quant.css`、`v2/frontend/src/features/quant/*`
-- 文档同步：[01-project-overview.md](01-project-overview.md)、[02-data-layer-and-apis.md](02-data-layer-and-apis.md)、[03-end-to-end-flows.md](03-end-to-end-flows.md)、[05-status-and-gaps.md](05-status-and-gaps.md)、[06-operations-and-guardrails.md](06-operations-and-guardrails.md) 与 `modules/09-quant-studio.md`
+- 文档同步：[01-project-overview.md](../01-project-overview.md)、[02-data-layer-and-apis.md](../02-data-layer-and-apis.md)、[03-end-to-end-flows.md](../03-end-to-end-flows.md)、[05-status-and-gaps.md](../05-status-and-gaps.md)、[06-operations-and-guardrails.md](../06-operations-and-guardrails.md) 与 `modules/09-quant-studio.md`
 
 **总验收判据（`v2.6-quant-frontier`）**：
 1. 后端 `pytest -m core`（含全部 Q1–Q5 测试）全绿，0 `utcnow()` 告警；

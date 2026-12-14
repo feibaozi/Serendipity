@@ -15,16 +15,20 @@ milestone.
 
 ## Core Discipline (Static / Dynamic Separation)
 - **Dynamic ledger ONLY**: `v2/docs/handbook/05-status-and-gaps.md` holds live
-  progress, test counts, build metrics, and closeouts. Keep **both** its §1
-  module status matrix / §2 priorities **and** its bottom milestone ledger in
-  sync — never update only the bottom table while leaving §1 stale.
+  progress, test counts, build metrics, and golden milestone summary. Keep **both**
+  its §1 module status matrix / §2 priorities **and** its §5 milestone summary
+  in sync (detailed per-package historical closeout receipts live in
+  `v2/docs/handbook/milestones/closeout-ledger.md`).
 - **Static design & contracts**: `00-README.md`, `01-project-overview.md`,
   `02-data-layer-and-apis.md`, `03-end-to-end-flows.md`,
   `04-decisions-and-glossary.md`, `06-operations-and-guardrails.md`, and
-  `modules/01`–`08.md` describe current architecture, contracts, ADRs, and open
+  `modules/01`–`09.md` describe current architecture, contracts, ADRs, and open
   boundaries. Never append dated execution logs to them.
+- **Evolution backlog**: `v2/docs/handbook/backlog/*.md` holds dated future
+  improvement ideas (with current module baseline at top).
 - **Immutable archives**: Never append progress logs to archived blueprints or
-  SOPs (`07`–`11`) or modify `v2/docs/audits/**` / `v2/docs/evidence/**`.
+  SOPs (`v2/docs/handbook/milestones/07`–`15`) or modify `v2/docs/audits/**` /
+  `v2/docs/evidence/**`.
 - **Evidence rigor**: Label unverified runtime/external state explicitly as
   `未核实` (never guess); never read or print `.env` secret values.
 
