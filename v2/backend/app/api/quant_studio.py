@@ -163,6 +163,8 @@ from app.quant_studio.nlp_alpha_factors import (
     build_nlp_alpha_factors,
     list_nlp_alpha_catalog,
 )
+from app.quant_studio.regime_hmm import HmmFitRequest, fit_causal_regime_hmm
+from app.quant_studio.dfl_portfolio import DflTrainConfig, train_dfl_portfolio
 
 router = APIRouter(prefix="/quant", tags=["quant-studio"])
 
@@ -1771,6 +1773,34 @@ def api_nlp_alpha_catalog() -> dict[str, Any]:
 def api_nlp_alpha_build(payload: NlpAlphaBuildRequest) -> dict[str, Any]:
     try:
         return build_nlp_alpha_factors(payload)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+# ---------------------------------------------------------------------------
+# Package Q6E: Frontier Causal Numerical AI (Causal HMM & DFL Portfolio)
+# ---------------------------------------------------------------------------
+
+@router.post("/regime/hmm-fit")
+def api_regime_hmm_fit(payload: HmmFitRequest) -> dict[str, Any]:
+    try:
+        return fit_causal_regime_hmm(payload)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/ml/train-dfl")
+def api_ml_train_dfl(payload: DflTrainConfig) -> dict[str, Any]:
+    try:
+        return train_dfl_portfolio(payload)
+    except DataLeakageError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:

@@ -21,6 +21,8 @@ from scipy.optimize import minimize
 
 from app.db.connection import get_conn
 from app.quant_studio.config import QuantStudioConfig, get_quant_config, utc_now_iso
+from app.quant_studio.contracts import classify_sample_adequacy
+from app.quant_studio.multipod_bandit import run_causal_multipod_bandit
 from app.quant_studio.optimizer_hrp import solve_risk_parity
 
 
@@ -29,10 +31,14 @@ class MultiPodConfig(BaseModel):
 
     name: str = Field(..., min_length=1, max_length=120)
     run_ids: list[str] = Field(..., min_length=2, max_length=10)
-    allocation_method: Literal["fixed", "inv_volatility", "risk_parity", "max_diversification"] = Field(
-        default="inv_volatility"
-    )
+    allocation_method: Literal[
+        "fixed", "inv_volatility", "risk_parity", "max_diversification", "bandit_dynamic"
+    ] = Field(default="inv_volatility")
     fixed_weights: dict[str, float] | None = None
+    bandit_algorithm: Literal["exp3_ix", "decay_linucb"] = Field(default="exp3_ix")
+    bandit_min_weight: float = Field(default=0.05, ge=0.0, le=0.45)
+    bandit_max_weight: float = Field(default=0.65, gt=0.1, le=1.0)
+    bandit_max_daily_shift: float = Field(default=0.05, gt=0.0, le=0.5)
     dd_step1_threshold: float = Field(default=-0.05, lt=0.0, gt=-0.95)
     dd_step1_scale: float = Field(default=0.70, gt=0.0, le=1.0)
     dd_step2_threshold: float = Field(default=-0.10, lt=0.0, gt=-0.95)
@@ -171,8 +177,32 @@ def compose_multipod_portfolio(
     np.fill_diagonal(corr_clean, 1.0)
     corr_matrix = [[round(float(v), 4) for v in row] for row in corr_clean.tolist()]
 
-    weights = _compute_pod_weights(cfg.allocation_method, ret_mat, cfg.run_ids, cfg.fixed_weights)
-    w_vec = np.array([weights[rid] for rid in cfg.run_ids], dtype=np.float64)
+    bandit_meta: dict[str, Any] | None = None
+    w_traj: np.ndarray | None = None
+    if cfg.allocation_method == "bandit_dynamic":
+        b_res = run_causal_multipod_bandit(
+            exc_mat,
+            algorithm=cfg.bandit_algorithm,
+            min_weight=cfg.bandit_min_weight,
+            max_weight=cfg.bandit_max_weight,
+            max_daily_shift=cfg.bandit_max_daily_shift,
+        )
+        w_traj = b_res["weights_trajectory"]
+        weights = {rid: round(float(val), 6) for rid, val in zip(cfg.run_ids, b_res["latest_weights"])}
+        bandit_meta = {
+            "algorithm": b_res["algorithm"],
+            "avg_weights": {rid: round(float(val), 6) for rid, val in zip(cfg.run_ids, b_res["avg_weights"])},
+            "latest_weights": weights,
+            "min_weight": b_res["min_weight"],
+            "max_weight": b_res["max_weight"],
+            "max_daily_shift": b_res["max_daily_shift"],
+            "max_observed_daily_shift": b_res["max_observed_daily_shift"],
+            "causal_verified": True,
+        }
+        w_vec = np.array([weights[rid] for rid in cfg.run_ids], dtype=np.float64)
+    else:
+        weights = _compute_pod_weights(cfg.allocation_method, ret_mat, cfg.run_ids, cfg.fixed_weights)
+        w_vec = np.array([weights[rid] for rid in cfg.run_ids], dtype=np.float64)
 
     # Causal portfolio-level max-drawdown step-down control
     # Step thresholds ordered: step2 <= step1 < 0
@@ -189,7 +219,8 @@ def compose_multipod_portfolio(
     curve_rows: list[dict[str, Any]] = []
 
     for t, td in enumerate(days):
-        r_unscaled = float(ret_mat[t] @ w_vec)
+        wt = w_traj[t] if w_traj is not None else w_vec
+        r_unscaled = float(ret_mat[t] @ wt)
         r_scaled = r_unscaled * exposure
         nav_raw *= 1.0 + r_unscaled
         nav_ctrl *= 1.0 + r_scaled
@@ -239,12 +270,21 @@ def compose_multipod_portfolio(
         "avg_exposure": round(float(np.mean(exposures)), 4),
     }
 
-    dd_control = {
+    adequacy = classify_sample_adequacy(T)
+    not_for_live = bool(cfg.allocation_method == "bandit_dynamic" and adequacy["level"] == "short_sample_prototype")
+
+    dd_control: dict[str, Any] = {
         "dd_step1_threshold": th1,
         "dd_step1_scale": cfg.dd_step1_scale,
         "dd_step2_threshold": th2,
         "dd_step2_scale": cfg.dd_step2_scale,
+        "requested_allocation_method": cfg.allocation_method,
     }
+    if bandit_meta is not None:
+        dd_control["bandit_meta"] = bandit_meta
+
+    # Preserve backward compatibility with existing quant_multipod_v1 CHECK constraint (no destructive DDL)
+    db_alloc_method = "risk_parity" if cfg.allocation_method == "bandit_dynamic" else cfg.allocation_method
 
     multipod_id = f"mpod_{uuid.uuid4().hex[:10]}"
     now = utc_now_iso()
@@ -260,7 +300,7 @@ def compose_multipod_portfolio(
             (
                 multipod_id,
                 cfg.name.strip(),
-                cfg.allocation_method,
+                db_alloc_method,
                 json.dumps(cfg.run_ids, ensure_ascii=False),
                 json.dumps(weights, ensure_ascii=False),
                 json.dumps({"pod_ids": cfg.run_ids, "matrix": corr_matrix}, ensure_ascii=False),
@@ -281,10 +321,13 @@ def compose_multipod_portfolio(
         "allocation_method": cfg.allocation_method,
         "run_ids": cfg.run_ids,
         "weights": weights,
+        "bandit_meta": bandit_meta,
         "correlation": {"pod_ids": cfg.run_ids, "matrix": corr_matrix},
         "dd_control": dd_control,
         "kpis": kpis,
         "curve": curve_rows,
+        "sample_adequacy": adequacy,
+        "not_for_live_paper": not_for_live,
         "created_at": now,
     }
 
@@ -301,15 +344,18 @@ def list_multipods(limit: int = 30) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     for r in rows:
         d = dict(r)
+        dd_ctrl = json.loads(d["dd_control_json"] or "{}")
+        eff_method = str(dd_ctrl.get("requested_allocation_method") or d["allocation_method"])
         out.append(
             {
                 "multipod_id": d["multipod_id"],
                 "name": d["name"],
-                "allocation_method": d["allocation_method"],
+                "allocation_method": eff_method,
                 "run_ids": json.loads(d["run_ids_json"] or "[]"),
                 "weights": json.loads(d["weights_json"] or "{}"),
+                "bandit_meta": dd_ctrl.get("bandit_meta"),
                 "correlation": json.loads(d["corr_matrix_json"] or "{}"),
-                "dd_control": json.loads(d["dd_control_json"] or "{}"),
+                "dd_control": dd_ctrl,
                 "kpis": json.loads(d["kpis_json"] or "{}"),
                 "curve": json.loads(d["curve_json"] or "[]"),
                 "created_at": d["created_at"],
