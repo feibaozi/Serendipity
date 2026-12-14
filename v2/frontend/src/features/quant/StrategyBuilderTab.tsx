@@ -32,6 +32,7 @@ import {
 } from '../../utils/quantObsidianCard';
 import { MlModelDrawer } from './MlModelDrawer';
 import { MultiPodPanel } from './MultiPodPanel';
+import { FrontierNumericalAndBlPanel } from './FrontierNumericalAndBlPanel';
 
 interface StrategyBuilderTabProps {
   universes: { builtins: QuantUniverseItem[]; customs: QuantUniverseItem[] };
@@ -783,6 +784,8 @@ export function StrategyBuilderTab({
           </div>
         </div>
       </SlideOverDrawer>
+
+      <FrontierNumericalAndBlPanel />
 
       <MultiPodPanel refreshTick={refreshTick} />
 

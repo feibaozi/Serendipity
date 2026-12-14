@@ -4,6 +4,7 @@
  */
 import type {
   QuantPaperPortfolioDetail,
+  QuantPostmortemResponse,
   QuantSingleFactorEvalResponse,
   QuantStrategyDetail,
 } from '../api/quant';
@@ -73,6 +74,22 @@ export function buildPaperPortfolioObsidianMarkdown(port: QuantPaperPortfolioDet
     '',
     '> *由 Serendipity V2 量化工作坊盘后模拟盘生成（纯剪贴板导出，遵循 ADR-10 零自动写盘）*',
   ].join('\n');
+}
+
+export function buildPostmortemObsidianMarkdown(
+  pm: QuantPostmortemResponse,
+  baseMarkdown?: string,
+): string {
+  const section = [
+    pm.obsidian_markdown.trim(),
+    '',
+    `- **审计 Run ID**：\`${pm.copilot_run_id}\` · 输入摘要 \`${pm.input_payload_bytes} B\``,
+    '> *由 Serendipity V2 量化工作坊投委会 AI 诊断医生生成（纯剪贴板导出，遵循 ADR-10 零写盘）*',
+  ].join('\n');
+  if (baseMarkdown && baseMarkdown.trim()) {
+    return `${baseMarkdown.trim()}\n\n---\n\n${section}`;
+  }
+  return section;
 }
 
 export async function copyMarkdownToClipboard(markdown: string): Promise<boolean> {

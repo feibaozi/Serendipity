@@ -29,9 +29,10 @@ export function MultiPodPanel({ refreshTick }: { refreshTick: number }) {
   const [pods, setPods] = useState<QuantMultiPodItem[]>([]);
   const [selectedRunIds, setSelectedRunIds] = useState<string[]>([]);
   const [name, setName] = useState('多策略 Multi-Pod 组合');
-  const [method, setMethod] = useState<'inv_volatility' | 'risk_parity' | 'max_diversification' | 'fixed'>(
-    'inv_volatility',
-  );
+  const [method, setMethod] = useState<
+    'inv_volatility' | 'risk_parity' | 'max_diversification' | 'fixed' | 'bandit_dynamic'
+  >('inv_volatility');
+  const [banditAlgo, setBanditAlgo] = useState<'exp3_ix' | 'decay_linucb'>('exp3_ix');
   const [composing, setComposing] = useState(false);
   const [activePod, setActivePod] = useState<QuantMultiPodItem | null>(null);
 
@@ -70,6 +71,7 @@ export function MultiPodPanel({ refreshTick }: { refreshTick: number }) {
         name: name.trim() || 'Multi-Pod 组合',
         run_ids: selectedRunIds,
         allocation_method: method,
+        bandit_algorithm: method === 'bandit_dynamic' ? banditAlgo : undefined,
         dd_step1_threshold: -0.05,
         dd_step1_scale: 0.7,
         dd_step2_threshold: -0.1,
@@ -180,9 +182,24 @@ export function MultiPodPanel({ refreshTick }: { refreshTick: number }) {
             <option value="inv_volatility">逆波动率加权 (inv_volatility)</option>
             <option value="risk_parity">风险平价 (risk_parity)</option>
             <option value="max_diversification">最大分散化 (max_diversification)</option>
+            <option value="bandit_dynamic">因果 Bandit 动态风险预算 (bandit_dynamic · ADR-19 短样本门禁)</option>
             <option value="fixed">等权固定 (fixed)</option>
           </select>
         </label>
+        {method === 'bandit_dynamic' && (
+          <label className="quant-field">
+            <span>Bandit 因果算法（仅调子策略预算，不选股）</span>
+            <select
+              className="quant-select"
+              value={banditAlgo}
+              onChange={(e) => setBanditAlgo(e.target.value as typeof banditAlgo)}
+              data-testid="quant-multipod-bandit-algo"
+            >
+              <option value="exp3_ix">EXP3-IX（隐式探索对抗 Bandit）</option>
+              <option value="decay_linucb">衰减 Ridge LinUCB（上下文 Bandit）</option>
+            </select>
+          </label>
+        )}
       </div>
 
       <div className="quant-field" style={{ marginBottom: 10 }}>

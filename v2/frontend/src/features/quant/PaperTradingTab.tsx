@@ -24,6 +24,7 @@ import {
   buildPaperPortfolioObsidianMarkdown,
   copyMarkdownToClipboard,
 } from '../../utils/quantObsidianCard';
+import { CopilotPostmortemCard } from './CopilotPostmortemCard';
 
 interface PaperTradingTabProps {
   refreshTick: number;
@@ -510,6 +511,13 @@ export function PaperTradingTab({ refreshTick }: PaperTradingTabProps) {
               </div>
             )}
           </div>
+
+          <CopilotPostmortemCard
+            paperPortfolioId={detail.portfolio_id}
+            baseObsidianMarkdown={buildPaperPortfolioObsidianMarkdown(detail)}
+            title="盘后模拟盘投委会 AI 诊断与 Obsidian 卡片并入"
+            testIdPrefix="quant-paper-postmortem"
+          />
         </>
       )}
     </div>

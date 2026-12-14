@@ -1415,7 +1415,8 @@ export function reviewQuantGpCandidate(
 export function composeQuantMultiPod(payload: {
   name: string;
   run_ids: string[];
-  allocation_method: 'fixed' | 'inv_volatility' | 'risk_parity' | 'max_diversification';
+  allocation_method: 'fixed' | 'inv_volatility' | 'risk_parity' | 'max_diversification' | 'bandit_dynamic';
+  bandit_algorithm?: 'exp3_ix' | 'decay_linucb';
   dd_step1_threshold?: number;
   dd_step1_scale?: number;
   dd_step2_threshold?: number;
@@ -1581,4 +1582,434 @@ export function runQuantFuturesHedge(payload: {
 
 export function fetchQuantOptionsIvTiming(source: 'index' | 'etf' = 'index') {
   return getJson<QuantOptionsIvTimingResponse>(`/api/v2/quant/options/iv-timing?source=${source}`);
+}
+
+// ---------------------------------------------------------------------------
+// Package Q6A–Q6E: AI Quant Copilot, Local GPU NLP Alpha, Causal HMM, DFL & Bandit
+// ---------------------------------------------------------------------------
+
+export interface QuantCopilotSlotItem {
+  provider: string;
+  slot_index: number;
+  label: string;
+  env_key_name: string;
+  configured: boolean;
+  health_status: string;
+  last_checked_at: string | null;
+  recent_calls_7d: number;
+  recent_errors_7d: number;
+}
+
+export interface QuantCopilotStatusResponse {
+  generated_at: string;
+  confirm_paid_llm_required: boolean;
+  auto_submit_allowed: boolean;
+  mock_transport_active: boolean;
+  supported_providers: string[];
+  default_provider: string;
+  total_copilot_runs: number;
+  copilot_slots: QuantCopilotSlotItem[];
+  security_note: string;
+}
+
+export interface QuantPaperToFactorResponse {
+  copilot_run_id: string;
+  status: 'succeeded' | 'blocked' | 'failed';
+  lifecycle_status: 'draft';
+  requires_human_review: boolean;
+  can_register_as_validated: boolean;
+  lookahead_passed: boolean;
+  audit_status: string;
+  repair_rounds: number;
+  repair_history: Array<{ round: number; code_or_expr: string; error: string }>;
+  draft: {
+    compute_mode: 'dsl' | 'python_panel';
+    registry_compute_mode: 'dsl' | 'python_code';
+    code_or_expr: string;
+    name: string;
+    category: string;
+    hypothesis: string;
+    direction: number;
+    provenance: {
+      source_kind: string;
+      paper_title: string;
+      authors: string;
+      year: number | null;
+      formula_excerpt: string;
+      notes: string;
+    };
+  } | null;
+  audit_report: {
+    audit_status: string;
+    lookahead_passed: boolean;
+    lookahead?: { passed: boolean; reason?: string | null; max_abs_diff?: number | null };
+    warnings?: string[];
+  } | null;
+  error_message?: string;
+  dictionary_meta: {
+    dsl_operator_count: number;
+    pit_panel_column_count: number;
+    qdc_catalog_column_count: number;
+  };
+  execution: {
+    provider: string;
+    model: string;
+    slot_index: number;
+    is_mock: boolean;
+    prompt_tokens: number;
+    completion_tokens: number;
+    latency_ms: number;
+  };
+  created_at: string;
+}
+
+export interface QuantPostmortemResponse {
+  copilot_run_id: string;
+  run_id: string | null;
+  paper_portfolio_id: string | null;
+  input_payload_bytes: number;
+  input_budget_bytes: number;
+  verdict: 'approve_prototype' | 'tighten_constraints' | 'hold_for_more_data' | 'reject';
+  executive_summary: string;
+  risk_flags: Array<{ code: string; severity: 'high' | 'medium' | 'low'; title: string; evidence: string }>;
+  tuning_recommendations: Array<{
+    parameter: string;
+    current_signal: string;
+    suggested_action: string;
+    expected_impact: string;
+  }>;
+  obsidian_markdown: string;
+  obsidian_export_mode: 'clipboard_only';
+  execution: {
+    provider: string;
+    model: string;
+    slot_index: number;
+    is_mock: boolean;
+    latency_ms: number;
+  };
+  created_at: string;
+}
+
+export interface QuantBlViewDraftItem {
+  view_id: string;
+  target_kind: 'stock' | 'sector' | 'domain' | 'theme';
+  target_code: string;
+  view_type: 'absolute' | 'relative';
+  expected_rel_return: number;
+  confidence_0_1: number;
+  rationale: string;
+  evidence_refs: Array<{ news_id: string; title: string; event_date?: string }>;
+  requires_human_approval: boolean;
+  approved: boolean;
+}
+
+export interface QuantBlViewsDraftResponse {
+  copilot_run_id: string | null;
+  status: string;
+  requires_human_approval: boolean;
+  subjective_score_mutated: boolean;
+  strategy_weights_mutated: boolean;
+  adr_note?: string;
+  lookback_days: number;
+  frozen_article_count: number;
+  domain_snapshot_count: number;
+  summary: string;
+  views: QuantBlViewDraftItem[];
+  created_at: string;
+}
+
+export interface QuantAlphaEvolveCandidate {
+  candidate_id: string;
+  round_no: number;
+  name: string;
+  dsl_expr: string;
+  rationale: string;
+  hypothesis: string;
+  direction: number;
+  status: 'candidate' | 'blocked_lookahead' | 'redundant' | 'failed_eval' | 'adopted' | 'rejected';
+  lookahead_passed: boolean;
+  lookahead_reason?: string | null;
+  metrics: {
+    trading_days?: number;
+    rank_ic_mean?: number;
+    rank_icir?: number;
+    t_stat?: number;
+    top_turnover_mean?: number;
+  };
+  max_abs_corr: number;
+  most_similar_factor: string | null;
+  redundant: boolean;
+  trial_id: string;
+  error?: string | null;
+  adopted_factor_id?: string | null;
+}
+
+export interface QuantAlphaEvolveSession {
+  session_id: string;
+  name: string;
+  research_goal: string;
+  initial_hypothesis: string;
+  universe_id: string;
+  strategy_family_id: string;
+  max_rounds: number;
+  current_round: number;
+  total_trials: number;
+  status: 'active' | 'completed' | 'archived';
+  rounds: Array<{
+    round_no: number;
+    round_hypothesis: string;
+    trials_added: number;
+    candidates: QuantAlphaEvolveCandidate[];
+    created_at: string;
+  }>;
+  candidates: QuantAlphaEvolveCandidate[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface QuantNlpAlphaCatalogResponse {
+  generated_at: string;
+  zero_token_cost: boolean;
+  adr_note: string;
+  model_status: {
+    model_path: string;
+    model_name: string;
+    model_exists: boolean;
+    safetensors_exists: boolean;
+    ready: boolean;
+    local_files_only: boolean;
+    zero_token_cost: boolean;
+    vram_cap_gb: number;
+    gpu: QuantGpuStatus;
+  };
+  count: number;
+  items: Array<{
+    factor_id: string;
+    name: string;
+    category: string;
+    source_tables: string[];
+    hypothesis: string;
+    direction: number;
+    intraday_usable: boolean;
+    cached: boolean;
+    parquet_rel_path: string | null;
+    cached_rows: number;
+    date_range: string[];
+  }>;
+}
+
+export interface QuantNlpAlphaBuildResponse {
+  status: string;
+  start_date: string;
+  end_date: string;
+  reports_scanned: number;
+  news_scanned: number;
+  unique_texts_encoded: number;
+  worker_profile: {
+    device: string;
+    device_name: string;
+    elapsed_seconds: number;
+    peak_vram_mb: number;
+    post_exit_host_vram_mb: number;
+    local_files_only: boolean;
+    zero_token_cost: boolean;
+  };
+  factors: Array<{
+    factor_id: string;
+    name: string;
+    row_count: number;
+    unique_instruments: number;
+    unique_days: number;
+    parquet_rel_path: string;
+  }>;
+}
+
+export interface QuantCausalHmmResponse {
+  status: string;
+  n_states: number;
+  state_labels: string[];
+  trading_days: number;
+  causal_mode: string;
+  refit_count: number;
+  latest_state: {
+    trade_day: string;
+    dominant_state: number;
+    dominant_label: string;
+    probs: number[];
+    mkt_ret: number;
+    realized_vol: number;
+    breadth: number;
+  } | null;
+  state_distribution: Record<string, number>;
+  series: Array<{
+    trade_day: string;
+    dominant_state: number;
+    dominant_label: string;
+    probs: number[];
+    mkt_ret: number;
+    realized_vol: number;
+    breadth: number;
+  }>;
+  sample_adequacy: SampleAdequacyDetail;
+  not_for_live_paper: boolean;
+  adr_note: string;
+  created_at: string;
+}
+
+export interface QuantDflTrainResponse {
+  status: string;
+  model_id: string;
+  train_run_id: string;
+  name: string;
+  sub_family: string;
+  device: string;
+  device_name: string;
+  trading_days: number;
+  instrument_count: number;
+  fold_count: number;
+  turnover_cost_bps: number;
+  max_single_weight: number;
+  oos_net_sharpe_annual: number;
+  oos_avg_turnover: number;
+  peak_vram_mb: number;
+  post_exit_host_vram_mb: number;
+  sample_adequacy: SampleAdequacyDetail;
+  not_for_live_paper: boolean;
+  adr_note: string;
+  created_at: string;
+}
+
+export function fetchQuantCopilotStatus() {
+  return getJson<QuantCopilotStatusResponse>('/api/v2/quant/copilot/status');
+}
+
+export function compileQuantPaperToFactor(payload: {
+  paper_text: string;
+  paper_title?: string;
+  authors?: string;
+  year?: number | null;
+  source_kind?: 'academic_paper' | 'broker_report' | 'in_house' | 'paid_vendor';
+  preferred_mode?: 'auto' | 'dsl' | 'python_panel';
+  provider?: 'deepseek' | 'qwen';
+  confirm_paid_llm: boolean;
+  max_repair_rounds?: number;
+}) {
+  return postJson<QuantPaperToFactorResponse>('/api/v2/quant/copilot/paper-to-factor', payload);
+}
+
+export function runQuantCopilotPostmortem(payload: {
+  run_id?: string | null;
+  paper_portfolio_id?: string | null;
+  extra_context?: Record<string, unknown>;
+  provider?: 'deepseek' | 'qwen';
+  confirm_paid_llm: boolean;
+}) {
+  return postJson<QuantPostmortemResponse>('/api/v2/quant/copilot/postmortem', payload);
+}
+
+export function draftQuantBlViews(payload: {
+  lookback_days?: number;
+  domain_ids?: string[];
+  max_views?: number;
+  provider?: 'deepseek' | 'qwen';
+  confirm_paid_llm: boolean;
+}) {
+  return postJson<QuantBlViewsDraftResponse>('/api/v2/quant/copilot/bl-views-draft', payload);
+}
+
+export function fetchQuantAlphaEvolveSessions(limit = 30) {
+  return getJson<{ count: number; items: QuantAlphaEvolveSession[] }>(
+    `/api/v2/quant/copilot/evolve/sessions?limit=${limit}`,
+  );
+}
+
+export function createQuantAlphaEvolveSession(payload: {
+  name: string;
+  research_goal: string;
+  initial_hypothesis?: string;
+  universe_id?: string;
+  max_rounds?: number;
+  candidates_per_round?: number;
+  corr_dedup_threshold?: number;
+}) {
+  return postJson<QuantAlphaEvolveSession>('/api/v2/quant/copilot/evolve/sessions', payload);
+}
+
+export function stepQuantAlphaEvolveSession(
+  sessionId: string,
+  payload: {
+    confirm_paid_llm: boolean;
+    provider?: 'deepseek' | 'qwen';
+    user_guidance?: string;
+  },
+) {
+  return postJson<{
+    copilot_run_id: string;
+    session_id: string;
+    round_no: number;
+    max_rounds: number;
+    session_status: string;
+    round_hypothesis: string;
+    trials_added: number;
+    total_trials: number;
+    candidates: QuantAlphaEvolveCandidate[];
+    auto_promoted_to_validated: boolean;
+  }>(`/api/v2/quant/copilot/evolve/sessions/${encodeURIComponent(sessionId)}/step`, payload);
+}
+
+export function adoptQuantAlphaEvolveCandidate(
+  sessionId: string,
+  payload: {
+    candidate_id: string;
+    action: 'adopt' | 'reject';
+    factor_id?: string;
+    name?: string;
+    target_status?: 'draft' | 'testing' | 'validated';
+  },
+) {
+  return postJson<{
+    session_id: string;
+    candidate_id: string;
+    action: string;
+    status: string;
+    factor_id: string | null;
+  }>(`/api/v2/quant/copilot/evolve/sessions/${encodeURIComponent(sessionId)}/adopt`, payload);
+}
+
+export function fetchQuantNlpAlphaCatalog() {
+  return getJson<QuantNlpAlphaCatalogResponse>('/api/v2/quant/nlp-alpha/catalog');
+}
+
+export function buildQuantNlpAlphaFactors(payload: {
+  factor_ids?: Array<'nlp_report_sentiment_delta' | 'nlp_analyst_dispersion' | 'nlp_news_novelty'>;
+  start_date?: string;
+  end_date?: string;
+  device_pref?: 'auto' | 'cuda' | 'cpu';
+  batch_size?: number;
+  max_reports?: number;
+  max_news?: number;
+}) {
+  return postJson<QuantNlpAlphaBuildResponse>('/api/v2/quant/nlp-alpha/build', payload);
+}
+
+export function fitQuantCausalHmm(payload: {
+  n_states?: number;
+  min_warmup_days?: number;
+  refit_interval_days?: number;
+}) {
+  return postJson<QuantCausalHmmResponse>('/api/v2/quant/regime/hmm-fit', payload);
+}
+
+export function trainQuantDflPortfolio(payload: {
+  name?: string;
+  feature_columns?: string[];
+  universe_id?: string;
+  max_stocks?: number;
+  max_single_weight?: number;
+  turnover_cost_bps?: number;
+  epochs?: number;
+  n_splits?: number;
+  device_pref?: 'auto' | 'cuda' | 'cpu';
+}) {
+  return postJson<QuantDflTrainResponse>('/api/v2/quant/ml/train-dfl', payload);
 }

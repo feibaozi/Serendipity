@@ -323,11 +323,13 @@ class RegimeAwareFactorTimer:
 
 def _extract_market_features_from_panel(panel: pl.DataFrame) -> tuple[list[str], np.ndarray]:
     """Compute strictly causal daily market feature matrix [mkt_ret, realized_vol_10d, amt_chg, breadth]."""
+    amt_col = "amount_yuan" if "amount_yuan" in panel.columns else ("amount" if "amount" in panel.columns else None)
+    amt_expr = pl.col(amt_col).sum().alias("tot_amt") if amt_col else pl.lit(0.0).alias("tot_amt")
     daily = (
         panel.group_by("trade_day")
         .agg(
             pl.col("ret_1d").mean().alias("mkt_ret"),
-            pl.col("amount").sum().alias("tot_amt"),
+            amt_expr,
             (pl.col("ret_1d") > 0).mean().alias("breadth"),
         )
         .sort("trade_day")
@@ -367,7 +369,7 @@ def fit_causal_regime_hmm(
         panel = provider.get_panel(
             start_date=request.start_date,
             end_date=request.end_date,
-            columns=["trade_day", "instrument_id", "ret_1d", "amount"],
+            columns=["trade_day", "instrument_id", "ret_1d", "amount_yuan", "amount"],
         )
         if panel.is_empty():
             raise ValueError("PIT panel is empty; refresh PIT panels before fitting causal HMM.")

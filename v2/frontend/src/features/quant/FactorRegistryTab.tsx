@@ -2,8 +2,10 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowUpRight,
+  Bot,
   CheckCircle2,
   Code2,
+  Cpu,
   Database,
   FileSpreadsheet,
   FlaskConical,
@@ -35,6 +37,9 @@ import {
 } from '../../api/quant';
 import { FluidTabs, SlideOverDrawer, toast } from '../../components/ui';
 import { GpCandidatesPanel } from './GpCandidatesPanel';
+import { CopilotPaperFactorDrawer, type CompiledFactorPrefill } from './CopilotPaperFactorDrawer';
+import { AlphaEvolvePanel } from './AlphaEvolvePanel';
+import { NlpAlphaPanel } from './NlpAlphaPanel';
 
 interface FactorRegistryTabProps {
   universes: { builtins: QuantUniverseItem[]; customs: QuantUniverseItem[] };
@@ -43,7 +48,7 @@ interface FactorRegistryTabProps {
   onFactorChanged: () => void;
 }
 
-type RegistrySubView = 'registered' | 'qdc_catalog' | 'gp_candidates';
+type RegistrySubView = 'registered' | 'qdc_catalog' | 'gp_candidates' | 'alpha_evolve' | 'nlp_alpha';
 type DrawerIntakeMode = 'dsl' | 'python_code' | 'external_parquet' | 'serendipity_template';
 
 const DEFAULT_PYTHON_SNIPPET = `import polars as pl
@@ -199,6 +204,7 @@ export function FactorRegistryTab({
 
   // Registration drawer state
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [paperCopilotOpen, setPaperCopilotOpen] = useState(false);
   const [intakeMode, setIntakeMode] = useState<DrawerIntakeMode>('dsl');
   const [dslOperators, setDslOperators] = useState<QuantDslOperator[]>([]);
   const [serTemplates, setSerTemplates] = useState<QuantSerendipityTemplate[]>([]);
@@ -409,7 +415,9 @@ export function FactorRegistryTab({
             options={[
               { id: 'registered', label: `已注册因子库 (${factors.length})`, icon: <Layers size={13} /> },
               { id: 'qdc_catalog', label: `QDC 原生基准目录 (${qdcTotal || '414+'})`, icon: <Database size={13} /> },
-              { id: 'gp_candidates', label: 'GP 符号挖掘候选队列', icon: <Sparkles size={13} /> },
+              { id: 'gp_candidates', label: 'GP 符号挖掘', icon: <Sparkles size={13} /> },
+              { id: 'alpha_evolve', label: 'Alpha-Evolve 假设演进', icon: <Bot size={13} /> },
+              { id: 'nlp_alpha', label: '本地 GPU NLP 因子', icon: <Cpu size={13} /> },
             ]}
             value={subView}
             onChange={setSubView}
@@ -419,18 +427,29 @@ export function FactorRegistryTab({
           />
         </div>
 
-        <button
-          type="button"
-          className="quant-btn quant-btn-primary"
-          onClick={() => {
-            setDrawerError(null);
-            setDrawerOpen(true);
-          }}
-          data-testid="quant-open-register-drawer"
-        >
-          <Plus size={14} />
-          <span>注册新因子</span>
-        </button>
+        <div className="quant-toolbar">
+          <button
+            type="button"
+            className="quant-btn"
+            onClick={() => setPaperCopilotOpen(true)}
+            data-testid="quant-open-paper-copilot-btn"
+          >
+            <Bot size={14} />
+            <span>Paper-to-Factor 副驾</span>
+          </button>
+          <button
+            type="button"
+            className="quant-btn quant-btn-primary"
+            onClick={() => {
+              setDrawerError(null);
+              setDrawerOpen(true);
+            }}
+            data-testid="quant-open-register-drawer"
+          >
+            <Plus size={14} />
+            <span>注册新因子</span>
+          </button>
+        </div>
       </div>
 
       {subView === 'registered' ? (
@@ -588,6 +607,21 @@ export function FactorRegistryTab({
         <GpCandidatesPanel
           universes={universes}
           onAdopted={() => {
+            onFactorChanged();
+            void loadRegistered();
+          }}
+        />
+      ) : subView === 'alpha_evolve' ? (
+        <AlphaEvolvePanel
+          universes={universes}
+          onAdopted={() => {
+            onFactorChanged();
+            void loadRegistered();
+          }}
+        />
+      ) : subView === 'nlp_alpha' ? (
+        <NlpAlphaPanel
+          onBuilt={() => {
             onFactorChanged();
             void loadRegistered();
           }}
@@ -874,6 +908,29 @@ export function FactorRegistryTab({
           {lastAudit && <AuditPanel audit={lastAudit} />}
         </div>
       </SlideOverDrawer>
+
+      <CopilotPaperFactorDrawer
+        open={paperCopilotOpen}
+        onClose={() => setPaperCopilotOpen(false)}
+        onLoadDraftToRegistry={(prefill: CompiledFactorPrefill) => {
+          setFactorId(`paper_${Date.now().toString(36).slice(-5)}`);
+          setFactorName(prefill.name);
+          setCategory(prefill.category);
+          setHypothesis(prefill.hypothesis);
+          setDirection(prefill.direction);
+          setSourceKind(prefill.source_kind);
+          setSourceRef(prefill.source_ref);
+          setIntakeMode(prefill.compute_mode);
+          if (prefill.compute_mode === 'dsl') {
+            setDslExpr(prefill.code_or_expr);
+          } else {
+            setPyCode(prefill.code_or_expr);
+          }
+          setDrawerError(null);
+          setDrawerOpen(true);
+          toast.success('已将编译草案预填至注册抽屉，请人工复核后试算入库');
+        }}
+      />
     </section>
   );
 }

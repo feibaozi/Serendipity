@@ -32,6 +32,7 @@ import {
 import { useECharts } from '../../components/charts/useECharts';
 import { toast } from '../../components/ui';
 import { HedgeAndAssetPanel } from './HedgeAndAssetPanel';
+import { CopilotPostmortemCard } from './CopilotPostmortemCard';
 
 interface BacktestLabTabProps {
   initialStrategyId?: string;
@@ -776,6 +777,25 @@ export function BacktestLabTab({ initialStrategyId, refreshTick }: BacktestLabTa
       )}
 
       <HedgeAndAssetPanel runs={runs} selectedRunId={primaryRunId} />
+
+      {primaryRunId && (
+        <CopilotPostmortemCard
+          runId={primaryRunId}
+          extraContext={{
+            brinson_summary: brinson
+              ? {
+                  allocation: brinson.allocation_effect,
+                  selection: brinson.selection_effect,
+                  interaction: brinson.interaction_effect,
+                }
+              : undefined,
+            capacity_summary: capacity
+              ? { breakeven_capacity_yuan: capacity.breakeven_capacity_yuan }
+              : undefined,
+          }}
+          testIdPrefix="quant-bt-postmortem"
+        />
+      )}
     </div>
   );
 }

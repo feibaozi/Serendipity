@@ -22,6 +22,7 @@ import {
 } from '../../api/quant';
 import { useECharts } from '../../components/charts/useECharts';
 import { toast } from '../../components/ui';
+import { CopilotPostmortemCard } from './CopilotPostmortemCard';
 
 interface AttributionAndOverfitTabProps {
   refreshTick: number;
@@ -426,6 +427,19 @@ export function AttributionAndOverfitTab({ refreshTick }: AttributionAndOverfitT
             </table>
           </div>
         </div>
+      )}
+
+      {selectedRunId && (
+        <CopilotPostmortemCard
+          runId={selectedRunId}
+          extraContext={{
+            barra_exposures: barra?.avg_active_style_exposures,
+            cpcv_summary: cpcv
+              ? { pbo_probability: cpcv.pbo_probability, median_oos_sharpe: cpcv.median_oos_sharpe }
+              : undefined,
+          }}
+          testIdPrefix="quant-attr-postmortem"
+        />
       )}
     </div>
   );
