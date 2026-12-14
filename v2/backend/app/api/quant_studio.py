@@ -147,6 +147,17 @@ from app.quant_studio.copilot_bl_views import (
     CopilotBlViewsDraftRequest,
     draft_bl_views_from_frozen_intelligence,
 )
+from app.quant_studio.alpha_evolve import (
+    AlphaEvolveAdoptRequest,
+    AlphaEvolveAdoptionError,
+    AlphaEvolveLimitError,
+    AlphaEvolveSessionCreateRequest,
+    AlphaEvolveStepRequest,
+    adopt_evolve_candidate,
+    create_evolve_session,
+    list_evolve_sessions,
+    step_evolve_round,
+)
 
 router = APIRouter(prefix="/quant", tags=["quant-studio"])
 
@@ -1688,6 +1699,54 @@ def api_copilot_bl_views_draft(payload: CopilotBlViewsDraftRequest) -> dict[str,
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except CopilotTransportError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+# ---------------------------------------------------------------------------
+# Package Q6C: Hypothesis-Driven LLM Factor Evolution Loop (Alpha-Evolve)
+# ---------------------------------------------------------------------------
+
+@router.post("/copilot/evolve/sessions")
+def api_copilot_evolve_create_session(payload: AlphaEvolveSessionCreateRequest) -> dict[str, Any]:
+    try:
+        return create_evolve_session(payload)
+    except AlphaEvolveLimitError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/copilot/evolve/sessions")
+def api_copilot_evolve_list_sessions(limit: int = Query(default=30, ge=1, le=100)) -> dict[str, Any]:
+    items = list_evolve_sessions(limit=limit)
+    return {"count": len(items), "items": items}
+
+
+@router.post("/copilot/evolve/sessions/{session_id}/step")
+def api_copilot_evolve_step(session_id: str, payload: AlphaEvolveStepRequest) -> dict[str, Any]:
+    try:
+        return step_evolve_round(session_id, payload)
+    except CopilotPermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except AlphaEvolveLimitError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except CopilotTransportError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/copilot/evolve/sessions/{session_id}/adopt")
+def api_copilot_evolve_adopt(session_id: str, payload: AlphaEvolveAdoptRequest) -> dict[str, Any]:
+    try:
+        return adopt_evolve_candidate(session_id, payload)
+    except AlphaEvolveAdoptionError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
