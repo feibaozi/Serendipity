@@ -1641,3 +1641,48 @@ CREATE TABLE IF NOT EXISTS quant_multipod_v1 (
 );
 CREATE INDEX IF NOT EXISTS idx_quant_multipod_created
     ON quant_multipod_v1(created_at DESC);
+
+-- ---------------------------------------------------------------------------
+-- Package Q6A: Controlled Quant AI Copilot Audit & Alpha-Evolve Sessions (ADR-20)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS quant_copilot_run_v1 (
+    run_id TEXT PRIMARY KEY,
+    task_type TEXT NOT NULL CHECK(task_type IN ('paper_to_factor','postmortem','bl_views_draft','alpha_evolve')),
+    provider TEXT NOT NULL DEFAULT 'deepseek',
+    model TEXT NOT NULL DEFAULT '',
+    slot_index INTEGER,
+    confirm_paid_llm INTEGER NOT NULL DEFAULT 0 CHECK(confirm_paid_llm IN (0, 1)),
+    is_mock INTEGER NOT NULL DEFAULT 0 CHECK(is_mock IN (0, 1)),
+    status TEXT NOT NULL DEFAULT 'succeeded' CHECK(status IN ('succeeded','failed','blocked')),
+    repair_rounds INTEGER NOT NULL DEFAULT 0,
+    prompt_tokens INTEGER NOT NULL DEFAULT 0,
+    completion_tokens INTEGER NOT NULL DEFAULT 0,
+    latency_ms REAL NOT NULL DEFAULT 0.0,
+    request_summary_json TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(request_summary_json)),
+    response_summary_json TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(response_summary_json)),
+    attempts_json TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(attempts_json)),
+    error_message TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_quant_copilot_run_task_time
+    ON quant_copilot_run_v1(task_type, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS quant_alpha_evolve_session_v1 (
+    session_id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    research_goal TEXT NOT NULL DEFAULT '',
+    initial_hypothesis TEXT NOT NULL DEFAULT '',
+    universe_id TEXT NOT NULL DEFAULT 'ALL_A',
+    strategy_family_id TEXT NOT NULL DEFAULT 'alpha_evolve',
+    max_rounds INTEGER NOT NULL DEFAULT 5 CHECK(max_rounds >= 1 AND max_rounds <= 5),
+    current_round INTEGER NOT NULL DEFAULT 0,
+    total_trials INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','completed','archived')),
+    config_json TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(config_json)),
+    rounds_json TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(rounds_json)),
+    candidates_json TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(candidates_json)),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_quant_alpha_evolve_updated
+    ON quant_alpha_evolve_session_v1(updated_at DESC);

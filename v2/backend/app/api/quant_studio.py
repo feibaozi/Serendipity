@@ -129,6 +129,16 @@ from app.quant_studio.multi_pod import (
 )
 from app.quant_studio.options_iv_timing import compute_options_iv_timing
 from app.quant_studio.walk_forward import WalkForwardConfig, run_walk_forward
+from app.quant_studio.copilot_gateway import (
+    CopilotPermissionError,
+    CopilotTransportError,
+    get_copilot_status,
+    list_copilot_runs,
+)
+from app.quant_studio.paper_to_factor import (
+    PaperToFactorRequest,
+    compile_paper_to_factor,
+)
 
 router = APIRouter(prefix="/quant", tags=["quant-studio"])
 
@@ -1606,6 +1616,38 @@ def api_options_iv_timing(
 ) -> dict[str, Any]:
     try:
         return compute_options_iv_timing(source=source, variety=variety, lookback_days=lookback_days)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+# ---------------------------------------------------------------------------
+# Package Q6A: Controlled Quant AI Copilot Gateway & Paper-to-Factor Compiler
+# ---------------------------------------------------------------------------
+
+@router.get("/copilot/status")
+def api_copilot_status() -> dict[str, Any]:
+    return get_copilot_status()
+
+
+@router.get("/copilot/runs")
+def api_copilot_runs(
+    limit: int = Query(default=50, ge=1, le=200),
+    task_type: Literal["paper_to_factor", "postmortem", "bl_views_draft", "alpha_evolve"] | None = Query(default=None),
+) -> dict[str, Any]:
+    items = list_copilot_runs(limit=limit, task_type=task_type)
+    return {"count": len(items), "items": items}
+
+
+@router.post("/copilot/paper-to-factor")
+def api_copilot_paper_to_factor(payload: PaperToFactorRequest) -> dict[str, Any]:
+    try:
+        return compile_paper_to_factor(payload)
+    except CopilotPermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except CopilotTransportError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
