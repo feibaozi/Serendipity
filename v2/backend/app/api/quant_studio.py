@@ -158,6 +158,11 @@ from app.quant_studio.alpha_evolve import (
     list_evolve_sessions,
     step_evolve_round,
 )
+from app.quant_studio.nlp_alpha_factors import (
+    NlpAlphaBuildRequest,
+    build_nlp_alpha_factors,
+    list_nlp_alpha_catalog,
+)
 
 router = APIRouter(prefix="/quant", tags=["quant-studio"])
 
@@ -1751,3 +1756,24 @@ def api_copilot_evolve_adopt(session_id: str, payload: AlphaEvolveAdoptRequest) 
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+# ---------------------------------------------------------------------------
+# Package Q6D: Local RTX 5060 Zero-Token Financial Text NLP Alpha Factory
+# ---------------------------------------------------------------------------
+
+@router.get("/nlp-alpha/catalog")
+def api_nlp_alpha_catalog() -> dict[str, Any]:
+    return list_nlp_alpha_catalog()
+
+
+@router.post("/nlp-alpha/build")
+def api_nlp_alpha_build(payload: NlpAlphaBuildRequest) -> dict[str, Any]:
+    try:
+        return build_nlp_alpha_factors(payload)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
