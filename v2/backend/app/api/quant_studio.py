@@ -139,6 +139,14 @@ from app.quant_studio.paper_to_factor import (
     PaperToFactorRequest,
     compile_paper_to_factor,
 )
+from app.quant_studio.copilot_postmortem import (
+    CopilotPostmortemRequest,
+    run_copilot_postmortem,
+)
+from app.quant_studio.copilot_bl_views import (
+    CopilotBlViewsDraftRequest,
+    draft_bl_views_from_frozen_intelligence,
+)
 
 router = APIRouter(prefix="/quant", tags=["quant-studio"])
 
@@ -1644,6 +1652,38 @@ def api_copilot_runs(
 def api_copilot_paper_to_factor(payload: PaperToFactorRequest) -> dict[str, Any]:
     try:
         return compile_paper_to_factor(payload)
+    except CopilotPermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except CopilotTransportError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+# ---------------------------------------------------------------------------
+# Package Q6B: Investment Committee AI Postmortem & Frozen Intel -> BL Views
+# ---------------------------------------------------------------------------
+
+@router.post("/copilot/postmortem")
+def api_copilot_postmortem(payload: CopilotPostmortemRequest) -> dict[str, Any]:
+    try:
+        return run_copilot_postmortem(payload)
+    except CopilotPermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except CopilotTransportError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/copilot/bl-views-draft")
+def api_copilot_bl_views_draft(payload: CopilotBlViewsDraftRequest) -> dict[str, Any]:
+    try:
+        return draft_bl_views_from_frozen_intelligence(payload)
     except CopilotPermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except CopilotTransportError as exc:
