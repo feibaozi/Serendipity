@@ -1,7 +1,7 @@
-# 模块 04 · 个股评价、研究跟踪、对象报告与回测复盘
+# 模块 04 · 个股评价、研究跟踪、对象报告与题材快检（原回测复盘）
 
-> **前端入口**：`个股研究`（`/?view=stock`，一级直达，兼容旧 `?view=research&section=profile|signals`）、`研究跟踪`（`/?view=research`：研究项目 / 结算处理 / 横向比较）、`回测复盘`（`/?view=backtest`：回测运行 / 结果分析 / 归因约束）  
-> **核对日期**：2026-12-11（`v2.3-product-closure`：QDC 5 域 `stock_fact_rule_v3`、TradingView K 线 + 3D 五维雷达、`hfq/raw`、东财/规则选篮、`weekly/monthly` 定期调仓与 `ReturnsCalendar`）  
+> **前端入口**：`个股研究`（`/?view=stock`，一级直达，兼容旧 `?view=research&section=profile|signals`，已挂载 ADR-05 只读 `StockQuantReferenceCard` 风格分位参考）、`研究跟踪`（`/?view=research`：研究项目 / 结算处理 / 横向比较）、`题材快检`（`/?view=backtest`，ADR-16 导航方案 B 原「回测复盘」更名保留，支持一键导入自定义股票池至 [M9 独立量化工作坊](09-quant-studio.md)）  
+> **核对日期**：2026-12-14（`v2.6-quant-frontier`：QDC 5 域 `stock_fact_rule_v3`、TradingView K 线 + 3D 五维雷达、`hfq/raw`、东财/规则选篮、`weekly/monthly` 定期调仓、SVG 图表防白块修复与 ADR-16/ADR-05 量化联动）  
 > **动态进度参考**：[../05-status-and-gaps.md](../05-status-and-gaps.md)
 
 ---

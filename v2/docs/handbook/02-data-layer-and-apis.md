@@ -61,7 +61,7 @@ erDiagram
     }
 ```
 
-### 2.2 V2 主库核心业务域图谱（`schema_app_core.sql` 63 核心表 + `schema_legacy_compat.sql` 74 兼容表/1 视图）
+### 2.2 V2 主库核心业务域图谱（`schema_app_core.sql` 81 核心表 + `schema_legacy_compat.sql` 74 兼容表/1 视图）
 
 ```mermaid
 flowchart LR
@@ -103,8 +103,8 @@ flowchart LR
 
 ## 三、数据层详细铺设逻辑与合同标准
 
-### 3.1 应用库 Schema 分层清册（`schema_app_core.sql` 77 核心表 + `schema_legacy_compat.sql` 74 兼容表/1 视图）
-`v2/backend/app/db/connection.py:init_db()` 默认仅加载 `v2/db/schema_app_core.sql`（**77 张核心表**：含 28 张 S2 白名单迁移表 + 35 张活跃运行表 + 14 张量化工作坊 `quant_*` / `quant_paper_*` 元数据与模拟盘表），`v2/db/schema_legacy_compat.sql`（**74 张兼容表 + 1 视图**）仅在开启 `SERENDIPITY_ENABLE_SEALED_MULTI_AGENT=1` 或 `SERENDIPITY_INCLUDE_LEGACY_SCHEMA=1` 时按需加载，永不对既有库执行 `DROP TABLE`（原 `v2/db/schema.sql` 仅作指引注释入口）。按业务域分类如下（涵盖核心与按需兼容总计 151 表 + 1 视图）：
+### 3.1 应用库 Schema 分层清册（`schema_app_core.sql` 81 核心表 + `schema_legacy_compat.sql` 74 兼容表/1 视图）
+`v2/backend/app/db/connection.py:init_db()` 默认仅加载 `v2/db/schema_app_core.sql`（**81 张核心表**：含 28 张 S2 白名单迁移表 + 35 张活跃运行表 + 18 张量化工作坊 `quant_*`/`quant_paper_*`/`quant_ml_*`/`quant_gp_*`/`quant_multipod_*` 表），`v2/db/schema_legacy_compat.sql`（**74 张兼容表 + 1 视图**）仅在开启 `SERENDIPITY_ENABLE_SEALED_MULTI_AGENT=1` 或 `SERENDIPITY_INCLUDE_LEGACY_SCHEMA=1` 时按需加载，永不对既有库执行 `DROP TABLE`（原 `v2/db/schema.sql` 仅作指引注释入口）。按业务域分类如下（涵盖核心与按需兼容总计 155 表 + 1 视图）：
 
 | 业务域 | 表数 | 代表性核心表 | 主键与存储特征 |
 |---|---|---|---|
@@ -114,7 +114,7 @@ flowchart LR
 | **研究跟踪、反向发现与回测** | 18 表 | `research_event_v2`, `research_basket_v2`, `research_basket_return_v2`, `daily_brief_comment_v2`, `research_event_ai_report_v2`, `market_discovery_candidate*_v2`, `backtest_{run,position,order_fact,equity_curve,analytics}_v2` | 固定篮子权重与事件签名；多次结算保留历史行，读时取最新 |
 | **知识库变更集** | 7 表 | `knowledge_change_{set,scope,operation,snapshot,rollback}_v2`, `knowledge_summary_proposal_v2`, `research_synthesis_proposal_v2` | 仅存元数据与哈希，不存 Markdown 正文；采纳前落盘文件快照支持精确回退 |
 | **调度、审计、异常与作业** | 24 表 | `scheduler_runtime_v2`, `pipeline_run_v2`, `data_source_{audit_run,audit_item,audit_job,baseline}_v2`, `data_exception_case_v2`, `llm_task_run_v2`, 各类 `*_job_v2` | 持久化全量 LLM 调用审计、源基线闸门与异步作业状态 |
-| **量化工作坊元数据、账本与盘后模拟盘（Q1A + Q3D）** | 14 表 | `quant_universe_v1`, `quant_factor_v1`, `quant_factor_version_v1`, `quant_preprocess_template_v1`, `quant_factor_eval_run_v1`, `quant_strategy_v1`, `quant_strategy_version_v1`, `quant_backtest_run_v1`, `quant_trial_ledger_v1`, `quant_lineage_edge_v1`, `quant_paper_portfolio_v1`, `quant_paper_nav_v1`, `quant_paper_position_v1`, `quant_paper_order_v1` | 轻量元数据、不可变版本指纹与手工盘后模拟盘账本；`quant_trial_ledger_v1` 挂 `BEFORE DELETE` 触发器防删；大矩阵、风险模型与回测流水均落盘 `quant_lake/` Parquet（ADR-17） |
+| **量化工作坊元数据、模拟盘与 AI 档案（Q1A + Q3D + Q4A/C）** | 18 表 | `quant_universe_v1`, `quant_factor_v1`, `quant_factor_version_v1`, `quant_preprocess_template_v1`, `quant_factor_eval_run_v1`, `quant_strategy_v1`, `quant_strategy_version_v1`, `quant_backtest_run_v1`, `quant_trial_ledger_v1`, `quant_lineage_edge_v1`, `quant_paper_{portfolio,nav,position,order}_v1`, `quant_ml_{model,train_run}_v1`, `quant_gp_job_v1`, `quant_multipod_v1` | 轻量元数据、不可变版本指纹、手工盘后模拟盘与 AI/GP/Multi-Pod 档案；`quant_trial_ledger_v1` 挂 `BEFORE DELETE` 触发器防删；大矩阵、风险模型、回测流水与模型预测均落盘 `quant_lake/` Parquet（ADR-17） |
 
 **旧主库局限（推动 QDC 底座建设的根因）**：同源重抓原地覆写无法复现历史修订；缺乏统一自然键与强单位约束（大量 `source_native`）；缺少严格市场可知时间（`fetched_at` 不可作回测可见时刻）；无法原子联动“共享事实 + 产品当前指针 + 消费待办”。
 
@@ -132,9 +132,9 @@ flowchart LR
 
 ---
 
-## 四、后端有效 API 路由清单（270 个默认活跃路由 + 1 隐藏路由）
+## 四、后端有效 API 路由清单（286 个默认活跃路由 + 1 隐藏路由）
 
-所有活跃业务接口由 `v2/backend/app/main.py` 挂载于 `/api/v2`（**22 个活跃路由模块，共 270 条默认路由**；在 `v2.4-quant-core` 253 条基础上于包 Q3A 净增 4 条、包 Q3B 净增 4 条、包 Q3C 净增 3 条、包 Q3D 净增 6 条，共 **54 条 `/api/v2/quant/*`** 量化工作坊接口）。封存多 Agent 的 4 个路由模块（112 条路由）已于包 D0 改为条件内真正懒加载，默认 `SERENDIPITY_ENABLE_SEALED_MULTI_AGENT=0` 下既不挂载也不加载任何封存模块。
+所有活跃业务接口由 `v2/backend/app/main.py` 挂载于 `/api/v2`（**22 个活跃路由模块，共 286 条默认路由**；在 `v2.5-quant-pro` 270 条基础上于包 Q4A–Q4D 净增 9 条、包 Q5A–Q5C 净增 7 条，共 **70 条 `/api/v2/quant/*`** 量化工作坊接口）。封存多 Agent 的 4 个路由模块（112 条路由）已于包 D0 改为条件内真正懒加载，默认 `SERENDIPITY_ENABLE_SEALED_MULTI_AGENT=0` 下既不挂载也不加载任何封存模块。
 
 ### 4.1 主平台活跃路由模块全量清册
 

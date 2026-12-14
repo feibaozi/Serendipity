@@ -49,12 +49,12 @@
 
 ## 五、与数据层的交互
 
-- 本模块直接管理核心路径环境变量：`SERENDIPITY_QDC_ROOT`、`SERENDIPITY_MARKET_DB`、`SERENDIPITY_APP_DB`、`SERENDIPITY_RESEARCH_VENV_PYTHON`、`SERENDIPITY_ENABLE_SEALED_MULTI_AGENT`、`SERENDIPITY_PERSONAL_VAULT_ROOT`；
+- 本模块直接管理核心路径环境变量：`SERENDIPITY_QDC_ROOT`、`SERENDIPITY_MARKET_DB`、`SERENDIPITY_APP_DB`、`SERENDIPITY_QUANT_LAKE_ROOT`、`SERENDIPITY_RESEARCH_VENV_PYTHON`、`SERENDIPITY_ENABLE_SEALED_MULTI_AGENT`、`SERENDIPITY_PERSONAL_VAULT_ROOT`；
 - 强约束：**本地与云端绝不可长期同时写同一套业务库、同时推进同一新闻水位或同时执行日闭环调度**；迁移切换严格采用“停本地写 → SQLite 一致性备份校验 → 云端先只读后单写 → 本地副本置只读离线”。
 
 ---
 
 ## 六、当前保留的演进边界
 
-1. **Git 黄金基线已建立**：仓库已在 `main` 建立完整历史与 `v2.0-qdc-unified`、`v2.1-slim-clean`、`v2.2-ui-productized`、`v2.3-product-closure` 里程碑，V1 根 `app.py` 遮蔽风险已于包 D0 清除。
+1. **Git 黄金基线已建立**：仓库已在 `main` 建立完整历史与 `v2.0-qdc-unified`、`v2.1-slim-clean`、`v2.2-ui-productized`、`v2.3-product-closure`、`v2.4-quant-core`、`v2.5-quant-pro`、`v2.6-quant-frontier` 七个里程碑标签；本地已提供 `start_v2.ps1` 与无弹窗 WinForms 桌面启动器 `scripts/launch_serendipity_ui.ps1`（`.NET IPGlobalProperties` 端口检测）。
 2. **云端前置依赖尚未验证（C0–C8 暂缓施工）**：数据商云端许可、Choice 无桌面 Linux 可行性及 CPU 向量冻结样本对照在有跨设备刚需时再启动。
