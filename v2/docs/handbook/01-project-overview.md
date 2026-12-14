@@ -1,7 +1,7 @@
 # 01 · Serendipity V2 项目整体设计
 
 > **文档角色**：项目级架构总纲（设计初衷、问题定义、预期效果、数据底座总览与九大模块设计方案）  
-> **核对日期**：2026-12-14（`v2.6-quant-frontier`：D 盘统一双库切源 + 代码瘦身 + 双主题终端翻新 + 全站闭环 + 独立量化工作坊 Q1–Q5 全栈收官核验）  
+> **核对日期**：2026-12-15（`v2.7-quant-ai`：D 盘统一双库切源 + 代码瘦身 + 双主题终端翻新 + 全站闭环 + 独立量化工作坊 Q1–Q6 全栈收官核验）  
 > **实时进度与缺口**：不在此文堆叠，统一查阅 [05-status-and-gaps.md](05-status-and-gaps.md)
 
 ---
@@ -62,16 +62,16 @@ flowchart TB
 
     subgraph DATA["D 盘统一双库 + 量化列式湖 (D:/数据/SerendipityDATAbase/)"]
         M_DB["qdc_market.sqlite (~1.68 GB)<br/>9 核心域 · 605万+修订行 · amount_yuan · 东财 1,094 板块<br/>写: platform_data/sync/ · 读: platform_data/queries/ (?mode=ro)"]
-        A_DB["serendipity_app.sqlite (~1.64 GB)<br/>默认 schema_app_core.sql (81核心表 · 含18张quant_*)<br/>按需 schema_legacy_compat.sql (74兼容表/1视图)"]
-        PARQ["quant_lake/ + QDC Parquet 直读<br/>(DuckDB+Polars PIT面板/8风格/回测流水/ML产物)"]
+        A_DB["serendipity_app.sqlite (~1.64 GB)<br/>默认 schema_app_core.sql (83核心表 · 含20张quant_*)<br/>按需 schema_legacy_compat.sql (74兼容表/1视图)"]
+        PARQ["quant_lake/ + QDC Parquet 直读<br/>(DuckDB+Polars PIT面板/8风格/本地NLP因子/回测流水/ML产物)"]
     end
 
-    subgraph CORE["核心引擎与服务层 (FastAPI /api/v2 · 22 活跃模块 / 286 默认路由)"]
+    subgraph CORE["核心引擎与服务层 (FastAPI /api/v2 · 22 活跃模块 / 299 默认路由)"]
         MKT["① 市场跟踪与机会发现<br/>宽度/环境/简报/QDC 东财 1,094 板块轮动/反向候选"]
         GRP["② 领域配置与标准对象图谱<br/>统一创建/QDC 只读覆盖/母画像/简卡/关系/Revision 3"]
         NEWS["③ 新闻情报与事件分析<br/>收件箱/时间守卫/v4解析/DeepSeek&JEV筛选/手动轻导航/按需问答"]
         STK["④ 个股评价、研究跟踪与题材快检<br/>QDC 5域 v3评价/T+5·10·20结算/板块规则选篮/hfq·raw/周·月调仓"]
-        QUANT["⑨ 独立量化工作坊 Quant Studio (70路由)<br/>5入口因子/单因子与CAR/CVXPY·BL·Python SDK/双引擎/Lite-Barra·CPCV/ML·CUDA DL/模拟盘"]
+        QUANT["⑨ 独立量化工作坊 Quant Studio (83路由)<br/>5入口因子/单因子与CAR/CVXPY·BL·Python SDK/双引擎/Lite-Barra·CPCV/ML·CUDA DL/AI副驾·本地NLP·因果HMM·DFL·Bandit/模拟盘"]
         VIS["⑦ 可视化投影与系统运维<br/>3D·2D图谱/实时光点/QDC 9域水位/盘后一键更新/LLM 槽位健康"]
     end
 
@@ -128,7 +128,7 @@ flowchart TB
    - 全站行情/基准/板块/估值/财务只读读取强制走 `?mode=ro` + `PRAGMA query_only=ON`，保持精简（0 量化膨胀表），绝不回退旧 SQL 或外部行情 API。
 2. **精简业务应用库（`D:\数据\SerendipityDATAbase\serendipity_app.sqlite`，约 1.64 GB）**：
    - 由原 `40.1 GB` 历史库经包 S2 选择性迁移 28 张白名单核心表压缩而来（原 `data/serendipity_v2.db` 保持零修改仅作只读应急参考）；
-   - 默认 `init_db()` 仅建 `v2/db/schema_app_core.sql`（**81 张核心表**，含 18 张量化工作坊 `quant_*` 元数据/账本/模拟盘/AI 表）；`schema_legacy_compat.sql`（74 兼容表 + 1 视图）仅在开启封存多 Agent 或兼容标记时按需加载。
+   - 默认 `init_db()` 仅建 `v2/db/schema_app_core.sql`（**83 张核心表**，含 20 张量化工作坊 `quant_*` 元数据/账本/模拟盘/AI/副驾表）；`schema_legacy_compat.sql`（74 兼容表 + 1 视图）仅在开启封存多 Agent 或兼容标记时按需加载。
 3. **量化派生列式湖（`D:\数据\SerendipityDATAbase\quant_lake/`）**：
    - 经 `SERENDIPITY_QUANT_LAKE_ROOT` 配置，通过进程内 DuckDB + Polars 零拷贝直读只读 `D:\数据\QDCData`（109 SKUs / 29.92 GB Parquet），落盘按年分区 PIT 面板（`pit_panels/2026.parquet`）、8 大 Lite-Barra 风格缓存、风险协方差、回测明细流水与 AI/ML 模型产物（ADR-17）。
 4. **实验室与实时观测独立存储**：
@@ -147,7 +147,7 @@ flowchart TB
 | **领域研究** (`?view=domain`) | [M2 领域配置与图谱](modules/02-domain-and-graph.md) | 领域监控、`AnimatedBeam` 光束传导、题材详情、LLM 配置向导 + QDC 只读覆盖核验、直达图谱工作台 | **正式上线**：`ai_server` + `data_center_infrastructure` 两域联合图 `revision 3`（90 对象 / 196 边）；旧补数按钮已清理 |
 | **新闻情报** (`?view=news`) | [M3 新闻与事件分析](modules/03-news-and-events.md) | 情报收件箱、勾选 1–5 篇手动盘后轻导航（显式费用确认）、对象影响传导、处理记录与按需问答 | **正式上线**：已从系统管理独立为一级入口；单篇真模型 `imai_news` 闭环已验，盘中硬阻断 0 泄漏 |
 | **个股研究** (`?view=stock`)<br>**研究跟踪** (`?view=research`)<br>**题材快检** (`?view=backtest`) | [M4 个股评价、研究与题材快检](modules/04-stock-research-backtest.md) | `stock_fact_rule_v3`（TradingView K 线 + 3D 五维雷达 + QDC 5 域 + ADR-05 只读风格参考卡）；T+5/10/20 结算；交互净值图（SVG）+ 板块/规则选篮 + 周/月调仓 + 一键导池至量化工作坊 | **正式上线**：按 ADR-16 更名「题材快检」，完整保留轻量静态篮子历史并桥接量化工作坊 |
-| **量化工作坊** (`?view=quant`) | [M9 独立量化工作坊](modules/09-quant-studio.md) | 6 大工作台全 SVG 懒加载：5 入口因子中心与未来函数安检门、单因子检验 & Event Study CAR & 微观结构流式聚合、声明式/CVXPY/HRP/BL/Python SDK/Purged ML & RTX 5060 CUDA DL/GP/Multi-Pod、双引擎高保真回测 & ETF/转债/股指期货对冲、Lite-Barra/CPCV/PBO 归因、手工盘后模拟盘 & Obsidian 卡片 | **全栈收官（`v2.6-quant-frontier`）**：后端 47 模块 / 70 路由、前端全 6 Tab 全 SVG；225 日短样本由 ADR-19 门禁守护，补拉历史年卷后零改动热扩展 |
+| **量化工作坊** (`?view=quant`) | [M9 独立量化工作坊](modules/09-quant-studio.md) | 6 大工作台全 SVG 懒加载：5 入口因子中心与未来函数安检门（含 Paper-to-Factor 副驾 / Alpha-Evolve / 本地 RTX 5060 NLP 因子）、单因子检验 & Event Study CAR & 微观结构流式聚合、声明式/CVXPY/HRP/BL（含冻结情报草案）/Python SDK/Purged ML & CUDA DL & DFL/因果 HMM/GP/Multi-Pod（含 Bandit）、双引擎高保真回测 & ETF/转债/股指期货对冲 & 投委会 AI 诊断、Lite-Barra/CPCV/PBO 归因、手工盘后模拟盘 & Obsidian 卡片 | **全栈收官（`v2.7-quant-ai`）**：后端 57 模块 / 83 路由、前端全 6 Tab 全 SVG；225 日短样本由 ADR-19 门禁守护，补拉历史年卷后零改动热扩展 |
 | **独立工具：研究实验室** (`?tool=research-lab`) | [M5 单 Agent 研究实验室](modules/05-research-lab.md) | 方案 A 受控 `.venv` 桥接：新建研究 + 模板/URL 预填 + 多轮对话 + `submit_plan` 审批卡 + 无网 Docker 计算 + 人工结项 | **主前端正式上线**：支持完整前后端闭环（并发互斥、脱敏报错）；与量化工作坊零耦合，多 Agent 112 路由默认 0 挂载 |
 | **Obsidian 个人知识主库** (`D:/个人知识库`) | [M6 Obsidian 知识库](modules/06-obsidian-knowledge.md) | 个人主库四重点页与差异审核、`live_chart.py` 动态图（已切 `qdc_market.sqlite`）、剪藏、前端纯剪贴板 Markdown 卡片复制 | **隔离与手动维护运行**：旧后端 `app/knowledge/*` 已物理下线，前端卡片复制零自动写盘 |
 | **独立工具：图谱工作台** (`?tool=visual-workbench`)<br>**系统管理** (`?view=admin`) | [M7 可视化与系统管理](modules/07-visual-and-admin.md) | 玻璃态顶栏 + `react-resizable-panels` 可拖拽三栏 + `MagicCard` + 深链聚焦；QDC 9 域水位 + `qdc_eod_update` + LLM 槽位健康度卡 | **正式上线**：进入管理页 `non-GET=0`，槽位健康实时联动 `deepseek_screening`（零密钥泄露） |
@@ -157,7 +157,7 @@ flowchart TB
 
 ## 五、当前系统整体成熟度与留存演进边界
 
-经过 `v2.0-qdc-unified` → `v2.1-slim-clean` → `v2.2-ui-productized` → `v2.3-product-closure` → `v2.4-quant-core` → `v2.5-quant-pro` → `v2.6-quant-frontier` 七个里程碑演进，**主客观产业投研翼、独立量化工作坊 Q1–Q5 全栈与单 Agent 探索环三大体系已全部建成收口**。当前仅保留以下受控边界与按需演进项（明细见 [05-status-and-gaps.md](05-status-and-gaps.md)）：
+经过 `v2.0-qdc-unified` → `v2.1-slim-clean` → `v2.2-ui-productized` → `v2.3-product-closure` → `v2.4-quant-core` → `v2.5-quant-pro` → `v2.6-quant-frontier` → `v2.7-quant-ai` 八个里程碑演进，**主客观产业投研翼、独立量化工作坊 Q1–Q6 全栈（含受控 AI 副驾、本地 RTX 5060 零费用 NLP 与因果数值 AI）与单 Agent 探索环三大体系已全部建成收口**。当前仅保留以下受控边界与按需演进项（明细见 [05-status-and-gaps.md](05-status-and-gaps.md)）：
 
 1. **人为保留的常驻安全开关**：自动后台调度保持关闭（`scheduler_runtime_v2.enabled=False`）；付费 LLM（单 Agent 提问、新闻精选手动轻导航）必须由用户显式触发确认；盘后模拟盘严禁接入自动下单；多 Agent 源码与 492 测试保持物理封存隔离。
 2. **数据跨度与日常实操观察**：当前日频 QDC 本地卷覆盖 2026 年 225 个交易日（量化工作坊由 ADR-19 `Sample-Adequacy Guard` 自动守护并阻断短样本 ML 直上模拟盘，按需补拉 2018–2025 日频核心年卷后点击刷新 PIT 面板即可热解锁跨周期验证）；`.env` 中 `DEEPSEEK_API_KEY_2` 余额耗尽（已由 `slot_health` 与 402 自动切槽兜底）；正式 `8703/5173` 重启后的新 UI 目视复验与 Obsidian 桌面内嵌目视待日常使用中观察确认。

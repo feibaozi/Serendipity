@@ -1,6 +1,6 @@
 # M9 · 独立量化工作坊（`/?view=quant`）设计、契约与边界
 
-> **定位**：Serendipity V2 独立一级模块「量化工作坊」（ADR-16 导航方案 B），与主观研究翼双向解耦、单向清晰融合（ADR-05），承载多因子研究、声明式与 Python SDK 策略构建、向量化/A股高保真双引擎回测、Lite-Barra 8 风格风险与归因、CPCV/PBO/DSR 防过拟合审计、手工盘后模拟盘（Paper Trading），以及 **Q4 防泄漏金融 ML/RTX 5060 CUDA 深度学习/GP 挖因子/Multi-Pod 与 Q5 分钟逐笔微观结构/Event Study CAR/ETF·可转债·股指期货对冲与期权 IV 择时** 全栈能力（收官基线 `v2.6-quant-frontier`）。  
+> **定位**：Serendipity V2 独立一级模块「量化工作坊」（ADR-16 导航方案 B），与主观研究翼双向解耦、单向清晰融合（ADR-05），承载多因子研究、声明式与 Python SDK 策略构建、向量化/A股高保真双引擎回测、Lite-Barra 8 风格风险与归因、CPCV/PBO/DSR 防过拟合审计、手工盘后模拟盘（Paper Trading）、Q4 防泄漏金融 ML/RTX 5060 CUDA DL/GP/Multi-Pod、Q5 分钟逐笔微观结构/Event Study CAR/ETF·可转债·股指期货对冲与期权 IV 择时，以及 **Q6 受控 LLM 量化副驾四件套（Paper-to-Factor、投委会诊断、Alpha-Evolve 单步演进、冻结情报→BL 草案）、本地 RTX 5060 零费用金融文本 NLP 另类因子工厂与前沿因果数值 AI（因果 HMM / 费后可微组合学习 DFL / Multi-Pod Bandit）** 全栈能力（收官基线 `v2.7-quant-ai`）。  
 > **阅读边界**：本文为静态架构与接口契约页；实时测试数据、构建体积与施工流水仅记录于 [05-status-and-gaps.md](../05-status-and-gaps.md)；后续改良与拓展构想暂存于 [backlog/quant-studio.md](../backlog/quant-studio.md)。
 
 ---
@@ -10,7 +10,7 @@
 ```mermaid
 flowchart LR
     QDC["D:/数据/QDCData (只读)"] -->|DuckDB ASOF JOIN| PIT["quant_lake/pit_panels/*.parquet"]
-    APP["serendipity_app.sqlite (14 张 quant_* 表)"] -.->|只读桥接| PIT
+    APP["serendipity_app.sqlite (20 张 quant_* 表)"] -.->|只读桥接| PIT
     PIT --> F5["Tab 1-2 · 5 入口因子库与单因子检验<br/>QDC 414+ / DSL 60+ / Python 子进程 / Parquet / Serendipity"]
     F5 -->|不可变 SHA-256 + 未来函数安检门| ST["Tab 3 · 策略构建器与血缘 DAG<br/>声明式 / CVXPY MVO / HRP / Black-Litterman / Python SDK"]
     ST -->|TargetIntent| BT["Tab 4 · 双引擎回测实验室<br/>Vectorized / AStockExecutionModel (T+1/涨跌停/分红/冲击)"]
@@ -32,15 +32,17 @@ flowchart LR
 | **盘后模拟盘与主观桥** | `paper_trading.py`, `subjective_bridge.py` | 手工 EOD 推进记账（同日严格幂等）、Implementation Shortfall 执行偏差跟踪、次日建议调仓单；向主观个股页提供只读 8 风格分位与模拟持仓参考 |
 | **Q4 金融 ML / CUDA DL / GP / Multi-Pod** | `ml_splitter.py`, `ml_shap.py`, `ml_tabular.py`, `dl_models.py`, `dl_worker.py`, `dl_trainer.py`, `gp_miner.py`, `multi_pod.py` | `PurgedEmbargoSplitter` 零重叠防泄漏与训练集独占缩放；Ridge/Lasso/ElasticNet/LightGBM LambdaRank + SHAP 漂移；RTX 5060 独立子进程 AMP 训练（`<= 6 GB` 显存封顶、退出归零释放）支持 MLP/GRU/Transformer/产业链 GAT；树深 `<= 4` 安全 GP 符号挖掘强制安检门且仅入人工审阅队列；2–10 子策略 Multi-Pod 分配与因果回撤阶梯减仓；ADR-19 硬阻断 `< 250` 日短样本 ML 部署模拟盘 |
 | **Q5 高频微观结构 / 事件研究 / 多资产对冲** | `intraday_aggregator.py`, `event_study.py`, `event_strategy.py`, `execution_multi_asset.py`, `options_iv_timing.py` | DuckDB 流式聚合 `stocks_5m` / `cn_tick`（`< 2 GB` 峰值内存，严守 `cn_tick` 排序/剔除 `bs=8`/识别 `09:25`&`bs=2`/手×100/零伪造五档 OFI）；Event Study `[-10, +20]` AAR/CAR 置信带与 T+1 事件驱动策略；`ETFExecutionModel`（0 印花税/跨境 T+0）、`CBExecutionModel`（T+0/0 印花税/10 张/手）、`FuturesExecutionModel`（IF/IH/IC/IM 真实合约乘数、保证金、每日盯市与主力移仓基差核算）与期权 ATM IV 择时缩放器 |
+| **Q6 受控 AI 副驾 / 本地 GPU NLP / 因果数值 AI** | `copilot_gateway.py`, `paper_to_factor.py`, `copilot_postmortem.py`, `copilot_bl_views.py`, `alpha_evolve.py`, `nlp_alpha_worker.py`, `nlp_alpha_factors.py`, `regime_hmm.py`, `dfl_portfolio.py`, `multipod_bandit.py` | 统一受控副驾网关（强制 `confirm_paid_llm=true` 否则 403、402 自动切槽 + `slot_health` 脱敏回写、全量审计落 `quant_copilot_run_v1`、独立于单 Agent 实验室）；Paper-to-Factor 自动编译 + Q1B AST/未来函数安检门 + 最多 2 轮受控自修复；`< 4 KB` 摘要投委会诊断 + Obsidian 纯剪贴板并入；冻结 `article_navigation_v1` → BL 观点草案（强制 `requires_human_approval=True`）；单步 `<= 5` 轮 Alpha-Evolve 精确记入不可删 `quant_trial_ledger_v1`；本地 RTX 5060 + `Qwen3-Embedding-0.6B` 离线零 Token 费用产出 3 类严格 `available_date` 防穿越另类因子；纯 NumPy 因果前向滤波 HMM（零 Viterbi/Smoother）、PyTorch 费后可微组合学习 DFL 与 Multi-Pod 因果 EXP3-IX / 衰减 LinUCB Bandit（全量受 ADR-19 短样本门禁守护） |
 
 ---
 
 ## 三、前端 6 大工作台与安全红线
 
-- **独立懒加载壳**：`v2/frontend/src/features/quant/QuantStudioView.tsx`（含 PIT 水位条 + ADR-19 `Sample-Adequacy Guard` 门禁条），下设 6 个完整工作台：`FactorRegistryTab`、`SingleFactorLabTab`、`StrategyBuilderTab`、`BacktestLabTab`、`AttributionAndOverfitTab`、`PaperTradingTab`。
+- **独立懒加载壳**：`v2/frontend/src/features/quant/QuantStudioView.tsx`（含 PIT 水位条 + ADR-19 `Sample-Adequacy Guard` 门禁条），维持 **6 个顶级 Tab 零冗余**：`FactorRegistryTab`（含 `CopilotPaperFactorDrawer` / `AlphaEvolvePanel` / `NlpAlphaPanel`）、`SingleFactorLabTab`、`StrategyBuilderTab`（含 `FrontierNumericalAndBlPanel` / `MultiPodPanel` Bandit / `MlModelDrawer`）、`BacktestLabTab` / `AttributionAndOverfitTab` / `PaperTradingTab`（均挂载 `CopilotPostmortemCard`）。
 - **全量 SVG 图表红线**：所有 ECharts 实例强制传 `'svg'`（`SVGRenderer`），页面全局 `0 <canvas>`，完整适配 `dark`/`light` 双主题与 `prefers-reduced-motion`。
-- **四大硬红线**：
+- **五大硬红线**：
   1. **零自动下单与关闭后台调度**：模拟盘仅人工点击「推进今日记账」，严禁接实盘自动下单或开启 `scheduler_runtime_v2`；
-  2. **ADR-05 单向融合**：Black-Litterman 主观观点流向量化权重须审计留痕；主观个股页挂载的 `StockQuantReferenceCard` 纯只读，绝不加减或覆盖 `stock_fact_rule_v3` 总分；
-  3. **ADR-10 Obsidian 零自动写盘**：`quantObsidianCard.ts` 仅纯前端剪贴板复制 Markdown，绝不写入 `D:/个人知识库`；
-  4. **ADR-19 短样本诚实门禁**：有效交易日 `< 250` 强挂 `short_sample_prototype`，未覆盖历史危机显式标 `data_not_covered`。
+  2. **ADR-05 单向融合**：Black-Litterman 主观观点草案强制人工勾选确认后方可入优化器；主观个股页挂载的 `StockQuantReferenceCard` 纯只读，绝不加减或覆盖 `stock_fact_rule_v3` 总分；
+  3. **ADR-10 Obsidian 零自动写盘**：`quantObsidianCard.ts`（含投委会诊断段并入）仅纯前端剪贴板复制 Markdown，绝不写入 `D:/个人知识库`；
+  4. **ADR-19 短样本诚实门禁**：有效交易日 `< 250` 强挂 `short_sample_prototype` 且阻断短样本 ML/DL/DFL 一键部署模拟盘，未覆盖历史危机显式标 `data_not_covered`；
+  5. **ADR-20 副驾与因果红线**：绝不让 LLM 预测个股涨跌、绝不无人值守全自动上架模拟盘、所有付费写端点强制 `confirm_paid_llm=true`、HMM 仅用因果前向滤波 `P(S_t | x_{1:t})`。

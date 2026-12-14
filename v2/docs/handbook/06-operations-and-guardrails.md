@@ -19,7 +19,7 @@ Serendipity V2 实际存在 **3 套独立运行环境**，**严禁混用 Python 
 > **关键运行提示**：
 > - 根目录 V1 遗产（原 `app.py`、`start_serendipity.cmd` 等 470 文件）已于包 D0 物理清除，但启动 V2 后端或单 Agent CLI 仍须将工作目录设为 `v2/backend`（确保 `app.*` 相对导入正确）。
 > - Windows 沙箱下 FastAPI `TestClient` 偶发 `socketpair` 挂起，属已知环境现象；沙箱内只跑纯单测（`pytest -m core --basetemp ../../_tmp/pytest-<tag>`），HTTP/浏览器验收使用隔离本地进程。
-> - 若 Git 写操作在沙箱内遇到 `.git/*.lock` 冲突，仅重跑该单条 Git 写命令；仓库已有完整 Git 历史与 `v2.0-qdc-unified`、`v2.1-slim-clean`、`v2.2-ui-productized`、`v2.3-product-closure`、`v2.4-quant-core`、`v2.5-quant-pro`、`v2.6-quant-frontier` 七个里程碑标签，**严禁改写或删除既有黄金标签**。
+> - 若 Git 写操作在沙箱内遇到 `.git/*.lock` 冲突，仅重跑该单条 Git 写命令；仓库已有完整 Git 历史与 `v2.0-qdc-unified`、`v2.1-slim-clean`、`v2.2-ui-productized`、`v2.3-product-closure`、`v2.4-quant-core`、`v2.5-quant-pro`、`v2.6-quant-frontier`、`v2.7-quant-ai` 八个里程碑标签，**严禁改写或删除既有黄金标签**。
 
 ---
 
