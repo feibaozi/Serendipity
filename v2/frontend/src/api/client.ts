@@ -8,3 +8,4 @@ export * from './backtests';
 export * from './news';
 export * from './admin';
 export * from './quant';
+export * from './workspace';

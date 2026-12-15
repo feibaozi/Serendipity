@@ -19,3 +19,11 @@ export { FloatingDock, type FloatingDockItem, type FloatingDockProps } from './F
 export { ToastProvider, toast } from './ToastProvider';
 export { SlideOverDrawer, type SlideOverDrawerProps } from './SlideOverDrawer';
 export { ResearchActionBar, type ResearchActionBarProps } from './ResearchActionBar';
+export {
+  Accordion,
+  AccordionItem,
+  type AccordionProps,
+  type AccordionItemProps,
+  type AccordionType,
+  type AccordionVariant,
+} from './Accordion';

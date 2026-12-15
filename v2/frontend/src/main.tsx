@@ -659,7 +659,7 @@ function App() {
                     : briefState.dailyBriefDate
               }
               controls={
-                view === 'domain' || (view === 'workspace' && section !== 'market') ? (
+                view === 'domain' || view === 'workspace' ? (
                   <DomainSelector domains={domains} selectedDomain={selectedDomain} onSelect={setSelectedDomain} />
                 ) : undefined
               }

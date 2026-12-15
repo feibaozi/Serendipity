@@ -35,3 +35,12 @@ export async function postJson<T>(url: string, body?: unknown): Promise<T> {
   }
   return response.json();
 }
+
+export async function deleteJson<T>(url: string): Promise<T> {
+  const response = await fetch(url, { method: 'DELETE' });
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(`${url} failed: ${response.status}${detail ? ` · ${detail.slice(0, 500)}` : ''}`);
+  }
+  return response.json();
+}

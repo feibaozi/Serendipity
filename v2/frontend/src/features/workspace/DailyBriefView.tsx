@@ -1,11 +1,9 @@
 import { DailyResearchBriefPanel } from '../../components/DailyResearchBriefPanel';
 import { FactEvidencePanel } from '../../components/FactEvidencePanel';
-import { SharedMarketImpacts, StandardTargetImpacts } from '../../components/StandardTargetImpacts';
-import { ChainOpportunityPanel, DomainOverviewPanel, ThemeList } from '../domains/DomainPanels';
-import { MarketEnvironmentPanel, MarketSnapshotPanel, NewsPolicyPanel } from './WorkspacePanels';
-import { WorkspacePage } from './WorkspacePage';
+import { MarketEnvironmentPanel, MarketSnapshotPanel } from './WorkspacePanels';
+import { WorkspacePage, type WorkspacePageContext } from './WorkspacePage';
 
-export function DailyBriefView({ context }: { context: Record<string, any> }) {
+export function DailyBriefView({ context }: { context: WorkspacePageContext }) {
   return (
     <WorkspacePage
       components={{
@@ -13,12 +11,6 @@ export function DailyBriefView({ context }: { context: Record<string, any> }) {
         MarketSnapshotPanel,
         FactEvidencePanel,
         DailyResearchBriefPanel,
-        NewsPolicyPanel,
-        ChainOpportunityPanel,
-        DomainOverviewPanel,
-        StandardTargetImpacts,
-        SharedMarketImpacts,
-        ThemeList,
       }}
       context={context}
     />

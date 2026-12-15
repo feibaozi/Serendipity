@@ -55,11 +55,7 @@ export const viewLabels: Record<ViewKey, string> = {
 };
 
 export const sectionOptions: Record<ViewKey, SectionOption[]> = {
-  workspace: [
-    { id: 'overview', label: '今日总览', icon: <BarChart3 size={15} /> },
-    { id: 'market', label: '市场状态', icon: <Activity size={15} /> },
-    { id: 'domain', label: '领域观察', icon: <Network size={15} /> },
-  ],
+  workspace: [],
   discovery: [
     { id: 'radar', label: '异动雷达', icon: <Activity size={15} /> },
     { id: 'candidates', label: '候选协同', icon: <Target size={15} /> },
@@ -101,6 +97,10 @@ export const defaultSections: Record<ViewKey, SectionKey> = {
 };
 
 export function normalizeSection(view: ViewKey, value: string | null | undefined): SectionKey {
+  // Preserve backward compatibility with legacy ?view=workspace&section=market|domain deep links
+  if (view === 'workspace' && (value === 'overview' || value === 'market' || value === 'domain')) {
+    return value;
+  }
   // Preserve 100% backward compatibility with legacy ?view=research&section=profile|signals URLs
   if (view === 'research' && (value === 'profile' || value === 'signals')) {
     return value;
