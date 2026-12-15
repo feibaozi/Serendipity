@@ -1,5 +1,5 @@
-import { useEffect, useMemo } from 'react';
-import { Activity, ArrowUpRight, Network } from 'lucide-react';
+import React, { lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { Check, Copy } from 'lucide-react';
 import type {
   DailyBriefCatalyst,
   DailyBriefComment,
@@ -12,21 +12,37 @@ import type {
   DomainListItem,
   MarketEnvironmentData,
   MarketSnapshot,
+  QdcSectorRotationItem,
   ResearchEventPreview,
   ScoreEvidenceDetail,
   StockEvidenceData,
 } from '../../api/client';
 import type { DailyResearchBriefPanel } from '../../components/DailyResearchBriefPanel';
 import type { FactEvidencePanel } from '../../components/FactEvidencePanel';
-import { Accordion, AccordionItem } from '../../components/ui';
+import { toast } from '../../components/ui';
+import {
+  buildDailyWorkbenchObsidianMarkdown,
+  copyTextToClipboard,
+} from '../../utils/obsidianCard';
 import type { StockResearchContext } from '../research/useStockResearchState';
-import { defaultSections, type ResearchFilterState, type SectionKey, type ViewKey } from '../shell/navigation';
+import {
+  defaultSections,
+  type ResearchFilterState,
+  type SectionKey,
+  type ViewKey,
+} from '../shell/navigation';
 import type { MarketEnvironmentPanel, MarketSnapshotPanel } from './WorkspacePanels';
 import { CommandStripBar } from './CommandStripBar';
 import { MarketIndicesAndStylesBar } from './MarketIndicesAndStylesBar';
 import { PersonalWatchlistCard } from './PersonalWatchlistCard';
 import { QuantPaperPulseCard } from './QuantPaperPulseCard';
+import {
+  WorkspaceQuickInspectDrawer,
+  type QuickInspectTarget,
+} from './WorkspaceQuickInspectDrawer';
 import { useWorkspaceCockpitState } from './useWorkspaceCockpitState';
+
+const WorkspaceDeepAccordions = lazy(() => import('./WorkspaceDeepAccordions'));
 
 export interface WorkspacePageComponents {
   MarketEnvironmentPanel: typeof MarketEnvironmentPanel;
@@ -137,16 +153,20 @@ export function WorkspacePage({
     researchFilters,
   } = context;
 
-  const effectiveTradeDate = dailyBrief?.trade_date || dailyBriefDate || undefined;
+  const [inspectTarget, setInspectTarget] = useState<QuickInspectTarget | null>(null);
+  const [obsidianCopied, setObsidianCopied] = useState<boolean>(false);
+  const [topSectorsForExport, setTopSectorsForExport] = useState<QdcSectorRotationItem[]>([]);
+
+  const effectiveTradeDate = dailyBrief?.trade_date || dailyBriefDate || '';
   const cockpit = useWorkspaceCockpitState({
-    tradeDate: effectiveTradeDate,
+    tradeDate: effectiveTradeDate || undefined,
     selectedDomain,
   });
 
   // Preserve legacy ?view=workspace&section=market|domain deep links via Accordion auto-expansion
   const deepLinkAccordionIds = useMemo<string[]>(() => {
-    if (section === 'market') return ['market-environment'];
-    if (section === 'domain') return ['cross-domain'];
+    if (section === 'market') return ['market-environment-review'];
+    if (section === 'domain') return ['cross-domain-signals'];
     return [];
   }, [section]);
 
@@ -156,22 +176,140 @@ export function WorkspacePage({
       section === 'market' ? 'workspace-accordion-market' : 'workspace-accordion-domain';
     const timer = window.setTimeout(() => {
       document.getElementById(targetDomId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 80);
+    }, 120);
     return () => window.clearTimeout(timer);
   }, [section]);
 
-  function navigateView(nextView: ViewKey) {
-    const nextSection = defaultSections[nextView];
-    setView(nextView);
-    setSection(nextSection);
-    syncResearchUrl(nextView, researchFilters, undefined, nextSection);
-  }
+  const navigateView = useCallback(
+    (nextView: ViewKey) => {
+      const nextSection = defaultSections[nextView];
+      setView(nextView);
+      setSection(nextSection);
+      syncResearchUrl(nextView, researchFilters, undefined, nextSection);
+    },
+    [researchFilters, setSection, setView, syncResearchUrl],
+  );
 
-  const openDiscovery = () => navigateView('discovery');
-  const openAdmin = () => navigateView('admin');
-  const openNewsCenter = () => navigateView('news');
-  const openQuant = () => navigateView('quant');
-  const openDomainMonitor = () => navigateView('domain');
+  const openDiscovery = useCallback(() => navigateView('discovery'), [navigateView]);
+  const openAdmin = useCallback(() => navigateView('admin'), [navigateView]);
+  const openNewsCenter = useCallback(() => navigateView('news'), [navigateView]);
+  const openQuant = useCallback(() => navigateView('quant'), [navigateView]);
+  const openDomainMonitor = useCallback(() => navigateView('domain'), [navigateView]);
+
+  const activeDomainName =
+    domains.find((domain) => domain.domain_id === selectedDomain)?.name || '全市场';
+
+  async function handleCopyDailyObsidianBrief() {
+    const textImpactObjects = dailyBrief?.domain.text_impact.objects ?? [];
+    const seenNews = new Set<string>();
+    const topCitations: Array<{ title: string; availableDate?: string | null; objects?: string[] }> = [];
+    for (const obj of textImpactObjects) {
+      const objName = obj.object_name || obj.object_id;
+      for (const item of obj.items ?? []) {
+        if (seenNews.has(item.news_id)) continue;
+        seenNews.add(item.news_id);
+        topCitations.push({
+          title: item.title || item.news_id,
+          availableDate: item.available_date ?? null,
+          objects: [objName],
+        });
+        if (topCitations.length >= 5) break;
+      }
+      if (topCitations.length >= 5) break;
+    }
+
+    const md = buildDailyWorkbenchObsidianMarkdown({
+      tradeDate: effectiveTradeDate || cockpit.marketPulse.data?.trade_date || '',
+      domainName: activeDomainName,
+      environment: dailyBrief?.market.environment
+        ? {
+            totalScore: dailyBrief.market.environment.total_score,
+            regimeLabel: dailyBrief.market.environment.regime_label,
+          }
+        : null,
+      breadth: dailyBrief?.market.breadth
+        ? {
+            upCount: dailyBrief.market.breadth.up_count,
+            downCount: dailyBrief.market.breadth.down_count,
+            limitUpCount: dailyBrief.market.breadth.limit_up_count,
+            limitDownCount: dailyBrief.market.breadth.limit_down_count,
+            amountYuan: dailyBrief.market.breadth.amount,
+          }
+        : null,
+      causalHmm:
+        cockpit.quantPulse.data?.regime_hmm?.status === 'ready'
+          ? {
+              dominantLabel: cockpit.quantPulse.data.regime_hmm.dominant_label,
+              probabilities: cockpit.quantPulse.data.regime_hmm.probabilities,
+              sampleAdequacyBadge: cockpit.quantPulse.data.regime_hmm.sample_adequacy?.badge,
+            }
+          : null,
+      broadIndices: (cockpit.marketPulse.data?.broad_indices ?? []).map((idx) => ({
+        name: idx.name,
+        close: idx.close,
+        pct1d: idx.pct_1d,
+        pct5d: idx.pct_5d,
+      })),
+      scissors: cockpit.marketPulse.data?.scissors
+        ? {
+            largeVsSmall1d: cockpit.marketPulse.data.scissors.large_vs_small.diff_1d_pct,
+            largeVsSmall5d: cockpit.marketPulse.data.scissors.large_vs_small.diff_5d_pct,
+            valueVsStar1d: cockpit.marketPulse.data.scissors.value_vs_star.diff_1d_pct,
+            valueVsStar5d: cockpit.marketPulse.data.scissors.value_vs_star.diff_5d_pct,
+          }
+        : null,
+      styles: (cockpit.quantPulse.data?.styles.items ?? []).map((st) => ({
+        shortLabel: st.short_label,
+        spread1dPct: st.spread_1d_pct,
+        spread5dPct: st.spread_5d_pct,
+      })),
+      topSectors: topSectorsForExport.slice(0, 5).map((sec) => ({
+        name: sec.name,
+        boardCode: sec.board_code,
+        ret1d: sec.ret_1d,
+        ret5d: sec.ret_5d,
+        topLeader: sec.top_leaders[0]?.name ?? null,
+      })),
+      crossDomains: (cockpit.crossDomainPulse.data?.domains ?? []).map((dom) => ({
+        name: dom.name,
+        topThemeName: dom.top_theme?.theme_name ?? null,
+        topThemeScore: dom.top_theme_score,
+        heatingCount: dom.heating_count,
+        coolingCount: dom.cooling_count,
+        priorityActionCount: dom.priority_action_count,
+      })),
+      topCitations,
+      watchlistItems: (cockpit.watchlist.data?.items ?? []).map((item) => ({
+        stockCode: item.stock_code,
+        stockName: item.stock_name,
+        groupName: item.group_name,
+        pct1d: item.pct_1d,
+        factScore: item.fact_score,
+        factRating: item.fact_rating,
+        newsHitCount7d: item.news_hit_count_7d,
+        note: item.note,
+      })),
+      paperPortfolios: (cockpit.quantPulse.data?.paper_portfolios.items ?? []).map((p) => ({
+        name: p.name,
+        latestNav: p.latest_nav,
+        dailyReturnPct: p.daily_return_pct,
+        dailyExcessPct: p.daily_excess_pct,
+        pendingEod: p.pending_eod,
+        pendingOrdersCount: p.pending_orders_count,
+      })),
+    });
+
+    const ok = await copyTextToClipboard(md);
+    if (ok) {
+      setObsidianCopied(true);
+      toast.success('已复制今日盘后完整日报（Obsidian Markdown）到剪贴板', {
+        description: '纯前端生成 · 零自动写盘 · 零触碰 D:/个人知识库（ADR-10）',
+      });
+      window.setTimeout(() => setObsidianCopied(false), 2000);
+    } else {
+      toast.error('剪贴板复制失败，请检查浏览器剪贴板权限');
+    }
+  }
 
   const publicEnvironmentContent = (
     <div className="space-y-4">
@@ -187,10 +325,6 @@ export function WorkspacePage({
       <FactPanel title="公共事实依据" tradeDate={dailyBrief?.trade_date} />
     </div>
   );
-
-  const activeDomainName =
-    domains.find((domain) => domain.domain_id === selectedDomain)?.name || '全市场';
-  const domainPulseRows = cockpit.crossDomainPulse.data?.domains ?? [];
 
   const indicesAndStylesSlot = (
     <MarketIndicesAndStylesBar
@@ -215,10 +349,11 @@ export function WorkspacePage({
         error={cockpit.watchlist.error}
         mutating={cockpit.watchlistMutating}
         mutationError={cockpit.watchlistMutationError}
-        tradeDate={effectiveTradeDate}
+        tradeDate={effectiveTradeDate || undefined}
         onUpsert={cockpit.upsertWatchlist}
         onRemove={cockpit.removeWatchlist}
         onPickStock={(code) => pickStock(code)}
+        onQuickInspectStock={(item) => setInspectTarget({ kind: 'stock', item })}
       />
       <QuantPaperPulseCard
         data={cockpit.quantPulse.data?.paper_portfolios ?? null}
@@ -227,6 +362,76 @@ export function WorkspacePage({
         onOpenQuant={openQuant}
       />
     </section>
+  );
+
+  const obsidianDailyButton = (
+    <button
+      type="button"
+      onClick={() => void handleCopyDailyObsidianBrief()}
+      data-action="copy-obsidian-daily-workbench"
+      title="纯前端拼接今日盘后完整日报 Markdown 并复制到剪贴板（零写盘，ADR-10）"
+      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer"
+      style={{
+        background: 'var(--surface-2)',
+        borderColor: 'var(--border-strong)',
+        color: 'var(--fg-primary)',
+      }}
+    >
+      {obsidianCopied ? (
+        <Check size={14} style={{ color: 'var(--down)' }} />
+      ) : (
+        <Copy size={14} style={{ color: 'var(--accent)' }} />
+      )}
+      <span>{obsidianCopied ? '已复制完整日报' : '复制今日盘后完整日报（Obsidian）'}</span>
+    </button>
+  );
+
+  const lowerWorkbenchSlot = (
+    <React.Suspense
+      fallback={
+        <div className="surface-2-card rounded-xl p-4 text-xs" style={{ color: 'var(--fg-muted)' }}>
+          正在加载工作台 5 手风琴深度折叠矩阵…
+        </div>
+      }
+    >
+      <WorkspaceDeepAccordions
+        brief={dailyBrief}
+        tradeDate={effectiveTradeDate}
+        selectedDomain={selectedDomain}
+        onSelectDomain={setSelectedDomain}
+        crossDomainPulse={cockpit.crossDomainPulse.data}
+        crossDomainLoading={cockpit.crossDomainPulse.loading}
+        crossDomainError={cockpit.crossDomainPulse.error}
+        marketPulse={cockpit.marketPulse.data}
+        marketPulseLoading={cockpit.marketPulse.loading}
+        deepLinkAccordionIds={deepLinkAccordionIds}
+        publicEnvironmentSlot={publicEnvironmentContent}
+        regimeLabel={marketEnvironment?.latest?.regime_label || undefined}
+        comment={dailyBriefComment}
+        commentLoading={dailyBriefCommentLoading}
+        commentError={dailyBriefCommentError}
+        researchSaving={researchSaving}
+        researchPreview={dailyBriefResearchPreview}
+        researchPreviewLoading={dailyBriefResearchPreviewLoading}
+        researchPreviewError={dailyBriefResearchPreviewError}
+        onGenerateComment={generateDailyBriefComment}
+        onPickStock={pickStock}
+        onOpenTheme={openBriefTheme}
+        onOpenChainNode={openBriefChainNode}
+        onOpenCatalyst={openBriefCatalyst}
+        onOpenSignalReview={(filters) => openResearch(filters)}
+        onOpenExplanationAction={openBriefExplanationAction}
+        onPreviewResearchFromBrief={previewResearchFromDailyBrief}
+        onCreateResearchFromBrief={createResearchFromDailyBrief}
+        onOpenResearchEvent={openResearchEvent}
+        onOpenDomainMonitor={openDomainMonitor}
+        onOpenDiscovery={openDiscovery}
+        onQuickInspectSector={(board, scopeNote) =>
+          setInspectTarget({ kind: 'sector', item: board, scopeNote })
+        }
+        onTopSectorsReady={setTopSectorsForExport}
+      />
+    </React.Suspense>
   );
 
   return (
@@ -240,7 +445,7 @@ export function WorkspacePage({
         onRefresh={cockpit.refreshAll}
       />
 
-      {/* Layer 2 & Layer 3: 30s Market Bento + Indices/Styles + Top-5 Citations + Watchlist & Paper Dual-Wing */}
+      {/* Layer 2, Layer 3 & Lower 5-Accordion Matrix */}
       <section className="workspace-domain-zone" aria-labelledby="workspace-domain-title">
         <div className="workspace-zone-inner">
           <div className="workspace-zone-heading domain-zone-heading">
@@ -249,7 +454,7 @@ export function WorkspacePage({
               <h2 id="workspace-domain-title">今日工作台 · 单页总控驾驶舱</h2>
             </div>
             <span className="workspace-zone-meta">
-              30 秒全市场态势 · 宽基/8 风格/HMM 双印证 · 自选池与模拟盘双翼快览
+              30 秒全市场态势 · 宽基/8 风格/HMM 双印证 · 自选池与 5 手风琴深读
             </span>
           </div>
 
@@ -260,123 +465,31 @@ export function WorkspacePage({
             tradeDate={dailyBriefDate}
             loading={dailyBriefLoading}
             error={dailyBriefError}
-            comment={dailyBriefComment}
-            commentLoading={dailyBriefCommentLoading}
-            commentError={dailyBriefCommentError}
-            researchSaving={researchSaving}
-            researchPreview={dailyBriefResearchPreview}
-            researchPreviewLoading={dailyBriefResearchPreviewLoading}
-            researchPreviewError={dailyBriefResearchPreviewError}
             onRefresh={() => {
               refreshDailyBrief();
               cockpit.refreshAll();
             }}
             onSelectTradeDate={selectDailyBriefDate}
-            onGenerateComment={generateDailyBriefComment}
-            onPickStock={pickStock}
-            onOpenTheme={openBriefTheme}
-            onOpenChainNode={openBriefChainNode}
-            onOpenCatalyst={openBriefCatalyst}
-            onOpenSignalReview={(filters) => openResearch(filters)}
-            onOpenExplanationAction={openBriefExplanationAction}
-            onPreviewResearchFromBrief={previewResearchFromDailyBrief}
-            onCreateResearchFromBrief={createResearchFromDailyBrief}
-            onOpenResearchEvent={openResearchEvent}
             onOpenDiscovery={openDiscovery}
             onOpenAdmin={openAdmin}
             onOpenNewsCenter={openNewsCenter}
-            publicEnvironmentSlot={publicEnvironmentContent}
             causalHmm={cockpit.quantPulse.data?.regime_hmm ?? null}
             indicesAndStylesSlot={indicesAndStylesSlot}
             dualWingSlot={dualWingSlot}
+            headerExtraActions={obsidianDailyButton}
+            lowerWorkbenchSlot={lowerWorkbenchSlot}
           />
         </div>
       </section>
 
-      <Accordion
-        type="multiple"
-        persistKey="workspace-cockpit-shell-v1"
-        defaultValue={[]}
-        forceOpenIds={deepLinkAccordionIds}
-        ariaLabel="工作台深度折叠分区"
-      >
-        <AccordionItem
-          id="cross-domain"
-          domId="workspace-accordion-domain"
-          icon={<Network size={16} />}
-          title="跨领域全景脉搏与切换"
-          subtitle="汇总全部已建领域在当前有效 config_hash 下的头部题材、优先动作与近 7 日冻结文本引用"
-          badge={
-            cockpit.crossDomainPulse.loading
-              ? '加载中'
-              : `${domainPulseRows.length} 个领域`
-          }
-          headerActions={
-            <button
-              type="button"
-              className="quiet-button"
-              disabled={!selectedDomain}
-              onClick={openDomainMonitor}
-            >
-              <ArrowUpRight size={15} />
-              进入领域研究
-            </button>
-          }
-        >
-          {cockpit.crossDomainPulse.error ? (
-            <p className="muted">{cockpit.crossDomainPulse.error}</p>
-          ) : domainPulseRows.length ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-              {domainPulseRows.map((dom) => {
-                const isSelected = dom.domain_id === selectedDomain;
-                return (
-                  <button
-                    key={dom.domain_id}
-                    type="button"
-                    className="text-left rounded-xl p-3 border transition cursor-pointer"
-                    style={{
-                      background: isSelected ? 'var(--accent-soft)' : 'var(--surface-2)',
-                      borderColor: isSelected ? 'var(--accent)' : 'var(--border-subtle)',
-                    }}
-                    onClick={() => {
-                      if (setSelectedDomain && dom.domain_id !== selectedDomain) {
-                        setSelectedDomain(dom.domain_id);
-                      }
-                    }}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <strong className="text-sm" style={{ color: 'var(--fg-primary)' }}>
-                        {dom.name}
-                      </strong>
-                      <span className="text-xs font-semibold tabular" style={{ color: 'var(--accent)' }}>
-                        {dom.top_theme_score != null ? `${dom.top_theme_score.toFixed(1)} 分` : '暂无快照'}
-                      </span>
-                    </div>
-                    <div className="mt-1.5 text-xs flex flex-wrap gap-x-3 gap-y-1" style={{ color: 'var(--fg-muted)' }}>
-                      <span>升温 {dom.heating_count} / 降温 {dom.cooling_count}</span>
-                      <span>优先动作 {dom.priority_action_count}</span>
-                      <span>7日冻结引用 {dom.frozen_text_citations_7d}</span>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          ) : (
-            <p className="muted">暂无已建领域脉搏记录。</p>
-          )}
-        </AccordionItem>
-
-        <AccordionItem
-          id="market-environment"
-          domId="workspace-accordion-market"
-          icon={<Activity size={16} />}
-          title="全市场环境拆解与公共快照"
-          subtitle="五维环境因子拆解、市场快照证据留痕与公共事实依据（兼容旧深链 ?section=market）"
-          badge={marketEnvironment?.latest?.regime_label || '公共市场层'}
-        >
-          {publicEnvironmentContent}
-        </AccordionItem>
-      </Accordion>
+      {/* Right-Side Quick-Inspect Slide-Over Drawer */}
+      <WorkspaceQuickInspectDrawer
+        target={inspectTarget}
+        tradeDate={effectiveTradeDate || undefined}
+        onClose={() => setInspectTarget(null)}
+        onPickStock={(code) => pickStock(code)}
+        onOpenDiscovery={openDiscovery}
+      />
     </div>
   );
 }

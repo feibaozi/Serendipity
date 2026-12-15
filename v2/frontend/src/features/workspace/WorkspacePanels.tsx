@@ -38,12 +38,6 @@ export function MarketSnapshotPanel({ snapshot, evidence, evidenceDetail, eviden
             <h2>市场快照</h2>
             <span className={`state-chip state-${snapshot?.status ?? 'unknown'}`}>{snapshot?.status ?? '等待'}</span>
           </span>
-          <div className="action-row">
-            <button type="button" disabled={!snapshot || evidenceSaving} onClick={onPersistEvidence}>
-              <Database size={15} />
-              {evidenceSaving ? '保存中' : '保存快照证据'}
-            </button>
-          </div>
         </div>
         <div className="metric-grid four">
           <Metric label="上涨家数" value={textValue(breadth.up_count)} />
@@ -59,15 +53,28 @@ export function MarketSnapshotPanel({ snapshot, evidence, evidenceDetail, eviden
           <span>{breadthSourceFlags.includes('historical_local') ? '已读取历史快照' : '实时来源'}</span>
         </div>
         <SourceBadges sources={snapshot?.source_summary} />
-        <EvidencePanel
-          summary={evidence}
-          detail={evidenceDetail}
-          title="快照证据明细"
-          emptyText="保存快照证据后可查看市场宽度、板块和行情来源。"
-          maxRows={8}
-          className="market-evidence-list"
-          contributionMeta="provider"
-        />
+        <details className="rounded-xl border px-3 py-2 text-xs" style={{ borderColor: 'var(--border-subtle)', background: 'var(--surface-2)' }}>
+          <summary className="cursor-pointer font-semibold" style={{ color: 'var(--fg-secondary)' }}>
+            工程留痕与快照证据明细
+          </summary>
+          <div className="mt-2.5 space-y-2.5">
+            <div className="action-row">
+              <button type="button" disabled={!snapshot || evidenceSaving} onClick={onPersistEvidence}>
+                <Database size={14} />
+                {evidenceSaving ? '保存中' : '保存快照证据'}
+              </button>
+            </div>
+            <EvidencePanel
+              summary={evidence}
+              detail={evidenceDetail}
+              title="快照证据明细"
+              emptyText="保存快照证据后可查看市场宽度、板块和行情来源。"
+              maxRows={8}
+              className="market-evidence-list"
+              contributionMeta="provider"
+            />
+          </div>
+        </details>
       </MagicCard>
 
       <MagicCard as="article" className="panel">
