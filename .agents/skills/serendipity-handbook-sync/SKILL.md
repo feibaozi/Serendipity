@@ -27,7 +27,7 @@ milestone.
 - **Evolution backlog**: `v2/docs/handbook/backlog/*.md` holds dated future
   improvement ideas (with current module baseline at top).
 - **Immutable archives**: Never append progress logs to archived blueprints or
-  SOPs (`v2/docs/handbook/milestones/07`–`15`) or modify `v2/docs/audits/**` /
+  SOPs (`v2/docs/handbook/milestones/07`–`17`) or modify `v2/docs/audits/**` /
   `v2/docs/evidence/**`.
 - **Evidence rigor**: Label unverified runtime/external state explicitly as
   `未核实` (never guess); never read or print `.env` secret values.
@@ -46,7 +46,7 @@ milestone.
    `v2/db/schema_app_core.sql`) and latest verified `pytest -m core` / `npm run build`
    metrics recorded in `05-status-and-gaps.md`.
 
-## Step 2: Systematic Drift Audit Across All 20 Handbook Files
+## Step 2: Systematic Drift Audit Across All 29 Handbook Files
 Check every non-archived handbook file against Step 1 ground truth:
 1. **`00-README.md`**: Total doc count, summary table metrics, active vs archived SOP labels.
 2. **`01-project-overview.md`**: System architecture Mermaid diagram, dual-DB topology, frontend nav views, active route count, and high-level maturity summary.
@@ -55,17 +55,17 @@ Check every non-archived handbook file against Step 1 ground truth:
    - §3 schema split matches `schema_app_core.sql` + `schema_legacy_compat.sql`;
    - §4.1 per-module route table sums **exactly** to live `create_app()` total;
    - §5 special-case source citations point to existing modules (no retired filenames).
-4. **`03-end-to-end-flows.md`**: All 5 end-to-end Mermaid diagrams reflect resolved breakpoints vs actual remaining boundaries.
+4. **`03-end-to-end-flows.md`**: All 6 end-to-end Mermaid diagrams reflect resolved breakpoints vs actual remaining boundaries.
 5. **`04-decisions-and-glossary.md`**: ADR statuses reflect newly confirmed or superseded decisions (preserve ADR numbers for traceability); glossary terms match current table/scoring names.
 6. **`06-operations-and-guardrails.md`**: Runtime topology, env var names (never values), golden tags, and standard test/build commands.
-7. **`modules/01`–`08.md`**: Frontend URLs, API counts, data/scoring/backtest/lab/Obsidian contracts, and open boundaries.
+7. **`modules/01`–`09.md`**: Frontend URLs, API counts, data/scoring/backtest/lab/Obsidian/quant contracts, and open boundaries.
 8. **`05-status-and-gaps.md`**: Top metadata, §1 module matrix, §2 priorities, §3 pending decisions, and bottom milestone ledger are mutually consistent.
 
 ## Step 3: Execute Synchronized Updates
 - If the user asked only for an **audit**, present a structured file-by-file drift table and wait for confirmation.
 - If the user asked to **update/sync**, apply edits in clean batches:
   1. Core docs (`00`, `01`, `02`, `03`, `04`, `06`);
-  2. Module docs (`modules/01`–`08`);
+  2. Module docs (`modules/01`–`09`) & `backlog/*.md`;
   3. Dynamic ledger (`05-status-and-gaps.md` §1 + §2 + latest metrics).
 
 ## Step 4: Two-Pass Automated Verification (Mandatory Before Commit)

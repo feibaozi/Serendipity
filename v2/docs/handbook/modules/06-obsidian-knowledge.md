@@ -1,7 +1,7 @@
 # 模块 06 · Obsidian 个人知识主库与受控知识出口
 
 > **物理主库**：`D:/个人知识库`（手动维护，Obsidian 1.15.1 阅读）；图表本地服务 `127.0.0.1:8874`（隔离 `8896`）  
-> **核对日期**：2026-12-11（`v2.3-product-closure`：旧 `app/knowledge/*` 已物理下线、`live_chart.py` 已切 `qdc_market.sqlite`、前端接入纯剪贴板 Obsidian 卡片复制）  
+> **核对日期**：2026-12-16（`v2.8-workbench-cockpit`：旧 `app/knowledge/*` 已物理下线、`live_chart.py` 已切 `qdc_market.sqlite`、前端全业务面含工作台 8 段完整盘后日报与量化投委会诊断卡均走纯剪贴板复制）  
 > **权威设计与 SOP**：[../../2026-11-28-obsidian-personal-knowledge-design.md](../../2026-11-28-obsidian-personal-knowledge-design.md) · [../../obsidian-personal-knowledge-current-sop.md](../../obsidian-personal-knowledge-current-sop.md)
 
 ---
@@ -29,9 +29,9 @@
 
 ### 2.2 动态与固定版本图表服务（`scripts/obsidian_market/`）
 - **`start_charts.py` + `live_chart.py`**（仅手动启停，SQLite 全程 `?mode=ro` + `PRAGMA query_only=ON`，QDC Parquet 逐文件校验 `.sku.json` SHA-256）：
-  - **正式模式**：`127.0.0.1:8874`，只读 `data/serendipity_v2.db` + `D:/数据/QDCData`，归档至 `D:/个人知识库/分区/Serendipity/来源/动态图版本`。
+  - **正式模式**：`127.0.0.1:8874`，只读 `D:/数据/SerendipityDATAbase/qdc_market.sqlite`（已于包 S9 从旧 `data/serendipity_v2.db` 切源）+ `D:/数据/QDCData`，归档至 `D:/个人知识库/分区/Serendipity/来源/动态图版本`。
   - **隔离模式**：`--isolation-root <v2/docs/audits/...>` 切至 `8896`，加 `--replay` 使用隔离回放副本。
-  - **四套数据绑定**：`SYNTHETIC_SERIES`（合成）、`SERENDIPITY_SERIES`（主库 5 序列，质量过滤断线保原值）、`PUBLISHED_DAILY_SERIES`（对接 QDC `platform_data/daily_store.py` 固定版 `stock_daily_volume`/`stock_daily_close`）、直读 QDC Parquet（`qdc_charts.py` 含 `cu-cont`/`cu-month`/`robot-output`/`robot-output-yoy` 等 + `market_charts.py` + `ascend_charts.py`）。
+  - **四套数据绑定**：`SYNTHETIC_SERIES`（合成）、`SERENDIPITY_SERIES`（主库 5 序列，质量过滤断线保原值）、`PUBLISHED_DAILY_SERIES`（对接统一市场库 `qdc_market.sqlite` 固定版 `stock_daily_volume`/`stock_daily_close`/`amount_yuan`）、直读 QDC Parquet（`qdc_charts.py` 含 `cu-cont`/`cu-month`/`robot-output`/`robot-output-yoy` 等 + `market_charts.py` + `ascend_charts.py`）。
   - **不可变归档去重**：对完整历史（剔除 `fetched_at`）求 SHA-256，切窗（`1y/5y/all`）与跨日不重复生成版本，检测手改冲突即停。
 
 ### 2.3 手动剪藏、个人收藏与有限新闻投递
@@ -40,8 +40,8 @@
 - **已关闭的受控单批执行器**：`limited_trial.py`（AKShare 央视 2026-11-30 限 20 条）与 `clipper_permit.py`（冻结单批许可），两者的状态文件均已永久置为 `phase: "closed"`。
 - **新闻时间契约（`news_time.py` / `delivery.py` / `preparation.py`）**：固化 6 个已审计来源契约，精确源转 UTC、日级源保留 `YYYY-MM-DD` 与上海半开区间，未知源无偏移直接拒绝；`preparation.py` 提供只读 S4 预检并硬标 `formal_delivery_enabled=False`。
 
-### 2.4 前端研究卡片纯剪贴板出口（`obsidianCard.ts`）
-- 挂载于全站 6 大业务面 `<ResearchActionBar />`（今日工作台 / 市场发现 / 领域研究 / 个股研究 / 新闻情报 / 图谱工作台），纯客户端生成标准 Markdown（带 `trade_date` / `available_date` / `as_of`、QDC 事实要点、引用与 `live_chart.py` 命令），一键复制至剪贴板由用户人工决定粘贴归档，**零磁盘写入、零访问 `D:/个人知识库`**。
+### 2.4 前端研究卡片纯剪贴板出口（`obsidianCard.ts` & `quantObsidianCard.ts`）
+- 挂载于全站业务面 `<ResearchActionBar />`（今日工作台 / 市场发现 / 领域研究 / 个股研究 / 新闻情报 / 图谱工作台）、**今日工作台顶部「复制今日盘后完整日报（Obsidian）」**（`buildDailyWorkbenchObsidianMarkdown`，8 段结构化盘后态势日报，不含日记文本）与 **量化工作坊（`quantObsidianCard.ts`，支持并入投委会 AI 诊断备忘录）**，纯客户端生成标准 Markdown（带 `trade_date` / `available_date` / `as_of`、QDC 事实要点、引用与 `live_chart.py` 命令），一键复制至剪贴板由用户人工决定粘贴归档，**零磁盘写入、零访问 `D:/个人知识库`**。
 
 ---
 

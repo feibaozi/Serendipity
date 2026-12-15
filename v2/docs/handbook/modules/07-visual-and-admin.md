@@ -1,7 +1,7 @@
 # 模块 07 · 可视化工作台与系统管理 / 调度编排
 
 > **前端入口**：独立工具 `图谱工作台`（`/?tool=visual-workbench`：3D 力导向 / 2D 分层拓扑 / 聚焦子图 + 可拖拽三栏 + `MagicCard` + 深链聚焦）、`系统管理`（`/?view=admin&admin_page=...`：核心运维 + 折叠历史诊断）  
-> **核对日期**：2026-12-11（`v2.3-product-closure` + `de396c2`：前端拆分、图谱工作台翻新、管理页瘦身、`qdc_eod_update`、`LlmSlotHealthCard` 实时槽位健康）  
+> **核对日期**：2026-12-16（`v2.8-workbench-cockpit`：前端拆分、图谱工作台翻新、管理页瘦身、`qdc_eod_update`、`LlmSlotHealthCard` 实时槽位健康、新增通用 `<Accordion />` 与工作台懒加载拆包）  
 > **动态进度参考**：[../05-status-and-gaps.md](../05-status-and-gaps.md)
 
 ---
@@ -40,7 +40,7 @@
 |---|---|---|
 | 图谱工作台（3D/2D/子图、可拖拽三栏、`MagicCard`、深链聚焦） | `代码已实现` + `正式双库与隔离浏览器双主题已验` | 90 对象/196 边两域联合图 `revision 3` 与暗夜/浅色双主题、深链 `object_id` 定位全部通过 |
 | 系统管理 QDC 9 域水位 + `qdc_eod_update`（0 LLM）+ 脱敏槽位健康 | `代码已实现` + `隔离浏览器与单测已验` | 进入管理页 `non-GET=0`；`qdc_eod_update` 4 步流光工作台全链 `succeeded`（`llm_calls=0`）；`slot_health` 零密钥泄露且实时响应 402 切槽 |
-| 前端单体拆解与懒加载 | `已完成（D2/U0–U5/P0–P5）` | `main.tsx` 已拆至 `<800` 行、`client.ts`/`styles.css` 保持 9 行薄出口；主包 `index-*.js = 449.30 kB < 500 KB`，`GraphCanvas` 与重图全部懒加载 |
+| 前端单体拆解与懒加载 | `已完成（D2/U0–U5/P0–P5/Q1–Q6/W0–W4）` | `main.tsx` 已拆至 `<800` 行、`client.ts`（11 行）/`styles.css`（10 行）保持薄出口；新增通用 `<Accordion />` 原语；主包 `index-*.js = 455.29 kB < 500 KB`，`QuantStudioView`（`193.54 kB`）、`WorkspaceDeepAccordions`（`30.13 kB`）、`GraphCanvas` 与重图全部懒加载 |
 | 实时光点并发活动与大规模图谱 GPU 压测 | `空闲与隔离已验` · **真实高并发未实测** | 空闲状态确认通过，真实高并发排队与上千对象图谱性能待按需实测 |
 
 ---
@@ -48,7 +48,7 @@
 ## 四、与其他模块的互动边界
 
 - **← 全业务模块（01–04）**：可视化工作台只读投影模块 02 的发布图谱与模块 03 的新闻流水线；系统管理负责调度编排 01–04 的数据刷新、质量诊断与修复，但不替代任何模块的业务判断。
-- **→ QDC 底座**：仅通过显式 `qdc_daily_publish` 任务驱动单次指定范围发布，不擅自更改生产切源开关。
+- **→ QDC 底座**：仅通过显式 `qdc_platform_sync` 与 `qdc_eod_update`（0 LLM）驱动增量同步，不擅自更改生产切源开关（旧 `qdc_daily_publish` 已于包 D1 下线）。
 - **≠ 模块 05 / 模块 06**：不自动拉起单 Agent 研究计算，不自动触发 Obsidian 正式库投递或内部迭代。
 
 ---

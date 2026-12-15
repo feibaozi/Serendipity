@@ -1,8 +1,8 @@
 # Serendipity V2 系统设计与接手手册（Handbook）
 
 > **状态**：当前权威基线（静动分离版）  
-> **建立与核对日期**：2026-12-09  
-> **核对方式**：全仓源码静态审计（`v2/backend/`、`v2/frontend/`、`v2/db/schema.sql`、`scripts/obsidian_market/`、`config/`）+ 既有权威设计/SOP/合同/进度页交叉核验；**未读取 `.env` 密钥、未修改业务代码/数据库、未发起外部请求或模型调用**。  
+> **建立与核对日期**：2026-12-09 建立 · **2026-12-16 同步至 `v2.8-workbench-cockpit`**  
+> **核对方式**：全仓源码静态审计（`v2/backend/`、`v2/frontend/`、`v2/db/schema_app_core.sql`、`scripts/obsidian_market/`、`config/`）+ 既有权威设计/SOP/合同/进度页交叉核验；**未读取 `.env` 密钥、未修改业务代码/数据库、未发起外部请求或模型调用**。  
 > **适用边界**：本套文档是面向后续接手开发与架构演进的**单一事实清晰视图**；不替代用户的具体授权审批，也不改写 `v2/docs/audits/` 与 `v2/docs/evidence/` 中的原始审计证据。
 
 ---
@@ -53,7 +53,7 @@
 
 | 序号 | 文档 | 覆盖模块 | 更新频率 |
 |---|---|---|---|
-| M1 | [modules/01-market-tracking.md](modules/01-market-tracking.md) | 市场跟踪、机会发现与每日简报（含第 29 轮简报日期控件与板块越界根因） | 模块设计/缺口变动时 |
+| M1 | [modules/01-market-tracking.md](modules/01-market-tracking.md) | 市场跟踪、机会发现与今日工作台单页总控驾驶舱（指挥条、9 宽基/8 风格、自选池、5 手风琴与东财 4 切片轮动） | 模块设计/缺口变动时 |
 | M2 | [modules/02-domain-and-graph.md](modules/02-domain-and-graph.md) | 领域配置、正向/反向统一创建与全局标准对象/产业链研究图谱 | 模块设计/缺口变动时 |
 | M3 | [modules/03-news-and-events.md](modules/03-news-and-events.md) | 新闻采集、时间守卫、多通道筛选、轻导航/按需精读与宏观共享解释 | 模块设计/缺口变动时 |
 | M4 | [modules/04-stock-research-backtest.md](modules/04-stock-research-backtest.md) | 个股评价、研究事件/篮子/T+5/10/20 结算、对象报告与题材快检（原回测复盘） | 模块设计/缺口变动时 |

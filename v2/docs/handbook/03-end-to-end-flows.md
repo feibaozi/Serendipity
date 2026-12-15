@@ -1,7 +1,7 @@
 # 03 · 跨模块核心端到端链路与当前边界图集
 
 > **文档角色**：串联 Serendipity V2 六条核心跨模块业务闭环，并在图上直接标明**当前已贯通环节与受控/待验边界**  
-> **核对日期**：2026-12-14（`v2.6-quant-frontier` 源码与 Q1–Q5 收口回执核实；独立量化工作坊全栈架构详见 [modules/09-quant-studio.md](modules/09-quant-studio.md)）
+> **核对日期**：2026-12-16（`v2.8-workbench-cockpit` 源码与 Q1–Q6 / W0–W4 收口回执核实；独立量化工作坊与单页工作台总控详见 [modules/09-quant-studio.md](modules/09-quant-studio.md) 与 [modules/01-market-tracking.md](modules/01-market-tracking.md)）
 
 ---
 
@@ -10,7 +10,7 @@
 ```mermaid
 flowchart LR
     A["D盘 QDC 原卷<br/>(外部下载器更新 · 只读)"] -->|"① 手动 sync_qdc_market.py<br/>或管理页 qdc_eod_update (0 LLM)"| B["qdc_market.sqlite 9域统一库<br/>(不可变 publication + amount_yuan + 东财1,094板块)"]
-    B -->|"② ?mode=ro 只读门面<br/>query_facade.py"| C["今日工作台 / 个股 v3 / 静态与再平衡回测<br/>【正式启用: 9域605万行 · 0外部行情请求】"]
+    B -->|"② ?mode=ro 只读门面<br/>query_facade.py + market_pulse.py"| C["单页工作台总控台 / 个人自选池 / 个股 v3 / 题材快检<br/>【正式启用: 9域605万行 · 9宽基/海外宏观/5手风琴 · 0外部行情】"]
     B -->|"③ qdc-sector-rotation<br/>与东财 Treemap"| D["市场发现 1,094 东财板块轮动雷达<br/>【正式上线: 热启<500ms · ADR-02 未知分母不造假】"]
     B -->|"④ published_daily_catalogue"| E["单 Agent prepare_dataset<br/>冻结 publication_id → 审批后容器实算<br/>【包 S8 正式容器实算已验】"]
     B -->|"⑤ ?mode=ro 只读读取"| F["Obsidian 共享图表 live_chart.py<br/>【已切 qdc_market.sqlite · 桌面目视待日常确认】"]
@@ -23,7 +23,7 @@ flowchart LR
 ```
 
 **已通与边界核实**：
-- **已通**：9 域统一建库、简报日期防回弹与板块越界降级（S3/U1）、东财 1,094 板块轮动与 Treemap（U2/P4）、个股 `stock_fact_rule_v3`（S4/P2）、`hfq/raw` 与定期再平衡回测（S5/P2）、`qdc_eod_update` 盘后一键闭环（0 LLM）全部打通。
+- **已通**：9 域统一建库、单页全站总控驾驶舱（W0–W4：5 项只读指挥条、9 宽基与 2 剪刀差、隔夜海外宏观、个人自选池、5 手风琴折叠与东财 4 切片轮动）、东财 1,094 板块轮动与 Treemap（U2/P4）、个股 `stock_fact_rule_v3`（S4/P2）、`hfq/raw` 与定期再平衡回测（S5/P2）、`qdc_eod_update` 盘后一键闭环（0 LLM）全部打通。
 - **边界**：自动调度保持关闭（`enabled=False`）；东财历史完整分母未知按 ADR-02 固定 `expected_member_count=NULL, member_ranking_ready=False`；2026-12-09 之后新交易日到货待连续多日 `qdc_eod_update` 观察。
 
 ---
@@ -103,7 +103,7 @@ flowchart LR
 ```mermaid
 flowchart LR
     subgraph SRC["受控上游输入（零自动写主库）"]
-        K0["全站 6 大业务面<br/>&lt;ResearchActionBar /&gt;<br/>(纯前端剪贴板复制 Markdown 卡片)"]
+        K0["全站业务面 &lt;ResearchActionBar /&gt;<br/>+ 工作台完整盘后日报 + 量化工作坊卡片<br/>(纯前端剪贴板复制 Markdown · 零写盘)"]
         K2["手动剪藏与个人收藏<br/>(Web Clipper + PDF 附件)<br/>【正式空分区已建 · 手动触发】"]
         K3["只读动态/固定图表服务<br/>live_chart.py / start_charts.py (8874)<br/>【已切 qdc_market.sqlite · 手动启停】"]
     end
@@ -125,25 +125,25 @@ flowchart LR
 ```
 
 **已通与边界核实**：
-- **已通**：旧后端 `app/knowledge/*` 已于包 D1 物理下线并加防误写护栏；`live_chart.py` 已切换只读 `qdc_market.sqlite` 并实测 225 日收盘/元成交额与归档去重；包 P5 已在全站 6 大业务面挂载纯前端剪贴板 Obsidian Markdown 卡片导出。
+- **已通**：旧后端 `app/knowledge/*` 已于包 D1 物理下线并加防误写护栏；`live_chart.py` 已切换只读 `qdc_market.sqlite` 并实测 225 日收盘/元成交额与归档去重；主站全业务面（含 `v2.7` 量化投委会诊断卡片与 `v2.8` 工作台 8 段完整盘后日报）均支持纯前端剪贴板 Obsidian Markdown 导出（零写盘）。
 - **边界**：常态自动新闻投递保持关闭；`private` 禁读严格执行；Obsidian 1.15.1 桌面端内嵌动态图目视与 2026-12-01 原油待审差异处置标为`未核实`。
 
 ---
 
-## 链路六：独立量化工作坊全栈闭环（`/?view=quant` · `v2.6-quant-frontier`）
+## 链路六：独立量化工作坊全栈闭环与工作台单向只读桥（`/?view=quant` · `v2.7-quant-ai` → `v2.8-workbench-cockpit`）
 
 ```mermaid
 flowchart LR
-    QDC["D盘 QDCData (109 SKUs)<br/>+ 5m/cn_tick 高频源"] -->|"DuckDB ASOF JOIN<br/>(notice_date / visible_from)"| LAKE["quant_lake/ PIT 面板与缓存<br/>(5,609 股 × 225 日 + 8 Lite-Barra)"]
-    LEFT["左翼主观投研<br/>(题材快检/领域/东财板块/温度计)"] -.->|"一键导池 + BL Views + 择时缩放"| QS1["Tab 1-2 · 5 入口因子中心与单因子检验<br/>(DSL/Python子进程/未来函数安检门/CAR/1m_to_1d)"]
+    QDC["D盘 QDCData (109 SKUs)<br/>+ 5m/cn_tick + 本地 Qwen3-Embedding-0.6B"] -->|"DuckDB ASOF JOIN + RTX 5060 离线 NLP"| LAKE["quant_lake/ PIT 面板与缓存<br/>(5,609 股 × 225 日 + 8 Lite-Barra + 本地 NLP 因子)"]
+    LEFT["左翼主观投研与单页工作台<br/>(自选池/题材快检/领域/东财板块/冻结情报)"] -.->|"一键导池 + 冻结情报→BL 草案(人工审批)"| QS1["Tab 1-2 · 5 入口因子中心与单因子检验<br/>(Paper-to-Factor/Alpha-Evolve/本地 NLP/未来函数安检门/CAR)"]
     LAKE --> QS1
-    QS1 -->|"因果合成 + 血缘 DAG"| QS2["Tab 3 · 策略构建器<br/>(声明式/CVXPY/HRP/BL/Python SDK/ML·CUDA DL/Multi-Pod)"]
-    QS2 -->|"TargetIntent"| QS3["Tab 4-5 · 双引擎回测与深度归因<br/>(向量化/A股高保真/期货对冲/Trial Counter·DSR·CPCV·Lite-Barra)"]
+    QS1 -->|"因果合成 + 血缘 DAG"| QS2["Tab 3 · 策略构建器<br/>(声明式/CVXPY/HRP/BL/SDK/ML·CUDA DL·DFL/因果 HMM/Multi-Pod Bandit)"]
+    QS2 -->|"TargetIntent"| QS3["Tab 4-5 · 双引擎回测与深度归因<br/>(向量化/A股高保真/期货对冲/投委会 AI 诊断/DSR·CPCV·Lite-Barra)"]
     QS2 -->|"冻结版本"| QS4["Tab 6 · 手工盘后模拟盘<br/>(Implementation Shortfall + 明日调仓单)"]
     QS4 -.->|"纯前端剪贴板卡片"| OBS["Obsidian 个人知识库"]
-    QS1 -.->|"ADR-05 只读风格分位卡"| LEFT
+    QS1 -.->|"ADR-05/16 单向只读: 8 风格风口 + 因果 HMM 双印证 + 模拟盘快览"| LEFT
 ```
 
 **已通与边界核实**：
-- **已通**：`Q1A–Q5D` 全部 21 包已完成后端（47 模块 / 70 路由 / 18 张 `quant_*` 表）与前端全 6 Tab（全 SVG `0 <canvas>`）闭环，并经本机 RTX 5060 CUDA AMP 实测与真实 `stocks_5m` / `cn_tick` 流式聚合冒烟；与单 Agent 实验室保持 0 耦合，严守零自动下单、自动调度关闭与 ADR-05 主观总分零污染。
-- **边界**：当前日频本地卷为 2026 年 225 交易日，受 ADR-19 `Sample-Adequacy Guard` 门禁保护（短样本 ML 禁直上模拟盘），补拉多年年卷后点击刷新 PIT 面板即可热解锁跨周期评级；重启 `8703/5173` 后实盘目视待确认（`未核实`）。
+- **已通**：`Q1A–Q6F` 全部 27 包已完成后端（57 模块 / 83 路由 / 20 张 `quant_*` 表）与前端全 6 Tab（全 SVG `0 <canvas>`）闭环，并经本机 RTX 5060 CUDA 实测（`Qwen3-Embedding-0.6B` / DFL / GRU / GAT，退出显存均归零 `0.0 MB`）与真实 `stocks_5m` / `cn_tick` 流式聚合冒烟；在 `v2.8-workbench-cockpit` 进一步经 `/api/v2/workspace/quant-pulse` 单向只读桥接至单页工作台首屏（8 风格、因果 HMM 双印证、模拟盘快览）；与单 Agent 实验室保持 0 耦合，严守零自动下单、自动调度关闭与 ADR-05 主观总分零污染。
+- **边界**：当前日频本地卷为 2026 年 225 交易日，受 ADR-19 `Sample-Adequacy Guard` 门禁保护（短样本 ML/DL/DFL 禁直上模拟盘），补拉多年年卷后点击刷新 PIT 面板即可热解锁跨周期评级；QG8 真模型副驾单次冒烟保持默认 `llm_calls=0` 未触发；重启 `8703/5173` 后实盘目视待确认（`未核实`）。
