@@ -1,7 +1,7 @@
 # 模块 01 · 市场跟踪、机会发现与每日简报
 
-> **前端入口**：`今日工作台`（`/?view=workspace`：今日总览 / 市场状态 / 领域观察）、`市场发现`（`/?view=discovery`：异动雷达 / 候选协同）  
-> **核对日期**：2026-12-11（`v2.3-product-closure`：QDC 统一双库切源 + 工作台瘦身抽屉 + 东财 1,094 板块轮动与直出候选）  
+> **前端入口**：`今日工作台`（`/?view=workspace`，单页全站总控驾驶舱，兼容旧 `?section=market|domain` 自动定位手风琴）、`市场发现`（`/?view=discovery`：异动雷达 / 候选协同）  
+> **核对日期**：2026-12-16（`v2.8-workbench-cockpit`：单页总控驾驶舱收敛 + 5 项只读指挥条 + 9 宽基与 Lite-Barra 8 风格纯 SVG + 因果 HMM 双印证 + 个人自选池 + 下半区 5 手风琴矩阵 + 东财 4 切片轮动 + 快查抽屉 + Obsidian 完整日报剪贴板卡片）  
 > **动态进度参考**：[../05-status-and-gaps.md](../05-status-and-gaps.md)
 
 ---
@@ -30,14 +30,22 @@
   - 支持直接勾选 1–3 个 QDC 东财板块通过 `POST /api/v2/market-discovery/qdc-candidates` 生成反向发现候选草稿并进入「候选协同」治理流转与领域配置向导；
   - 原 Choice 异动扫描与历史参数对比（`sector_anomaly_rule_v1`、`sector_capital_rule_v1`）退居页面底部默认折叠的「可选源（Choice）低频诊断区」。
 
-### 2.3 每日研究简报（30 秒驾驶舱）与 AI 点评
-- **每日简报**（`v2/backend/app/research/daily_brief.py`，`daily_research_brief_v2`）：
-  - 纯只读聚合（`writes_performed=False`），严格分离量化截点 `analysis_cutoff`（盘前 15:00 前不返回当日收盘宽度）与独立文本截点 `text_observation_cutoff`，并已捕获板块越界做局部降级（`sector_observations_status="unavailable"`），不击穿整份简报；
-  - 前端 `WorkspacePage` + `DailyResearchBriefPanel` 采用 3 层精简架构：首屏 Bento（情绪温度计 + 真实宽度分布 + 成交额与水位）+ 变化 5 格 + Top 3–5 去重 Citations 胶囊（完整原文与宏观共享影响统一收进右侧 `SlideOverDrawer` 抽屉）+ 下半区 `FluidTabs` 收口，且保留草稿日期不吞键不回弹契约。
-- **AI 点评**（`daily_brief_comment.py`）：基于已落库简报事实生成结构化点评并持久化缓存至 `daily_brief_comment_v2`。
+### 2.3 今日工作台单页总控驾驶舱（30 秒首屏 + 5 手风琴深度矩阵 + Obsidian 完整日报）
+- **后端总控聚合与自选池（`v2/backend/app/workspace/{cockpit_service,watchlist_service}.py`、`platform_data/queries/market_pulse.py`、`api/workspace_cockpit.py`）**：
+  - 7 条 `/api/v2/workspace/*` 接口中，5 路脉搏端点全量只读（`writes_performed=False`、`llm_calls=0`）且子块独立容错：
+    - `GET /command-strip`：5 项只读待办脉冲（QDC 日线水位比对 `<50ms`、近 7 日新闻待导航条数、到期未结算研究篮子数、量化模拟盘活跃与待推进 EOD 记账数、单 Agent `awaiting_approval` 待审批与未结项数，0 启 `.venv`）；
+    - `GET /market-pulse`：直连 `qdc_market.sqlite`（`?mode=ro`）读取 9 大核心宽基当日/1D/5D/近 10 日序列与大小盘/价值科创剪刀差，以及 `overseas_market_daily` 外盘股指（`GSPC/IXIC/DJI/HSI/N225/GDAXI`）与商品期货（`GC/CL/BZ/HG/NG`），缺失保持 `null` 不填 0，外盘逐项附带 `trade_day` 与 `formal_score_impact=False`；
+    - `GET /cross-domain-pulse`：枚举全部已建领域并汇总当前 `config_hash` 下头部题材分、升温/降温题材数、优先动作数与近 7 日冻结文本引用；
+    - `GET /quant-pulse`：严守 ADR-05/16/19/20 单向只读，聚合 `quant_lake` Lite-Barra 8 风格 1D/5D 强弱、缓存版因果前向滤波 HMM 隐状态概率与 `sample_adequacy` 短样本标识（严禁 Viterbi/Smoother）及活跃盘后模拟盘摘要；
+    - `GET/POST /watchlist`、`DELETE /watchlist/{item_id}`：基于 `user_watchlist_item_v1`（`UNIQUE(group_name, stock_code)`）提供分组/置顶/排序/备注幂等 CRUD，读时实时只读富集 QDC 行情、主力资金、`stock_fact_rule_v3` 总分评级与近 7 日冻结新闻命中。
+- **前端单页收敛与 3+5 层次（`WorkspacePage.tsx`、`DailyResearchBriefPanel.tsx`、`features/workspace/*`、`components/ui/Accordion.tsx`）**：
+  - 移除工作台顶部重复二级 Tab（`sectionOptions.workspace = []`），保留 `?view=workspace&section=market|domain` 深链自动展开对应手风琴兼容；
+  - **上半区 30 秒总控首屏**：Layer 1 `CommandStripBar`（5 枚只读胶囊一键跳目标模块）→ Layer 2 全市场 Bento（情绪温度计内嵌 **规则 × 因果 HMM 双印证徽章**、涨跌宽度、成交额/水位与防回弹日期控件）+ `MarketIndicesAndStylesBar`（9 宽基纯 SVG 迷你折线 + 2 剪刀差 + Lite-Barra 8 风格 1D/5D 双向纯 SVG 条，全页 `0 <canvas>`）→ Layer 3 精简 Top 5 新闻溯源 + 左右并排 `PersonalWatchlistCard`（分组自选 CRUD + 跳转 K 线/题材快检/右侧快查）与 `QuantPaperPulseCard`；
+  - **下半区 5 手风琴深度折叠矩阵（`WorkspaceDeepAccordions`，`localStorage` 记忆 `serendipity.workspace.accordions.v1`）**：① 跨领域全景脉搏与当前领域核心信号（默认展开，点击域卡切换聚焦域）；② 东财主线板块 4 切片轮动（直连 `qdc-sector-rotation`，显式保留 ADR-02 分母声明）；③ 隔夜海外宏观与大宗商品脉搏（逐项来源观测日 + ADR-01/05 声明）；④ 五维环境拆解、历史复盘与公共快照（工程证据折叠入 `<details>`）；⑤ 今日判断依据与受控手动触发「AI 辅助短评」（`daily_brief_comment_v2`，**不含个人盘后日记录入框**）；
+  - **右侧抽屉与 Obsidian 完整日报**：保留「全部新闻与宏观影响抽屉」，新增轻量 `WorkspaceQuickInspectDrawer`（自选股/板块侧滑快查 + `<ResearchActionBar />`）；顶栏挂载 `buildDailyWorkbenchObsidianMarkdown` **「复制今日盘后完整日报（Obsidian）」**（纯前端剪贴板复制、零磁盘写入、零触碰 `D:/个人知识库`）。
 
 ### 2.4 预期效果
-用户每日打开 `今日工作台` 即可在 30 秒内掌握当日市场温度计、全市场宽度、关键水线与 Top 5 高信号新闻溯源；进入 `市场发现` 即可通过东财 1,094 板块 Treemap 与资金轮动矩阵发现主线方向，一键生成反向候选或通过研究动作总线送入回测与单 Agent 实验室。
+用户每日打开 `今日工作台` 即可在 30 秒内完成全站待办扫描、市场温度与因果 HMM 双印证、宽基/8 风格风口、个人自选异动、盘后模拟盘状态与 Top 5 高信号新闻溯源；向下按需展开 5 个记忆手风琴即可串联跨领域主线、东财 4 切片轮动与隔夜海外宏观，并一键复制 Obsidian 盘后完整日报或通过右侧快查与研究动作总线送入题材快检、量化工作坊与单 Agent 实验室。
 
 ---
 
@@ -46,7 +54,7 @@
 | 能力项 | 证据等级 | 真实核实状态与源码依据 |
 |---|---|---|
 | 市场宽度 / 环境评分 / 东财 1,094 板块 Treemap 与轮动雷达 / 直出候选 | `代码已实现` + `正式双库与隔离浏览器已验` | D 盘 `qdc_market.sqlite` 驱动宽度（`5,302/318`）、环境（`81.23`）、东财 1,094 板块（热启 `390 ms < 500 ms`）及多周期资金轮动；隔离库已实测 `BK1295.DC` 直出候选并在候选协同通过校验 |
-| 每日研究简报（30 秒驾驶舱 + 抽屉 + 日期防回弹） | `代码已实现` + `正式双库与隔离浏览器已验` | 包 S3/U1/P1 全链修复并验证：`2026-12-08`↔`2026-12-07`↔越界 `2025-01-02` 不吞键不回弹、局部降级不崩页；`SlideOverDrawer` 与 `FluidTabs` 收口通过 |
+| 今日工作台单页总控驾驶舱（指挥条 + 宽基/8 风格/HMM 双印证 + 自选池 + 5 手风琴 + 快查抽屉 + Obsidian 日报） | `代码已实现` + `隔离双主题浏览器已验` + `WG1 正式补表核验` | SOP 17（`W0–W4` → `v2.8-workbench-cockpit`）全栈落地：7 条 `/api/v2/workspace/*` 路由 + `user_watchlist_item_v1` + 通用 `<Accordion />`；双主题实测单页 0 二级导航重影、旧 `?section=market` 自动定位、自选池 CRUD 刷新持久化、5 手风琴记忆、东财 4 切片与海外宏观、快查/新闻抽屉及纯剪贴板 Obsidian 日报全通（`0 <canvas>`、0 控制台错、0 HTTP >= 400、`llm_calls=0`） |
 | QDC 东财成员全体排名 | `按 ADR-02 刻意限制` | 历史预期名单分母未知（`expected_member_count=None`），固定 `member_ranking_ready=False`，只做已观测成员统计与展示 |
 | 全站研究动作总线挂载 | `代码已实现` + `隔离浏览器已验` | 简报题材/催化与东财板块详情均已挂载 `<ResearchActionBar />`（送单 Agent 仅预填 / 导入回测 / 复制 Obsidian 卡片） |
 
@@ -67,9 +75,10 @@
 ## 五、与数据层的交互
 
 ### 主要读写表与存储
-- **QDC 平台库（只读单轨 `SERENDIPITY_MARKET_DB`）**：`query_facade.py`（`queries/{boards,sector_rotation,breadth}.py`）与 `QdcMarketBoardReader` 只读 `qdc_market.sqlite` 的 `board_{directory,daily,member_set,member}`、`stock_daily`、`stock_mainflow`、`index_daily`（已下线旧 `PublishedBoardReader` 与 `SERENDIPITY_BOARD_FACTS_DB`）。
-- **应用库读/写（`serendipity_app.sqlite`）**：`market_environment_snapshot_v2`、`sector_anomaly_snapshot_v2`、`market_discovery_candidate{_message,_revision}_v2`、`candidate_governance_event_v2`、`theme_{score,stage}_snapshot_v2`、`chain_opportunity_snapshot_v2`、`daily_brief_comment_v2`（以及可选 Choice 诊断表）。
+- **QDC 平台库（只读单轨 `SERENDIPITY_MARKET_DB`）**：`query_facade.py`（`queries/{boards,sector_rotation,market_cross_section,market_pulse}.py`）与 `QdcMarketBoardReader` 只读 `qdc_market.sqlite` 的 `board_{directory,daily,member_set,member}`、`stock_daily`、`stock_mainflow`、`index_daily`、`overseas_market_daily`（已下线旧 `PublishedBoardReader` 与 `SERENDIPITY_BOARD_FACTS_DB`）；另通过 ADR-05/16/19/20 单向只读读取 `quant_lake` 8 风格与因果 HMM 摘要。
+- **应用库读/写（`serendipity_app.sqlite`）**：`user_watchlist_item_v1`、`market_environment_snapshot_v2`、`sector_anomaly_snapshot_v2`、`market_discovery_candidate{_message,_revision}_v2`、`candidate_governance_event_v2`、`theme_{score,stage}_snapshot_v2`、`chain_opportunity_snapshot_v2`、`daily_brief_comment_v2`（以及可选 Choice 诊断表）。
 - **核心 API 清单**：
+  - `GET /api/v2/workspace/{command-strip,market-pulse,cross-domain-pulse,quant-pulse,watchlist}`、`POST /api/v2/workspace/watchlist`、`DELETE /api/v2/workspace/watchlist/{item_id}`；
   - `GET /api/v2/market-discovery/{readiness,qdc-sector-rotation,anomalies,anomaly-snapshots*,historical-evaluation*,candidates*}`、`POST /api/v2/market-discovery/{qdc-candidates,anomaly-runs,candidates*}`；
   - `GET/POST /api/v2/scores/market-environment`、`GET /api/v2/market/snapshot`；
   - `GET /api/v2/research/daily-brief`、`GET/POST /api/v2/research/daily-brief-comment`。
