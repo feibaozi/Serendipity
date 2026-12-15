@@ -1,0 +1,132 @@
+"""Workbench Command Center & Personal Watchlist REST API (/api/v2/workspace/*).
+
+Exposes exactly 7 routes (total active routes 299 -> 306):
+- GET  /api/v2/workspace/command-strip
+- GET  /api/v2/workspace/market-pulse
+- GET  /api/v2/workspace/cross-domain-pulse
+- GET  /api/v2/workspace/quant-pulse
+- GET  /api/v2/workspace/watchlist
+- POST /api/v2/workspace/watchlist
+- DELETE /api/v2/workspace/watchlist/{item_id}
+"""
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import APIRouter, HTTPException, Query
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.platform_data.queries.market_pulse import get_market_pulse
+from app.workspace.cockpit_service import (
+    get_command_strip,
+    get_cross_domain_pulse,
+    get_quant_pulse,
+)
+from app.workspace.watchlist_service import (
+    DEFAULT_WATCHLIST_GROUP,
+    delete_watchlist_item,
+    list_watchlist,
+    upsert_watchlist_item,
+)
+
+router = APIRouter(prefix="/workspace", tags=["workspace-cockpit"])
+
+
+class WorkspaceResponse(BaseModel):
+    ok: bool
+    data: dict[str, Any] | None = None
+    error: str | None = None
+
+
+class WatchlistUpsertRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    stock_code: str = Field(min_length=1, max_length=24)
+    group_name: str = Field(default=DEFAULT_WATCHLIST_GROUP, min_length=1, max_length=40)
+    stock_name: str | None = Field(default=None, max_length=80)
+    note: str | None = Field(default=None, max_length=200)
+    pinned: bool | None = None
+    sort_order: int | None = Field(default=None, ge=-10000, le=100000)
+
+
+@router.get("/command-strip", response_model=WorkspaceResponse)
+def workspace_command_strip(
+    trade_date: str | None = Query(default=None, max_length=10),
+) -> WorkspaceResponse:
+    try:
+        data = get_command_strip(trade_date=trade_date)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return WorkspaceResponse(ok=True, data=data, error=None)
+
+
+@router.get("/market-pulse", response_model=WorkspaceResponse)
+def workspace_market_pulse(
+    trade_date: str | None = Query(default=None, max_length=10),
+) -> WorkspaceResponse:
+    try:
+        data = get_market_pulse(trade_date=trade_date)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return WorkspaceResponse(ok=True, data=data, error=None)
+
+
+@router.get("/cross-domain-pulse", response_model=WorkspaceResponse)
+def workspace_cross_domain_pulse(
+    trade_date: str | None = Query(default=None, max_length=10),
+) -> WorkspaceResponse:
+    try:
+        data = get_cross_domain_pulse(trade_date=trade_date)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return WorkspaceResponse(ok=True, data=data, error=None)
+
+
+@router.get("/quant-pulse", response_model=WorkspaceResponse)
+def workspace_quant_pulse(
+    trade_date: str | None = Query(default=None, max_length=10),
+) -> WorkspaceResponse:
+    try:
+        data = get_quant_pulse(trade_date=trade_date)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return WorkspaceResponse(ok=True, data=data, error=None)
+
+
+@router.get("/watchlist", response_model=WorkspaceResponse)
+def workspace_watchlist(
+    group_name: str | None = Query(default=None, max_length=40),
+    trade_date: str | None = Query(default=None, max_length=10),
+) -> WorkspaceResponse:
+    try:
+        data = list_watchlist(group_name=group_name, trade_date=trade_date)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return WorkspaceResponse(ok=True, data=data, error=None)
+
+
+@router.post("/watchlist", response_model=WorkspaceResponse)
+def workspace_watchlist_upsert(body: WatchlistUpsertRequest) -> WorkspaceResponse:
+    try:
+        data = upsert_watchlist_item(
+            stock_code=body.stock_code,
+            group_name=body.group_name,
+            stock_name=body.stock_name,
+            note=body.note,
+            pinned=body.pinned,
+            sort_order=body.sort_order,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return WorkspaceResponse(ok=True, data=data, error=None)
+
+
+@router.delete("/watchlist/{item_id}", response_model=WorkspaceResponse)
+def workspace_watchlist_delete(item_id: str) -> WorkspaceResponse:
+    try:
+        data = delete_watchlist_item(item_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return WorkspaceResponse(ok=True, data=data, error=None)

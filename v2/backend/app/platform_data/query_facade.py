@@ -33,6 +33,12 @@ from app.platform_data.queries.market_cross_section import (
     get_market_cross_section,
     get_tradable_universe,
 )
+from app.platform_data.queries.market_pulse import (
+    CORE_BROAD_INDICES,
+    OVERSEAS_GLOBAL_INDICES,
+    OVERSEAS_US_FUTURES,
+    get_market_pulse,
+)
 from app.platform_data.queries.sector_rotation import (
     get_qdc_sector_rotation,
 )
@@ -64,6 +70,7 @@ __all__ = [
     "get_latest_open_trade_day",
     "get_market_breadth_series",
     "get_market_cross_section",
+    "get_market_pulse",
     "get_open_trade_days",
     "get_overseas_daily",
     "get_qdc_sector_rotation",

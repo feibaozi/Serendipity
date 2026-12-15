@@ -1686,3 +1686,21 @@ CREATE TABLE IF NOT EXISTS quant_alpha_evolve_session_v1 (
 );
 CREATE INDEX IF NOT EXISTS idx_quant_alpha_evolve_updated
     ON quant_alpha_evolve_session_v1(updated_at DESC);
+
+-- ---------------------------------------------------------------------------
+-- Package W0: Personal Watchlist Pool (Workbench Command Center)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS user_watchlist_item_v1 (
+    item_id TEXT PRIMARY KEY,
+    group_name TEXT NOT NULL DEFAULT '核心关注',
+    stock_code TEXT NOT NULL,
+    stock_name TEXT,
+    note TEXT NOT NULL DEFAULT '',
+    pinned INTEGER NOT NULL DEFAULT 0,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(group_name, stock_code)
+);
+CREATE INDEX IF NOT EXISTS idx_user_watchlist_group_sort
+    ON user_watchlist_item_v1(group_name, pinned DESC, sort_order ASC, updated_at DESC);

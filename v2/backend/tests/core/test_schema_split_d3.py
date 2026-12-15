@@ -21,7 +21,7 @@ def test_default_init_db_loads_only_core_schema(monkeypatch) -> None:
                 "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
             ).fetchall()
         }
-        assert len(tables) == 83
+        assert len(tables) == 84
         assert "standard_object_v2" in tables
         assert "pipeline_run_v2" in tables
         assert "backtest_run_v2" in tables
@@ -37,6 +37,7 @@ def test_default_init_db_loads_only_core_schema(monkeypatch) -> None:
         assert "quant_multipod_v1" in tables
         assert "quant_copilot_run_v1" in tables
         assert "quant_alpha_evolve_session_v1" in tables
+        assert "user_watchlist_item_v1" in tables
         assert "stock_daily_v2" not in tables
         assert "knowledge_change_set_v2" not in tables
         assert "market_universe_snapshot_v2" not in tables
@@ -58,7 +59,7 @@ def test_legacy_compat_schema_loads_only_when_opted_in(monkeypatch) -> None:
                 "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
             ).fetchall()
         }
-        assert len(tables) == 157
+        assert len(tables) == 158
         assert "stock_daily_v2" in tables
         assert "knowledge_change_set_v2" in tables
         assert "market_universe_snapshot_v2" in tables
@@ -73,6 +74,7 @@ def test_modularized_backend_facades_preserve_exports() -> None:
     assert callable(query_facade.get_qdc_watermarks_overview)
     assert callable(query_facade.get_stock_qdc_five_domains)
     assert callable(query_facade.get_backtest_price_grid)
+    assert callable(query_facade.get_market_pulse)
     assert callable(qdc_runs.get_pipeline_run)
     assert callable(qdc_runs.run_qdc_eod_update_stage)
     assert runs.get_pipeline_run is qdc_runs.get_pipeline_run

@@ -21,6 +21,12 @@ from app.platform_data.queries.market_cross_section import (
     get_market_cross_section,
     get_tradable_universe,
 )
+from app.platform_data.queries.market_pulse import (
+    CORE_BROAD_INDICES,
+    OVERSEAS_GLOBAL_INDICES,
+    OVERSEAS_US_FUTURES,
+    get_market_pulse,
+)
 from app.platform_data.queries.stock_series import (
     get_backtest_price_grid,
     get_stock_daily,
