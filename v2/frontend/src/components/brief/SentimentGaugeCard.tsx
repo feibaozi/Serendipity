@@ -1,5 +1,5 @@
-import { ShieldAlert, ShieldCheck } from 'lucide-react';
-import type { DailyBriefMarketEnvironment, MarketEnvironmentSnapshot } from '../../api/client';
+import { ShieldAlert, ShieldCheck, Waves } from 'lucide-react';
+import type { CausalHmmPulse, DailyBriefMarketEnvironment, MarketEnvironmentSnapshot } from '../../api/client';
 import { useTheme } from '../../features/theme/ThemeProvider';
 import { MagicCard, NumberTicker } from '../ui';
 
@@ -7,7 +7,36 @@ interface SentimentGaugeCardProps {
   environment: DailyBriefMarketEnvironment | null | undefined;
   tradeDate: string;
   matchedEnvHistory?: MarketEnvironmentSnapshot | null;
+  causalHmm?: CausalHmmPulse | null;
   loading?: boolean;
+}
+
+const HMM_LABEL_ZH: Record<string, string> = {
+  risk_on_bull: '进攻·偏多',
+  choppy_neutral: '震荡·中性',
+  risk_off_bear: '防守·避险',
+};
+
+function hmmResonanceText(
+  ruleScore: number | null,
+  dominantLabel: string | null | undefined,
+): { text: string; tone: 'up' | 'down' | 'gold' | 'accent' } {
+  if (ruleScore == null || !dominantLabel) {
+    return { text: '单向只读参考', tone: 'accent' };
+  }
+  if (ruleScore >= 65 && dominantLabel === 'risk_on_bull') {
+    return { text: '规则×HMM 共振偏多', tone: 'up' };
+  }
+  if (ruleScore <= 45 && dominantLabel === 'risk_off_bear') {
+    return { text: '规则×HMM 共振偏防', tone: 'down' };
+  }
+  if (
+    (ruleScore >= 65 && dominantLabel === 'risk_off_bear') ||
+    (ruleScore <= 45 && dominantLabel === 'risk_on_bull')
+  ) {
+    return { text: '规则×HMM 信号背离', tone: 'gold' };
+  }
+  return { text: '规则×HMM 中性印证', tone: 'accent' };
 }
 
 const ARC_LENGTH = 276.5;
@@ -25,6 +54,7 @@ export function SentimentGaugeCard({
   environment,
   tradeDate,
   matchedEnvHistory,
+  causalHmm,
   loading,
 }: SentimentGaugeCardProps) {
   const { reducedMotion } = useTheme();
@@ -205,6 +235,68 @@ export function SentimentGaugeCard({
           日期 <strong className="tabular">{tradeDate || '-'}</strong> 缺少 QDC 市场环境截面，遵循 ADR-02 局部降级展示，不补造评分。
         </div>
       )}
+
+      {/* Unidirectional Read-Only Causal HMM Dual Confirmation Badge (ADR-19 & ADR-20) */}
+      {causalHmm && causalHmm.status === 'ready' ? (() => {
+        const probs = causalHmm.probabilities ?? {};
+        const domLabel = causalHmm.dominant_label ?? null;
+        const resonance = hmmResonanceText(score, domLabel);
+        const resonanceColors = {
+          up: { bg: 'var(--up-bg)', color: 'var(--up)' },
+          down: { bg: 'var(--down-bg)', color: 'var(--down)' },
+          gold: { bg: 'var(--gold-bg)', color: 'var(--gold)' },
+          accent: { bg: 'var(--accent-soft)', color: 'var(--accent)' },
+        }[resonance.tone];
+        const bullP = probs.risk_on_bull;
+        const midP = probs.choppy_neutral;
+        const bearP = probs.risk_off_bear;
+        const adequacyBadge = causalHmm.sample_adequacy?.badge;
+
+        return (
+          <div
+            className="surface-2-card rounded-xl px-3 py-2 space-y-1.5 text-[11px]"
+            data-panel="causal-hmm-badge"
+            title={causalHmm.adr_note || '仅因果前向滤波 P(S_t | x_{1:t})，不加减主观总分'}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <span className="inline-flex items-center gap-1 font-bold" style={{ color: 'var(--fg-primary)' }}>
+                <Waves size={12} style={{ color: 'var(--accent)' }} />
+                因果 HMM · {domLabel ? (HMM_LABEL_ZH[domLabel] || domLabel) : '-'}
+              </span>
+              <span
+                className="px-1.5 py-0.5 rounded-md font-bold"
+                style={{ background: resonanceColors.bg, color: resonanceColors.color }}
+              >
+                {resonance.text}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 tabular" style={{ color: 'var(--fg-muted)' }}>
+              <span>
+                牛 <strong style={{ color: 'var(--up)' }}>{bullP != null ? `${(bullP * 100).toFixed(0)}%` : '--'}</strong>
+                {' · '}震 <strong style={{ color: 'var(--gold)' }}>{midP != null ? `${(midP * 100).toFixed(0)}%` : '--'}</strong>
+                {' · '}熊 <strong style={{ color: 'var(--down)' }}>{bearP != null ? `${(bearP * 100).toFixed(0)}%` : '--'}</strong>
+              </span>
+              {adequacyBadge && (
+                <span
+                  className="px-1.5 py-0.5 rounded font-semibold"
+                  style={{ background: 'var(--gold-bg)', color: 'var(--gold)' }}
+                  title={`有效交易日 ${causalHmm.trading_days ?? 0} 天（ADR-19 短样本门禁）`}
+                >
+                  {adequacyBadge}
+                </span>
+              )}
+            </div>
+          </div>
+        );
+      })() : causalHmm ? (
+        <div
+          className="surface-2-card rounded-xl px-3 py-1.5 text-[11px]"
+          style={{ color: 'var(--fg-muted)' }}
+          data-panel="causal-hmm-badge"
+        >
+          因果 HMM 印证暂不可用（需刷新量化 PIT 面板 · 0 主观总分影响）
+        </div>
+      ) : null}
     </MagicCard>
   );
 }

@@ -20,8 +20,12 @@ import type { DailyResearchBriefPanel } from '../../components/DailyResearchBrie
 import type { FactEvidencePanel } from '../../components/FactEvidencePanel';
 import { Accordion, AccordionItem } from '../../components/ui';
 import type { StockResearchContext } from '../research/useStockResearchState';
-import type { ResearchFilterState, SectionKey, ViewKey } from '../shell/navigation';
+import { defaultSections, type ResearchFilterState, type SectionKey, type ViewKey } from '../shell/navigation';
 import type { MarketEnvironmentPanel, MarketSnapshotPanel } from './WorkspacePanels';
+import { CommandStripBar } from './CommandStripBar';
+import { MarketIndicesAndStylesBar } from './MarketIndicesAndStylesBar';
+import { PersonalWatchlistCard } from './PersonalWatchlistCard';
+import { QuantPaperPulseCard } from './QuantPaperPulseCard';
 import { useWorkspaceCockpitState } from './useWorkspaceCockpitState';
 
 export interface WorkspacePageComponents {
@@ -156,29 +160,18 @@ export function WorkspacePage({
     return () => window.clearTimeout(timer);
   }, [section]);
 
-  const openDiscovery = () => {
-    setView('discovery');
-    setSection('radar');
-    syncResearchUrl('discovery', researchFilters, undefined, 'radar');
-  };
+  function navigateView(nextView: ViewKey) {
+    const nextSection = defaultSections[nextView];
+    setView(nextView);
+    setSection(nextSection);
+    syncResearchUrl(nextView, researchFilters, undefined, nextSection);
+  }
 
-  const openAdmin = () => {
-    setView('admin');
-    setSection('overview');
-    syncResearchUrl('admin', researchFilters, undefined, 'overview');
-  };
-
-  const openNewsCenter = () => {
-    setView('news');
-    setSection('overview');
-    syncResearchUrl('news', researchFilters, undefined, 'overview');
-  };
-
-  const openDomainMonitor = () => {
-    setView('domain');
-    setSection('monitor');
-    syncResearchUrl('domain', researchFilters, undefined, 'monitor');
-  };
+  const openDiscovery = () => navigateView('discovery');
+  const openAdmin = () => navigateView('admin');
+  const openNewsCenter = () => navigateView('news');
+  const openQuant = () => navigateView('quant');
+  const openDomainMonitor = () => navigateView('domain');
 
   const publicEnvironmentContent = (
     <div className="space-y-4">
@@ -199,8 +192,55 @@ export function WorkspacePage({
     domains.find((domain) => domain.domain_id === selectedDomain)?.name || '全市场';
   const domainPulseRows = cockpit.crossDomainPulse.data?.domains ?? [];
 
+  const indicesAndStylesSlot = (
+    <MarketIndicesAndStylesBar
+      marketPulse={cockpit.marketPulse.data}
+      marketPulseLoading={cockpit.marketPulse.loading}
+      marketPulseError={cockpit.marketPulse.error}
+      stylesPulse={cockpit.quantPulse.data?.styles ?? null}
+      stylesLoading={cockpit.quantPulse.loading}
+      stylesError={cockpit.quantPulse.error}
+    />
+  );
+
+  const dualWingSlot = (
+    <section
+      className="grid grid-cols-1 lg:grid-cols-12 gap-4"
+      aria-label="个人自选池与量化模拟盘双翼快览"
+      data-panel="workspace-dual-wing"
+    >
+      <PersonalWatchlistCard
+        data={cockpit.watchlist.data}
+        loading={cockpit.watchlist.loading}
+        error={cockpit.watchlist.error}
+        mutating={cockpit.watchlistMutating}
+        mutationError={cockpit.watchlistMutationError}
+        tradeDate={effectiveTradeDate}
+        onUpsert={cockpit.upsertWatchlist}
+        onRemove={cockpit.removeWatchlist}
+        onPickStock={(code) => pickStock(code)}
+      />
+      <QuantPaperPulseCard
+        data={cockpit.quantPulse.data?.paper_portfolios ?? null}
+        loading={cockpit.quantPulse.loading}
+        error={cockpit.quantPulse.error}
+        onOpenQuant={openQuant}
+      />
+    </section>
+  );
+
   return (
     <div className="workspace-cockpit-shell space-y-4" data-workspace-mode="single-page-cockpit">
+      {/* Layer 1: Full-Station Daily Command Strip */}
+      <CommandStripBar
+        data={cockpit.commandStrip.data}
+        loading={cockpit.commandStrip.loading}
+        error={cockpit.commandStrip.error}
+        onNavigateView={navigateView}
+        onRefresh={cockpit.refreshAll}
+      />
+
+      {/* Layer 2 & Layer 3: 30s Market Bento + Indices/Styles + Top-5 Citations + Watchlist & Paper Dual-Wing */}
       <section className="workspace-domain-zone" aria-labelledby="workspace-domain-title">
         <div className="workspace-zone-inner">
           <div className="workspace-zone-heading domain-zone-heading">
@@ -209,7 +249,7 @@ export function WorkspacePage({
               <h2 id="workspace-domain-title">今日工作台 · 单页总控驾驶舱</h2>
             </div>
             <span className="workspace-zone-meta">
-              30 秒全市场态势 · 文本溯源抽屉 · 手风琴渐进深读
+              30 秒全市场态势 · 宽基/8 风格/HMM 双印证 · 自选池与模拟盘双翼快览
             </span>
           </div>
 
@@ -246,6 +286,9 @@ export function WorkspacePage({
             onOpenAdmin={openAdmin}
             onOpenNewsCenter={openNewsCenter}
             publicEnvironmentSlot={publicEnvironmentContent}
+            causalHmm={cockpit.quantPulse.data?.regime_hmm ?? null}
+            indicesAndStylesSlot={indicesAndStylesSlot}
+            dualWingSlot={dualWingSlot}
           />
         </div>
       </section>

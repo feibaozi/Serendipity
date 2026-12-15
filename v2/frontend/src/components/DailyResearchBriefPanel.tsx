@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, Calendar, FileClock, FilePlus2, GitCompareArrows, ListChecks, MessageSquareText, RefreshCw, Sparkles, Target, Zap } from 'lucide-react';
 
 import type {
+  CausalHmmPulse,
   DailyBriefCatalyst,
   DailyBriefExplanationAction,
   DailyBriefOpportunity,
@@ -134,6 +135,11 @@ interface DailyResearchBriefPanelProps {
   onOpenAdmin?: () => void;
   onOpenNewsCenter?: () => void;
   publicEnvironmentSlot?: ReactNode;
+  causalHmm?: CausalHmmPulse | null;
+  indicesAndStylesSlot?: ReactNode;
+  dualWingSlot?: ReactNode;
+  headerExtraActions?: ReactNode;
+  lowerWorkbenchSlot?: ReactNode;
 }
 
 function isIsoDate(value: string) {
@@ -170,6 +176,11 @@ export function DailyResearchBriefPanel({
   onOpenAdmin,
   onOpenNewsCenter,
   publicEnvironmentSlot,
+  causalHmm,
+  indicesAndStylesSlot,
+  dualWingSlot,
+  headerExtraActions,
+  lowerWorkbenchSlot,
 }: DailyResearchBriefPanelProps) {
   const effectiveDate = tradeDate || brief?.trade_date || '';
   const [draftDate, setDraftDate] = useState(effectiveDate);
@@ -324,19 +335,22 @@ export function DailyResearchBriefPanel({
             </p>
           </div>
 
-          <ShimmerButton
-            disabled={loading}
-            onClick={() => {
-              onRefresh();
-              toast.info(`正在刷新 ${effectiveDate || '最新'} 日 QDC 全市场截面`, {
-                description: '只读本地统一双库 · 0 外部行情请求',
-              });
-            }}
-            title="刷新每日投研简报"
-          >
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-            <span>刷新当日截面（0 外部请求）</span>
-          </ShimmerButton>
+          <div className="flex flex-wrap items-center gap-2">
+            {headerExtraActions}
+            <ShimmerButton
+              disabled={loading}
+              onClick={() => {
+                onRefresh();
+                toast.info(`正在刷新 ${effectiveDate || '最新'} 日 QDC 全市场截面`, {
+                  description: '只读本地统一双库 · 0 外部行情请求',
+                });
+              }}
+              title="刷新每日投研简报"
+            >
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+              <span>刷新当日截面（0 外部请求）</span>
+            </ShimmerButton>
+          </div>
         </div>
 
         {/* FluidTabs Quick Date Selector + Anti-Bounce Draft Date Input */}
@@ -459,6 +473,7 @@ export function DailyResearchBriefPanel({
               environment={environment}
               tradeDate={brief.trade_date}
               matchedEnvHistory={matchedEnvHistory}
+              causalHmm={causalHmm}
               loading={loading}
             />
             <BreadthDistributionCard
@@ -474,6 +489,8 @@ export function DailyResearchBriefPanel({
               onOpenAdmin={onOpenAdmin}
             />
           </section>
+
+          {indicesAndStylesSlot}
 
           {/* Domain Action Signal Summary Strip */}
           <section
@@ -558,6 +575,8 @@ export function DailyResearchBriefPanel({
 
           <DailyBriefTextEvidence brief={brief} onOpenNewsCenter={onOpenNewsCenter} />
 
+          {dualWingSlot}
+
           {brief.market.sector_observations_status === 'unavailable' && brief.market.sector_observations_unavailable_reason && (
             <div
               className="surface-2-card rounded-xl px-3.5 py-2.5 text-xs flex items-center gap-2"
@@ -571,8 +590,11 @@ export function DailyResearchBriefPanel({
             </div>
           )}
 
-          {/* Lower Workbench: Unified FluidTabs eliminating vertical sprawl */}
-          <section className="space-y-4" aria-label="简报深度分区" data-panel="daily-brief-lower-tabs">
+          {/* Lower Workbench: Replaced by 5-Accordion matrix when lowerWorkbenchSlot is supplied */}
+          {lowerWorkbenchSlot ? (
+            lowerWorkbenchSlot
+          ) : (
+            <section className="space-y-4" aria-label="简报深度分区" data-panel="daily-brief-lower-tabs">
             <div className="surface-2-card rounded-xl p-2 flex flex-wrap items-center justify-between gap-2">
               <FluidTabs<'themes' | 'sectors' | 'explanation' | 'public_env'>
                 layoutId="daily-brief-lower-section-tabs"
@@ -989,6 +1011,7 @@ export function DailyResearchBriefPanel({
               </div>
             )}
           </section>
+          )}
         </>
       )}
     </article>
