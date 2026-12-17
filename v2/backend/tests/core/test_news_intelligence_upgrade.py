@@ -566,7 +566,7 @@ def test_unmapped_entity_clues_four_quality_mechanisms(isolated_env: Path) -> No
                             "event_id": "e0",
                             "category": "technology",
                             "actors": ["英伟达", "公司", "华为"],
-                            "objects": ["净利润", "上证指数"],
+                            "objects": ["净利润", "Q3净利润", "归属于上市公司股东的净利润", "目标价", "上证指数"],
                             "claim": "英伟达发布新一代AI算力GPU芯片架构，数据中心需求强劲。",
                         }
                     ]
@@ -706,6 +706,9 @@ def test_unmapped_entity_clues_four_quality_mechanisms(isolated_env: Path) -> No
         # Mechanism 1: stopwords, financial metrics, broad indices, and market-only entity excluded
         assert "公司" not in names
         assert "净利润" not in names
+        assert "Q3净利润" not in names
+        assert "归属于上市公司股东的净利润" not in names
+        assert "目标价" not in names
         assert "上证指数" not in names
         assert "连板妖股甲" not in names
         # Mechanism 3a: already-mapped standard_object_v2 excluded

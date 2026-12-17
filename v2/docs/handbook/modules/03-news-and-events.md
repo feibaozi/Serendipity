@@ -1,7 +1,7 @@
 # 模块 03 · 新闻与事件分析
 
-> **前端入口**：独立一级业务入口 `新闻情报`（`/?view=news`：情报收件箱 & 手动触发 / 对象影响与传导 / 处理记录与按需精读）及跨页投影（工作台抽屉 / 领域 `AnimatedBeam` / 个股 / 图谱）；路由与槽位健康见 `系统管理 → 任务路由`；流水线观察见 `/?tool=visual-workbench`  
-> **核对日期**：2026-12-11（`v2.3-product-closure` + `de396c2`：独立入口、`inbox` + `1–5` 篇手动轻导航、真实 `imai_news` 闭环、402 自动切槽与脱敏槽位健康看板）  
+> **前端入口**：独立一级业务入口 `新闻情报`（`/?view=news`：四桶收件箱 & 深读抽屉 / 懒加载未入图实体线索 / 对象影响与传导 / 处理记录与按需精读）及跨页投影（工作台抽屉 / 领域 `AnimatedBeam` / 个股 / 图谱，全站联动 `rev=4` 边角色与时滞徽标）；路由与槽位健康见 `系统管理 → 任务路由`；流水线观察见 `/?tool=visual-workbench`  
+> **核对日期**：2026-12-18（`v2.11-news-intel-pro`：QDC 0-LLM 清洗与四桶收件箱 + `eod_update` 联动、`rev=4` 边角色透传轻导航与只读投影、一站式 `NewsDetailDrawer`、`/text-research/ask` & `/retry-failed` 403 门禁与脱敏 `slot_health`、四道质量机制未入图高频实体线索反哺 M2）  
 > **动态进度参考**：[../05-status-and-gaps.md](../05-status-and-gaps.md)
 
 ---
@@ -45,7 +45,9 @@
 | 能力项 | 证据等级 | 真实核实状态与源码依据 |
 |---|---|---|
 | 源解析 v4 / DeepSeek 对象相邻装包 / JEV 保留 / 轻导航 / 按需问答 / 宏观共享 / 只读投影 | `代码已实现` + `100% 真模型闭环已验` | 2026-12-10 完成单篇真实 `imai_news`（`cls_2552569`）隔离库全链闭环：DeepSeek 槽位 1 跑通 `source_low`/138 次筛选/47 对象 5 组正负因果轻导航/两域 `17+16-1=32` 去重/盘中 0 泄漏/二次 0 调用（实耗 `¥1.07`） |
-| 独立「新闻情报」页 & 受控手动精选轻导航（`?view=news`） | `代码已实现` + `隔离浏览器已验（mock 0 调用）` | `inbox_service.py` 提供 `GET /news-policy/inbox` 与 `POST /news-policy/manual-navigate`（`confirm_paid_llm=true` 门控、1–5 篇限制、幂等 0 重跑、进程互斥），前端已从系统管理独立为一级视图 |
+| 独立「新闻情报」页 & 四桶收件箱 + 一站式深读抽屉（`?view=news`） | `代码已实现` + `隔离双主题浏览器已验（0 LLM）` | `qdc_triage.py` + `inbox_service.py` 提供 `GET /news-policy/inbox`（`direct/graph/macro/rest` 四桶 + `status=failed`）、`POST /qdc-import`（0 LLM 按日清洗导入并接入 `eod_update`，`news_limit` 默认 `300` 上限 `1000`）、`GET /inbox/{id}/detail`、`POST /manual-navigate` 与 `POST /retry-failed`（均强制 `confirm_paid_llm=true` 门禁 403、进程互斥与阶段复用）；前端挂载 `NewsDetailDrawer` 内嵌多轮按需精读（默认 `qwen` 可切 `deepseek` + 403 门禁 + `slot_health` 徽标） |
+| `rev=4` 边角色融合与全站只读投影 | `代码已实现` + `离线单测 + 隔离浏览器已验` | `navigation.py` 向后兼容透传 `role_type/polarity/lag`（老边不注入多余 `None` 键，历史冻结 `packet_hash` 100% 兼容）；`projections.py` 与 `NewsDetailDrawer` / `NavigationImpactList` 只读展示 `rev=4` 边角色与时滞色标徽章（`llm_calls=0, writes_performed=False, formal_score_impact=False`） |
+| 高质量「未入图高频实体线索」（反哺 M2） | `代码已实现` + `离线单测 + 隔离实库已验（0.38s · 0 LLM）` | `entity_clues.py` + `GET /unmapped-entity-clues` + 独立懒加载 `UnmappedEntityCluesPanel`（`6.84 kB`）：落实泛词/财报指标/宽基过滤与非 `[market]` 加权、同名异义语境切簇、已入图剔除与相似表达归并、只读 `wizard_seed` 一键预填跳转 `/?view=domain&section=config`（绝不直写 `standard_object_v2`） |
 | DeepSeek 402 自动切槽与脱敏槽位健康实时联动 | `代码已实现` + `离线单测已验` | `deepseek_screening.py` 命中 402/401&403/429 或成功时实时回写 `slot_health.record_runtime_slot_status`，402 即禁故障槽位并切健康槽位重跑；`GET /text-research/slot-health` 严格零密钥泄露 |
 | Relay 伪 200 `"404 Not Found!"` 诊断透传 | `代码已实现` + `离线单测已验` | `news_incremental.py` 与 `datahubco_news_import.py` 均已透出结构化 `kind="endpoint_not_found"` 与 `retry_after` |
 | 旧后端托管知识补丁与旧证据路由清理 | `已完成物理下线` | 包 D1 已物理删除 `v2/backend/app/knowledge/`（18 文件）、42 条旧 `evidence.py` 路由与 4 条 `text_research.py` `knowledge/*` 路由 |
@@ -68,9 +70,9 @@
 - **QDC 辅助表（与主库同事务）**：`qdc_news_{import,version,current,pending}`。
 - **独立传输层**：`news_policy/model_transport.py` + `account_pool.py`（DeepSeek 16 并发/key，Typesafe 8 并发/key，Ark 8 并发全局）。
 - **核心 API**：
-  - `/api/v2/news-policy/*`（15 端点：含 `GET /inbox`、`POST /manual-navigate`、处理记录、新闻流、窗口、归档、个人库收藏触发、Relay 公告全文）；
-  - `/api/v2/text-research/*`（6 端点：`routes`、`slot-health`、`workflow-routes`、`ask`、`answers`）；
-  - `/api/v2/object-graph/{target-impacts,shared-impacts,node-impacts}`（只读投影）。
+  - `/api/v2/news-policy/*`（19 端点：含四桶 `GET /inbox`、`POST /qdc-import`、`GET /inbox/{news_id}/detail`、`GET /unmapped-entity-clues`、`POST /manual-navigate`、`POST /retry-failed`、处理记录、新闻流、窗口、归档、个人库收藏触发、Relay 公告全文）；
+  - `/api/v2/text-research/*`（6 端点：`routes`、`slot-health`、`workflow-routes`、`POST /ask` 含 `confirm_paid_llm=true` 403 门禁与 `slot_health` 回写、`answers`）；
+  - `/api/v2/object-graph/{target-impacts,shared-impacts,node-impacts}`（只读投影，透传 `rev=4` `edge_roles`）。
 
 ---
 

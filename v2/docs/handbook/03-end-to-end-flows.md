@@ -1,7 +1,7 @@
 # 03 · 跨模块核心端到端链路与当前边界图集
 
 > **文档角色**：串联 Serendipity V2 六条核心跨模块业务闭环，并在图上直接标明**当前已贯通环节与受控/待验边界**  
-> **核对日期**：2026-12-17（`v2.9-domain-graph-pro` 源码与 Q1–Q6 / W0–W4 / G0–G4 收口回执核实；独立量化工作坊、单页工作台总控与领域/对象图谱升级详见 [modules/09-quant-studio.md](modules/09-quant-studio.md)、[modules/01-market-tracking.md](modules/01-market-tracking.md) 与 [modules/02-domain-and-graph.md](modules/02-domain-and-graph.md)）
+> **核对日期**：2026-12-18（`v2.11-news-intel-pro` 源码与 Q1–Q6 / W0–W4 / G0–G4 / K0–K2 / N0–N3 收口回执核实；独立量化工作坊、单页工作台总控、领域/对象图谱与新闻情报升级详见 [modules/09-quant-studio.md](modules/09-quant-studio.md)、[modules/01-market-tracking.md](modules/01-market-tracking.md)、[modules/02-domain-and-graph.md](modules/02-domain-and-graph.md) 与 [modules/03-news-and-events.md](modules/03-news-and-events.md)）
 
 ---
 
@@ -55,14 +55,14 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    S1["盘后一键更新 qdc_eod_update<br/>(imai_news 精选去转发入库 · 0 LLM)"] --> T["双分支时间精度守卫<br/>intraday_strict=True 硬阻断<br/>mode='eod_research' 盘后放行(intraday_usable=False)"]
-    S2["独立入口 ?view=news<br/>收件箱勾选 1–5 篇 + 显式确认<br/>(POST /news-policy/manual-navigate)"] --> T
-    T -->|"通过守卫"| EP["源解析 v4 (source_low)<br/>news_event_profile_v2"]
+    S1["盘后一键更新 qdc_eod_update / POST /news-policy/qdc-import<br/>(imai_news 0-LLM 硬清洗 + 四桶分流 · limit=300)"] --> T["双分支时间精度守卫<br/>intraday_strict=True 硬阻断<br/>mode='eod_research' 盘后放行(intraday_usable=False)"]
+    S2["独立入口 ?view=news 四桶收件箱<br/>勾选 1–5 篇 / 单篇失败重试 + 显式确认<br/>(POST /manual-navigate · /retry-failed)"] --> T
+    T -->|"通过守卫"| EP["源解析 v4 (source_low)<br/>news_event_profile_v2 → 0-LLM 未入图实体线索反哺 M2"]
     EP -->|"并行分支A"| MD["宏观/市场共享驱动<br/>driver_eligibility → market_driver_reading_v2"]
     EP -->|"并行分支B"| SC["四通道召回 + 有限遍历筛选<br/>(DeepSeek 402自动切槽+slot_health实时上报 / JEV保留)"]
-    SC --> NV["文章级轻导航 (article_navigation_v1)<br/>对象简卡 + 机制分组 (幂等冻结)"]
-    NV -->|"零模型只读投影<br/>formal_score_adjustment=False"| UI["工作台抽屉 & Top5 Citations / 领域 AnimatedBeam / 个股 / 图谱"]
-    NV -->|"用户触发 /text-research/ask"| QA["按需多轮问答 (Qwen/DeepSeek)<br/>news_navigation_research_v2"]
+    SC --> NV["文章级轻导航 (article_navigation_v1)<br/>对象简卡 + rev=4 边角色 + 机制分组 (幂等冻结)"]
+    NV -->|"零模型只读投影<br/>formal_score_adjustment=False"| UI["右侧一站式深读抽屉 NewsDetailDrawer / 工作台 / 领域 / 个股 / 图谱"]
+    NV -->|"confirm_paid_llm=true 触发 /text-research/ask"| QA["按需多轮问答 (默认 Qwen / 可切 DeepSeek)<br/>news_navigation_research_v2 + slot_health 上报"]
 
     style S1 fill:#e6f4ea,stroke:#1e8e3e
     style EP fill:#e6f4ea,stroke:#1e8e3e

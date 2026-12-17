@@ -51,6 +51,20 @@ _NOISE_SURFACE_RE = re.compile(
     r"^(?:[\d.,%+\-—/年月日至亿元万千百十个家台套辆吨克股点倍]+|[A-Za-z]公司|某.+|该.+|其.+|上述.+)$"
 )
 
+# Compound financial/accounting/trading metric phrases (e.g. "Q3净利润", "归属于上市公司股东的净利润", "目标价", "公司股份")
+_GENERIC_METRIC_PHRASE_RE = re.compile(
+    r"(?:"
+    r"(?:净利润|营业总收入|营业收入|总营收|营收|毛利率|净利率|毛利|利润总额|营业利润|盈利|亏损|"
+    r"目标价|目标股价|发行价|成交价|均价|售价|报价|股价|市盈率|市净率|总市值|流通市值|"
+    r"成交额|成交量|换手率|现金流|每股收益|分红|股息|派息|增长率|增速|同比|环比|涨跌幅|"
+    r"净流入|净流出|融资余额|公司股份|公司股权|股份|股权|持股比例|减持比例|增持比例|"
+    r"回购金额|总投资|投资额|资本开支|资本支出|出货量|销量|产量|装机量|渗透率|市占率|市场份额|"
+    r"价格|估值|评级|业绩|财报|年报|中报|季报|公告|研报|指数|板块|概念股)$"
+    r"|^(?:Q[1-4]|FY\d+|20\d{2}年|前三季度|上半年|一季度|二季度|三季度|四季度|单季度|归属于|扣除非经常性)"
+    r")",
+    re.IGNORECASE,
+)
+
 _CATEGORY_WEIGHTS: dict[str, float] = {
     "technology": 2.2,
     "order": 2.2,
@@ -125,6 +139,8 @@ def _is_filtered_entity(surface: str) -> bool:
     if low in _STOPWORDS or _norm_key(cleaned) in _STOPWORDS:
         return True
     if _NOISE_SURFACE_RE.match(cleaned):
+        return True
+    if _GENERIC_METRIC_PHRASE_RE.search(cleaned):
         return True
     # Pure ASCII single/two-letter abbreviations except known tech/macro tickers
     if re.fullmatch(r"[a-z]{1,2}", low) and low not in {"ai"}:
@@ -353,22 +369,50 @@ def extract_unmapped_entity_clues(
                 }
             )
 
-    # Mechanism 3b: Merge similar expressions within the same context_label
+    # Mechanism 3b: Merge similar expressions within the same context_label using indexed candidate lookup (fast O(N))
     raw_clusters.sort(key=lambda c: (-len({o["news_id"] for o in c["occurrences"]}), c["primary_surface"]))
     merged_clusters: list[dict[str, Any]] = []
+    # Inverted index: (context_label, key_token) -> list of merged_cluster indices
+    merge_index: dict[tuple[str, str], list[int]] = defaultdict(list)
+
+    def _merge_keys(surface: str) -> set[str]:
+        nk = _norm_key(surface)
+        sk = _strip_corp_suffix(nk)
+        keys = {nk, sk}
+        for grp in _KNOWN_EQUIVALENTS:
+            norm_grp = {_norm_key(x) for x in grp}
+            if nk in norm_grp or sk in norm_grp:
+                keys.add(f"eq:{grp[0]}")
+                break
+        if len(sk) >= 2:
+            keys.add(f"p2:{sk[:2]}")
+            keys.add(f"s2:{sk[-2:]}")
+        return keys
+
     for cand in raw_clusters:
+        ctx = cand["context_label"]
+        ckeys = _merge_keys(cand["primary_surface"])
+        candidate_indices: set[int] = set()
+        for k in ckeys:
+            for idx in merge_index.get((ctx, k), ()):
+                candidate_indices.add(idx)
+
         attached = False
-        for target in merged_clusters:
-            if target["context_label"] != cand["context_label"]:
-                continue
+        for idx in sorted(candidate_indices):
+            target = merged_clusters[idx]
             if _are_similar_expressions(target["primary_surface"], cand["primary_surface"]):
                 target["occurrences"].extend(cand["occurrences"])
                 target["surface_counter"].update(cand["surface_counter"])
                 target["primary_surface"] = target["surface_counter"].most_common(1)[0][0]
+                for k in ckeys:
+                    merge_index[(ctx, k)].append(idx)
                 attached = True
                 break
         if not attached:
+            new_idx = len(merged_clusters)
             merged_clusters.append(cand)
+            for k in ckeys:
+                merge_index[(ctx, k)].append(new_idx)
 
     # Build final ranked clues with Mechanism 1 weighting & Mechanism 4 wizard_seed
     clues: list[dict[str, Any]] = []
