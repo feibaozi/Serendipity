@@ -35,7 +35,7 @@
 3. 然后读 **[01-project-overview.md](01-project-overview.md)** 与 **[03-end-to-end-flows.md](03-end-to-end-flows.md)**（掌握产品目标、架构分层与 6 条端到端链路断点）；
 4. 动工前按需精读 **[02-data-layer-and-apis.md](02-data-layer-and-apis.md)**、**[04-decisions-and-glossary.md](04-decisions-and-glossary.md)** 及对应 **`modules/*.md`**。
 
-### 全套文档结构（四区清晰分层 · 29 份）
+### 全套文档结构（四区清晰分层 · 30 份）
 
 #### 1. 核心活文档（`handbook/` 根目录 · 永远只保留 `00–06`）
 
@@ -84,6 +84,7 @@
 | 15 | [milestones/15-quant-studio-q4-q5-ai-ml-and-multi-asset-sop.md](milestones/15-quant-studio-q4-q5-ai-ml-and-multi-asset-sop.md) | 第五阶段收官 SOP（`Q4A–Q5D` 已收口 `v2.6-quant-frontier`） | 归档参考 |
 | 16 | [milestones/16-quant-studio-q6-ai-copilot-and-nlp-sop.md](milestones/16-quant-studio-q6-ai-copilot-and-nlp-sop.md) | 第六阶段收官 SOP（`Q6A–Q6F` 已收口 `v2.7-quant-ai`）：AI 量化副驾四件套、本地 RTX 5060 零费用 NLP 因子与因果数值 AI 升级 | 归档参考 |
 | 17 | [milestones/17-workbench-command-center-upgrade-sop.md](milestones/17-workbench-command-center-upgrade-sop.md) | 第七阶段施工 SOP（`W0–W4` 已收口 `v2.8-workbench-cockpit`）：今日工作台单页收敛、通用 `Accordion`、全站指挥条、宽基/8 风格/HMM 双印证、个人自选池与东财 4 切片轮动 | 归档参考 |
+| 18 | [milestones/18-domain-and-object-graph-upgrade-sop.md](milestones/18-domain-and-object-graph-upgrade-sop.md) | 第八阶段施工 SOP（`G0–G4` → `v2.9-domain-graph-pro`）：领域向导/建图切 DeepSeek 单槽 + QDC 领域快照刷新/回填 + 产业链实时热力 + 全局对象百科 + 模式 A 三 Tab 与可视化树形编辑 | 待执行 SOP |
 | 总账 | [milestones/closeout-ledger.md](milestones/closeout-ledger.md) | 七轮 56 个分包（`S0–W4`）完整实测指标与逐包收口详账 | 只增不删归档 |
 
 ---
