@@ -133,8 +133,16 @@ def navigate_run(conn, run_key, *, transport=None):
                     if edge['id'] not in refs:
                         ref = 'R' + str(len(relations) + 1)
                         refs[edge['id']] = ref
-                        relations[ref] = {'from': net['profiles'][edge['source']]['identity']['name'],
-                            'to': net['profiles'][edge['target']]['identity']['name'], 'mechanism': edge['mechanism'], 'condition': edge['condition']}
+                        rel_entry = {
+                            'from': net['profiles'][edge['source']]['identity']['name'],
+                            'to': net['profiles'][edge['target']]['identity']['name'],
+                            'mechanism': edge['mechanism'],
+                            'condition': edge['condition'],
+                        }
+                        for role_key in ('role_type', 'polarity', 'lag'):
+                            if edge.get(role_key) is not None:
+                                rel_entry[role_key] = edge[role_key]
+                        relations[ref] = rel_entry
                     if refs[edge['id']] not in links:
                         links.append(refs[edge['id']])
             objects[label] = {'name': profile['identity']['name'], 'kind': profile['identity']['kind'],

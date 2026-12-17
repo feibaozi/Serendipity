@@ -11,6 +11,83 @@ from app.news_policy.navigation import VERSION
 from app.platform_data.news_import import EOD_RESEARCH_NOTICE
 
 
+def _load_latest_edge_roles(conn) -> tuple[dict[str, list[dict]], dict[frozenset[str], list[dict]]]:
+    """Read-only lookup of rev=4 edge roles (role_type/polarity/lag) from latest published network snapshot."""
+    has_table = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='matching_network_snapshot_v2'"
+    ).fetchone()
+    if has_table is None:
+        return {}, {}
+    row = conn.execute(
+        'SELECT payload_json FROM matching_network_snapshot_v2 ORDER BY revision DESC LIMIT 1'
+    ).fetchone()
+    if row is None or not row['payload_json']:
+        return {}, {}
+    try:
+        payload = json.loads(row['payload_json'])
+    except (ValueError, TypeError):
+        return {}, {}
+    edges = (payload.get('graph') or {}).get('edges') or []
+    if not edges:
+        return {}, {}
+    names = {
+        r['object_id']: r['name']
+        for r in conn.execute('SELECT object_id, name FROM standard_object_v2')
+    }
+    by_object: dict[str, list[dict]] = {}
+    by_pair: dict[frozenset[str], list[dict]] = {}
+    for edge in edges:
+        if not isinstance(edge, dict):
+            continue
+        src = edge.get('source')
+        tgt = edge.get('target')
+        if not src or not tgt:
+            continue
+        entry = {
+            'edge_id': edge.get('id'),
+            'source': src,
+            'target': tgt,
+            'source_name': names.get(src, src),
+            'target_name': names.get(tgt, tgt),
+            'kind': edge.get('kind'),
+            'role_type': edge.get('role_type'),
+            'polarity': edge.get('polarity'),
+            'lag': edge.get('lag'),
+        }
+        by_object.setdefault(src, []).append(entry)
+        by_object.setdefault(tgt, []).append(entry)
+        by_pair.setdefault(frozenset((src, tgt)), []).append(entry)
+    return by_object, by_pair
+
+
+def _item_edge_roles(object_id: str, item: dict, by_object: dict[str, list[dict]], by_pair: dict[frozenset[str], list[dict]]) -> list[dict]:
+    """Attach relevant latest-snapshot edge roles for a projected navigation item (read-only)."""
+    group_oids = {
+        oid
+        for group in (item.get('groups') or [])
+        for oid in (group.get('objects') or [])
+    }
+    matched: list[dict] = []
+    seen_ids: set[str] = set()
+    for other_oid in sorted(group_oids):
+        if other_oid == object_id:
+            continue
+        for edge in by_pair.get(frozenset((object_id, other_oid)), ()):
+            eid = str(edge.get('edge_id') or '')
+            if eid and eid not in seen_ids:
+                seen_ids.add(eid)
+                matched.append(edge)
+    if not matched:
+        for edge in by_object.get(object_id, ()):
+            if edge.get('role_type') is None and edge.get('polarity') is None and edge.get('lag') is None:
+                continue
+            eid = str(edge.get('edge_id') or '')
+            if eid and eid not in seen_ids:
+                seen_ids.add(eid)
+                matched.append(edge)
+    return matched
+
+
 def _resolve_stock_symbol_for_projection(conn, target_id):
     if get_market_db_path(configured_only=True) is not None:
         from app.object_graph.stock_preparation import stock_record
@@ -88,9 +165,16 @@ def target_impacts(conn, *, target_type, target_id, as_of, domain_id=None, intra
             unresolved.append({'symbol': target_id, 'status': 'unbound'})
     else:
         raise ValueError('unsupported_text_target_type')
+    edges_by_object, edges_by_pair = _load_latest_edge_roles(conn)
     for object_id, view in objects.items():
         row = conn.execute('SELECT name FROM standard_object_v2 WHERE object_id=?', (object_id,)).fetchone()
         view['object_name'] = row['name']
+        view['edge_roles'] = [
+            e for e in edges_by_object.get(object_id, ())
+            if e.get('role_type') is not None or e.get('polarity') is not None or e.get('lag') is not None
+        ]
+        for item in view.get('items', []):
+            item['edge_roles'] = _item_edge_roles(object_id, item, edges_by_object, edges_by_pair)
     has_eod_only = any(
         item.get('intraday_usable') is False
         for view in objects.values()
@@ -108,8 +192,16 @@ def target_impacts(conn, *, target_type, target_id, as_of, domain_id=None, intra
 
 
 def shared_impacts(conn, *, as_of, market='CN_A'):
+    edges_by_object, _ = _load_latest_edge_roles(conn)
+    impacts = list_impacts(conn, market=market, as_of=as_of)
+    for item in impacts:
+        oid = item.get('driver_object_id')
+        item['edge_roles'] = [
+            e for e in edges_by_object.get(oid, ())
+            if e.get('role_type') is not None or e.get('polarity') is not None or e.get('lag') is not None
+        ] if oid else []
     return {'market': market, 'as_of': as_of.isoformat(),
-            'impacts': list_impacts(conn, market=market, as_of=as_of),
+            'impacts': impacts,
             'numeric_evaluation': 'not_applicable', 'formal_score_impact': False,
             'llm_calls': 0, 'writes_performed': False}
 

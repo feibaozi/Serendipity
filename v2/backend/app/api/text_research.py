@@ -23,6 +23,7 @@ class Question(StrictModel):
     as_of: datetime
     parent_id: str | None = Field(default=None, pattern=r'^navresearch_[0-9a-f]{64}$')
     route: Literal['qwen', 'deepseek'] | None = None
+    confirm_paid_llm: bool = False
 
     @field_validator('as_of', mode='before')
     @classmethod
@@ -94,9 +95,14 @@ def change_workflow_routes(payload: WorkflowRouteChange, request: Request):
 
 @router.post('/ask')
 def ask_question(payload: Question):
+    if payload.confirm_paid_llm is not True:
+        raise HTTPException(
+            status_code=403,
+            detail='Explicit confirm_paid_llm=true is required before triggering paid LLM text research',
+        )
     conn = get_conn()
     try:
-        return public(ask(conn, **payload.model_dump()))
+        return public(ask(conn, **payload.model_dump(exclude={'confirm_paid_llm'})))
     except (ValueError, LookupError) as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     finally:

@@ -34,6 +34,12 @@ class ManualNavigateRequest(BaseModel):
     confirm_paid_llm: bool = False
 
 
+class RetryFailedNewsRequest(BaseModel):
+    news_id: str = Field(min_length=1, max_length=128)
+    mode: Literal["eod_research"] = "eod_research"
+    confirm_paid_llm: bool = False
+
+
 @router.get("/inbox", response_model=NewsPolicyResponse)
 def news_policy_inbox(
     available_date: str | None = None,
@@ -85,6 +91,38 @@ def news_policy_manual_navigate(request: ManualNavigateRequest) -> NewsPolicyRes
         return NewsPolicyResponse(ok=True, data=data, error=None)
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ManualNavigateBusyError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    finally:
+        conn.close()
+
+
+@router.post("/retry-failed", response_model=NewsPolicyResponse)
+def news_policy_retry_failed(request: RetryFailedNewsRequest) -> NewsPolicyResponse:
+    """Checkpoint retry for a single failed news item (reuses completed source_low & screening)."""
+    from app.db.connection import get_conn
+    from app.news_policy.inbox_service import ManualNavigateBusyError, retry_failed_news
+
+    if request.confirm_paid_llm is not True:
+        raise HTTPException(
+            status_code=403,
+            detail="Explicit confirm_paid_llm=true is required before retrying failed LLM navigation",
+        )
+    conn = get_conn()
+    try:
+        data = retry_failed_news(
+            conn,
+            news_id=request.news_id,
+            confirm_paid_llm=request.confirm_paid_llm,
+            mode=request.mode,
+        )
+        return NewsPolicyResponse(ok=True, data=data, error=None)
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ManualNavigateBusyError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except ValueError as exc:

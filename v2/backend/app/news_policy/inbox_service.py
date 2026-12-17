@@ -287,3 +287,190 @@ def manual_navigate_news(
         }
     finally:
         _manual_nav_lock.release()
+
+
+def _extract_failure_summary_from_attempts(attempts_json: str | None) -> str | None:
+    if not attempts_json:
+        return None
+    try:
+        parsed = json.loads(str(attempts_json))
+    except (ValueError, TypeError):
+        return None
+    if not isinstance(parsed, list):
+        return None
+    for entry in reversed(parsed):
+        if isinstance(entry, dict):
+            err = entry.get("error") or entry.get("error_type")
+            if err:
+                return str(err)[:240]
+    return None
+
+
+def inspect_news_checkpoint(conn: sqlite3.Connection, news_id: str) -> dict[str, Any]:
+    """Read-only inspection of source_low, screening, and navigation checkpoint stages."""
+    source_low_succeeded = False
+    source_low_failed = False
+    source_error: str | None = None
+    if _table_exists(conn, "news_event_profile_v2"):
+        row = conn.execute(
+            "SELECT status, error FROM news_event_profile_v2 WHERE news_id = ?",
+            (news_id,),
+        ).fetchone()
+        if row is not None:
+            st = str(row["status"] or "")
+            source_low_succeeded = st == "succeeded"
+            source_low_failed = st == "failed"
+            if source_low_failed and row["error"]:
+                source_error = str(row["error"])[:240]
+
+    screening_complete = False
+    screening_no_entry = False
+    screening_pending = False
+    if _table_exists(conn, "news_screening_run_v2"):
+        rows = conn.execute(
+            "SELECT status FROM news_screening_run_v2 WHERE news_id = ? ORDER BY updated_at DESC",
+            (news_id,),
+        ).fetchall()
+        statuses = [str(r["status"] or "") for r in rows]
+        if any(s in {"complete", "no_entry"} for s in statuses):
+            screening_complete = True
+            screening_no_entry = any(s == "no_entry" for s in statuses) and not any(s == "complete" for s in statuses)
+        elif any(s == "pending" for s in statuses):
+            screening_pending = True
+
+    navigation_succeeded = False
+    navigation_failed = False
+    nav_error: str | None = None
+    if _table_exists(conn, "news_navigation_job_v2"):
+        rows = conn.execute(
+            "SELECT status, attempts_json FROM news_navigation_job_v2 WHERE news_id = ? ORDER BY created_at DESC",
+            (news_id,),
+        ).fetchall()
+        for r in rows:
+            st = str(r["status"] or "")
+            if st in {"succeeded", "complete"}:
+                navigation_succeeded = True
+                break
+        if not navigation_succeeded:
+            for r in rows:
+                if str(r["status"] or "") == "failed":
+                    navigation_failed = True
+                    nav_error = _extract_failure_summary_from_attempts(r["attempts_json"]) or "navigation_failed"
+                    break
+
+    if not navigation_succeeded and _table_exists(conn, "news_navigation_pair_v2"):
+        pair_row = conn.execute(
+            "SELECT 1 FROM news_navigation_pair_v2 WHERE news_id = ? LIMIT 1",
+            (news_id,),
+        ).fetchone()
+        if pair_row is not None:
+            navigation_succeeded = True
+            navigation_failed = False
+
+    has_failure = bool(source_low_failed or navigation_failed or screening_pending)
+    is_complete = bool(
+        (navigation_succeeded or screening_no_entry or (screening_complete and not has_failure))
+        and not source_low_failed
+        and not navigation_failed
+    )
+    failure_summary = nav_error or source_error or ("screening_pending" if screening_pending else None)
+    return {
+        "source_low_succeeded": source_low_succeeded,
+        "source_low_failed": source_low_failed,
+        "screening_complete": screening_complete,
+        "screening_pending": screening_pending,
+        "navigation_succeeded": navigation_succeeded,
+        "navigation_failed": navigation_failed,
+        "has_failure": has_failure,
+        "is_complete": is_complete,
+        "failure_summary": failure_summary,
+    }
+
+
+def retry_failed_news(
+    conn: sqlite3.Connection,
+    *,
+    news_id: str,
+    confirm_paid_llm: bool = False,
+    mode: str = "eod_research",
+    executor_runner: Callable[..., dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Checkpoint retry for a single failed/incomplete news item, reusing completed stages."""
+    if confirm_paid_llm is not True:
+        raise PermissionError("Explicit confirm_paid_llm=true is required before retrying failed LLM navigation")
+    if mode != "eod_research":
+        raise ValueError("Failed-task retry only supports mode='eod_research'")
+
+    nid = str(news_id or "").strip()
+    if not nid:
+        raise ValueError("news_id is required")
+
+    if not _manual_nav_lock.acquire(blocking=False):
+        raise ManualNavigateBusyError("Another manual light-navigation or retry batch is currently running")
+
+    try:
+        row = conn.execute(
+            "SELECT news_id, published_at, event_date FROM news_policy_raw_v2 WHERE news_id = ?",
+            (nid,),
+        ).fetchone()
+        if row is None:
+            raise LookupError(f"news_not_found:{nid}")
+
+        ckpt = inspect_news_checkpoint(conn, nid)
+        reused_stages: list[str] = []
+        if ckpt["source_low_succeeded"]:
+            reused_stages.append("source_low")
+        if ckpt["screening_complete"]:
+            reused_stages.append("screening")
+        if ckpt["navigation_succeeded"]:
+            reused_stages.append("navigation")
+
+        if ckpt["is_complete"]:
+            return {
+                "news_id": nid,
+                "mode": "eod_research",
+                "intraday_usable": False,
+                "time_scope_notice": EOD_RESEARCH_NOTICE,
+                "reused": True,
+                "retried": False,
+                "reused_stages": reused_stages,
+                "retried_stages": [],
+                "llm_calls": 0,
+                "executed_at": datetime.now(timezone.utc).isoformat(),
+                "report": None,
+            }
+
+        qdc_meta = news_qdc_time_metadata(conn, nid)
+        avail = (
+            (qdc_meta or {}).get("available_date")
+            or str(row["event_date"] or "").strip()[:10]
+            or (str(row["published_at"] or "").strip()[:10] or None)
+        )
+        if not avail:
+            raise ValueError("missing_available_date")
+
+        retried_stages: list[str] = []
+        if not ckpt["source_low_succeeded"]:
+            retried_stages.append("source_low")
+        if not ckpt["screening_complete"]:
+            retried_stages.append("screening")
+        if not ckpt["navigation_succeeded"]:
+            retried_stages.append("navigation")
+
+        runner = executor_runner or _default_eod_executor
+        out = runner(conn, [nid], mode="eod_research")
+        return {
+            "news_id": nid,
+            "mode": "eod_research",
+            "intraday_usable": False,
+            "time_scope_notice": EOD_RESEARCH_NOTICE,
+            "reused": False,
+            "retried": True,
+            "reused_stages": reused_stages,
+            "retried_stages": retried_stages,
+            "llm_calls": int(out.get("llm_calls") or 0),
+            "executed_at": datetime.now(timezone.utc).isoformat(),
+            "report": out.get("report"),
+        }
+    finally:
+        _manual_nav_lock.release()

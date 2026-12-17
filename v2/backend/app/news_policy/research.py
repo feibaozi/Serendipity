@@ -11,6 +11,30 @@ from app.news_policy.screening_store import _transaction
 from app.news_policy.traversal import digest, encoded
 from app.news_policy.research_routes import ROUTES, default_route, transport_for
 from app.object_graph.profiles import get_profile
+from app.llm.slot_health import record_runtime_slot_status
+
+
+def _record_research_slot_health(route: str, *, ok: bool, exc: Exception | None = None) -> None:
+    """Record sanitized slot health for on-demand research calls (never exposes secrets)."""
+    provider = 'qwen' if route == 'qwen' else 'deepseek'
+    if ok:
+        record_runtime_slot_status(provider, 1, 'healthy')
+        return
+    codes: list[str] = []
+    for err in (exc, getattr(exc, '__cause__', None)):
+        if err is None:
+            continue
+        code = getattr(err, 'status_code', None)
+        if code is not None:
+            codes.append(str(code))
+        codes.append(str(err))
+    combined = ' '.join(codes).lower()
+    if '402' in combined or 'insufficient' in combined or 'balance' in combined or 'quota' in combined:
+        record_runtime_slot_status(provider, 1, 'quota_exhausted_402')
+    elif '401' in combined or '403' in combined or 'unauthorized' in combined or 'forbidden' in combined:
+        record_runtime_slot_status(provider, 1, 'auth_forbidden_403')
+    elif '429' in combined or 'rate_limit' in combined or 'rate limit' in combined or 'too many' in combined:
+        record_runtime_slot_status(provider, 1, 'rate_limited_429')
 
 VERSION = 'navigation_research_v1'
 PROMPT = '''你是当前新闻与指定对象的研究问答助手，只用提供材料，不联网、不假装检索、不写最终投资分或买卖建议。
@@ -110,7 +134,12 @@ def ask(conn, *, news_id, object_id, question, as_of, parent_id=None, route=None
             task = {'prompt': PROMPT, 'packet': {k:v for k,v in packet.items() if k not in {'prompt','contract','route'}}}
             if attempt:
                 task['validation_feedback'] = attempts[-1]['error']
-            reply = transport(task)
+            try:
+                reply = transport(task)
+            except Exception as transport_exc:
+                _record_research_slot_health(route, ok=False, exc=transport_exc)
+                raise
+            _record_research_slot_health(route, ok=True)
             attempts.append(reply)
             try:
                 answer = json.loads(reply['raw'])
