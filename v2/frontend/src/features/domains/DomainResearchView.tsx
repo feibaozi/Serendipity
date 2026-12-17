@@ -48,6 +48,12 @@ const DomainConfigPanel = lazy(() =>
   })),
 );
 
+const ObjectGraphExplorerTab = lazy(() =>
+  import('./ObjectGraphExplorerTab').then(({ ObjectGraphExplorerTab: Component }) => ({
+    default: Component,
+  })),
+);
+
 export function useDomainWorkspaceState({
   preferredDomainId,
   dailyBriefDate,
@@ -497,6 +503,7 @@ export function DomainResearchView({ context }: { context: DomainResearchViewCon
   return (
     <DomainPage
       DomainConfigPanel={DomainConfigPanel}
+      ObjectGraphExplorerTab={ObjectGraphExplorerTab}
       FactEvidencePanel={FactEvidencePanel}
       DataState={DataState}
       context={pageContext}

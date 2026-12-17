@@ -1,17 +1,26 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {ObjectIdentityReview} from './ObjectIdentityReview';
-import { AlertTriangle, Bot, CheckCircle2, Eye, Info, Play, RefreshCw, Save, Send, ShieldCheck, Sparkles } from 'lucide-react';
+import { ObjectIdentityReview } from './ObjectIdentityReview';
+import { ChainTreeEditor } from './ChainTreeEditor';
+import { AlertTriangle, Bot, CheckCircle2, Code2, Download, Eye, GitCompare, GitFork, Info, Play, RefreshCw, Save, Send, ShieldCheck, Sparkles } from 'lucide-react';
 import {
+  DomainConfigDiffData,
   DomainConfigValidationResult,
   DomainCreationOriginType,
   DomainQdcCoverage,
   DomainResearchPreferences,
   DomainInitializationStatus,
   DomainWizardMessage,
+  EastmoneySeedStocksData,
+  LlmSlotHealthItem,
   PipelineRun,
   createDomainInitializationRun,
+  diffDomainConfig,
+  fetchDomainConfigRaw,
   fetchDomainInitializationStatus,
   fetchDomainQdcCoverage,
+  fetchEastmoneySeedStocks,
+  fetchLlmSlotHealth,
+  fetchQdcSectorRotation,
   fetchSchedulerRun,
   previewDomainConfig,
   saveDomainConfig,
@@ -87,8 +96,126 @@ export function DomainConfigPanel({ selectedDomain, onSaved, mode = 'direct', in
   const [initializationError, setInitializationError] = useState<string | null>(null);
   const [initializationRun, setInitializationRun] = useState<PipelineRun | null>(null);
   const [initializationRunLoading, setInitializationRunLoading] = useState(false);
+  const [editorMode, setEditorMode] = useState<'tree' | 'source'>('tree');
+  const [loadingRawConfig, setLoadingRawConfig] = useState(false);
+  const [confirmPaidLlm, setConfirmPaidLlm] = useState(false);
+  const [deepseekSlots, setDeepseekSlots] = useState<LlmSlotHealthItem[]>([]);
+  const [diffResult, setDiffResult] = useState<DomainConfigDiffData | null>(null);
+  const [eastmoneyBoards, setEastmoneyBoards] = useState<Array<{ board_code: string; name: string }>>([]);
+  const [boardSearch, setBoardSearch] = useState('');
+  const [selectedBoardCodes, setSelectedBoardCodes] = useState<string[]>([]);
+  const [seedStocksData, setSeedStocksData] = useState<EastmoneySeedStocksData | null>(null);
+  const [seedStocksLoading, setSeedStocksLoading] = useState(false);
+  const [seedStocksError, setSeedStocksError] = useState<string | null>(null);
   const initializationScope = useRef(0);
   const initializationStatusRequest = useRef(0);
+
+  useEffect(() => {
+    let active = true;
+    fetchLlmSlotHealth()
+      .then((res) => {
+        if (!active) return;
+        const ds = (res.slots ?? []).filter((s) => s.provider === 'deepseek');
+        setDeepseekSlots(ds);
+      })
+      .catch(() => undefined);
+    fetchQdcSectorRotation({ limit: 60 })
+      .then((res) => {
+        if (!active) return;
+        const rows = res.data?.items ?? [];
+        setEastmoneyBoards(
+          rows
+            .filter((b) => Boolean(b.board_code))
+            .map((b) => ({ board_code: String(b.board_code), name: String(b.name || b.board_code) })),
+        );
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function loadCurrentDomainConfig() {
+    if (!selectedDomain || loadingRawConfig) return;
+    setLoadingRawConfig(true);
+    setError(null);
+    try {
+      const res = await fetchDomainConfigRaw(selectedDomain);
+      if (!res.ok || !res.data) {
+        setError(res.error || '加载磁盘领域配置失败');
+        return;
+      }
+      setDomainId(res.data.domain_id);
+      setDomainYaml(res.data.domain_yaml);
+      setChainJson(res.data.chain_json);
+      setOverwrite(true);
+      setEditorMode('tree');
+      setResult(null);
+      setDiffResult(null);
+      setPreviewKey('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '加载磁盘领域配置失败');
+    } finally {
+      setLoadingRawConfig(false);
+    }
+  }
+
+  function resetToNewDomain() {
+    setDomainId(initialDomainId);
+    setDomainYaml('');
+    setChainJson('');
+    setOverwrite(false);
+    setResult(null);
+    setDiffResult(null);
+    setPreviewKey('');
+    setError(null);
+  }
+
+  async function loadEastmoneySeeds(codes: string[]) {
+    if (!codes.length) {
+      setSeedStocksData(null);
+      return;
+    }
+    setSeedStocksLoading(true);
+    setSeedStocksError(null);
+    try {
+      const res = await fetchEastmoneySeedStocks(codes);
+      if (!res.ok || !res.data) {
+        setSeedStocksError(res.error || '读取东财板块成分池失败');
+        setSeedStocksData(null);
+        return;
+      }
+      setSeedStocksData(res.data);
+    } catch (err) {
+      setSeedStocksError(err instanceof Error ? err.message : '读取东财板块成分池失败');
+      setSeedStocksData(null);
+    } finally {
+      setSeedStocksLoading(false);
+    }
+  }
+
+  function toggleBoardCode(code: string) {
+    setSelectedBoardCodes((prev) => {
+      const next = prev.includes(code)
+        ? prev.filter((c) => c !== code)
+        : prev.length < 3
+          ? [...prev, code]
+          : prev;
+      void loadEastmoneySeeds(next);
+      return next;
+    });
+  }
+
+  function injectSeedsIntoWizard() {
+    if (!seedStocksData || !seedStocksData.stocks.length) return;
+    const summary = seedStocksData.stocks
+      .slice(0, 20)
+      .map((s) => `${s.stock_name}(${s.code6})`)
+      .join('、');
+    const boardNames = seedStocksData.boards.map((b) => `${b.name || b.board_code}(${b.board_code})`).join('、');
+    const snippet = `参考东财板块成分池（${boardNames}，已核验 ${seedStocksData.stock_count} 只，仅作部分已观测参考池）：${summary}`;
+    setWizardInput((prev) => (prev.trim() ? `${prev.trim()}\n${snippet}` : snippet));
+  }
 
   const effectiveDomainId = savedDomainId || selectedDomain;
   const originType: DomainCreationOriginType = mode === 'reverse_discovery' ? 'reverse_discovery' : 'direct_creation';
@@ -159,11 +286,15 @@ export function DomainConfigPanel({ selectedDomain, onSaved, mode = 'direct', in
   }
 
   function startInitialization() {
+    if (!confirmPaidLlm) {
+      setInitializationError('请先勾选「确认触发付费 LLM 调用（DeepSeek 官方槽位）」后再执行初始化。');
+      return;
+    }
     if (!effectiveDomainId || initializationRunLoading || ['queued', 'running'].includes(initializationRun?.status ?? '')) return;
     const scope = initializationScope.current;
     setInitializationRunLoading(true);
     setInitializationError(null);
-    createDomainInitializationRun({ domainId: effectiveDomainId })
+    createDomainInitializationRun({ domainId: effectiveDomainId, confirmPaidLlm })
       .then((response) => {
         if (scope !== initializationScope.current) return;
         if (!response.ok || !response.data) {
@@ -236,13 +367,24 @@ export function DomainConfigPanel({ selectedDomain, onSaved, mode = 'direct', in
   async function sendWizardMessage(rawMessage: string) {
     const content = rawMessage.trim();
     if (!content || wizardBusy) return;
+    if (!confirmPaidLlm) {
+      setWizardError('付费 LLM 确认闸门未开启：请先勾选「确认触发付费 LLM 调用」后再发送向导请求（当前 llm_calls=0）。');
+      return;
+    }
     const userEntry: DomainWizardMessage = { role: 'user', content };
     setWizardMessages((current) => [...current, userEntry]);
     setWizardInput('');
     setWizardBusy(true);
     setWizardError(null);
     try {
-      const response = await sendDomainWizardChat(content, wizardMessages, domainId, { preferences, originType, sourceCandidateId, domainYaml, chainJson });
+      const response = await sendDomainWizardChat(content, wizardMessages, domainId, {
+        preferences,
+        originType,
+        sourceCandidateId,
+        domainYaml,
+        chainJson,
+        confirmPaidLlm,
+      });
       const data = response.data;
       if (!response.ok || !data || data.status === 'error') {
         const message = response.error || data?.message || '领域设计向导暂时不可用。';
@@ -311,7 +453,17 @@ export function DomainConfigPanel({ selectedDomain, onSaved, mode = 'direct', in
     setBusy('preview');
     setError(null);
     try {
-      const response = await previewDomainConfig({ domainId, domainYaml, chainJson, preferences, originType, sourceCandidateId });
+      const [response, diffRes] = await Promise.all([
+        previewDomainConfig({ domainId, domainYaml, chainJson, preferences, originType, sourceCandidateId }),
+        domainId.trim() && domainYaml.trim() && chainJson.trim()
+          ? diffDomainConfig({ domainId, domainYaml, chainJson }).catch(() => null)
+          : Promise.resolve(null),
+      ]);
+      if (diffRes?.ok && diffRes.data) {
+        setDiffResult(diffRes.data);
+      } else {
+        setDiffResult(null);
+      }
       if (!response.data) {
         setError(response.error || '校验接口没有返回结果');
         setResult(null);
@@ -355,9 +507,38 @@ export function DomainConfigPanel({ selectedDomain, onSaved, mode = 'direct', in
 
   return (
     <section className="panel domain-config-panel" aria-label="领域配置">
-      <div className="panel-title">
-        <ShieldCheck size={18} />
-        <h2>领域配置</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div className="panel-title !mb-0">
+          <ShieldCheck size={18} />
+          <h2>领域配置与可视化树形编辑工坊</h2>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {selectedDomain && (
+            <button
+              type="button"
+              className="quiet-button inline-flex items-center gap-1 text-xs"
+              data-action="load-current-domain-raw"
+              disabled={loadingRawConfig}
+              onClick={loadCurrentDomainConfig}
+            >
+              <Download size={13} />
+              <span>{loadingRawConfig ? '加载中…' : `编辑当前领域（${selectedDomain}）`}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            className="quiet-button text-xs"
+            data-action="new-domain-mode"
+            onClick={resetToNewDomain}
+          >
+            新建领域草稿
+          </button>
+          {deepseekSlots.length > 0 && (
+            <span className="pill text-[11px]" data-testid="deepseek-slot-health-pill">
+              DeepSeek 官方槽位：{deepseekSlots.map((s) => `#${s.slot_index} ${s.configured ? s.health_status : '未配置'}`).join(' / ')}
+            </span>
+          )}
+        </div>
       </div>
       <div className="domain-config-context">
         <span>{mode === 'reverse_discovery' ? '来源：异动雷达候选' : '来源：主动创建'}</span>
@@ -391,12 +572,21 @@ export function DomainConfigPanel({ selectedDomain, onSaved, mode = 'direct', in
               <RefreshCw size={14} />
               {initializationLoading ? '读取中' : '刷新进度'}
             </button>
+            <label className="inline-flex items-center gap-1.5 text-xs text-[var(--text)] cursor-pointer select-none">
+              <input
+                type="checkbox"
+                data-confirm-paid-llm="init"
+                checked={confirmPaidLlm}
+                onChange={(e) => setConfirmPaidLlm(e.target.checked)}
+              />
+              <span>确认付费 LLM</span>
+            </label>
             <button
               type="button"
               className="primary-button"
               onClick={startInitialization}
-              disabled={initializationRunLoading || initializationLoading || ['queued', 'running'].includes(initializationRun?.status ?? '')}
-              title="执行当前领域的题材、评分、催化和信号初始化"
+              disabled={!confirmPaidLlm || initializationRunLoading || initializationLoading || ['queued', 'running'].includes(initializationRun?.status ?? '')}
+              title="执行当前领域的题材、评分、催化和信号初始化（需勾选确认付费 LLM）"
             >
               <Play size={14} />
               {initializationRunLoading ? '创建中' : '执行分析初始化'}
@@ -508,6 +698,79 @@ export function DomainConfigPanel({ selectedDomain, onSaved, mode = 'direct', in
           </div>
         )}
       </section>
+      <section className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)]/30 p-3 space-y-2 mb-3" data-testid="eastmoney-seed-stocks-panel">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <strong className="text-xs text-[var(--text)]">参考东财板块成分池（选 1–3 个板块辅助建域）</strong>
+            <div className="text-[11px] text-[var(--muted)]">
+              ADR-02 声明：东财板块成分为部分已观测集合（expected_member_count=NULL, member_ranking_ready=False），仅作建域参考池。
+            </div>
+          </div>
+          {seedStocksData && seedStocksData.stocks.length > 0 && (
+            <button
+              type="button"
+              className="quiet-button text-xs"
+              data-action="inject-eastmoney-seeds"
+              onClick={injectSeedsIntoWizard}
+            >
+              一键注入向导约束上下文（{seedStocksData.stock_count} 只）
+            </button>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="text"
+            value={boardSearch}
+            onChange={(e) => setBoardSearch(e.target.value)}
+            placeholder="筛选东财板块代码或名称（如 算力 / BK0）…"
+            className="px-2.5 py-1 text-xs rounded border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] min-w-[220px]"
+          />
+          <span className="text-[11px] text-[var(--muted)]">
+            已选 {selectedBoardCodes.length}/3：{selectedBoardCodes.join('、') || '未选择'}
+          </span>
+        </div>
+        <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
+          {eastmoneyBoards
+            .filter((b) => {
+              const q = boardSearch.trim().toLowerCase();
+              return !q || b.board_code.toLowerCase().includes(q) || b.name.toLowerCase().includes(q);
+            })
+            .slice(0, 30)
+            .map((b) => {
+              const active = selectedBoardCodes.includes(b.board_code);
+              return (
+                <button
+                  key={b.board_code}
+                  type="button"
+                  data-eastmoney-board={b.board_code}
+                  onClick={() => toggleBoardCode(b.board_code)}
+                  className={`px-2 py-0.5 rounded-full text-[11px] border transition-colors ${
+                    active
+                      ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
+                      : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--accent)]'
+                  }`}
+                >
+                  {b.name} ({b.board_code})
+                </button>
+              );
+            })}
+        </div>
+        {seedStocksLoading && <div className="text-xs text-[var(--muted)]">读取东财成分股并经 QDC 核验中…</div>}
+        {seedStocksError && <div className="text-xs text-rose-500">{seedStocksError}</div>}
+        {seedStocksData && seedStocksData.stocks.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 pt-1 border-t border-[var(--border)]/60">
+            {seedStocksData.stocks.slice(0, 18).map((s) => (
+              <span
+                key={s.code6}
+                className="px-2 py-0.5 rounded bg-[var(--surface)] border border-[var(--border)] text-[11px]"
+              >
+                {s.stock_name || s.code6} ({s.code6})
+                {s.pct_1d !== null ? ` ${s.pct_1d > 0 ? '+' : ''}${s.pct_1d.toFixed(1)}%` : ''}
+              </span>
+            ))}
+          </div>
+        )}
+      </section>
       <section className="domain-wizard-chat" aria-labelledby="domain-wizard-chat-title">
         <div className="domain-wizard-chat-head">
           <div>
@@ -541,7 +804,16 @@ export function DomainConfigPanel({ selectedDomain, onSaved, mode = 'direct', in
             disabled={wizardBusy}
           />
           <div className="domain-wizard-chat-actions">
-            <button type="submit" className="primary-button" disabled={wizardBusy || !wizardInput.trim()}>
+            <label className="inline-flex items-center gap-1.5 text-xs text-[var(--text)] cursor-pointer select-none">
+              <input
+                type="checkbox"
+                data-confirm-paid-llm="wizard"
+                checked={confirmPaidLlm}
+                onChange={(e) => setConfirmPaidLlm(e.target.checked)}
+              />
+              <span>确认触发付费 LLM（DeepSeek 官方槽位）</span>
+            </label>
+            <button type="submit" className="primary-button" data-action="wizard-send" disabled={!confirmPaidLlm || wizardBusy || !wizardInput.trim()}>
               <Send size={15} />
               {wizardBusy ? '处理中' : '发送给 LLM'}
             </button>
@@ -549,7 +821,7 @@ export function DomainConfigPanel({ selectedDomain, onSaved, mode = 'direct', in
               type="button"
               className="quiet-button"
               onClick={() => void sendWizardMessage('基于当前对话，信息已经足够，请直接生成完整的领域 YAML 和产业链 JSON 草稿。')}
-              disabled={wizardBusy || wizardMessages.length < 2}
+              disabled={!confirmPaidLlm || wizardBusy || wizardMessages.length < 2}
             >
               <Sparkles size={15} />
               生成配置草稿
@@ -592,30 +864,69 @@ export function DomainConfigPanel({ selectedDomain, onSaved, mode = 'direct', in
           </span>
         </label>
       </div>
-      <div className="domain-config-editor-grid">
-        <label className="domain-config-editor">
-          <span>领域 YAML</span>
-          <textarea
-            value={domainYaml}
-            onChange={(event) => { setDomainYaml(event.target.value); clearResult(); }}
-            placeholder="粘贴 domain、history、data_sources、keywords、chains 等配置"
-            spellCheck={false}
-          />
-        </label>
-        <label className="domain-config-editor">
-          <span>产业链 JSON</span>
-          <textarea
-            value={chainJson}
-            onChange={(event) => { setChainJson(event.target.value); clearResult(); }}
-            placeholder="粘贴标准 layers 产业链 JSON"
-            spellCheck={false}
-          />
-        </label>
+      <div className="flex items-center justify-between gap-2 my-2">
+        <span className="text-xs font-semibold text-[var(--text)]">产业链编辑模式</span>
+        <div className="inline-flex rounded-md border border-[var(--border)] overflow-hidden">
+          <button
+            type="button"
+            data-editor-mode="tree"
+            onClick={() => setEditorMode('tree')}
+            className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs ${
+              editorMode === 'tree' ? 'bg-[var(--accent)] text-white' : 'bg-[var(--surface-2)] text-[var(--muted)]'
+            }`}
+          >
+            <GitFork size={13} />
+            <span>可视化树形编辑</span>
+          </button>
+          <button
+            type="button"
+            data-editor-mode="source"
+            onClick={() => setEditorMode('source')}
+            className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs ${
+              editorMode === 'source' ? 'bg-[var(--accent)] text-white' : 'bg-[var(--surface-2)] text-[var(--muted)]'
+            }`}
+          >
+            <Code2 size={13} />
+            <span>YAML / JSON 源码</span>
+          </button>
+        </div>
       </div>
+      {editorMode === 'tree' ? (
+        <div className="space-y-3 mb-3">
+          <ChainTreeEditor
+            chainJson={chainJson}
+            onChangeChainJson={(next) => {
+              setChainJson(next);
+              clearResult();
+            }}
+          />
+        </div>
+      ) : (
+        <div className="domain-config-editor-grid">
+          <label className="domain-config-editor">
+            <span>领域 YAML</span>
+            <textarea
+              value={domainYaml}
+              onChange={(event) => { setDomainYaml(event.target.value); clearResult(); }}
+              placeholder="粘贴 domain、history、data_sources、keywords、chains 等配置"
+              spellCheck={false}
+            />
+          </label>
+          <label className="domain-config-editor">
+            <span>产业链 JSON</span>
+            <textarea
+              value={chainJson}
+              onChange={(event) => { setChainJson(event.target.value); clearResult(); }}
+              placeholder="粘贴标准 layers 产业链 JSON"
+              spellCheck={false}
+            />
+          </label>
+        </div>
+      )}
       <div className="domain-config-actions">
-        <button type="button" className="quiet-button" onClick={handlePreview} disabled={busy !== null}>
+        <button type="button" className="quiet-button" data-action="preview-domain-draft" onClick={handlePreview} disabled={busy !== null}>
           <Eye size={15} />
-          {busy === 'preview' ? '校验中' : '校验草稿'}
+          {busy === 'preview' ? '校验与对比中' : '校验草稿 & 结构化 Diff'}
         </button>
         <button type="button" className="primary-button" onClick={handleSave} disabled={busy !== null || !result?.passed || !previewIsCurrent}>
           <Save size={15} />
@@ -623,6 +934,45 @@ export function DomainConfigPanel({ selectedDomain, onSaved, mode = 'direct', in
         </button>
         {!previewIsCurrent && (domainId || domainYaml || chainJson) && <small className="domain-config-stale">草稿已变化，请重新校验</small>}
       </div>
+      {diffResult && (
+        <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)]/40 p-3 space-y-2 my-3" data-testid="domain-config-diff-card">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--text)]">
+              <GitCompare size={14} />
+              <span>结构化变更 Diff 预览（0 LLM）</span>
+            </span>
+            <span className="text-[var(--muted)]">
+              {diffResult.is_new_domain ? '新建领域' : `现行配置 #${(diffResult.current_config_hash || '').slice(0, 8)}`} → 草稿 #{diffResult.draft_config_hash.slice(0, 8)}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            <div className="p-2 rounded bg-[var(--surface)] border border-[var(--border)]">
+              <div className="text-[11px] text-[var(--muted)]">节点增 / 删 / 改</div>
+              <strong className="tabular-nums">
+                +{diffResult.summary.nodes_added_count} / -{diffResult.summary.nodes_removed_count} / ~{diffResult.summary.nodes_modified_count}
+              </strong>
+            </div>
+            <div className="p-2 rounded bg-[var(--surface)] border border-[var(--border)]">
+              <div className="text-[11px] text-[var(--muted)]">个股映射增 / 删</div>
+              <strong className="tabular-nums">
+                +{diffResult.summary.stocks_added_count} / -{diffResult.summary.stocks_removed_count}
+              </strong>
+            </div>
+            <div className="p-2 rounded bg-[var(--surface)] border border-emerald-500/40">
+              <div className="text-[11px] text-[var(--muted)]">可零 LLM 复用绑定</div>
+              <strong className="text-emerald-600 dark:text-emerald-400 tabular-nums">
+                {diffResult.summary.reusable_bindings_count} 个
+              </strong>
+            </div>
+            <div className="p-2 rounded bg-[var(--surface)] border border-amber-500/40">
+              <div className="text-[11px] text-[var(--muted)]">需增量补建对象</div>
+              <strong className="text-amber-600 dark:text-amber-300 tabular-nums">
+                {diffResult.summary.incremental_objects_needed_count} 个
+              </strong>
+            </div>
+          </div>
+        </div>
+      )}
       {error && <p className="quality-error"><AlertTriangle size={14} />{error}</p>}
       {result && (
         <div className={'domain-config-result ' + (result.passed ? 'domain-config-result-passed' : 'domain-config-result-blocked')}>
