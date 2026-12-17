@@ -1,6 +1,6 @@
 # 18 · 第八阶段施工 SOP：领域配置、全局标准对象与产业链图谱全栈升级（包 `G0–G4` → `v2.9-domain-graph-pro`）
 
-> **文档角色**：第八阶段「领域配置、全局标准对象与产业链图谱（M2 · `/?view=domain`）」系统性升级施工与验收 SOP（已获用户拍板：P0–P3 全量打包 + **模式 A 职责零重叠三 Tab** + 建域与建图 LLM 主路由切至 **DeepSeek 官方槽位且暂不设 fallback**）。  
+> **文档角色**：第八阶段「领域配置、全局标准对象与产业链图谱（M2 · `/?view=domain`）」系统性升级施工与验收 SOP（已获用户拍板：P0–P3 全量打包 + **模式 A 职责零重叠三 Tab** + 建域与建图 LLM 主路由切至 **DeepSeek 官方槽位且暂不设 fallback** + **方案 A 领域模块内旧宇宙快照脱钩**）。  
 > **建立日期**：2026-12-17（基于 `v2.8-workbench-cockpit` 源码、`config/llm_routing.yaml`、`qdc_market.sqlite` 及 `serendipity_app.sqlite` 正式双库只读实查）  
 > **实时进度与逐包验收流水**：施工完成后仅记入 [05-status-and-gaps.md](../05-status-and-gaps.md) 与 [closeout-ledger.md](closeout-ledger.md)，本 SOP 不堆叠日期流水。
 
@@ -12,7 +12,7 @@
 
 1. **解除 P0 硬阻断与快照断层**：
    - 将领域向导（`L0a_domain_wizard`）与对象建图 3 任务（`object_identity_resolve_v1`、`object_profile_extract_v1`、`object_relation_proposal_v1`）从已 403 的 `ark_domain` 统一切换至 **DeepSeek 官方槽位（`deepseek-flash` / `deepseek_flash`，暂不设 fallback）**，接入 `slot_health` 脱敏状态回写与多槽位 402 自动轮转，并为建域对话与初始化接口强制加上 `confirm_paid_llm=true` 费用闸门；
-   - 建立纯读 `qdc_market.sqlite`（`0 LLM`、`0` 外部请求）的领域题材/阶段/产业链机会批量快照与历史回填引擎，并接入盘后一键更新（`qdc_eod_update`），同时点亮领域页 5D/20D 阶段曲线与工作台「跨领域全景脉搏 / 今日变化」。
+   - 建立纯读 `qdc_market.sqlite`（`0 LLM`、`0` 外部请求）的领域题材/阶段/产业链机会批量快照与历史回填引擎，并接入盘后一键更新（`qdc_eod_update`），同时在**领域/题材模块内部（方案 A）**与已清空的旧 `market_universe_snapshot_v2` / `market_universe_member_v2` 彻底脱钩（改用确定性非空 `qdc_native_all_a` 范围标识，避免 `scope_missing` 阻断与 SQLite `UNIQUE` 重复行），点亮领域页 5D/20D 阶段曲线与工作台「跨领域全景脉搏 / 今日变化」。
 2. **激活 P1 图谱作战力**：
    - 新增 **QDC 产业链分层实时热力（Live Chain Heatmap）**，按 Layer 0/1/2 直观展示映射 A 股的 1D/5D/20D 涨跌中位数、上涨家数比、成交额占比、1D/5D 主力资金净流入与领涨龙头；
    - 新增 **全局标准对象百科（Object Explorer）**，让已沉淀的 `90+` 标准对象、`181` 份母画像、`90` 张对象简卡、`57` 条绑定与 `196` 条有向业务边可在领域模块内跨领域检索与一跳传导漫游。
@@ -21,14 +21,15 @@
    - 新增 **东财 1,094 板块参考成分池** 辅助建域向导，顺畅打通市场发现反向候选 → 领域向导闭环。
 4. **落地 P3 模式 A 架构与代码清债**：
    - 将 `/?view=domain` 收敛为职责零重叠的 **模式 A 三 Tab**：**`领域作战图`（融合原监控 + 题材详情，内嵌右侧深读抽屉 + `<Accordion />`）** / **`全局对象百科`** / **`领域配置与编辑`**（完全兼容旧 URL `?view=domain&section=themes`）；
-   - 拆除 `1,006` 行 `DomainPanels.tsx` 单体，清除 `DomainResearchView.tsx` 中 2 处废弃 `choice/sector` 调用与全部领域前端 `: any`。
+   - 拆除 `1,006` 行 `DomainPanels.tsx` 单体，清除 `DomainResearchView.tsx` 中 2 处废弃 `choice/sector` 调用、未使用的旧 `universeScopeId` 透传（方案 A）与全部领域前端 `: any`。
+   - **跨模块边界说明（方案 A）**：本 SOP 仅在领域与题材模块自身完成对旧 `market_universe_*` 的脱钩；`backtests/`、`research/`、`signals/`、`stock_research/`、`admin/` 与 `main.tsx` 等跨模块残余旧宇宙快照引用保持现状不波及，留待后续独立清理专包统一退役。
 
 ---
 
 ## 二、不可触碰的工程红线与授权关口
 
 1. **只读源与双库隔离**：`D:\数据\QDCData`、`data/serendipity_v2.db` 与 `qdc_market.sqlite` 全程只读（`?mode=ro` + `PRAGMA query_only=ON`），`qdc_market.sqlite` 保持 0 写入、0 新增表；所有单测与浏览器写验收必须在 `_tmp/<tag>/` 隔离副本执行并在提交前删净。
-2. **Schema 与路由纪律**：本阶段 **0 新增数据库表**（`schema_app_core.sql` 维持 `84` 张核心表，充分复用既有 `theme_score_snapshot_v2`、`theme_stage_snapshot_v2`、`chain_opportunity_snapshot_v2` 与 `object_graph` 全表），永不执行 `DROP TABLE`；全站活跃路由净增 **7 条**（`306 -> 313`）；封存多 Agent 保持 `0` 导入 `0` 挂载。
+2. **Schema 与路由纪律**：本阶段 **0 新增数据库表**（`schema_app_core.sql` 维持 `84` 张核心表，充分复用既有 `theme_score_snapshot_v2`、`theme_stage_snapshot_v2`、`chain_opportunity_snapshot_v2` 与 `object_graph` 全表），永不执行 `DROP TABLE`；全站活跃路由净增 **8 条**（`306 -> 314`，其中 `domains.py` `18 -> 24`、`object_graph.py` `22 -> 24`）；封存多 Agent 保持 `0` 导入 `0` 挂载。
 3. **LLM 费用与路由红线**：领域向导与对象建图 3 任务仅配置 **DeepSeek 官方槽位（`deepseek-flash` / `deepseek_flash`），不配置其他模型 fallback**；所有付费写端点强制校验 `confirm_paid_llm=true`（未确认返 `403`）；自动化测试与浏览器验收严格 `llm_calls=0`；严禁读取或打印 `.env` 密钥，`slot_health` 仅输出脱敏状态。
 4. **口径与前端质量红线**：严守 ADR-01（三时间分离）、ADR-02（局部缺失不填 0；东财板块 `expected_member_count=NULL, member_ranking_ready=False`）、ADR-05（冻结文本绝不加减题材/个股量化分）、ADR-08（全局标准对象显式绑定、结构分组不强造对象）、ADR-10（Obsidian 仅纯剪贴板复制、0 写盘 `D:/个人知识库`）；严禁 `datetime.utcnow()`；新增及修改前端文件 `0` 处 `: any`、`0 <canvas>`（全量纯 SVG/CSS）、主包 `index-*.js < 500 KB`、双主题与 `prefers-reduced-motion` 完整适配。
 5. **不碰研究 `.venv`、不改写既有 9 个黄金标签、不引入新 pip 或 npm 重型依赖**。
@@ -46,14 +47,16 @@
      - 在领域向导（`domains/wizard.py`）与对象建图调用链（`object_graph/`）中接入 `app.llm.slot_health.record_runtime_slot_status`（402/401/403/429/healthy 实时脱敏回写）与 DeepSeek 多编号 Key 402 自动轮转。
   2. **显式付费确认闸门（`v2/backend/app/api/domains.py`）**：
      - `POST /api/v2/domains/config/chat` 与 `POST /api/v2/domains/{domain_id}/initialization` 增加必填字段 `confirm_paid_llm: bool = False`，未显式传 `true` 时直接返回 `HTTP 403`（清晰提示需用户确认付费 LLM 调用，保证 `llm_calls=0`）。
-  3. **QDC 原生领域快照批量刷新与历史回填引擎（`v2/backend/app/themes/qdc_snapshot_refresh.py`）**：
-     - 纯读 `qdc_market.sqlite`（`?mode=ro` + `PRAGMA query_only=ON`，不依赖旧 `market_universe_member_v2`、`llm_calls=0`、`0` 外部行情请求）；
-     - 严格按 `object_graph/service.py:domain_context` 当前 `config_hash` 计算并幂等写入 `theme_score_snapshot_v2`、`theme_stage_snapshot_v2`、`chain_opportunity_snapshot_v2`；支持单日刷新与近 `lookback_days`（`1..90`，默认单日，回填可选 `30`）交易日批量幂等回填，局部缺失按 ADR-02 诚实标 `partial` 不填 0；
+  3. **QDC 原生领域快照批量刷新与历史回填引擎 + 领域内旧宇宙快照脱钩（方案 A，`v2/backend/app/themes/qdc_snapshot_refresh.py` 及 `themes/{snapshots,stages,opportunities}.py`）**：
+     - 纯读 `qdc_market.sqlite`（`?mode=ro` + `PRAGMA query_only=ON`，彻底脱离已清空的旧 `market_universe_snapshot_v2` / `market_universe_member_v2`、`llm_calls=0`、`0` 外部行情请求）；
+     - 严格按 `object_graph/service.py:domain_context` 当前 `config_hash` 计算并幂等写入 `theme_score_snapshot_v2`、`theme_stage_snapshot_v2`、`chain_opportunity_snapshot_v2`：统一写入确定性非空范围标识 `universe_snapshot_id="qdc_native_all_a"` 与 `scope_status="qdc_native"`（在保持 `0` DDL 变更前提下保证三张表 `UNIQUE(..., universe_snapshot_id)` 幂等覆盖、不因 `NULL != NULL` 产生重复行）；
+     - 同步更新 `themes/{snapshots,stages,opportunities}.py` 的读写默认范围解析逻辑：当调用方未显式传入旧 `universe_snapshot_id`（或 `market_universe_snapshot_v2` 为空）时，自动采用/优先命中 `qdc_native_all_a`（`scope_status="qdc_native"`），不再因旧宇宙表为空而返回 `scope_missing` 或漏读已刷新的 QDC 快照（保留旧参数签名向后兼容，不改跨模块文件）；
+     - 支持单日刷新与近 `lookback_days`（`1..90`，默认单日，回填可选 `30`）交易日批量幂等回填，局部缺失按 ADR-02 诚实标 `partial` 不填 0；
      - 在 `v2/backend/app/platform_data/eod_update.py` 接入可选步骤 `include_domain_snapshots: bool = True`（随盘后一键更新自动刷新全部已建领域当日快照，严格维持 `llm_calls=0`）。
-  4. **新增 2 条快照刷新路由（`v2/backend/app/api/domains.py`）**：
+  4. **新增 2 条快照刷新路由（`v2/backend/app/api/domains.py`，`18 -> 20`）**：
      - `POST /api/v2/domains/{domain_id}/snapshots/refresh`（可选 `trade_date`、`lookback_days: int = 1`，`llm_calls=0`）；
      - `POST /api/v2/domains/snapshots/refresh-all`（全领域一键刷新，`llm_calls=0`）。
-  5. **核心单测（`v2/backend/tests/core/test_domain_graph_upgrade.py`）**：验证 DeepSeek 单槽路由与无 fallback 声明、未传 `confirm_paid_llm=true` 返 403、`qdc_snapshot_refresh` 在隔离库上成功生成多日题材分/阶段（解除 `warmup`）/产业链机会快照且幂等无重复、接入 `eod_update` 后 `llm_calls=0`。
+  5. **核心单测（`v2/backend/tests/core/test_domain_graph_upgrade.py`）**：验证 DeepSeek 单槽路由与无 fallback 声明、未传 `confirm_paid_llm=true` 返 403、`qdc_snapshot_refresh` 在 `market_universe_snapshot_v2` 为空的隔离库上成功生成多日题材分/阶段（解除 `warmup`）/产业链机会快照且重复执行幂等无重复行、`themes/{snapshots,stages,opportunities}.py` 无需旧宇宙表即可稳定读回 `qdc_native_all_a` 快照、接入 `eod_update` 后 `llm_calls=0`。
 - **验收标准**：`pytest -m core` 全绿；`0` `datetime.utcnow()`；全站活跃路由 `306 -> 308`。
 
 ---
@@ -71,8 +74,8 @@
      - 路由 `GET /api/v2/domains/{domain_id}/config/raw`：只读返回当前领域 `domain_yaml`、`chain_json`、结构化解析节点树与当前 `config_hash`；
      - 路由 `POST /api/v2/domains/config/diff`：只读对比草稿与现行磁盘配置（及现行 `domain_node_binding_v2`），输出结构化变更清单：新增/删除/修改节点、新增/删除映射 A 股、**预计可零 LLM 复用绑定数 vs 需增量补建对象数**；
      - 路由 `GET /api/v2/domains/eastmoney-seed-stocks?board_codes=...`：只读读取 `qdc_market.sqlite` 中 1–3 个东财板块的已观测成分股，并与 `instrument_identity` 交叉核验返回精确 `code6 / symbol / stock_name / latest_close / pct_1d`，显式附带 ADR-02 声明（`expected_member_count=NULL, member_ranking_ready=False`）。
-  4. **路由挂载与单测**：新增上述 5 条路由（全站活跃路由精确 `308 -> 313`，`domains.py` `18 -> 23`，`object_graph.py` `22 -> 24`），扩充 `test_domain_graph_upgrade.py` 全面覆盖热力、百科全景、Diff 与东财种子股。
-- **验收标准**：`pytest -m core` 全绿；全站活跃路由 `313` 条；封存多 Agent `0` 加载 `0` 路由；`0` `datetime.utcnow()`；`llm_calls=0`。
+  4. **路由挂载与单测**：新增上述 **6 条**只读路由（`domains.py` `20 -> 24`、`object_graph.py` `22 -> 24`，全站活跃路由精确 `308 -> 314`），扩充 `test_domain_graph_upgrade.py` 全面覆盖热力、百科全景、Diff 与东财种子股。
+- **验收标准**：`pytest -m core` 全绿；全站活跃路由 `314` 条；封存多 Agent `0` 加载 `0` 路由；`0` `datetime.utcnow()`；`llm_calls=0`。
 
 ---
 
@@ -83,15 +86,15 @@
      - 将 `sectionOptions.domain` 升级为 3 个零重叠 Tab：`monitor`（**领域作战图**）、`objects`（**全局对象百科**）、`config`（**领域配置与编辑**）；
      - 保留对旧 URL `?view=domain&section=themes` 的 100% 兼容（自动映射至 `monitor` 并自动展开当前选中题材的右侧深读抽屉）。
   2. **强类型 API 与历史债清零**：
-     - 在 `v2/frontend/src/api/domains.ts` 补齐 7 个新接口的严格 TypeScript 类型（`0 ': any'`）并在 `api/client.ts` 薄导出；
-     - 彻底移除 `v2/frontend/src/features/domains/DomainResearchView.tsx` 中 2 处废弃 `fetchMarketSnapshot(undefined, 'choice/sector')` 调用；
+     - 在 `v2/frontend/src/api/domains.ts` 补齐 **8 个**新接口的严格 TypeScript 类型（`0 ': any'`）并在 `api/client.ts` 薄导出；
+     - 彻底移除 `v2/frontend/src/features/domains/DomainResearchView.tsx` 中 2 处废弃 `fetchMarketSnapshot(undefined, 'choice/sector')` 调用，并清理该组件内未使用的旧 `universeScopeId` 透传（方案 A；`api/domains.ts` 保留可选字段以不破坏非领域模块既有调用）；
      - 清零 `DomainPage.tsx` 及全部领域组件的 `: any`；将 `1,006` 行 `DomainPanels.tsx` 拆分为 `DomainOverviewBar.tsx`、`ChainHeatmapPanel.tsx`、`ThemeRankPanel.tsx`、`DomainNodeDetailDrawer.tsx` 等模块化组件（保持既有导出向后兼容）。
   3. **重构「Tab 1 · 领域作战图」**：
      - 顶部动作条：领域切换、`tradeDate` 水位展示、**「刷新领域快照（0 LLM）」**按钮（带单日/近 30 日回填下拉）、一键导入量化股票池、一键打开图谱工作台、`<ResearchActionBar />`；
      - 首屏核心双区：**QDC 产业链分层实时热力矩阵（`ChainHeatmapPanel.tsx`）**（支持 `1D / 5D / 20D` 涨跌与主力净流入切换，按 Layer 0/1/2 分层色阶卡片展示，每张节点卡标上涨家数比、主力净额与领涨股，纯 SVG/CSS，`0 <canvas>`）+ **主线题材与阶段排行卡**；
      - **右侧深读抽屉（`DomainNodeDetailDrawer.tsx`，复用 `SlideOverDrawer`）**：点击任意产业链节点或题材立即侧滑，展示主线/瓶颈/产业链机会五维拆解、题材分数与阶段历史纯 SVG 折线图、节点映射股 QDC 实时行情与 `v3` 分、一键推送研究事件、一键批量加入个人自选池或导入题材快检；
      - 下半区用通用 **`<Accordion type="multiple" persistKey="serendipity.domain.accordions.v1">`** 收纳：`AnimatedBeam` 领域文本传导、核心题材历史复盘上下文、关联个股事实覆盖与市场源覆盖（彻底告别超长页面堆砌）。
-- **验收标准**：`npm run build` 零错、主包 `< 500 KB`、全部领域相关文件 `0 ': any'`、`0 <canvas>`、`choice/sector` 调用 `0`。
+- **验收标准**：`npm run build` 零错、主包 `< 500 KB`、全部领域相关文件 `0 ': any'`、`0 <canvas>`、`choice/sector` 调用 `0`、`DomainResearchView.tsx` 中 `universeScopeId` 残余 `0`。
 
 ---
 
@@ -116,8 +119,8 @@
 ### 包 `G4` · 全量回归、隔离双主题浏览器总验收、DG1 正式快照回填、手册同步与打标 `v2.9-domain-graph-pro`
 - **目标**：四级证据全栈验收、点亮正式库两域近期快照、全手册 30 份同步并打标。
 - **验收步骤**：
-  1. **后端核心回归**：在 `v2/backend` 独跑 `C:\veighna_studio\python.exe -m pytest -m core -q --basetemp ../../_tmp/pytest-g4`（跑完即删 `_tmp/pytest-g4`），确认全绿、`313` 活跃路由、封存多 Agent `0` 加载、`0` `datetime.utcnow()`、`config/llm_routing.yaml` 领域/建图 4 任务均指向 `deepseek-flash`/`deepseek_flash` 且无 fallback。
-  2. **前端构建与静态红线审计**：`v2/frontend` 执行 `npm run build` 零错、主包 `index-*.js < 500 KB`、`client.ts`/`styles.css` 薄出口、`DataSourcesPanel` 与全部领域/对象百科文件 `0 ': any'`、`0 <canvas>`、`choice/sector` 调用 `0`。
+  1. **后端核心回归**：在 `v2/backend` 独跑 `C:\veighna_studio\python.exe -m pytest -m core -q --basetemp ../../_tmp/pytest-g4`（跑完即删 `_tmp/pytest-g4`），确认全绿、`314` 活跃路由（`domains.py` `24`、`object_graph.py` `24`）、封存多 Agent `0` 加载、`0` `datetime.utcnow()`、`config/llm_routing.yaml` 领域/建图 4 任务均指向 `deepseek-flash`/`deepseek_flash` 且无 fallback。
+  2. **前端构建与静态红线审计**：`v2/frontend` 执行 `npm run build` 零错、主包 `index-*.js < 500 KB`、`client.ts`/`styles.css` 薄出口、`DataSourcesPanel` 与全部领域/对象百科文件 `0 ': any'`、`0 <canvas>`、`choice/sector` 调用 `0`、`DomainResearchView.tsx` 无残余 `universeScopeId`。
   3. **隔离双库 × 双主题真浏览器总验收**：在 `_tmp/domain-g4/` 复制双库起隔离端口（如后端 `18762`、前端 `15212`，`SERENDIPITY_SKIP_DOTENV=1`，严格 `llm_calls=0`），在 **`dark` 与 `light` 双主题**下逐项验收：
      - ① 模式 A 三 Tab（`领域作战图 / 全局对象百科 / 领域配置与编辑`）切换顺滑，旧 URL `?view=domain&section=themes` 自动落地作战图并展开题材抽屉；
      - ② 点击「刷新领域快照（0 LLM）」（近 30 日回填）成功写入隔离库并点亮 5D/20D 阶段与趋势 SVG，切回 `/?view=workspace` 确认「跨领域全景脉搏」同步显示真实分数与升温/降温数；
@@ -136,5 +139,5 @@
 
 | 阶段 | 包含分包 | 核心交付物 | 预计验收闭环 |
 | :--- | :--- | :--- | :--- |
-| **第一程** | **`G0` + `G1`** | DeepSeek 单槽解死锁（无 fallback）+ `slot_health` + `confirm_paid_llm=true` 门禁 + QDC 原生领域快照刷新/回填引擎（接入 `eod_update`）+ 产业链实时热力 + 全局对象百科/全景 + 可视化配置读取/Diff/东财种子股 7 条后端路由 + 核心单测 | `pytest -m core` 全绿 + `313` 路由核验 + `0` `utcnow()` + `llm_calls=0` |
-| **第二程** | **`G2` + `G3` + `G4`** | 模式 A 三 Tab 导航收敛 + 拆解 `DomainPanels.tsx` 与清零 `choice/sector`/`: any` + Tab 1 领域作战图（热力 + 抽屉 + 手风琴）+ Tab 2 全局对象百科 + Tab 3 可视化树形编辑/Diff/东财参考池/费用确认 + 隔离双主题总验收 + DG1 正式两域 30 日零 LLM 快照回填 + 30 份手册同步并打标 **`v2.9-domain-graph-pro`** | 全量回归 + `npm run build < 500 KB` + 双主题真浏览器验收 + 三库只读核验 + `30` 份手册 `broken=0` + 打标 |
+| **第一程** | **`G0` + `G1`** | DeepSeek 单槽解死锁（无 fallback）+ `slot_health` + `confirm_paid_llm=true` 门禁 + QDC 原生领域快照刷新/回填引擎（接入 `eod_update` + 方案 A 领域内旧宇宙快照脱钩）+ 产业链实时热力 + 全局对象百科/全景 + 可视化配置读取/Diff/东财种子股 **8 条**后端路由 + 核心单测 | `pytest -m core` 全绿 + `314` 路由核验 + `0` `utcnow()` + `llm_calls=0` |
+| **第二程** | **`G2` + `G3` + `G4`** | 模式 A 三 Tab 导航收敛 + 拆解 `DomainPanels.tsx` 与清零 `choice/sector`/`universeScopeId`/`: any` + Tab 1 领域作战图（热力 + 抽屉 + 手风琴）+ Tab 2 全局对象百科 + Tab 3 可视化树形编辑/Diff/东财参考池/费用确认 + 隔离双主题总验收 + DG1 正式两域 30 日零 LLM 快照回填 + 30 份手册同步并打标 **`v2.9-domain-graph-pro`** | 全量回归 + `npm run build < 500 KB` + 双主题真浏览器验收 + 三库只读核验 + `30` 份手册 `broken=0` + 打标 |
