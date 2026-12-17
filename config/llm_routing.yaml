@@ -299,24 +299,24 @@ routing:
   overrides:
     object_identity_resolve_v1:
       llm_chain:
-      - model: ark-deepseek
+      - model: deepseek-flash
         priority: 1
     object_profile_extract_v1:
       llm_chain:
-      - model: ark-deepseek
+      - model: deepseek-flash
         priority: 1
     object_relation_proposal_v1:
       llm_chain:
-      - model: ark-deepseek
+      - model: deepseek-flash
+        priority: 1
+    L0a_domain_wizard:
+      llm_chain:
+      - model: deepseek-flash
         priority: 1
     L0a:
       llm_chain:
-      - model: ark-deepseek
-        priority: 0
-      - model: agnes-2.5-flash
-        priority: 1
       - model: deepseek-flash
-        priority: 2
+        priority: 1
     L0b:
       llm_chain:
       - model: agnes-2.5-flash
@@ -523,6 +523,9 @@ llm_runtime:
       requests_per_minute: 20
       task_types:
         - L0a_domain_wizard
+        - object_identity_resolve_v1
+        - object_profile_extract_v1
+        - object_relation_proposal_v1
         - L0b_preview_chat
         - L1_exception_evidence_review
         - news_object_match_v1
@@ -558,13 +561,13 @@ llm_runtime:
   task_preferences:
     object_relation_proposal_v1:
       preferred_slots:
-        - ark_domain
+        - deepseek_flash
     object_identity_resolve_v1:
       preferred_slots:
-        - ark_domain
+        - deepseek_flash
     object_profile_extract_v1:
       preferred_slots:
-        - ark_domain
+        - deepseek_flash
     knowledge_patch_v1:
       preferred_slots:
         - agnes_primary
@@ -596,8 +599,6 @@ llm_runtime:
         - glm_batch
     L0a_domain_wizard:
       preferred_slots:
-        - ark_domain
-        - agnes_primary
         - deepseek_flash
     L0b_preview_chat:
       preferred_slots:

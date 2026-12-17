@@ -120,8 +120,9 @@ class V2LLMTaskRouter(LLMTaskRouter):
         )
 
     def _allow_gateway_fallback(self, task: LLMTask) -> bool:
-        # Creation callers own the single format reanswer and freeze valid outputs.
+        # Creation callers and domain wizard run single-slot DeepSeek without fallback.
         return task.task_type not in {
+            'L0a_domain_wizard',
             'object_identity_resolve_v1', 'object_profile_extract_v1', 'object_relation_proposal_v1',
         }
 

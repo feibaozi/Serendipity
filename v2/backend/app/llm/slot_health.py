@@ -34,6 +34,44 @@ def clear_runtime_slot_overrides() -> None:
         _runtime_slot_overrides.clear()
 
 
+def record_task_result_slot_status(
+    result: dict[str, Any] | None,
+    *,
+    default_provider: str = "deepseek",
+    default_slot_index: int = 1,
+) -> None:
+    """Record sanitized slot health from a router task result without touching secrets."""
+    if not isinstance(result, dict):
+        return
+    slot_raw = str(result.get("key_slot") or result.get("model") or default_provider).lower()
+    if "deepseek" in slot_raw:
+        provider = "deepseek"
+    elif "qwen" in slot_raw or "dashscope" in slot_raw:
+        provider = "qwen"
+    elif "ark" in slot_raw or "volc" in slot_raw:
+        provider = "volcengine_ark"
+    elif "jev" in slot_raw or "typesafe" in slot_raw:
+        provider = "typesafe_jev"
+    else:
+        provider = default_provider
+
+    slot_index = int(result.get("deepseek_slot_index") or default_slot_index or 1)
+    status = str(result.get("status") or "").lower()
+    if status in {"success", "succeeded", "ok"}:
+        record_runtime_slot_status(provider, slot_index, "healthy")
+        return
+
+    error_category = str(result.get("error_category") or "").lower()
+    error_text = str(result.get("error_text") or result.get("error") or "")
+    combined = f"{error_category} {error_text}".lower()
+    if "402" in combined or "account_unavailable" in combined or "insufficient" in combined or "balance" in combined or "quota" in combined:
+        record_runtime_slot_status(provider, slot_index, "quota_exhausted_402")
+    elif "401" in combined or "403" in combined or "authentication_failed" in combined or "forbidden" in combined or "unauthorized" in combined:
+        record_runtime_slot_status(provider, slot_index, "auth_forbidden_403")
+    elif "429" in combined or "rate_limited" in combined or "rate limit" in combined or "too many" in combined:
+        record_runtime_slot_status(provider, slot_index, "rate_limited_429")
+
+
 def _table_exists(conn: sqlite3.Connection, table_name: str) -> bool:
     row = conn.execute(
         "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",

@@ -48,6 +48,7 @@ class QdcEodUpdateSettings(BaseModel):
     exclude_reposts: bool = True
     include_brief_check: bool = True
     brief_domain_id: str | None = None
+    include_domain_snapshots: bool = True
 
     @field_validator("target_date")
     @classmethod
@@ -276,6 +277,57 @@ def _run_daily_brief_check_step(
     }
 
 
+def _run_domain_snapshots_step(
+    settings: QdcEodUpdateSettings,
+    *,
+    effective_trade_date: str | None,
+) -> dict[str, Any]:
+    if not settings.include_domain_snapshots:
+        return {
+            "status": "skipped",
+            "reason": "disabled_by_config",
+            "llm_calls": 0,
+        }
+    if not effective_trade_date:
+        return {
+            "status": "skipped",
+            "reason": "missing_effective_trade_date",
+            "llm_calls": 0,
+        }
+    t0 = perf_counter()
+    from app.themes.qdc_snapshot_refresh import refresh_all_domain_snapshots
+
+    try:
+        res = refresh_all_domain_snapshots(
+            trade_date=effective_trade_date,
+            lookback_days=1,
+            store_path=settings.store_path,
+        )
+    except (OSError, ValueError) as exc:
+        return {
+            "status": "degraded",
+            "trade_date": effective_trade_date,
+            "error": str(exc),
+            "elapsed_seconds": round(perf_counter() - t0, 3),
+            "llm_calls": 0,
+        }
+    return {
+        "status": "succeeded" if res.get("status") in {"succeeded", "partial"} else "degraded",
+        "quality_status": res.get("quality_status"),
+        "trade_date": effective_trade_date,
+        "universe_snapshot_id": res.get("universe_snapshot_id"),
+        "scope_status": res.get("scope_status"),
+        "domain_count": int(res.get("domain_count") or 0),
+        "succeeded_domain_count": int(res.get("succeeded_domain_count") or 0),
+        "failed_domain_count": int(res.get("failed_domain_count") or 0),
+        "theme_score_count": int(res.get("theme_score_count") or 0),
+        "theme_stage_count": int(res.get("theme_stage_count") or 0),
+        "chain_opportunity_count": int(res.get("chain_opportunity_count") or 0),
+        "elapsed_seconds": round(perf_counter() - t0, 3),
+        "llm_calls": 0,
+    }
+
+
 def run_qdc_eod_update(config: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """Explicit manual one-click EOD update entrypoint for `qdc_eod_update`."""
     started = perf_counter()
@@ -299,6 +351,10 @@ def run_qdc_eod_update(config: Mapping[str, Any] | None = None) -> dict[str, Any
         settings,
         effective_trade_date=effective_trade_date,
     )
+    domain_snapshots_step = _run_domain_snapshots_step(
+        settings,
+        effective_trade_date=effective_trade_date,
+    )
     brief_step = _run_daily_brief_check_step(
         settings,
         effective_trade_date=effective_trade_date,
@@ -311,6 +367,7 @@ def run_qdc_eod_update(config: Mapping[str, Any] | None = None) -> dict[str, Any
     elif (
         sync_status == "partial"
         or news_step.get("status") == "degraded"
+        or domain_snapshots_step.get("status") == "degraded"
         or brief_step.get("status") == "degraded"
     ):
         overall_status = "partial"
@@ -350,6 +407,7 @@ def run_qdc_eod_update(config: Mapping[str, Any] | None = None) -> dict[str, Any
             },
             "watermarks": watermark_summary,
             "news_import": news_step,
+            "domain_snapshots": domain_snapshots_step,
             "daily_brief_check": brief_step,
         },
     }

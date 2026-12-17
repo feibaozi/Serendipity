@@ -180,19 +180,23 @@ def _claim(packet):
 
 
 def _run_model(packet, attempt):
+    from app.llm.slot_health import record_task_result_slot_status
+
     contract = get_prompt_contract(TASK)
     Task, build_router, _ = load_shared_router()
     outward = dict(packet)
     outward['candidates'] = [{key: c[key] for key in ('ref', 'kind', 'name', 'definition', 'identity', 'aliases')}
                              for c in packet['candidates']]
     outward['attempt'] = attempt
-    return build_router().run_task(Task(
+    result = build_router().run_task(Task(
         task_type=TASK, messages=[{'role': 'system', 'content': contract.system_prompt},
                                  {'role': 'user', 'content': json_value(outward)}],
         temperature=contract.model['temperature'], max_tokens=contract.model['max_tokens'],
         prompt_version=contract.prompt_version, schema_version=contract.schema_version,
         metadata={'surface': 'object_graph_identity', 'response_format': {'type': 'json_object'}},
     ))
+    record_task_result_slot_status(result, default_provider='deepseek')
+    return result
 
 
 def _unique_json(pairs):

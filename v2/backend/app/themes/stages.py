@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 from app.db.connection import get_conn, init_db
-from app.market_universe.scope import resolve_universe_scope
+from app.themes.configuration import resolve_domain_universe_scope
 from app.themes.service import THEME_MAINLINE_DYNAMIC_SCORE_VERSION
 
 
@@ -234,7 +234,7 @@ def persist_theme_stage_snapshot(
         domain_id, theme_id, {**stage, "score_version": score_version},
         version=THEME_MAINLINE_DYNAMIC_SCORE_VERSION,
     )
-    scope = resolve_universe_scope(universe_snapshot_id)
+    scope = resolve_domain_universe_scope(universe_snapshot_id)
     scope_id = scope.get("universe_snapshot_id")
     stage_id = _stage_id(domain_id, theme_id, score_version, snapshot_date, scope_id)
     now = datetime.now(timezone.utc).isoformat()
@@ -324,7 +324,7 @@ def list_theme_stage_snapshots(
 
     config_hash = score_configuration_hash(domain_id, theme_id)
     init_db()
-    scope = resolve_universe_scope(universe_snapshot_id)
+    scope = resolve_domain_universe_scope(universe_snapshot_id)
     safe_limit = max(1, min(int(limit), 3650))
     conn = get_conn()
     try:

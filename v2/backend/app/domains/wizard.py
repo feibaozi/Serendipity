@@ -10,6 +10,7 @@ import yaml
 
 from app.domains.creation import build_prompt_context
 from app.llm.runtime import friendly_error, load_shared_router
+from app.llm.slot_health import record_task_result_slot_status
 from app.object_graph.creation import IDENTITY_GENERATION_RULES
 from app.shared.graph.standards import CHAIN_INPUT_RULES
 
@@ -289,6 +290,7 @@ def _run_chain_json_stage(
                 "response_format": {"type": "json_object"},
             },
         ))
+        record_task_result_slot_status(result, default_provider="deepseek")
         if result.get("status") != "success":
             return "", f"产业链{stage}失败：{friendly_error(str(result.get('error_category') or 'provider_error'))}", ""
         content = str(result.get("content") or "").strip()
@@ -427,6 +429,7 @@ def run_domain_wizard_chat(
             metadata={"surface": "v2_domain_wizard"},
         )
     )
+    record_task_result_slot_status(result, default_provider="deepseek")
     if result.get("status") != "success":
         category = str(result.get("error_category") or "provider_error")
         return {

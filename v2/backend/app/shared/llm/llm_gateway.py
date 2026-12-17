@@ -204,17 +204,50 @@ class LLMGateway:
         except Exception as e:
             raise RuntimeError(f"Model {model_id} call failed: {e}")
 
+    def _resolve_deepseek_key_slots(self, model: dict) -> list[tuple[int, str]]:
+        """Discover configured numbered DeepSeek API key slots without exposing key values."""
+        self._load_project_env()
+        slots: list[tuple[int, str]] = []
+        primary = self._env_value('DEEPSEEK_API_KEY', '').strip()
+        if primary:
+            slots.append((1, primary))
+        for idx in (2, 3, 4):
+            val = self._env_value(f'DEEPSEEK_API_KEY_{idx}', '').strip()
+            if val:
+                slots.append((idx, val))
+        return slots
+
+    @staticmethod
+    def _classify_http_slot_status(error: Exception) -> str | None:
+        status_code = getattr(error, 'status_code', None)
+        text = str(error or '').lower()
+        if status_code == 402 or '402' in text or 'insufficient balance' in text or 'quota' in text:
+            return 'quota_exhausted_402'
+        if status_code in {401, 403} or '401' in text or '403' in text or 'unauthorized' in text or 'forbidden' in text:
+            return 'auth_forbidden_403'
+        if status_code == 429 or '429' in text or 'rate limit' in text or 'too many requests' in text:
+            return 'rate_limited_429'
+        return None
+
     def _request_openai_response(self, model_id, messages, temperature, *, task_id,
                                 max_retries=None, **kwargs):
         from openai import OpenAI
+        from app.llm.slot_health import record_runtime_slot_status
+
         model = self.models[model_id]
         budget = min(kwargs.get('max_tokens', 2000), model.get('max_output', 4096))
-        receipt = {'requested_model': model_id, 'sent_max_tokens': budget,
-                   'finish_reason': None, 'usage': None, 'request_id': None}
-        client_options = {'base_url': model.get('api_endpoint', 'https://api.deepseek.com/v1'),
-                          'api_key': self._resolve_api_key(model)}
-        if max_retries is not None:
-            client_options['max_retries'] = max_retries
+        is_deepseek_official = (
+            model.get('api_key_env') == 'DEEPSEEK_API_KEY'
+            and 'deepseek.com' in str(model.get('api_endpoint') or '').lower()
+        )
+        key_candidates: list[tuple[int, str]] = (
+            self._resolve_deepseek_key_slots(model)
+            if is_deepseek_official
+            else [(1, self._resolve_api_key(model))]
+        )
+        if not key_candidates:
+            key_candidates = [(1, self._resolve_api_key(model))]
+
         call_kwargs = {'model': model.get('actual_model_name') or model_id, 'messages': messages,
                        'temperature': max(temperature, model.get('min_temperature', 0.0)),
                        'max_tokens': budget}
@@ -222,31 +255,53 @@ class LLMGateway:
             call_kwargs['extra_body'] = model['extra_params']
         if kwargs.get('response_format') and model.get('supports_json_mode', True):
             call_kwargs['response_format'] = kwargs['response_format']
-        started = time.monotonic()
-        try:
-            with OpenAI(**client_options) as client:
-                response = send(client.chat.completions.create,**call_kwargs)
-            choice = response.choices[0] if response.choices else None
-            usage = response.usage.model_dump(mode='json') if response.usage is not None else None
-            receipt.update(model=response.model, http_status=200,
-                finish_reason=choice.finish_reason if choice else None,
-                content=(choice.message.content or '') if choice else '', usage=usage,
-                request_id=getattr(response, '_request_id', None), seconds=time.monotonic()-started)
-            # Empty/truncated answers can still incur usage; record before admission.
-            if usage is not None:
-                tokens_in, tokens_out = usage['prompt_tokens'], usage['completion_tokens']
-                cost = (tokens_in * model.get('cost_per_1m_input', 1) +
-                        tokens_out * model.get('cost_per_1m_output', 3)) / 1_000_000
-                self._cost_month += cost
-                self.cost_tracker.record(task_id=task_id, model_id=model_id,
-                                         tokens_in=tokens_in, tokens_out=tokens_out, cost=cost)
-            return receipt
-        except Exception as error:
-            receipt.update(http_status=getattr(error, 'status_code', None),
-                           request_id=getattr(error, 'request_id', None),
-                           error_type=type(error).__name__, seconds=time.monotonic()-started)
-            error.model_response = receipt
-            raise
+
+        last_error: Exception | None = None
+        for idx_pos, (slot_index, api_key) in enumerate(key_candidates):
+            receipt = {'requested_model': model_id, 'sent_max_tokens': budget,
+                       'finish_reason': None, 'usage': None, 'request_id': None}
+            if is_deepseek_official:
+                receipt['deepseek_slot_index'] = slot_index
+            client_options = {'base_url': model.get('api_endpoint', 'https://api.deepseek.com/v1'),
+                              'api_key': api_key}
+            if max_retries is not None:
+                client_options['max_retries'] = max_retries
+            started = time.monotonic()
+            try:
+                with OpenAI(**client_options) as client:
+                    response = send(client.chat.completions.create, **call_kwargs)
+                choice = response.choices[0] if response.choices else None
+                usage = response.usage.model_dump(mode='json') if response.usage is not None else None
+                receipt.update(model=response.model, http_status=200,
+                    finish_reason=choice.finish_reason if choice else None,
+                    content=(choice.message.content or '') if choice else '', usage=usage,
+                    request_id=getattr(response, '_request_id', None), seconds=time.monotonic() - started)
+                if is_deepseek_official:
+                    record_runtime_slot_status('deepseek', slot_index, 'healthy')
+                # Empty/truncated answers can still incur usage; record before admission.
+                if usage is not None:
+                    tokens_in, tokens_out = usage['prompt_tokens'], usage['completion_tokens']
+                    cost = (tokens_in * model.get('cost_per_1m_input', 1) +
+                            tokens_out * model.get('cost_per_1m_output', 3)) / 1_000_000
+                    self._cost_month += cost
+                    self.cost_tracker.record(task_id=task_id, model_id=model_id,
+                                             tokens_in=tokens_in, tokens_out=tokens_out, cost=cost)
+                return receipt
+            except Exception as error:
+                receipt.update(http_status=getattr(error, 'status_code', None),
+                               request_id=getattr(error, 'request_id', None),
+                               error_type=type(error).__name__, seconds=time.monotonic() - started)
+                error.model_response = receipt
+                last_error = error
+                slot_status = self._classify_http_slot_status(error)
+                if is_deepseek_official and slot_status is not None:
+                    record_runtime_slot_status('deepseek', slot_index, slot_status)
+                    if slot_status == 'quota_exhausted_402' and idx_pos + 1 < len(key_candidates):
+                        logger.warning(f"[LLM] DeepSeek slot #{slot_index} returned 402; rotating to slot #{key_candidates[idx_pos + 1][0]}")
+                        continue
+                raise
+        assert last_error is not None
+        raise last_error
 
     def _load_project_env(self) -> None:
         if load_dotenv is not None and self.project_env_path.exists():

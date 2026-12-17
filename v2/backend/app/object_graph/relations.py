@@ -37,15 +37,19 @@ class RelationExtraction(StrictModel):
 
 
 def _run_model(packet):
+    from app.llm.slot_health import record_task_result_slot_status
+
     route = get_prompt_contract(CONTRACT)
     if len(json_value(packet)) > route.max_text_chars:
         raise ValueError('relation_material_budget_exceeded')
     Task, build_router, _ = load_shared_router()
-    return build_router().run_task(Task(task_type=route.task_type,
+    result = build_router().run_task(Task(task_type=route.task_type,
         messages=[{'role': 'system', 'content': route.system_prompt}, {'role': 'user', 'content': json_value(packet)}],
         temperature=route.model['temperature'], max_tokens=route.model['max_tokens'],
         prompt_version=route.prompt_version, schema_version=route.schema_version,
         metadata={'surface': 'object_relation_build', 'response_format': {'type': 'json_object'}}))
+    record_task_result_slot_status(result, default_provider='deepseek')
+    return result
 
 
 def _key(packet):

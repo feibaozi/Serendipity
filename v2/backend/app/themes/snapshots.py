@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 from typing import Any
 
 from app.db.connection import get_conn, init_db
-from app.market_universe.scope import resolve_universe_scope
+from app.themes.configuration import resolve_domain_universe_scope
 from app.themes.score_history import (
     THEME_SCORE_HISTORY_VIEW_VERSION,
     normalize_theme_score_history_snapshot,
@@ -68,7 +68,7 @@ def persist_theme_score_snapshot(
 
     validate_score_configuration(domain_id, theme_id, active_score, version=THEME_MAINLINE_DYNAMIC_SCORE_VERSION)
     as_of = str(active_score.get("as_of") or datetime.now(timezone.utc).isoformat())
-    universe_scope = resolve_universe_scope(universe_snapshot_id)
+    universe_scope = resolve_domain_universe_scope(universe_snapshot_id)
     snapshot_date = _snapshot_date(as_of)
     scope_id = universe_scope.get("universe_snapshot_id")
     snapshot_id = _snapshot_id(domain_id, theme_id, score_version, snapshot_date, scope_id)
@@ -153,7 +153,7 @@ def list_theme_score_snapshots(
         raise ValueError("score_version_mismatch")
     config_hash = score_configuration_hash(domain_id, theme_id)
     init_db()
-    universe_scope = resolve_universe_scope(universe_snapshot_id)
+    universe_scope = resolve_domain_universe_scope(universe_snapshot_id)
     safe_limit = max(1, min(int(limit), 3650))
     conn = get_conn()
     try:

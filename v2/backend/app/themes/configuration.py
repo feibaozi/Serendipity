@@ -2,6 +2,49 @@
 
 from typing import Any
 
+from app.db.connection import get_conn
+from app.market_universe.scope import resolve_universe_scope
+
+QDC_NATIVE_UNIVERSE_SNAPSHOT_ID = "qdc_native_all_a"
+QDC_NATIVE_SCOPE_STATUS = "qdc_native"
+
+
+def _legacy_universe_table_is_empty() -> bool:
+    conn = get_conn()
+    try:
+        exists = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='market_universe_snapshot_v2'"
+        ).fetchone()
+        if exists is None:
+            return True
+        row = conn.execute("SELECT 1 FROM market_universe_snapshot_v2 LIMIT 1").fetchone()
+        return row is None
+    finally:
+        conn.close()
+
+
+def resolve_domain_universe_scope(universe_snapshot_id: str | None = None) -> dict[str, Any]:
+    """Plan A domain/theme scope resolver: default to ``qdc_native_all_a`` without legacy universe."""
+    requested = str(universe_snapshot_id or "").strip()
+    if not requested or requested == QDC_NATIVE_UNIVERSE_SNAPSHOT_ID:
+        return {
+            "status": QDC_NATIVE_SCOPE_STATUS,
+            "universe_snapshot_id": QDC_NATIVE_UNIVERSE_SNAPSHOT_ID,
+            "snapshot": None,
+            "is_strict": True,
+            "resolution_mode": "qdc_native",
+        }
+    legacy = resolve_universe_scope(requested)
+    if legacy.get("status") == "scope_not_found" and _legacy_universe_table_is_empty():
+        return {
+            "status": QDC_NATIVE_SCOPE_STATUS,
+            "universe_snapshot_id": QDC_NATIVE_UNIVERSE_SNAPSHOT_ID,
+            "snapshot": None,
+            "is_strict": True,
+            "resolution_mode": "qdc_native_fallback_empty_legacy",
+        }
+    return legacy
+
 
 def score_configuration_hash(domain_id: str, node_id: str) -> str:
     from app.object_graph.service import domain_context

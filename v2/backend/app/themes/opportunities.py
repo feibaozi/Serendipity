@@ -9,7 +9,7 @@ from typing import Any
 from app.db.connection import get_conn, init_db
 from app.domains.catalog import flatten_chain_nodes, list_domains, load_domain_chain, load_domain_config
 from app.evidence.facts import get_fact_coverage_summary
-from app.market_universe.scope import resolve_universe_scope
+from app.themes.configuration import resolve_domain_universe_scope
 from app.scoring.protocol import ScoreFactor, build_score_result, normalize_weights
 from app.themes.service import (
     _attach_weight_provenance,
@@ -409,7 +409,7 @@ def persist_chain_opportunity_snapshot(
     from app.themes.configuration import validate_score_configuration
 
     validate_score_configuration(domain_id, node_id, opportunity, version=CHAIN_OPPORTUNITY_SCORE_VERSION)
-    scope = resolve_universe_scope(universe_snapshot_id)
+    scope = resolve_domain_universe_scope(universe_snapshot_id)
     scope_id = scope.get("universe_snapshot_id")
     snapshot_id = _snapshot_id(domain_id, node_id, snapshot_date, scope_id)
     now = datetime.now(timezone.utc).isoformat()
@@ -485,7 +485,7 @@ def list_chain_opportunity_snapshots(
 
     config_hash = score_configuration_hash(domain_id, node_id)
     init_db()
-    scope = resolve_universe_scope(universe_snapshot_id)
+    scope = resolve_domain_universe_scope(universe_snapshot_id)
     conn = get_conn()
     try:
         rows = conn.execute(
