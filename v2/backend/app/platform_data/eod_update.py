@@ -25,8 +25,8 @@ from app.platform_data.board_runtime import configured_published_board_reader
 from app.platform_data.news_import import (
     ingest_prepared_news,
     initialize_news_intake,
-    select_news_from_partitions,
 )
+from app.news_policy.qdc_triage import select_and_triage_qdc_news
 from app.platform_data.query_facade import get_qdc_watermarks_overview
 from app.platform_data.sync_engine import default_qdc_root, run_qdc_platform_sync
 
@@ -44,8 +44,9 @@ class QdcEodUpdateSettings(BaseModel):
     target_date: str | None = None
     include_news_import: bool = True
     news_sources: list[str] = Field(default_factory=lambda: list(DEFAULT_EOD_NEWS_SOURCES))
-    news_limit: int = Field(default=50, ge=1, le=500)
+    news_limit: int = Field(default=300, ge=1, le=1000)
     exclude_reposts: bool = True
+    apply_noise_filter: bool = True
     include_brief_check: bool = True
     brief_domain_id: str | None = None
     include_domain_snapshots: bool = True
@@ -119,75 +120,81 @@ def _run_news_import_step(
 
     t0 = perf_counter()
     source_root = (settings.source_root or default_qdc_root()).resolve()
-    try:
-        prepared = select_news_from_partitions(
-            source_root,
-            sources=settings.news_sources,
-            exclude_reposts=settings.exclude_reposts,
-            start_date=effective_trade_date,
-            end_date=effective_trade_date,
-            limit=settings.news_limit,
-        )
-    except (OSError, ValueError) as exc:
-        return {
-            "status": "degraded",
-            "trade_date": effective_trade_date,
-            "sources": list(settings.news_sources),
-            "exclude_reposts": bool(settings.exclude_reposts),
-            "limit": int(settings.news_limit),
-            "matched_count": 0,
-            "inserted": 0,
-            "reused": 0,
-            "error": str(exc),
-            "elapsed_seconds": round(perf_counter() - t0, 3),
-            "llm_calls": 0,
-        }
-
-    records = prepared.get("records") or []
-    manifest = prepared.get("manifest") or {}
-    if not records:
-        return {
-            "status": "empty",
-            "trade_date": effective_trade_date,
-            "sources": list(settings.news_sources),
-            "exclude_reposts": bool(settings.exclude_reposts),
-            "limit": int(settings.news_limit),
-            "matched_count": 0,
-            "inserted": 0,
-            "reused": 0,
-            "metadata_updated": 0,
-            "replaced": 0,
-            "skipped_reposts": int(manifest.get("skipped_reposts") or 0),
-            "duplicate_rows": int(manifest.get("duplicate_rows") or 0),
-            "elapsed_seconds": round(perf_counter() - t0, 3),
-            "llm_calls": 0,
-        }
-
     init_db()
     conn = get_conn()
     try:
-        initialize_news_intake(conn)
-        observed_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
-        ingest_res = ingest_prepared_news(
-            conn,
-            prepared,
-            observed_at=observed_at,
-            historical_backfill=False,
-        )
-    except (OSError, ValueError) as exc:
-        return {
-            "status": "degraded",
-            "trade_date": effective_trade_date,
-            "sources": list(settings.news_sources),
-            "exclude_reposts": bool(settings.exclude_reposts),
-            "limit": int(settings.news_limit),
-            "matched_count": len(records),
-            "inserted": 0,
-            "reused": 0,
-            "error": str(exc),
-            "elapsed_seconds": round(perf_counter() - t0, 3),
-            "llm_calls": 0,
-        }
+        try:
+            prepared = select_and_triage_qdc_news(
+                conn,
+                source_root,
+                target_date=effective_trade_date,
+                sources=settings.news_sources,
+                exclude_reposts=settings.exclude_reposts,
+                apply_noise_filter=settings.apply_noise_filter,
+                limit=settings.news_limit,
+            )
+        except (OSError, ValueError) as exc:
+            return {
+                "status": "degraded",
+                "trade_date": effective_trade_date,
+                "sources": list(settings.news_sources),
+                "exclude_reposts": bool(settings.exclude_reposts),
+                "limit": int(settings.news_limit),
+                "matched_count": 0,
+                "inserted": 0,
+                "reused": 0,
+                "error": str(exc),
+                "elapsed_seconds": round(perf_counter() - t0, 3),
+                "llm_calls": 0,
+            }
+
+        records = prepared.get("records") or []
+        manifest = prepared.get("manifest") or {}
+        triage_stats = prepared.get("triage_stats") or {}
+        if not records:
+            return {
+                "status": "empty",
+                "trade_date": effective_trade_date,
+                "sources": list(settings.news_sources),
+                "exclude_reposts": bool(settings.exclude_reposts),
+                "limit": int(settings.news_limit),
+                "matched_count": 0,
+                "inserted": 0,
+                "reused": 0,
+                "metadata_updated": 0,
+                "replaced": 0,
+                "skipped_reposts": int(manifest.get("skipped_reposts") or 0),
+                "filtered_noise": int(triage_stats.get("filtered_noise") or 0),
+                "bucket_counts": dict(triage_stats.get("bucket_counts") or {}),
+                "degraded_security_links": bool(triage_stats.get("degraded_security_links")),
+                "duplicate_rows": int(manifest.get("duplicate_rows") or 0),
+                "elapsed_seconds": round(perf_counter() - t0, 3),
+                "llm_calls": 0,
+            }
+
+        try:
+            initialize_news_intake(conn)
+            observed_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            ingest_res = ingest_prepared_news(
+                conn,
+                prepared,
+                observed_at=observed_at,
+                historical_backfill=False,
+            )
+        except (OSError, ValueError) as exc:
+            return {
+                "status": "degraded",
+                "trade_date": effective_trade_date,
+                "sources": list(settings.news_sources),
+                "exclude_reposts": bool(settings.exclude_reposts),
+                "limit": int(settings.news_limit),
+                "matched_count": len(records),
+                "inserted": 0,
+                "reused": 0,
+                "error": str(exc),
+                "elapsed_seconds": round(perf_counter() - t0, 3),
+                "llm_calls": 0,
+            }
     finally:
         conn.close()
 
@@ -204,6 +211,9 @@ def _run_news_import_step(
         "metadata_updated": int(ingest_res.get("metadata_updated") or 0),
         "replaced": int(ingest_res.get("replaced") or 0),
         "skipped_reposts": int(manifest.get("skipped_reposts") or 0),
+        "filtered_noise": int(triage_stats.get("filtered_noise") or 0),
+        "bucket_counts": dict(triage_stats.get("bucket_counts") or {}),
+        "degraded_security_links": bool(triage_stats.get("degraded_security_links")),
         "duplicate_rows": int(manifest.get("duplicate_rows") or 0),
         "elapsed_seconds": round(perf_counter() - t0, 3),
         "llm_calls": 0,

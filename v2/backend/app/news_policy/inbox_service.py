@@ -32,17 +32,52 @@ def _table_exists(conn: sqlite3.Connection, table_name: str) -> bool:
     return row is not None
 
 
-def _load_navigation_index(conn: sqlite3.Connection) -> tuple[set[str], dict[str, int]]:
-    """Return (navigated_news_ids, hit_object_counts_by_news_id) safely across core/legacy schemas."""
+def _load_navigation_index(conn: sqlite3.Connection) -> tuple[set[str], dict[str, int], dict[str, str]]:
+    """Return (navigated_news_ids, hit_object_counts_by_news_id, failed_summary_by_news_id)."""
     navigated: set[str] = set()
     hit_counts: dict[str, int] = {}
+    nav_succeeded: set[str] = set()
+    failed_summaries: dict[str, str] = {}
+
+    if _table_exists(conn, "news_navigation_job_v2"):
+        for r in conn.execute(
+            "SELECT news_id, status, attempts_json FROM news_navigation_job_v2 ORDER BY created_at DESC"
+        ).fetchall():
+            nid = str(r["news_id"])
+            st = str(r["status"] or "")
+            if st in {"succeeded", "complete"}:
+                nav_succeeded.add(nid)
+                navigated.add(nid)
+            elif st == "failed" and nid not in nav_succeeded and nid not in failed_summaries:
+                failed_summaries[nid] = _extract_failure_summary_from_attempts(r["attempts_json"]) or "navigation_failed"
+
+    if _table_exists(conn, "news_navigation_pair_v2"):
+        for r in conn.execute(
+            "SELECT news_id, COUNT(DISTINCT object_id) AS cnt FROM news_navigation_pair_v2 GROUP BY news_id"
+        ).fetchall():
+            nid = str(r["news_id"])
+            cnt = int(r["cnt"] or 0)
+            if cnt > 0:
+                nav_succeeded.add(nid)
+                navigated.add(nid)
+                failed_summaries.pop(nid, None)
+                hit_counts[nid] = max(hit_counts.get(nid, 0), cnt)
+
+    if _table_exists(conn, "news_event_profile_v2"):
+        for r in conn.execute(
+            "SELECT news_id, status, error FROM news_event_profile_v2 WHERE status = 'failed'"
+        ).fetchall():
+            nid = str(r["news_id"])
+            if nid not in nav_succeeded:
+                failed_summaries.setdefault(nid, str(r["error"] or "source_low_failed")[:240])
 
     if _table_exists(conn, "news_screening_run_v2"):
         for r in conn.execute(
             "SELECT news_id, status, result_json FROM news_screening_run_v2 WHERE status IN ('complete', 'no_entry')"
         ).fetchall():
             nid = str(r["news_id"])
-            navigated.add(nid)
+            if nid not in failed_summaries:
+                navigated.add(nid)
             if r["result_json"]:
                 try:
                     parsed = json.loads(str(r["result_json"]))
@@ -53,23 +88,7 @@ def _load_navigation_index(conn: sqlite3.Connection) -> tuple[set[str], dict[str
                 except (json.JSONDecodeError, TypeError):
                     pass
 
-    if _table_exists(conn, "news_navigation_job_v2"):
-        for r in conn.execute(
-            "SELECT DISTINCT news_id FROM news_navigation_job_v2 WHERE status IN ('succeeded', 'complete')"
-        ).fetchall():
-            navigated.add(str(r["news_id"]))
-
-    if _table_exists(conn, "news_navigation_pair_v2"):
-        for r in conn.execute(
-            "SELECT news_id, COUNT(DISTINCT object_id) AS cnt FROM news_navigation_pair_v2 GROUP BY news_id"
-        ).fetchall():
-            nid = str(r["news_id"])
-            cnt = int(r["cnt"] or 0)
-            if cnt > 0:
-                navigated.add(nid)
-                hit_counts[nid] = max(hit_counts.get(nid, 0), cnt)
-
-    return navigated, hit_counts
+    return navigated, hit_counts, failed_summaries
 
 
 def list_news_inbox(
@@ -79,10 +98,13 @@ def list_news_inbox(
     source_id: str | None = None,
     keyword: str | None = None,
     status: str = "all",
+    bucket: str = "all",
     limit: int = 30,
     offset: int = 0,
+    source_root: Any = None,
 ) -> dict[str, Any]:
-    """Read-only paginated query of ingested news with ADR-14 time metadata and navigation status."""
+    """Read-only paginated query of ingested news with ADR-14 time metadata, four-bucket triage, and failure diagnostics."""
+    empty_buckets = {"all": 0, "direct": 0, "graph": 0, "macro": 0, "rest": 0}
     if not _table_exists(conn, "news_policy_raw_v2"):
         return {
             "items": [],
@@ -91,13 +113,19 @@ def list_news_inbox(
             "offset": offset,
             "sources": [],
             "available_dates": [],
+            "bucket_counts": empty_buckets,
+            "degraded_security_links": False,
             "time_scope_notice": EOD_RESEARCH_NOTICE,
+            "llm_calls": 0,
+            "writes_performed": False,
         }
 
-    navigated_set, hit_counts = _load_navigation_index(conn)
+    from app.news_policy.qdc_triage import triage_inbox_records
+
+    navigated_set, hit_counts, failed_summaries = _load_navigation_index(conn)
     rows = conn.execute(
         """
-        SELECT news_id, title, summary, source_id, source, published_at, event_date, fetched_at
+        SELECT news_id, title, summary, content, source_id, source, published_at, event_date, fetched_at, raw_json
         FROM news_policy_raw_v2
         ORDER BY COALESCE(NULLIF(event_date, ''), substr(COALESCE(published_at, fetched_at), 1, 10)) DESC,
                  fetched_at DESC
@@ -108,11 +136,12 @@ def list_news_inbox(
     kw = (keyword or "").strip().lower()
     req_date = (available_date or "").strip()[:10]
     req_source = (source_id or "").strip()
-    req_status = (status or "all").strip().lower()
+    req_status = (status if isinstance(status, str) else "all").strip().lower()
+    req_bucket = (bucket if isinstance(bucket, str) else "all").strip().lower()
 
     all_sources: set[str] = set()
     all_dates: set[str] = set()
-    filtered: list[dict[str, Any]] = []
+    pre_bucket_rows: list[dict[str, Any]] = []
 
     for r in rows:
         nid = str(r["news_id"])
@@ -133,7 +162,10 @@ def list_news_inbox(
         if avail_date:
             all_dates.add(avail_date)
 
-        if nid in navigated_set:
+        failure_summary = failed_summaries.get(nid)
+        if failure_summary:
+            nav_status = "failed"
+        elif nid in navigated_set:
             nav_status = "navigated"
         elif not avail_date and not pub_at:
             nav_status = "blocked"
@@ -151,23 +183,59 @@ def list_news_inbox(
         if kw and kw not in title.lower() and kw not in summary.lower() and kw not in nid.lower():
             continue
 
-        filtered.append(
+        pre_bucket_rows.append(
             {
                 "news_id": nid,
                 "title": title or nid,
                 "summary": summary[:240],
+                "content": str(r["content"] or ""),
+                "raw_json": r["raw_json"],
                 "source_id": src_id,
                 "source": str(r["source"] or src_id),
                 "published_at": pub_at,
                 "available_date": avail_date,
+                "event_date": evt_date,
                 "fetched_at": str(r["fetched_at"] or ""),
                 "intraday_usable": intraday_usable,
                 "time_scope": "intraday_exact" if intraday_usable else "eod_research_only",
                 "time_scope_notice": None if intraday_usable else EOD_RESEARCH_NOTICE,
                 "nav_status": nav_status,
                 "hit_object_count": hit_counts.get(nid, 0),
+                "failure_summary": failure_summary,
             }
         )
+
+    triage_map, degraded_links = triage_inbox_records(conn, pre_bucket_rows, source_root=source_root)
+    bucket_counts: dict[str, int] = {"all": len(pre_bucket_rows), "direct": 0, "graph": 0, "macro": 0, "rest": 0}
+    filtered: list[dict[str, Any]] = []
+
+    for item in pre_bucket_rows:
+        nid = item["news_id"]
+        tinfo = triage_map.get(
+            nid,
+            {
+                "bucket": "rest",
+                "repost_count": 0,
+                "direct_linked_stocks": [],
+                "predicted_objects": [],
+                "macro_tags": [],
+            },
+        )
+        b = str(tinfo.get("bucket") or "rest")
+        bucket_counts[b] = bucket_counts.get(b, 0) + 1
+        if req_bucket != "all" and b != req_bucket:
+            continue
+        enriched = {k: v for k, v in item.items() if k not in {"content", "raw_json", "event_date"}}
+        enriched.update(
+            {
+                "bucket": b,
+                "repost_count": int(tinfo.get("repost_count") or 0),
+                "direct_linked_stocks": tinfo.get("direct_linked_stocks") or [],
+                "predicted_objects": tinfo.get("predicted_objects") or [],
+                "macro_tags": tinfo.get("macro_tags") or [],
+            }
+        )
+        filtered.append(enriched)
 
     total = len(filtered)
     page = filtered[offset : offset + limit]
@@ -178,7 +246,11 @@ def list_news_inbox(
         "offset": offset,
         "sources": sorted(all_sources),
         "available_dates": sorted(all_dates, reverse=True)[:30],
+        "bucket_counts": bucket_counts,
+        "degraded_security_links": degraded_links,
         "time_scope_notice": EOD_RESEARCH_NOTICE,
+        "llm_calls": 0,
+        "writes_performed": False,
     }
 
 
@@ -238,7 +310,7 @@ def manual_navigate_news(
         raise ManualNavigateBusyError("Another manual light-navigation batch is currently running")
 
     try:
-        navigated_set, _ = _load_navigation_index(conn)
+        navigated_set, _, _ = _load_navigation_index(conn)
         eligible: list[str] = []
         reused: list[str] = []
         skipped: list[dict[str, str]] = []
@@ -474,3 +546,270 @@ def retry_failed_news(
         }
     finally:
         _manual_nav_lock.release()
+
+
+def get_news_inbox_detail(
+    conn: sqlite3.Connection,
+    news_id: str,
+    *,
+    source_root: Any = None,
+) -> dict[str, Any]:
+    """Read-only 0-LLM aggregation for the right-side deep-read drawer (SOP 20 Package N1)."""
+    nid = str(news_id or "").strip()
+    if not nid or not _table_exists(conn, "news_policy_raw_v2"):
+        raise LookupError(f"news_not_found:{nid}")
+
+    row = conn.execute(
+        """
+        SELECT news_id, title, summary, content, url, source_id, source,
+               published_at, event_date, fetched_at, raw_json
+        FROM news_policy_raw_v2
+        WHERE news_id = ?
+        """,
+        (nid,),
+    ).fetchone()
+    if row is None:
+        raise LookupError(f"news_not_found:{nid}")
+
+    pub_at = str(row["published_at"] or "").strip() or None
+    evt_date = str(row["event_date"] or "").strip()[:10] or None
+    qdc_meta = news_qdc_time_metadata(conn, nid)
+    if qdc_meta is not None:
+        avail_date = str(qdc_meta.get("available_date") or "").strip()[:10] or evt_date
+        intraday_usable = bool(qdc_meta.get("intraday_usable"))
+    else:
+        avail_date = evt_date or (pub_at[:10] if pub_at and len(pub_at) >= 10 else None)
+        intraday_usable = bool(pub_at and ("T" in pub_at or " " in pub_at) and ("+" in pub_at or "Z" in pub_at))
+
+    raw_meta: dict[str, Any] = {}
+    if row["raw_json"]:
+        try:
+            parsed = json.loads(str(row["raw_json"]))
+            if isinstance(parsed, dict):
+                raw_meta = parsed
+        except (ValueError, TypeError):
+            pass
+
+    from app.news_policy.projections import _item_edge_roles, _load_latest_edge_roles
+    from app.news_policy.qdc_triage import triage_inbox_records
+
+    triage_map, degraded_links = triage_inbox_records(
+        conn,
+        [
+            {
+                "news_id": nid,
+                "title": str(row["title"] or ""),
+                "summary": str(row["summary"] or ""),
+                "content": str(row["content"] or ""),
+                "raw_json": row["raw_json"],
+                "available_date": avail_date,
+                "event_date": evt_date,
+            }
+        ],
+        source_root=source_root,
+    )
+    triage_info = triage_map.get(
+        nid,
+        {
+            "bucket": "rest",
+            "repost_count": 0,
+            "direct_linked_stocks": [],
+            "predicted_objects": [],
+            "macro_tags": [],
+        },
+    )
+
+    ckpt = inspect_news_checkpoint(conn, nid)
+    if ckpt["has_failure"]:
+        nav_status = "failed"
+    elif ckpt["is_complete"]:
+        nav_status = "navigated"
+    elif not avail_date and not pub_at:
+        nav_status = "blocked"
+    else:
+        nav_status = "pending"
+
+    # Frozen light-navigation groups + rev=4 edge roles
+    names: dict[str, str] = {}
+    if _table_exists(conn, "standard_object_v2"):
+        names = {
+            str(r["object_id"]): str(r["name"])
+            for r in conn.execute("SELECT object_id, name FROM standard_object_v2").fetchall()
+        }
+
+    edges_by_object, edges_by_pair = _load_latest_edge_roles(conn)
+    nav_groups: list[dict[str, Any]] = []
+    nav_unknown: list[dict[str, str]] = []
+    nav_excluded_count = 0
+    nav_job_ids: list[str] = []
+
+    if _table_exists(conn, "news_navigation_job_v2"):
+        job_rows = conn.execute(
+            """
+            SELECT job_id, raw_answer, bindings_json, decided_at, status
+            FROM news_navigation_job_v2
+            WHERE news_id = ? AND status = 'succeeded'
+            ORDER BY decided_at DESC, created_at DESC
+            """,
+            (nid,),
+        ).fetchall()
+        seen_group_keys: set[str] = set()
+        seen_unknown_oids: set[str] = set()
+        for jr in job_rows:
+            nav_job_ids.append(str(jr["job_id"]))
+            try:
+                ans = json.loads(str(jr["raw_answer"] or "{}"))
+                bindings = json.loads(str(jr["bindings_json"] or "{}"))
+            except (ValueError, TypeError):
+                continue
+            for g in (ans.get("groups") or []):
+                if not isinstance(g, dict):
+                    continue
+                oids = [
+                    str(bindings[lbl]["object_id"])
+                    for lbl in (g.get("objects") or [])
+                    if isinstance(bindings.get(lbl), dict) and bindings[lbl].get("object_id")
+                ]
+                if not oids:
+                    continue
+                gkey = f"{g.get('direction')}|{g.get('path')}|{','.join(sorted(oids))}"
+                if gkey in seen_group_keys:
+                    continue
+                seen_group_keys.add(gkey)
+                # Collect rev=4 edge roles among objects in this group or incident to them
+                group_edges: list[dict[str, Any]] = []
+                seen_eids: set[str] = set()
+                fake_item = {"groups": [{"objects": oids}]}
+                for oid in oids:
+                    for edge in _item_edge_roles(oid, fake_item, edges_by_object, edges_by_pair):
+                        eid = str(edge.get("edge_id") or "")
+                        if eid and eid not in seen_eids:
+                            seen_eids.add(eid)
+                            group_edges.append(edge)
+                nav_groups.append(
+                    {
+                        "direction": str(g.get("direction") or "uncertain"),
+                        "path": str(g.get("path") or ""),
+                        "condition": str(g.get("condition") or ""),
+                        "objects": [
+                            {"object_id": oid, "object_name": names.get(oid, oid)}
+                            for oid in oids
+                        ],
+                        "edge_roles": group_edges,
+                    }
+                )
+            for lbl in (ans.get("unknown") or []):
+                oid = (bindings.get(lbl) or {}).get("object_id") if isinstance(bindings.get(lbl), dict) else None
+                if oid and str(oid) not in seen_unknown_oids:
+                    seen_unknown_oids.add(str(oid))
+                    nav_unknown.append({"object_id": str(oid), "object_name": names.get(str(oid), str(oid))})
+            nav_excluded_count += len(ans.get("excluded") or [])
+
+    # Shared macro driver explanations
+    shared_list: list[dict[str, Any]] = []
+    if _table_exists(conn, "market_driver_reading_v2"):
+        for mr in conn.execute(
+            """
+            SELECT reading_id, driver_object_id, driver_key, answer_json, input_json, decided_at
+            FROM market_driver_reading_v2
+            WHERE news_id = ? AND status = 'succeeded'
+            ORDER BY decided_at DESC
+            """,
+            (nid,),
+        ).fetchall():
+            try:
+                ans = json.loads(str(mr["answer_json"] or "{}"))
+                pkt = json.loads(str(mr["input_json"] or "{}"))
+            except (ValueError, TypeError):
+                continue
+            driver_name = (((pkt.get("driver") or {}).get("profile") or {}).get("object") or {}).get("name") or mr["driver_key"]
+            for idx, imp in enumerate(ans.get("impacts") or []):
+                if isinstance(imp, dict):
+                    shared_list.append(
+                        {
+                            "impact_id": f"{mr['reading_id']}:{idx}",
+                            "driver_object_id": str(mr["driver_object_id"]),
+                            "driver_key": str(mr["driver_key"]),
+                            "driver_name": str(driver_name),
+                            "markets": imp.get("markets") or [],
+                            "direction": imp.get("direction"),
+                            "channel": imp.get("channel") or imp.get("mechanism") or "",
+                            "summary": imp.get("summary") or imp.get("explanation") or "",
+                            "limitations": ans.get("limitations") or [],
+                        }
+                    )
+
+    # Existing on-demand research answers
+    research_answers: list[dict[str, Any]] = []
+    if _table_exists(conn, "news_navigation_research_v2"):
+        for rr in conn.execute(
+            """
+            SELECT research_id, object_id, input_json, status, answer, attempts_json, decided_at
+            FROM news_navigation_research_v2
+            WHERE news_id = ? AND status = 'succeeded'
+            ORDER BY decided_at ASC, research_id ASC
+            """,
+            (nid,),
+        ).fetchall():
+            try:
+                inp = json.loads(str(rr["input_json"] or "{}"))
+                atts = json.loads(str(rr["attempts_json"] or "[]"))
+            except (ValueError, TypeError):
+                inp, atts = {}, []
+            execution = next((a for a in reversed(atts) if isinstance(a, dict) and a.get("model")), {})
+            oid = str(rr["object_id"] or "")
+            research_answers.append(
+                {
+                    "research_id": str(rr["research_id"]),
+                    "object_id": oid,
+                    "object_name": names.get(oid, oid),
+                    "question": str(inp.get("question") or ""),
+                    "parent_id": inp.get("parent_id"),
+                    "route": inp.get("route"),
+                    "model": execution.get("model"),
+                    "answer": str(rr["answer"] or ""),
+                    "decided_at": rr["decided_at"],
+                }
+            )
+
+    return {
+        "news": {
+            "news_id": nid,
+            "title": str(row["title"] or "") or nid,
+            "summary": str(row["summary"] or ""),
+            "content": str(row["content"] or ""),
+            "url": row["url"],
+            "source_id": str(row["source_id"] or ""),
+            "source": str(row["source"] or row["source_id"] or ""),
+            "published_at": pub_at,
+            "available_date": avail_date,
+            "fetched_at": str(row["fetched_at"] or ""),
+            "intraday_usable": intraday_usable,
+            "time_scope": "intraday_exact" if intraday_usable else "eod_research_only",
+            "time_scope_notice": None if intraday_usable else EOD_RESEARCH_NOTICE,
+            "is_repost": bool(raw_meta.get("is_repost")),
+            "origin_news_id": raw_meta.get("origin_news_id"),
+            "repost_count": int(triage_info.get("repost_count") or 0),
+        },
+        "triage": {
+            "bucket": str(triage_info.get("bucket") or "rest"),
+            "direct_linked_stocks": triage_info.get("direct_linked_stocks") or [],
+            "predicted_objects": triage_info.get("predicted_objects") or [],
+            "macro_tags": triage_info.get("macro_tags") or [],
+            "degraded_security_links": degraded_links,
+        },
+        "checkpoint": {
+            **ckpt,
+            "nav_status": nav_status,
+        },
+        "navigation": {
+            "job_ids": nav_job_ids,
+            "groups": nav_groups,
+            "unknown": nav_unknown,
+            "excluded_count": nav_excluded_count,
+        },
+        "shared_impacts": shared_list,
+        "research_answers": research_answers,
+        "llm_calls": 0,
+        "writes_performed": False,
+    }

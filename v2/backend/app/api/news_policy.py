@@ -40,16 +40,24 @@ class RetryFailedNewsRequest(BaseModel):
     confirm_paid_llm: bool = False
 
 
+class QdcNewsImportRequest(BaseModel):
+    target_date: str | None = Field(default=None, max_length=10)
+    sources: list[str] | None = None
+    limit: int = Field(default=300, ge=1, le=1000)
+    apply_noise_filter: bool = True
+
+
 @router.get("/inbox", response_model=NewsPolicyResponse)
 def news_policy_inbox(
     available_date: str | None = None,
     source_id: str | None = None,
     keyword: str | None = None,
-    status: str = Query(default="all", pattern="^(all|pending|navigated|blocked)$"),
+    status: str = Query(default="all", pattern="^(all|pending|navigated|failed|blocked)$"),
+    bucket: str = Query(default="all", pattern="^(all|direct|graph|macro|rest)$"),
     limit: int = Query(default=30, ge=1, le=100),
     offset: int = Query(default=0, ge=0, le=100000),
 ) -> NewsPolicyResponse:
-    """Read-only paginated inbox of ingested news with ADR-14 time scope & navigation status."""
+    """Read-only paginated inbox of ingested news with ADR-14 time scope, four-bucket triage & navigation status."""
     from app.db.connection import get_conn
     from app.news_policy.inbox_service import list_news_inbox
 
@@ -60,9 +68,73 @@ def news_policy_inbox(
             available_date=available_date,
             source_id=source_id,
             keyword=keyword,
-            status=status,
+            status=status if isinstance(status, str) else "all",
+            bucket=bucket if isinstance(bucket, str) else "all",
             limit=limit,
             offset=offset,
+        )
+        return NewsPolicyResponse(ok=True, data=data, error=None)
+    finally:
+        conn.close()
+
+
+@router.post("/qdc-import", response_model=NewsPolicyResponse)
+def news_policy_qdc_import(request: QdcNewsImportRequest) -> NewsPolicyResponse:
+    """Zero-LLM daily QDC imai_news pre-cleaning & four-bucket import into app DB."""
+    from app.db.connection import get_conn
+    from app.news_policy.qdc_triage import import_qdc_news_day
+
+    conn = get_conn()
+    try:
+        data = import_qdc_news_day(
+            conn,
+            target_date=request.target_date,
+            sources=request.sources,
+            limit=request.limit,
+            apply_noise_filter=request.apply_noise_filter,
+        )
+        return NewsPolicyResponse(ok=True, data=data, error=None)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except OSError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    finally:
+        conn.close()
+
+
+@router.get("/inbox/{news_id}/detail", response_model=NewsPolicyResponse)
+def news_policy_inbox_detail(news_id: str) -> NewsPolicyResponse:
+    """Read-only 0-LLM full detail aggregation for the news deep-read drawer."""
+    from app.db.connection import get_conn
+    from app.news_policy.inbox_service import get_news_inbox_detail
+
+    conn = get_conn()
+    try:
+        data = get_news_inbox_detail(conn, news_id)
+        return NewsPolicyResponse(ok=True, data=data, error=None)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    finally:
+        conn.close()
+
+
+@router.get("/unmapped-entity-clues", response_model=NewsPolicyResponse)
+def news_policy_unmapped_entity_clues(
+    min_news_count: int = Query(default=2, ge=1, le=100),
+    exclude_market_only: bool = True,
+    limit: int = Query(default=30, ge=1, le=100),
+) -> NewsPolicyResponse:
+    """Read-only 0-LLM extraction of high-frequency unmapped entity clues for M2 graph growth."""
+    from app.db.connection import get_conn
+    from app.news_policy.entity_clues import extract_unmapped_entity_clues
+
+    conn = get_conn()
+    try:
+        data = extract_unmapped_entity_clues(
+            conn,
+            min_news_count=min_news_count if isinstance(min_news_count, int) else 2,
+            exclude_market_only=exclude_market_only if isinstance(exclude_market_only, bool) else True,
+            limit=limit if isinstance(limit, int) else 30,
         )
         return NewsPolicyResponse(ok=True, data=data, error=None)
     finally:
