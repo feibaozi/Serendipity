@@ -317,14 +317,26 @@ export function ThemeDetailPanel({
             节点映射 A 股（{mappedStocks.length} 只）
           </strong>
           {heatmapNode && (
-            <span className="text-[11px] text-[var(--muted)]">
-              1D 中位 {heatmapNode.pct_1d_median !== null ? `${heatmapNode.pct_1d_median > 0 ? '+' : ''}${heatmapNode.pct_1d_median.toFixed(2)}%` : '—'} · 主力1D {heatmapNode.main_net_1d_yuan !== null ? compactNumber(heatmapNode.main_net_1d_yuan) : '—'}
+            <span className="text-[11px] text-[var(--muted)] tabular-nums">
+              1D 中位 {heatmapNode.pct_1d_median !== null ? `${heatmapNode.pct_1d_median > 0 ? '+' : ''}${heatmapNode.pct_1d_median.toFixed(2)}%` : '—'}
+              {heatmapNode.weighted_pct_1d !== null && heatmapNode.weighted_pct_1d !== undefined
+                ? ` · 纯度加权 ${heatmapNode.weighted_pct_1d > 0 ? '+' : ''}${heatmapNode.weighted_pct_1d.toFixed(2)}%`
+                : ''}
+              {' · '}主力1D {heatmapNode.main_net_1d_yuan !== null ? compactNumber(heatmapNode.main_net_1d_yuan) : '—'}
             </span>
           )}
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
           {mappedStocks.map((stock) => {
             const leader = heatmapNode?.top_leaders.find((l) => l.code6 === stock.stock_code);
+            const tierLabel =
+              leader?.exposure_tier === 'partial'
+                ? '兼营'
+                : leader?.exposure_tier === 'concept'
+                  ? '概念'
+                  : leader?.exposure_tier === 'core'
+                    ? '核心'
+                    : null;
             return (
               <button
                 key={stock.stock_code}
@@ -332,16 +344,22 @@ export function ThemeDetailPanel({
                 onClick={() => onPickStock(stock.stock_code)}
                 className="flex items-center justify-between px-2.5 py-2 rounded-md border border-[var(--border)] bg-[var(--surface-2)]/50 hover:border-[var(--accent)] text-left text-xs transition-colors"
               >
-                <span>
-                  <strong className="text-[var(--text)]">{stock.stock_name || stock.stock_code}</strong>{' '}
-                  <span className="text-[var(--muted)]">{stock.stock_code}</span>
+                <span className="flex items-center gap-1.5 min-w-0">
+                  <strong className="text-[var(--text)] truncate">{stock.stock_name || stock.stock_code}</strong>
+                  <span className="text-[var(--muted)] shrink-0">{stock.stock_code}</span>
+                  {tierLabel && (
+                    <span className="px-1 py-0.2 rounded text-[10px] border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] shrink-0">
+                      {tierLabel}
+                      {leader?.exposure_weight !== undefined ? ` ${leader.exposure_weight.toFixed(2)}` : ''}
+                    </span>
+                  )}
                 </span>
                 {leader && leader.pct_1d !== null ? (
-                  <span className={`font-semibold tabular-nums ${leader.pct_1d > 0 ? 'text-rose-500' : leader.pct_1d < 0 ? 'text-emerald-600' : 'text-[var(--muted)]'}`}>
+                  <span className={`font-semibold tabular-nums shrink-0 ${leader.pct_1d > 0 ? 'text-rose-500' : leader.pct_1d < 0 ? 'text-emerald-600' : 'text-[var(--muted)]'}`}>
                     {leader.pct_1d > 0 ? '+' : ''}{leader.pct_1d.toFixed(2)}%
                   </span>
                 ) : (
-                  <span className="text-[var(--muted)]">查看个股 →</span>
+                  <span className="text-[var(--muted)] shrink-0">查看个股 →</span>
                 )}
               </button>
             );

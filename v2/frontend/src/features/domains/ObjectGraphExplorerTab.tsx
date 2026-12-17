@@ -4,8 +4,11 @@ import {
   fetchObjectGraphCatalog,
   fetchObjectPanorama,
   type DomainListItem,
+  type EdgeLagType,
+  type EdgeRoleType,
   type ObjectCatalogData,
   type ObjectPanoramaData,
+  type ObjectPanoramaNeighbor,
 } from '../../api/client';
 import { ResearchActionBar, SlideOverDrawer } from '../../components/ui';
 import { numberValue, textValue } from '../../utils/display';
@@ -23,6 +26,83 @@ const OBJECT_KIND_META: Array<{ key: string; label: string }> = [
 const KIND_LABELS: Record<string, string> = Object.fromEntries(
   OBJECT_KIND_META.filter((k) => k.key).map((k) => [k.key, k.label]),
 );
+
+const EDGE_ROLE_META: Record<EdgeRoleType, { label: string; cls: string }> = {
+  demand_pull: {
+    label: '需求拉动',
+    cls: 'border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300',
+  },
+  cost_input: {
+    label: '成本传导',
+    cls: 'border-amber-500/40 bg-amber-500/12 text-amber-700 dark:text-amber-300',
+  },
+  substitute: {
+    label: '替代竞争',
+    cls: 'border-purple-500/40 bg-purple-500/12 text-purple-700 dark:text-purple-300',
+  },
+  bottleneck: {
+    label: '瓶颈约束',
+    cls: 'border-blue-500/40 bg-blue-500/12 text-blue-700 dark:text-blue-300',
+  },
+  company_exposure: {
+    label: '公司暴露',
+    cls: 'border-sky-500/40 bg-sky-500/12 text-sky-700 dark:text-sky-300',
+  },
+  other: {
+    label: '其他传导',
+    cls: 'border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)]',
+  },
+};
+
+const EDGE_LAG_LABEL: Record<EdgeLagType, string> = {
+  intraday_theme: '日内题材',
+  short_1_5d: '短线1-5D',
+  fundamental_quarter: '季度基本面',
+};
+
+function EdgeRoleBadges({ edge }: { edge: ObjectPanoramaNeighbor }) {
+  if (!edge.role_type) {
+    return (
+      <div className="flex flex-wrap items-center gap-1 pt-0.5">
+        <span
+          data-edge-role-badge="pending"
+          className="px-1.5 py-0.5 rounded text-[10px] border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)]"
+        >
+          待补标
+        </span>
+      </div>
+    );
+  }
+  const roleMeta = EDGE_ROLE_META[edge.role_type] ?? EDGE_ROLE_META.other;
+  const polText =
+    edge.polarity === 1 ? '正相关 +1' : edge.polarity === -1 ? '负相关 -1' : edge.polarity === 0 ? '中性 0' : null;
+  const polCls =
+    edge.polarity === 1
+      ? 'border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-300'
+      : edge.polarity === -1
+        ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+        : 'border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)]';
+  return (
+    <div className="flex flex-wrap items-center gap-1 pt-0.5">
+      <span
+        data-edge-role-badge={edge.role_type}
+        className={`px-1.5 py-0.5 rounded text-[10px] font-medium border ${roleMeta.cls}`}
+      >
+        {roleMeta.label}
+      </span>
+      {polText && (
+        <span className={`px-1.5 py-0.5 rounded text-[10px] border tabular-nums ${polCls}`}>
+          {polText}
+        </span>
+      )}
+      {edge.lag && (
+        <span className="px-1.5 py-0.5 rounded text-[10px] border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)]">
+          {EDGE_LAG_LABEL[edge.lag] ?? edge.lag}
+        </span>
+      )}
+    </div>
+  );
+}
 
 export function ObjectGraphExplorerTab({
   domains,
@@ -339,6 +419,7 @@ export function ObjectGraphExplorerTab({
                             {edge.relation_kind} <ArrowRight size={10} />
                           </span>
                         </div>
+                        <EdgeRoleBadges edge={edge} />
                         <div className="text-[11px] text-[var(--muted)]">{edge.mechanism}</div>
                         {edge.condition && (
                           <div className="text-[10px] text-[var(--muted)]">条件：{edge.condition}</div>
@@ -371,6 +452,7 @@ export function ObjectGraphExplorerTab({
                             {edge.relation_kind} <ArrowRight size={10} />
                           </span>
                         </div>
+                        <EdgeRoleBadges edge={edge} />
                         <div className="text-[11px] text-[var(--muted)]">{edge.mechanism}</div>
                         {edge.condition && (
                           <div className="text-[10px] text-[var(--muted)]">条件：{edge.condition}</div>

@@ -369,6 +369,7 @@ export function createQuantUniverse(payload: {
   board_code?: string;
   domain_id?: string;
   theme_id?: string;
+  min_exposure_weight?: number;
   entry_date?: string;
   source_ref?: Record<string, unknown>;
 }) {

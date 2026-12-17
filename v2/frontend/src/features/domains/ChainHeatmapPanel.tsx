@@ -4,6 +4,7 @@ import type { ChainHeatmapNode, DomainChainMarketHeatmap } from '../../api/clien
 import { compactNumber } from '../shell/navigation';
 
 type HeatmapMetricKey = 'pct_1d' | 'pct_5d' | 'pct_20d' | 'main_net_1d' | 'main_net_5d';
+type WeightingMode = 'equal' | 'weighted';
 
 const METRIC_OPTIONS: Array<{ key: HeatmapMetricKey; label: string }> = [
   { key: 'pct_1d', label: '1D 涨跌' },
@@ -13,7 +14,25 @@ const METRIC_OPTIONS: Array<{ key: HeatmapMetricKey; label: string }> = [
   { key: 'main_net_5d', label: '5D 主力净额' },
 ];
 
-function metricRawValue(node: ChainHeatmapNode, metric: HeatmapMetricKey): number | null {
+function metricRawValue(
+  node: ChainHeatmapNode,
+  metric: HeatmapMetricKey,
+  weighting: WeightingMode,
+): number | null {
+  if (weighting === 'weighted') {
+    switch (metric) {
+      case 'pct_1d':
+        return node.weighted_pct_1d;
+      case 'pct_5d':
+        return node.weighted_pct_5d;
+      case 'pct_20d':
+        return node.weighted_pct_20d;
+      case 'main_net_1d':
+        return node.weighted_net_inflow_1d;
+      case 'main_net_5d':
+        return node.weighted_net_inflow_5d;
+    }
+  }
   switch (metric) {
     case 'pct_1d':
       return node.pct_1d_median;
@@ -77,6 +96,7 @@ export function ChainHeatmapPanel({
   onSelectNode: (nodeId: string) => void;
 }) {
   const [metric, setMetric] = useState<HeatmapMetricKey>('pct_1d');
+  const [weighting, setWeighting] = useState<WeightingMode>('equal');
 
   return (
     <article className="panel space-y-3" data-testid="chain-heatmap-panel">
@@ -85,7 +105,36 @@ export function ChainHeatmapPanel({
           <Flame size={18} />
           <h2>QDC 产业链分层实时热力</h2>
         </div>
-        <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="热力指标切换">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-md border border-[var(--border)] overflow-hidden" role="group" aria-label="口径权重切换">
+            <button
+              type="button"
+              data-heatmap-weighting="equal"
+              aria-pressed={weighting === 'equal'}
+              onClick={() => setWeighting('equal')}
+              className={`px-2 py-1 text-xs font-medium transition-colors ${
+                weighting === 'equal'
+                  ? 'bg-[var(--accent)] text-white'
+                  : 'bg-[var(--surface-2)] text-[var(--muted)] hover:text-[var(--text)]'
+              }`}
+            >
+              等权中位
+            </button>
+            <button
+              type="button"
+              data-heatmap-weighting="weighted"
+              aria-pressed={weighting === 'weighted'}
+              onClick={() => setWeighting('weighted')}
+              className={`px-2 py-1 text-xs font-medium transition-colors ${
+                weighting === 'weighted'
+                  ? 'bg-[var(--accent)] text-white'
+                  : 'bg-[var(--surface-2)] text-[var(--muted)] hover:text-[var(--text)]'
+              }`}
+            >
+              纯度加权
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="热力指标切换">
           {METRIC_OPTIONS.map((opt) => (
             <button
               key={opt.key}
@@ -103,6 +152,7 @@ export function ChainHeatmapPanel({
               {opt.label}
             </button>
           ))}
+        </div>
         </div>
       </div>
 
@@ -130,7 +180,7 @@ export function ChainHeatmapPanel({
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5">
                 {layer.nodes.map((node) => {
-                  const val = metricRawValue(node, metric);
+                  const val = metricRawValue(node, metric, weighting);
                   const active = selectedNodeId === node.node_id;
                   return (
                     <button

@@ -953,9 +953,12 @@ export function DomainConfigPanel({ selectedDomain, onSaved, mode = 'direct', in
               </strong>
             </div>
             <div className="p-2 rounded bg-[var(--surface)] border border-[var(--border)]">
-              <div className="text-[11px] text-[var(--muted)]">个股映射增 / 删</div>
+              <div className="text-[11px] text-[var(--muted)]">个股映射增 / 删 · 纯度变更</div>
               <strong className="tabular-nums">
                 +{diffResult.summary.stocks_added_count} / -{diffResult.summary.stocks_removed_count}
+                {typeof diffResult.summary.weight_changes_count === 'number'
+                  ? ` · 权重 ${diffResult.summary.weight_changes_count}`
+                  : ''}
               </strong>
             </div>
             <div className="p-2 rounded bg-[var(--surface)] border border-emerald-500/40">

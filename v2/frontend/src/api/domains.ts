@@ -649,6 +649,26 @@ export interface AllDomainSnapshotRefreshResult {
   elapsed_seconds: number;
 }
 
+export type StockExposureTier = 'core' | 'partial' | 'concept';
+
+export interface StockExposureWeightEntry {
+  tier: StockExposureTier;
+  weight: number;
+  basis?: string;
+}
+
+export type EdgeRoleType =
+  | 'demand_pull'
+  | 'cost_input'
+  | 'substitute'
+  | 'bottleneck'
+  | 'company_exposure'
+  | 'other';
+
+export type EdgePolarity = -1 | 0 | 1;
+
+export type EdgeLagType = 'intraday_theme' | 'short_1_5d' | 'fundamental_quarter';
+
 export interface ChainHeatmapStockLeader {
   code6: string;
   symbol: string;
@@ -660,6 +680,8 @@ export interface ChainHeatmapStockLeader {
   amount_yuan: number | null;
   main_net_1d_yuan: number | null;
   main_net_5d_yuan: number | null;
+  exposure_weight?: number;
+  exposure_tier?: StockExposureTier | string;
 }
 
 export interface ChainHeatmapNode {
@@ -677,10 +699,15 @@ export interface ChainHeatmapNode {
   pct_1d_median: number | null;
   pct_5d_median: number | null;
   pct_20d_median: number | null;
+  weighted_pct_1d: number | null;
+  weighted_pct_5d: number | null;
+  weighted_pct_20d: number | null;
   amount_yuan_total: number | null;
   amount_share_pct: number | null;
   main_net_1d_yuan: number | null;
   main_net_5d_yuan: number | null;
+  weighted_net_inflow_1d: number | null;
+  weighted_net_inflow_5d: number | null;
   top_leaders: ChainHeatmapStockLeader[];
   quality_status: 'passed' | 'partial' | 'missing' | 'reference_only' | string;
   missing_items: string[];
@@ -758,6 +785,9 @@ export interface ObjectPanoramaNeighbor {
   name: string;
   kind: string;
   relation_kind: string;
+  role_type?: EdgeRoleType | null;
+  polarity?: EdgePolarity | null;
+  lag?: EdgeLagType | null;
   mechanism: string;
   condition: string;
 }
@@ -872,6 +902,7 @@ export interface DomainConfigDiffData {
     nodes_modified_count: number;
     stocks_added_count: number;
     stocks_removed_count: number;
+    weight_changes_count?: number;
     reusable_bindings_count: number;
     incremental_objects_needed_count: number;
     structural_group_count: number;
@@ -881,6 +912,14 @@ export interface DomainConfigDiffData {
   nodes_modified: Array<{ node_id: string; name: string; changed_fields: string[]; identity_changed: boolean }>;
   stocks_added: Array<{ node_id: string; code6: string }>;
   stocks_removed: Array<{ node_id: string; code6: string }>;
+  weight_changes?: Array<{
+    node_id: string;
+    code6: string;
+    before_tier: StockExposureTier | null;
+    before_weight: number | null;
+    after_tier: StockExposureTier | null;
+    after_weight: number | null;
+  }>;
   llm_calls: number;
 }
 
@@ -1005,4 +1044,105 @@ export function fetchEastmoneySeedStocks(
   return getJson<ApiResponse<EastmoneySeedStocksData>>(
     `/api/v2/domains/eastmoney-seed-stocks?${query.toString()}`,
   );
+}
+
+export interface EdgeRoleClassifyResult {
+  mode: 'heuristic' | 'llm';
+  dry_run: boolean;
+  only_unclassified: boolean;
+  network_id: string | null;
+  revision: number | null;
+  published: boolean;
+  total_edges: number;
+  target_edges: number;
+  classified_count: number;
+  changed_count: number;
+  role_distribution: Record<string, number>;
+  sample_classifications: Array<{
+    edge_id: string;
+    role_type: EdgeRoleType;
+    polarity: EdgePolarity;
+    lag: EdgeLagType;
+  }>;
+  errors: string[];
+  llm_calls: number;
+  generated_at: string;
+}
+
+export interface DiffusionMatrixNode {
+  object_id: string;
+  name: string;
+  kind: string;
+  terminal: boolean;
+  domain_ids: string[];
+}
+
+export interface DiffusionMatrixEdge {
+  edge_id: string;
+  source: string;
+  target: string;
+  kind: string;
+  role_type: EdgeRoleType | null;
+  polarity: EdgePolarity | null;
+  lag: EdgeLagType | null;
+  mechanism: string;
+  condition: string;
+}
+
+export interface DiffusionMatrixCompanyExposure {
+  domain_id: string;
+  node_id: string;
+  node_name: string;
+  object_id: string | null;
+  code6: string;
+  stock_name: string;
+  exposure_weight: number;
+  exposure_tier: StockExposureTier | string;
+}
+
+export interface DiffusionMatrixData {
+  network_id: string | null;
+  network_revision: number | null;
+  domain_id: string | null;
+  min_exposure_weight: number | null;
+  nodes: DiffusionMatrixNode[];
+  edges: DiffusionMatrixEdge[];
+  company_exposures: DiffusionMatrixCompanyExposure[];
+  summary: {
+    node_count: number;
+    edge_count: number;
+    classified_edge_count: number;
+    unclassified_edge_count: number;
+    company_exposure_count: number;
+    unique_stock_count: number;
+  };
+  llm_calls: number;
+  generated_at: string;
+}
+
+export function classifyObjectGraphEdgeRoles(payload: {
+  mode?: 'heuristic' | 'llm';
+  confirmPaidLlm?: boolean;
+  dryRun?: boolean;
+  onlyUnclassified?: boolean;
+  batchSize?: number;
+} = {}): Promise<EdgeRoleClassifyResult> {
+  return postJson<EdgeRoleClassifyResult>('/api/v2/object-graph/edges/classify-roles', {
+    mode: payload.mode ?? 'heuristic',
+    confirm_paid_llm: Boolean(payload.confirmPaidLlm),
+    dry_run: payload.dryRun ?? true,
+    only_unclassified: payload.onlyUnclassified ?? true,
+    batch_size: payload.batchSize ?? 20,
+  });
+}
+
+export function fetchObjectGraphDiffusionMatrix(params: {
+  domainId?: string;
+  minExposureWeight?: number;
+} = {}): Promise<DiffusionMatrixData> {
+  const query = new URLSearchParams();
+  if (params.domainId) query.set('domain_id', params.domainId);
+  if (params.minExposureWeight !== undefined) query.set('min_exposure_weight', String(params.minExposureWeight));
+  const qs = query.toString();
+  return getJson<DiffusionMatrixData>(`/api/v2/object-graph/diffusion-matrix${qs ? `?${qs}` : ''}`);
 }

@@ -94,6 +94,7 @@ export function DomainOverviewBar({
   onRefreshSnapshots: (lookbackDays: number) => void;
 }) {
   const [lookbackDays, setLookbackDays] = useState<number>(30);
+  const [minExposureWeight, setMinExposureWeight] = useState<number>(0);
   const [quantBusy, setQuantBusy] = useState(false);
 
   const domainName = textValue(overview?.domain?.name, selectedDomain);
@@ -144,6 +145,18 @@ export function DomainOverviewBar({
             <RefreshCw size={14} className={refreshingSnapshots ? 'animate-spin' : ''} />
             <span>{refreshingSnapshots ? '刷新快照中…' : '刷新领域快照（0 LLM）'}</span>
           </button>
+          <select
+            aria-label="导入量化池最低纯度门槛"
+            data-quant-min-exposure
+            className="text-xs rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1.5 text-[var(--text)]"
+            value={minExposureWeight}
+            onChange={(e) => setMinExposureWeight(Number(e.target.value))}
+            disabled={quantBusy}
+          >
+            <option value={0}>纯度不限 (≥0.0)</option>
+            <option value={0.5}>兼营及以上 (≥0.5)</option>
+            <option value={0.8}>仅核心标的 (≥0.8)</option>
+          </select>
           <button
             type="button"
             className="quiet-button inline-flex items-center gap-1.5"
@@ -153,11 +166,13 @@ export function DomainOverviewBar({
               if (!selectedDomain) return;
               setQuantBusy(true);
               try {
+                const suffix = minExposureWeight > 0 ? `·纯度≥${minExposureWeight}` : '';
                 const created = await createQuantUniverse({
-                  name: `${domainName}（领域成分）`,
+                  name: `${domainName}（领域成分${suffix}）`,
                   source_type: 'domain',
                   domain_id: selectedDomain,
                   theme_id: selectedTheme || undefined,
+                  min_exposure_weight: minExposureWeight > 0 ? minExposureWeight : undefined,
                 });
                 toast.success(`已将领域「${domainName}」导入量化工作坊股票池（${created.symbol_count ?? 0} 只）`);
               } catch (err) {

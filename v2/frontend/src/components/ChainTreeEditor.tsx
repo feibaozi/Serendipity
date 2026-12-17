@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, Plus, Search, Trash2 } from 'lucide-react';
-import { searchStockBasic } from '../api/client';
+import { searchStockBasic, type StockExposureTier, type StockExposureWeightEntry } from '../api/client';
 
 interface EditableSupplyData {
   supply_gap_pct?: number;
@@ -19,6 +19,7 @@ interface EditableChainNode {
   evidence_status?: string;
   stocks?: { a_share?: string[]; overseas?: string[]; [key: string]: unknown };
   a_share_tickers?: string[];
+  stock_weights?: Record<string, StockExposureWeightEntry>;
   supply_data?: EditableSupplyData;
   [key: string]: unknown;
 }
@@ -197,12 +198,30 @@ export function ChainTreeEditor({
       if (idx < 0) return node;
       tickers.splice(idx, 1);
       if (idx < names.length) names.splice(idx, 1);
+      const nextWeights = { ...(node.stock_weights ?? {}) };
+      delete nextWeights[code6];
       return {
         ...node,
         a_share_tickers: tickers,
         stocks: { ...(node.stocks ?? {}), a_share: names },
+        stock_weights: Object.keys(nextWeights).length ? nextWeights : undefined,
       };
     });
+  }
+
+  function updateStockExposure(code6: string, tier: StockExposureTier, weight: number) {
+    const clamped = Math.round(Math.max(0.05, Math.min(1.0, weight)) * 100) / 100;
+    updateActiveNode((node) => ({
+      ...node,
+      stock_weights: {
+        ...(node.stock_weights ?? {}),
+        [code6]: {
+          ...(node.stock_weights?.[code6] ?? {}),
+          tier,
+          weight: clamped,
+        },
+      },
+    }));
   }
 
   const activeNode = activeEntry?.node ?? null;
@@ -388,27 +407,68 @@ export function ChainTreeEditor({
 
             <div className="space-y-2 pt-2 border-t border-[var(--border)]">
               <div className="text-xs font-semibold text-[var(--text)]">
-                A 股映射（QDC 实时核验 · {activeTickers.length} 只）
+                A 股映射与业务纯度权重（QDC 实时核验 · {activeTickers.length} 只）
               </div>
-              <div className="flex flex-wrap gap-1.5">
-                {activeTickers.map((code6, idx) => (
-                  <span
-                    key={code6}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--surface)] border border-[var(--border)] text-xs"
-                  >
-                    <span>
-                      {activeNames[idx] || code6} ({code6})
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => removeStockFromActive(code6)}
-                      className="text-[var(--muted)] hover:text-rose-500"
-                      aria-label={`移除 ${code6}`}
+              <div className="space-y-1.5">
+                {activeTickers.map((code6, idx) => {
+                  const currentWeight = activeNode.stock_weights?.[code6]?.weight ?? 1.0;
+                  const currentTier: StockExposureTier =
+                    activeNode.stock_weights?.[code6]?.tier ??
+                    (currentWeight >= 0.75 ? 'core' : currentWeight >= 0.35 ? 'partial' : 'concept');
+                  return (
+                    <div
+                      key={code6}
+                      data-tree-stock-row={code6}
+                      className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-[var(--surface)] border border-[var(--border)] text-xs"
                     >
-                      ×
-                    </button>
-                  </span>
-                ))}
+                      <span className="font-medium text-[var(--text)]">
+                        {activeNames[idx] || code6} <span className="text-[var(--muted)]">({code6})</span>
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <select
+                          aria-label={`${code6} 业务纯度档位`}
+                          data-stock-tier={code6}
+                          value={currentTier}
+                          onChange={(e) => {
+                            const nextTier = e.target.value as StockExposureTier;
+                            const preset = nextTier === 'core' ? 1.0 : nextTier === 'partial' ? 0.5 : 0.2;
+                            updateStockExposure(code6, nextTier, preset);
+                          }}
+                          className="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--surface-2)] text-[11px] text-[var(--text)]"
+                        >
+                          <option value="core">核心 1.0</option>
+                          <option value="partial">兼营 0.5</option>
+                          <option value="concept">概念 0.2</option>
+                        </select>
+                        <input
+                          type="number"
+                          aria-label={`${code6} 业务纯度连续权重`}
+                          data-stock-weight={code6}
+                          min={0.05}
+                          max={1.0}
+                          step={0.05}
+                          value={currentWeight}
+                          onChange={(e) => {
+                            const val = Number(e.target.value);
+                            if (!Number.isFinite(val)) return;
+                            const nextTier: StockExposureTier =
+                              val >= 0.75 ? 'core' : val >= 0.35 ? 'partial' : 'concept';
+                            updateStockExposure(code6, nextTier, val);
+                          }}
+                          className="w-16 px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--surface-2)] text-[11px] text-[var(--text)] tabular-nums"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => removeStockFromActive(code6)}
+                          className="text-[var(--muted)] hover:text-rose-500 px-1"
+                          aria-label={`移除 ${code6}`}
+                        >
+                          ×
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
                 {!activeTickers.length && <span className="text-xs text-[var(--muted)]">暂无 A 股映射</span>}
               </div>
 

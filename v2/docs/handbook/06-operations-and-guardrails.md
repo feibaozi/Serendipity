@@ -70,7 +70,7 @@ Serendipity V2 实际存在 **3 套独立运行环境**，**严禁混用 Python 
 ## 五、LLM 路由配置结构（`config/llm_routing.yaml` 与专用通道）
 
 1. **模型注册与预算**：共注册 **19 个模型（9 个 `active: true`、10 个 `active: false`）**；月度预算配置 `monthly_budget_cny: 30`、`over_budget_policy: degrade_to_free`。
-2. **三套规则链**：`r_default`（默认，对象建图 3 任务固定走 `ark-deepseek`）、`r_budget_saver`（免费降级）、`r_premium`（顶配），覆盖 `L0a`–`L11` 与 7 个 V2 语义任务。
+2. **三套规则链**：`r_default`（默认，领域向导与对象建图 5 任务 `L0a_domain_wizard`、`object_identity_resolve_v1`、`object_profile_extract_v1`、`object_relation_proposal_v1`、`object_edge_role_classify_v1` 统一走 DeepSeek 官方单槽 `deepseek-flash`/`deepseek_flash` 且禁用其他模型 fallback）、`r_budget_saver`（免费降级）、`r_premium`（顶配），覆盖 `L0a`–`L11` 与 8 个 V2 语义任务。
 3. **通用槽位、缓存与脱敏健康看板**：4 个通用 `key_slots`、`16` 个 `task_preferences`、默认缓存 TTL `900s`、全量持久化 `llm_task_run_v2`；`app/llm/slot_health.py` 汇总 7 日 DB 统计 + 运行时内存态（`deepseek_screening.py` 命中 402/401&403/429/成功时实时回写）对外提供脱敏健康状态。
 4. **新闻与研究专用直连通道（绕过通用 fallback）**：
    - `news_policy/model_transport.py` 与 `research_lab/model_channel.py` 使用独立 `AccountPool`（DeepSeek 每账户上限 16 并发、Typesafe 每账户 8 并发/4 RPS/80K TPM、Ark 全局 `BoundedSemaphore(8)`）；
