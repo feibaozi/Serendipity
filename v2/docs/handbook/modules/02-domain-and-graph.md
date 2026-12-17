@@ -1,7 +1,7 @@
 # 模块 02 · 领域配置、全局标准对象与产业链研究图谱
 
-> **前端入口**：`领域研究`（`/?view=domain`：领域监控 / 题材详情 / 领域配置）；只读图谱浏览见 `/?tool=visual-workbench`  
-> **核对日期**：2026-12-11（`v2.3-product-closure`：图谱 `revision 3`、领域 `AnimatedBeam` 传导、QDC 只读成分核验替换旧补数按钮、直达图谱工作台）  
+> **前端入口**：`领域研究`（`/?view=domain` · 模式 A 三 Tab：**领域作战图** / **全局对象百科** / **领域配置与编辑**，100% 兼容旧 URL `?view=domain&section=themes`）；只读图谱浏览见 `/?tool=visual-workbench`  
+> **核对日期**：2026-12-17（`v2.9-domain-graph-pro`：DeepSeek 单槽无 fallback + 付费确认闸门 + QDC 原生领域快照刷新/30 日回填与方案 A 脱钩 + 产业链分层实时热力 + 全局对象百科与全景抽屉 + 可视化树形编辑器/Diff/东财种子股）  
 > **动态进度参考**：[../05-status-and-gaps.md](../05-status-and-gaps.md)
 
 ---
@@ -70,10 +70,10 @@
 
 - **磁盘配置文件**：`config/domains/*.yaml`（当前含 `ai_server.yaml`、`data_center_infrastructure.yaml`、`_template.yaml`）与 `config/chains/*.json`。
 - **主库核心表**：`standard_object_v2`、`domain_node_binding_v2`、`object_identity_resolution_v2`、`object_profile_snapshot_v2`、`object_profile_build_v2`、`object_relation_build_v2`、`object_facet_embedding_v2`、`object_navigation_card_v2`、`matching_network_snapshot_v2`、`theme_score_snapshot_v2`、`theme_stage_snapshot_v2`、`chain_opportunity_snapshot_v2`，以及只读锚定 `stock_basic_v2`。
-- **LLM 路由依赖**：对象建图 3 任务（`object_identity_resolve_v1`、`object_profile_extract_v1`、`object_relation_proposal_v1`）在 `config/llm_routing.yaml` 中固定走 `ark_domain` 槽位且**禁用网关自动 fallback**。
+- **LLM 路由依赖**：领域向导与对象建图 4 任务（`L0a_domain_wizard`、`object_identity_resolve_v1`、`object_profile_extract_v1`、`object_relation_proposal_v1`）在 `config/llm_routing.yaml` 中统一指向 **DeepSeek 官方槽位（`deepseek-flash` / `deepseek_flash`）且禁用其他模型 fallback**，接入 `slot_health` 脱敏回写与 DeepSeek 多编号 Key 402 自动轮转；`POST /config/chat` 与 `POST /{id}/initialization` 强制 `confirm_paid_llm=true` 否则返回 `HTTP 403`。
 - **核心 API**：
-  - `/api/v2/domains/*`（18 个端点：配置对话/预览/保存、QDC 只读成分覆盖核验 `GET /{id}/qdc-coverage`、初始化检查、概览、题材、产业链机会、分数/阶段历史）；
-  - `/api/v2/object-graph/*`（22 个端点：身份审核与决策、对象/画像/简卡/分面/向量/绑定、图谱发布与就绪、只读影响投影）。
+  - `/api/v2/domains/*`（**24** 个端点：配置对话/预览/保存/结构化 Diff/原始配置读取、东财种子股 `GET /eastmoney-seed-stocks`、QDC 产业链实时热力 `GET /{id}/chain-market-heatmap`、0 LLM 领域快照批量刷新 `POST /{id}/snapshots/refresh` & `POST /snapshots/refresh-all`、QDC 只读覆盖核验 `GET /{id}/qdc-coverage`、初始化检查、概览、题材、产业链机会、分数/阶段历史）；
+  - `/api/v2/object-graph/*`（**24** 个端点：全局标准对象百科 `GET /catalog`、对象全景 `GET /objects/{id}/panorama`、身份审核与决策、对象/画像/简卡/分面/向量/绑定、图谱发布与就绪、只读影响投影）。
 
 ---
 

@@ -1,7 +1,7 @@
 # 03 · 跨模块核心端到端链路与当前边界图集
 
 > **文档角色**：串联 Serendipity V2 六条核心跨模块业务闭环，并在图上直接标明**当前已贯通环节与受控/待验边界**  
-> **核对日期**：2026-12-16（`v2.8-workbench-cockpit` 源码与 Q1–Q6 / W0–W4 收口回执核实；独立量化工作坊与单页工作台总控详见 [modules/09-quant-studio.md](modules/09-quant-studio.md) 与 [modules/01-market-tracking.md](modules/01-market-tracking.md)）
+> **核对日期**：2026-12-17（`v2.9-domain-graph-pro` 源码与 Q1–Q6 / W0–W4 / G0–G4 收口回执核实；独立量化工作坊、单页工作台总控与领域/对象图谱升级详见 [modules/09-quant-studio.md](modules/09-quant-studio.md)、[modules/01-market-tracking.md](modules/01-market-tracking.md) 与 [modules/02-domain-and-graph.md](modules/02-domain-and-graph.md)）
 
 ---
 

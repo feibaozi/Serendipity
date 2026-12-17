@@ -1,7 +1,7 @@
 # 02 · 数据层架构、铺设标准、接口清单与特殊情况处理
 
 > **文档角色**：全站数据架构、存储契约、后端完整 API 清单、核心实体关系图谱及异常处理标准  
-> **核对日期**：2026-12-16（`v2.8-workbench-cockpit`：第七阶段今日工作台总控驾驶舱升级 W0–W4 全栈收官——D 盘统一双库 `qdc_market.sqlite` + `serendipity_app.sqlite` + `quant_lake/` 列式湖、分离 Schema `schema_app_core.sql` **84** 核心表 / `schema_legacy_compat.sql` 74 兼容表、默认 **306** 活跃 `/api/v2` 路由核实）
+> **核对日期**：2026-12-17（`v2.9-domain-graph-pro`：第八阶段领域与对象图谱全栈升级 G0–G4 全栈收官——D 盘统一双库 `qdc_market.sqlite` + `serendipity_app.sqlite` + `quant_lake/` 列式湖、分离 Schema `schema_app_core.sql` **84** 核心表 / `schema_legacy_compat.sql` 74 兼容表、默认 **314** 活跃 `/api/v2` 路由核实）
 
 ---
 
@@ -133,9 +133,9 @@ flowchart LR
 
 ---
 
-## 四、后端有效 API 路由清单（306 个默认活跃路由 + 1 隐藏路由）
+## 四、后端有效 API 路由清单（314 个默认活跃路由 + 1 隐藏路由）
 
-所有活跃业务接口由 `v2/backend/app/main.py` 挂载于 `/api/v2`（**23 个活跃路由模块，共 306 条默认路由**；在 `v2.7-quant-ai` 299 条基础上于包 W0 净增 `workspace_cockpit.py` 7 条 `/api/v2/workspace/*` 接口）。封存多 Agent 的 4 个路由模块（112 条路由）已于包 D0 改为条件内真正懒加载，默认 `SERENDIPITY_ENABLE_SEALED_MULTI_AGENT=0` 下既不挂载也不加载任何封存模块。
+所有活跃业务接口由 `v2/backend/app/main.py` 挂载于 `/api/v2`（**23 个活跃路由模块，共 314 条默认路由**；在 `v2.8-workbench-cockpit` 306 条基础上于包 G0–G1 净增 `domains.py` 6 条与 `object_graph.py` 2 条接口）。封存多 Agent 的 4 个路由模块（112 条路由）已于包 D0 改为条件内真正懒加载，默认 `SERENDIPITY_ENABLE_SEALED_MULTI_AGENT=0` 下既不挂载也不加载任何封存模块。
 
 ### 4.1 主平台活跃路由模块全量清册
 
@@ -147,14 +147,14 @@ flowchart LR
 | `market.py` | `/market` | 3 | `GET /snapshot`, `GET/POST /snapshot/evidence` | 盘面快照（直连 `qdc_market.sqlite`） |
 | `market_universe.py` | `/universe` | 8 | `GET /scope`、`GET/POST /sectors/source-audit`、`POST /sectors/full-audit`、`GET /sectors/quality/overview`、`GET /sectors/crosswalk`、`GET /sectors/choice-industry-boundaries`、`GET /sectors/choice-catalog` | 仅保留宇宙作用域、全市场板块与口径对照 8 条活跃路由（已下线 64 条旧宇宙补数/主数据扫描路由） |
 | `market_discovery.py` | `/market-discovery` | 18 | `GET /readiness`（东财默认一等源 + Choice 可选）, `GET /qdc-sector-rotation`（纯读 `qdc_market.sqlite` 东财 1,094 板块 1D/5D/10D/20D 涨幅与相对沪深300超额、上涨扩散度、1D/5D 主力净流入及 Top 3 领涨股，实测 `<500ms`、严格遵循 ADR-02）, `POST /qdc-candidates`（支持 1–3 个 QDC 东财板块直出反向发现候选草稿并接入候选协同与领域向导，0 Choice 依赖）, `GET /anomalies`, `POST /anomaly-runs`, `GET /anomaly-snapshots*`, `GET /historical-evaluation*`, `GET/POST /candidates*` | QDC 东财原生异动轮动雷达与反向发现 |
-| `domains.py` | `/domains` | 18 | `POST /config/{chat,preview,save}`, `GET ""`, `GET /{id}/qdc-coverage`（只读核验 `qdc_market.sqlite` 日线与财报覆盖，0 写库）, `GET/POST /{id}/initialization*`, `GET /{id}/{overview,themes,chain-opportunities*}`, `GET/POST /{id}/themes/{tid}/{score-snapshots,stage-history,evidence}` | 领域配置统一创建、QDC 只读成分覆盖核验与题材/产业链机会只读与快照 |
+| `domains.py` | `/domains` | 24 | `POST /config/{chat,preview,save,diff}`（`chat` 与 `initialization` 强制 `confirm_paid_llm=true` 否则 403；`diff` 只读对比草稿与现行配置/可复用绑定数）、`GET /eastmoney-seed-stocks`（1–3 个东财板块核验种子股，ADR-02 `expected_member_count=NULL, member_ranking_ready=False`）、`GET ""`、`GET /{id}/config/raw`、`GET /{id}/chain-market-heatmap`（Layer 0/1/2 QDC 1D/5D/20D 实时热力与主力净流入）、`POST /snapshots/refresh-all` & `POST /{id}/snapshots/refresh`（纯只读 QDC 驱动、0 LLM 单日/近 90 日批量幂等刷新，写 `qdc_native_all_a`）、`GET /{id}/qdc-coverage`、`GET/POST /{id}/initialization*`、`GET /{id}/{overview,themes,chain-opportunities*}`、`GET/POST /{id}/themes/{tid}/{score-snapshots,stage-history,evidence}` | 领域配置统一创建与可视化编辑、QDC 实时产业链热力、0 LLM 领域快照引擎（方案 A 脱钩旧宇宙表） |
 | `stocks.py` | `/stocks` | 3 | `GET /search`, `GET /{symbol}/profile`, `GET /{symbol}/evaluation` | 个股评价核心入口（`stock_fact_rule_v3` 直连 `qdc_market.sqlite` 5 域） |
 | `scores.py` | `/scores` | 6 | `GET/POST /market-environment`, `GET /stocks/{symbol}/{fact-score,context-score}`, `GET/POST /stocks/{symbol}/evidence` | 市场环境与个股事实分/研究适配分 |
 | `signals.py` | `/signals` | 6 | `GET /review-{summary,cohorts}`, `GET/POST /stocks/{symbol}/trade-score*` | 交易动作信号与 T+5/10/20 复盘 |
 | `backtests.py` | `/backtests` | 23 | `GET /readiness`, `POST /resolve-basket`（只读按东财板块/领域题材 + PE/ROE/主力/排 ST 规则解析截至 `entry_date` 标的清单）, 基准与涨跌停执行事实刷新/覆盖、静态篮子回测 `GET/POST /static*`（`hfq/raw`、`a_share_fact_check_v2`、可选 `rebalance_frequency: buy_and_hold|weekly|monthly` 定期等权再平衡与真实涨跌停/停牌拦截、申万行业归因） | QDC 原生静态与定期再平衡篮子回测（0 未来数据） |
 | `evidence.py` | `/evidence` | 1 | `GET /facts` | 仅保留被前端 `FactEvidencePanel` 消费的只读事实证据接口（已于包 D1 物理下线 `app/knowledge/` 与 42 条旧托管补丁/导出/回滚/旧证据路由） |
 | `news_policy.py` | `/news-policy` | 15 | `GET /inbox`（只读分页收件箱，含 ADR-14 `available_date`/`intraday_usable`/`time_scope_notice` 与命中对象数）, `POST /manual-navigate`（受控勾选 1–5 篇 `mode="eod_research"` 手动轻导航，未确认 `confirm_paid_llm=true` 返 403、超 5 篇返 422、幂等 0 重复调用与互斥锁）, `GET /processing-records*`, `POST /processing-records/{run_key}/collect`, `POST /personal-library/retry`, `POST /relay-announcements/full-text`, `GET /{feed,window,catalysts}`, `GET/POST /{archive*,evidence}` | 新闻情报收件箱、受控手动盘后轻导航、处理记录、归档与隔离态个人库收藏触发 |
-| `object_graph.py` | `/object-graph` | 22 | 身份审核与决策、影响只读投影（`target-impacts`, `shared-impacts`, `node-impacts`）、图谱发布与就绪、对象/画像/分面/判断包/向量索引/绑定 CRUD | 全局标准对象图谱核心接口 |
+| `object_graph.py` | `/object-graph` | 24 | `GET /catalog`（全局标准对象百科：按 6 类/领域/关键词/近 7 日新闻过滤分页）、`GET /objects/{id}/panorama`（对象全景只读聚合：母画像/简卡/跨领域绑定/一跳上下游邻居/关联 A 股行情与 v3 分/近期新闻，ADR-05 0 LLM）、身份审核与决策、影响只读投影（`target-impacts`, `shared-impacts`, `node-impacts`）、图谱发布与就绪、对象/画像/分面/判断包/向量索引/绑定 CRUD | 全局标准对象图谱核心接口与跨领域百科全景 |
 | `text_research.py` | `/text-research` | 6 | `GET /routes`, `GET /slot-health`（脱敏 LLM 槽位健康度体检，零密钥明文/前缀）, `GET/PUT /workflow-routes`（向后兼容附带 `slot_health`）, `POST /ask`, `GET /answers` | 筛选/研究路由目录、脱敏槽位健康度观测与按需问答 |
 | `workbench.py` | `/workbench` | 4 | `GET /{live,articles,graph,trace}` | 可视化工作台全只读接口（`?mode=ro` + `PRAGMA query_only=ON`） |
 | `overseas_facts.py` | `/overseas-facts` | 5 | `GET /{catalog,coverage,metrics,context-links,replay-readiness}` | 海外商品/宏观事实与回放就绪 |

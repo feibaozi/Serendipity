@@ -1,7 +1,7 @@
 # Serendipity V2 系统设计与接手手册（Handbook）
 
 > **状态**：当前权威基线（静动分离版）  
-> **建立与核对日期**：2026-12-09 建立 · **2026-12-16 同步至 `v2.8-workbench-cockpit`**  
+> **建立与核对日期**：2026-12-09 建立 · **2026-12-17 同步至 `v2.9-domain-graph-pro`**  
 > **核对方式**：全仓源码静态审计（`v2/backend/`、`v2/frontend/`、`v2/db/schema_app_core.sql`、`scripts/obsidian_market/`、`config/`）+ 既有权威设计/SOP/合同/进度页交叉核验；**未读取 `.env` 密钥、未修改业务代码/数据库、未发起外部请求或模型调用**。  
 > **适用边界**：本套文档是面向后续接手开发与架构演进的**单一事实清晰视图**；不替代用户的具体授权审批，也不改写 `v2/docs/audits/` 与 `v2/docs/evidence/` 中的原始审计证据。
 
@@ -43,7 +43,7 @@
 |---|---|---|---|
 | 00 | [00-README.md](00-README.md) | 总导航、阅读路径与维护约定 | 仅结构变动时 |
 | 01 | [01-project-overview.md](01-project-overview.md) | 项目设计初衷、解决的问题、预期效果、总架构、数据层总览与九大模块全景 | 架构演进时 |
-| 02 | [02-data-layer-and-apis.md](02-data-layer-and-apis.md) | 数据层架构（D 盘统一双库 `qdc_market.sqlite` 9 域 + `serendipity_app.sqlite` `84` 核心表/`74` 兼容表 + `quant_lake/` 列式湖）、铺设标准、默认 `306` 活跃 API 清单与异常处理标准 | Schema/合同/接口变更时 |
+| 02 | [02-data-layer-and-apis.md](02-data-layer-and-apis.md) | 数据层架构（D 盘统一双库 `qdc_market.sqlite` 9 域 + `serendipity_app.sqlite` `84` 核心表/`74` 兼容表 + `quant_lake/` 列式湖）、铺设标准、默认 `314` 活跃 API 清单与异常处理标准 | Schema/合同/接口变更时 |
 | 03 | [03-end-to-end-flows.md](03-end-to-end-flows.md) | 6 条跨模块核心端到端业务链路时序/流程图，明确标出当前真实断点 | 链路打通或改道时 |
 | 04 | [04-decisions-and-glossary.md](04-decisions-and-glossary.md) | 已拍板架构决议录（ADR-01~ADR-20）与核心术语表（三时间、局部缺失、评分、权限与量化口径） | 新拍板口径时 |
 | 05 | [05-status-and-gaps.md](05-status-and-gaps.md) | **唯一动态台账（精简版）**：全模块实现度矩阵、正式启用边界、真实缺口清单、旧文档冲突修正与黄金里程碑索引 | **每次施工后更新** |
@@ -84,8 +84,8 @@
 | 15 | [milestones/15-quant-studio-q4-q5-ai-ml-and-multi-asset-sop.md](milestones/15-quant-studio-q4-q5-ai-ml-and-multi-asset-sop.md) | 第五阶段收官 SOP（`Q4A–Q5D` 已收口 `v2.6-quant-frontier`） | 归档参考 |
 | 16 | [milestones/16-quant-studio-q6-ai-copilot-and-nlp-sop.md](milestones/16-quant-studio-q6-ai-copilot-and-nlp-sop.md) | 第六阶段收官 SOP（`Q6A–Q6F` 已收口 `v2.7-quant-ai`）：AI 量化副驾四件套、本地 RTX 5060 零费用 NLP 因子与因果数值 AI 升级 | 归档参考 |
 | 17 | [milestones/17-workbench-command-center-upgrade-sop.md](milestones/17-workbench-command-center-upgrade-sop.md) | 第七阶段施工 SOP（`W0–W4` 已收口 `v2.8-workbench-cockpit`）：今日工作台单页收敛、通用 `Accordion`、全站指挥条、宽基/8 风格/HMM 双印证、个人自选池与东财 4 切片轮动 | 归档参考 |
-| 18 | [milestones/18-domain-and-object-graph-upgrade-sop.md](milestones/18-domain-and-object-graph-upgrade-sop.md) | 第八阶段施工 SOP（`G0–G4` → `v2.9-domain-graph-pro`）：领域向导/建图切 DeepSeek 单槽 + QDC 领域快照刷新/回填 + 产业链实时热力 + 全局对象百科 + 模式 A 三 Tab 与可视化树形编辑 | 待执行 SOP |
-| 总账 | [milestones/closeout-ledger.md](milestones/closeout-ledger.md) | 七轮 56 个分包（`S0–W4`）完整实测指标与逐包收口详账 | 只增不删归档 |
+| 18 | [milestones/18-domain-and-object-graph-upgrade-sop.md](milestones/18-domain-and-object-graph-upgrade-sop.md) | 第八阶段施工 SOP（`G0–G4` 已收口 `v2.9-domain-graph-pro`）：领域向导/建图切 DeepSeek 单槽无 fallback + QDC 领域快照刷新/30 日回填 + 产业链实时热力 + 全局对象百科 + 模式 A 三 Tab 与可视化树形编辑 | 归档参考 |
+| 总账 | [milestones/closeout-ledger.md](milestones/closeout-ledger.md) | 八轮 61 个分包（`S0–G4`）完整实测指标与逐包收口详账 | 只增不删归档 |
 
 ---
 
