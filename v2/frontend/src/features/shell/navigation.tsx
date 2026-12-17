@@ -26,6 +26,7 @@ export type SectionKey =
   | 'domain'
   | 'monitor'
   | 'themes'
+  | 'objects'
   | 'config'
   | 'projects'
   | 'settlement'
@@ -61,9 +62,9 @@ export const sectionOptions: Record<ViewKey, SectionOption[]> = {
     { id: 'candidates', label: '候选协同', icon: <Target size={15} /> },
   ],
   domain: [
-    { id: 'monitor', label: '领域监控', icon: <Network size={15} /> },
-    { id: 'themes', label: '题材详情', icon: <Target size={15} /> },
-    { id: 'config', label: '领域配置', icon: <SlidersHorizontal size={15} /> },
+    { id: 'monitor', label: '领域作战图', icon: <Network size={15} /> },
+    { id: 'objects', label: '全局对象百科', icon: <Target size={15} /> },
+    { id: 'config', label: '领域配置与编辑', icon: <SlidersHorizontal size={15} /> },
   ],
   stock: [
     { id: 'profile', label: '个股画像与K线', icon: <Target size={15} /> },
@@ -104,6 +105,10 @@ export function normalizeSection(view: ViewKey, value: string | null | undefined
   // Preserve 100% backward compatibility with legacy ?view=research&section=profile|signals URLs
   if (view === 'research' && (value === 'profile' || value === 'signals')) {
     return value;
+  }
+  // Preserve 100% backward compatibility with legacy ?view=domain&section=themes URLs
+  if (view === 'domain' && value === 'themes') {
+    return 'monitor';
   }
   const options = sectionOptions[view];
   if (!value || !options.some((option) => option.id === value)) return defaultSections[view];

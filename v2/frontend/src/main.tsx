@@ -102,7 +102,6 @@ function App() {
 
   const domainState = useDomainWorkspaceState({
     preferredDomainId: researchFilters.domainId,
-    universeScopeId,
     dailyBriefDate: dailyBriefDateMirror,
     setResearchFilters,
     onBootComplete: handleBootComplete,

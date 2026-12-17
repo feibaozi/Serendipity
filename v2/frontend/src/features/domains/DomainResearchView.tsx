@@ -2,6 +2,7 @@ import { lazy, useEffect, useRef, useState } from 'react';
 import {
   fetchCatalystEvents,
   fetchChainOpportunities,
+  fetchDomainChainHeatmap,
   fetchDomainOverview,
   fetchDomainThemes,
   fetchDomains,
@@ -18,8 +19,11 @@ import {
   persistNewsPolicyEvidence,
   persistThemeBottleneckEvidence,
   persistThemeScoreSnapshot,
+  refreshDomainSnapshots,
   type CatalystEventData,
   type ChainOpportunity,
+  type DailyResearchBrief,
+  type DomainChainMarketHeatmap,
   type DomainListItem,
   type DomainOverview,
   type MarketEnvironmentData,
@@ -33,16 +37,10 @@ import {
   type ThemeSummary,
 } from '../../api/client';
 import { FactEvidencePanel } from '../../components/FactEvidencePanel';
-import { SharedMarketImpacts, StandardTargetImpacts } from '../../components/StandardTargetImpacts';
+import { toast } from '../../components/ui';
 import { textValue } from '../../utils/display';
-import { DomainPage } from '../domain/DomainPage';
-import { DataState, type ResearchFilterState } from '../shell/navigation';
-import {
-  ChainOpportunityPanel,
-  DomainOverviewPanel,
-  ThemeDetailPanel,
-  ThemeList,
-} from './DomainPanels';
+import { DomainPage, type DomainPageContext } from '../domain/DomainPage';
+import { DataState, type ResearchFilterState, type SectionKey } from '../shell/navigation';
 
 const DomainConfigPanel = lazy(() =>
   import('../../components/DomainConfigPanel').then(({ DomainConfigPanel: Component }) => ({
@@ -52,7 +50,6 @@ const DomainConfigPanel = lazy(() =>
 
 export function useDomainWorkspaceState({
   preferredDomainId,
-  universeScopeId,
   dailyBriefDate,
   setResearchFilters,
   onBootComplete,
@@ -61,7 +58,6 @@ export function useDomainWorkspaceState({
   onGlobalError,
 }: {
   preferredDomainId: string;
-  universeScopeId: string;
   dailyBriefDate: string;
   setResearchFilters: React.Dispatch<React.SetStateAction<ResearchFilterState>>;
   onBootComplete: () => void;
@@ -92,6 +88,10 @@ export function useDomainWorkspaceState({
   const [chainOpportunities, setChainOpportunities] = useState<ChainOpportunity[]>([]);
   const [chainOpportunityError, setChainOpportunityError] = useState<string | null>(null);
   const [chainOpportunityLoading, setChainOpportunityLoading] = useState(false);
+  const [chainHeatmap, setChainHeatmap] = useState<DomainChainMarketHeatmap | null>(null);
+  const [chainHeatmapLoading, setChainHeatmapLoading] = useState(false);
+  const [chainHeatmapError, setChainHeatmapError] = useState<string | null>(null);
+  const [refreshingSnapshots, setRefreshingSnapshots] = useState(false);
   const [selectedChainNode, setSelectedChainNode] = useState('');
   const [selectedTheme, setSelectedTheme] = useState('');
   const [themeDetail, setThemeDetail] = useState<ThemeDetail | null>(null);
@@ -102,6 +102,7 @@ export function useDomainWorkspaceState({
   const [themeDynamicLoading, setThemeDynamicLoading] = useState(false);
   const [themeScoreHistory, setThemeScoreHistory] = useState<ThemeScoreHistory | null>(null);
   const [themeStageHistory, setThemeStageHistory] = useState<ThemeStageHistory | null>(null);
+  const [historyReloadTick, setHistoryReloadTick] = useState(0);
   const themeDetailRequestSeq = useRef(0);
 
   function setSelectedDomain(domainId: string) {
@@ -112,6 +113,7 @@ export function useDomainWorkspaceState({
     setThemes([]);
     setSelectedTheme('');
     setChainOpportunities([]);
+    setChainHeatmap(null);
     setSelectedChainNode('');
     setThemeDetail(null);
     setThemeEvidence(null);
@@ -151,7 +153,7 @@ export function useDomainWorkspaceState({
     const failed = (err: Error) => {
       if (active) onGlobalError(err.message);
     };
-    fetchMarketSnapshot(undefined, 'choice/sector')
+    fetchMarketSnapshot()
       .then((result) => {
         if (active) setSnapshot(result.data);
       })
@@ -177,22 +179,27 @@ export function useDomainWorkspaceState({
     setThemes([]);
     setSelectedTheme('');
     setChainOpportunities([]);
+    setChainHeatmap(null);
     setSelectedChainNode('');
     setDomainError(null);
     setChainOpportunityError(null);
+    setChainHeatmapError(null);
     if (!selectedDomain) {
       onDomainLoadingChange(false);
       setChainOpportunityLoading(false);
+      setChainHeatmapLoading(false);
       return;
     }
     onDomainLoadingChange(true);
     setChainOpportunityLoading(true);
+    setChainHeatmapLoading(true);
     Promise.all([
       fetchDomainOverview(selectedDomain),
       fetchDomainThemes(selectedDomain),
       fetchChainOpportunities(selectedDomain, 200),
+      fetchDomainChainHeatmap(selectedDomain),
     ])
-      .then(([overviewResult, themesResult, opportunityResult]) => {
+      .then(([overviewResult, themesResult, opportunityResult, heatmapResult]) => {
         if (requestSeq !== domainOverviewRequestSeq.current) return;
         setOverview(overviewResult.data);
         const nextThemes = themesResult.data?.themes ?? [];
@@ -208,6 +215,11 @@ export function useDomainWorkspaceState({
         setSelectedChainNode((current) =>
           nextOpportunities.some((item) => item.node_id === current) ? current : (nextOpportunities[0]?.node_id ?? ''),
         );
+        if (heatmapResult.ok) {
+          setChainHeatmap(heatmapResult.data);
+        } else {
+          setChainHeatmapError(heatmapResult.error || '读取产业链实时热力失败');
+        }
         setResearchFilters((current) => {
           if (current.domainId !== selectedDomain) return current;
           const themeValid = !current.themeId || nextThemes.some((theme) => theme.theme_id === current.themeId);
@@ -225,12 +237,14 @@ export function useDomainWorkspaceState({
         if (requestSeq !== domainOverviewRequestSeq.current) return;
         setDomainError(err.message);
         setChainOpportunityError(err.message);
+        setChainHeatmapError(err.message);
         onGlobalError(err.message);
       })
       .finally(() => {
         if (requestSeq !== domainOverviewRequestSeq.current) return;
         onDomainLoadingChange(false);
         setChainOpportunityLoading(false);
+        setChainHeatmapLoading(false);
       });
     return () => {
       domainOverviewRequestSeq.current++;
@@ -256,8 +270,8 @@ export function useDomainWorkspaceState({
     Promise.all([
       fetchThemeDetail(selectedDomain, selectedTheme, false, false, true, dailyBriefDate || undefined),
       fetchLatestThemeBottleneckEvidence(selectedDomain, selectedTheme),
-      fetchThemeScoreHistory(selectedDomain, selectedTheme, 90, universeScopeId || undefined),
-      fetchThemeStageHistory(selectedDomain, selectedTheme, 90, universeScopeId || undefined),
+      fetchThemeScoreHistory(selectedDomain, selectedTheme, 90),
+      fetchThemeStageHistory(selectedDomain, selectedTheme, 90),
     ])
       .then(([detailResult, evidenceResult, historyResult, stageResult]) => {
         if (requestSeq !== themeDetailRequestSeq.current) return;
@@ -272,13 +286,37 @@ export function useDomainWorkspaceState({
       .finally(() => {
         if (requestSeq === themeDetailRequestSeq.current) onThemeLoadingChange(false);
       });
-  }, [selectedDomain, selectedTheme, universeScopeId, dailyBriefDate]);
+  }, [selectedDomain, selectedTheme, dailyBriefDate, historyReloadTick]);
+
+  async function refreshSnapshots(lookbackDays = 1) {
+    if (!selectedDomain || refreshingSnapshots) return;
+    setRefreshingSnapshots(true);
+    onGlobalError(null);
+    try {
+      const res = await refreshDomainSnapshots(selectedDomain, { lookbackDays });
+      if (!res.ok || !res.data) {
+        throw new Error(res.error || '领域快照刷新失败');
+      }
+      toast.success(
+        `已完成「${selectedDomain}」${res.data.trade_dates.length} 个交易日快照刷新（0 LLM，分数 ${res.data.theme_score_count} / 阶段 ${res.data.theme_stage_count}）`,
+      );
+      setHistoryReloadTick((tick) => tick + 1);
+      const hm = await fetchDomainChainHeatmap(selectedDomain);
+      if (hm.ok) setChainHeatmap(hm.data);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '领域快照刷新失败';
+      toast.error(msg);
+      onGlobalError(msg);
+    } finally {
+      setRefreshingSnapshots(false);
+    }
+  }
 
   function saveDynamicThemeScoreSnapshot() {
     if (!selectedDomain || !selectedTheme) return;
     setThemeDynamicLoading(true);
     onGlobalError(null);
-    persistThemeScoreSnapshot(selectedDomain, selectedTheme, 5, universeScopeId || null)
+    persistThemeScoreSnapshot(selectedDomain, selectedTheme, 5)
       .then((result) => {
         const data = result.data;
         if (data?.theme) {
@@ -367,7 +405,7 @@ export function useDomainWorkspaceState({
       ];
     setMarketEvidenceSaving(true);
     onGlobalError(null);
-    persistMarketSnapshotEvidence(symbols, 'choice/sector')
+    persistMarketSnapshotEvidence(symbols)
       .then((result) => {
         setSnapshot(result.data?.snapshot ?? snapshot);
         setMarketEvidence(result.data?.evidence ?? null);
@@ -413,6 +451,11 @@ export function useDomainWorkspaceState({
     chainOpportunities,
     chainOpportunityError,
     chainOpportunityLoading,
+    chainHeatmap,
+    chainHeatmapLoading,
+    chainHeatmapError,
+    refreshingSnapshots,
+    refreshSnapshots,
     selectedChainNode,
     setSelectedChainNode,
     selectedTheme,
@@ -434,21 +477,29 @@ export function useDomainWorkspaceState({
   };
 }
 
-export function DomainResearchView({ context }: { context: Record<string, any> }) {
+export type DomainWorkspaceState = ReturnType<typeof useDomainWorkspaceState>;
+
+export interface DomainResearchViewContext extends DomainWorkspaceState {
+  section: SectionKey;
+  dailyBrief?: DailyResearchBrief | null;
+  loading: { domain?: boolean; theme?: boolean };
+  researchSaving: boolean;
+  researchEventDate: string;
+  setResearchEventDate: (value: string) => void;
+  pickStock: (symbol: string) => void;
+  pushThemeToResearch: () => void;
+  openResearch: (params: { domainId?: string; themeId?: string }) => void;
+  openResearchEvent: (eventId: string) => void;
+}
+
+export function DomainResearchView({ context }: { context: DomainResearchViewContext }) {
+  const pageContext: DomainPageContext = context;
   return (
     <DomainPage
-      components={{
-        DomainConfigPanel,
-        FactEvidencePanel,
-        DataState,
-        DomainOverviewPanel,
-        StandardTargetImpacts,
-        SharedMarketImpacts,
-        ChainOpportunityPanel,
-        ThemeList,
-        ThemeDetailPanel,
-      }}
-      context={context}
+      DomainConfigPanel={DomainConfigPanel}
+      FactEvidencePanel={FactEvidencePanel}
+      DataState={DataState}
+      context={pageContext}
     />
   );
 }

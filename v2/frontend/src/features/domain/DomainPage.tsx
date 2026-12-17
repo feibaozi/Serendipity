@@ -1,26 +1,94 @@
-import { Suspense, useState } from 'react';
-import { Cpu, Network } from 'lucide-react';
-import { createQuantUniverse } from '../../api/client';
+import { Suspense, useEffect, useMemo, useState, type ComponentType } from 'react';
+import type {
+  ChainOpportunity,
+  DailyResearchBrief,
+  DomainChainMarketHeatmap,
+  DomainListItem,
+  DomainOverview,
+  ScoreEvidenceDetail,
+  StockEvidenceData,
+  ThemeDetail,
+  ThemeScoreHistory,
+  ThemeStageHistory,
+  ThemeSummary,
+} from '../../api/client';
+import type { DomainConfigPanelProps } from '../../components/DomainConfigPanel';
 import { DomainTextEvidence } from '../../components/DomainTextEvidence';
-import { ResearchActionBar, toast } from '../../components/ui';
+import { ThemeReviewContextPanel } from '../../components/ThemeReviewContextPanel';
+import { Accordion, AccordionItem } from '../../components/ui';
+import type { SectionKey } from '../shell/navigation';
+import { ChainHeatmapPanel } from '../domains/ChainHeatmapPanel';
+import { DomainNodeDetailDrawer } from '../domains/DomainNodeDetailDrawer';
+import { DomainOverviewBar, DomainOverviewPanel } from '../domains/DomainOverviewBar';
+import { FactCoverageSummaryPanel, ThemeRankPanel } from '../domains/ThemeRankPanel';
 
-type PageContext = Record<string, any>;
+export interface DomainPageContext {
+  section: SectionKey;
+  domains: DomainListItem[];
+  selectedDomain: string;
+  setSelectedDomain: (domainId: string) => void;
+  handleDomainConfigSaved: (domainId: string) => Promise<void>;
+  dailyBrief?: DailyResearchBrief | null;
+  loading: { domain?: boolean; theme?: boolean };
+  domainError: string | null;
+  overview: DomainOverview | null;
+  chainOpportunities: ChainOpportunity[];
+  chainOpportunityLoading: boolean;
+  chainOpportunityError: string | null;
+  chainHeatmap: DomainChainMarketHeatmap | null;
+  chainHeatmapLoading: boolean;
+  chainHeatmapError: string | null;
+  refreshingSnapshots: boolean;
+  refreshSnapshots: (lookbackDays: number) => Promise<void>;
+  selectedChainNode: string;
+  setSelectedChainNode: (nodeId: string) => void;
+  themes: ThemeSummary[];
+  selectedTheme: string;
+  setSelectedTheme: (themeId: string) => void;
+  themeError: string | null;
+  themeDetail: ThemeDetail | null;
+  themeEvidence: StockEvidenceData | null;
+  themeEvidenceDetail: ScoreEvidenceDetail | null;
+  themeEvidenceSaving: boolean;
+  themeDynamicLoading: boolean;
+  themeScoreHistory: ThemeScoreHistory | null;
+  themeStageHistory: ThemeStageHistory | null;
+  researchSaving: boolean;
+  researchEventDate: string;
+  setResearchEventDate: (value: string) => void;
+  pickStock: (symbol: string) => void;
+  saveThemeEvidence: () => void;
+  saveDynamicThemeScoreSnapshot: () => void;
+  pushThemeToResearch: () => void;
+  openResearch: (params: { domainId?: string; themeId?: string }) => void;
+  openResearchEvent: (eventId: string) => void;
+}
 
-export function DomainPage({ components, context }: { components: PageContext; context: PageContext }) {
-  const [showFacts, setShowFacts] = useState(false);
-  const {
-    DomainConfigPanel,
-    FactEvidencePanel,
-    DataState,
-    DomainOverviewPanel,
-    StandardTargetImpacts,
-    ChainOpportunityPanel,
-    ThemeList,
-    ThemeDetailPanel,
-  } = components;
+export interface DomainPageProps {
+  DomainConfigPanel: ComponentType<DomainConfigPanelProps>;
+  ObjectGraphExplorerTab?: ComponentType<{
+    domains: DomainListItem[];
+    selectedDomain: string;
+    onSelectDomain: (domainId: string) => void;
+    onPickStock: (symbol: string) => void;
+  }>;
+  FactEvidencePanel: ComponentType<{ title: string; tradeDate?: string }>;
+  DataState: ComponentType<{ loading?: boolean; error?: string | null; children: React.ReactNode }>;
+  context: DomainPageContext;
+}
+
+export function DomainPage({
+  DomainConfigPanel,
+  ObjectGraphExplorerTab,
+  FactEvidencePanel,
+  DataState,
+  context,
+}: DomainPageProps) {
   const {
     section,
+    domains,
     selectedDomain,
+    setSelectedDomain,
     handleDomainConfigSaved,
     dailyBrief,
     loading,
@@ -29,7 +97,11 @@ export function DomainPage({ components, context }: { components: PageContext; c
     chainOpportunities,
     chainOpportunityLoading,
     chainOpportunityError,
-    selectedChainNode,
+    chainHeatmap,
+    chainHeatmapLoading,
+    chainHeatmapError,
+    refreshingSnapshots,
+    refreshSnapshots,
     setSelectedChainNode,
     themes,
     selectedTheme,
@@ -53,112 +125,148 @@ export function DomainPage({ components, context }: { components: PageContext; c
     openResearchEvent,
   } = context;
 
+  // Preserve 100% compatibility with legacy ?view=domain&section=themes deep link:
+  // auto-open the right-side detail drawer on landing.
+  const [drawerOpen, setDrawerOpen] = useState<boolean>(() => {
+    const raw = new URLSearchParams(window.location.search).get('section');
+    return raw === 'themes';
+  });
+
+  useEffect(() => {
+    if (section === 'themes') {
+      setDrawerOpen(true);
+    }
+  }, [section]);
+
+  const activeOpportunity = useMemo(
+    () => chainOpportunities.find((o) => o.node_id === selectedTheme) ?? null,
+    [chainOpportunities, selectedTheme],
+  );
+  const activeHeatmapNode = useMemo(
+    () => chainHeatmap?.nodes.find((n) => n.node_id === selectedTheme) ?? null,
+    [chainHeatmap, selectedTheme],
+  );
+
+  function handleInspectNode(nodeId: string) {
+    setSelectedTheme(nodeId);
+    setSelectedChainNode(nodeId);
+    setDrawerOpen(true);
+  }
+
   return (
-    <section className="domain-layout">
+    <section className="domain-layout space-y-4">
       {section === 'config' ? (
-        <Suspense fallback={<div className="panel-loading">加载领域配置模块中</div>}>
+        <Suspense fallback={<div className="panel-loading">加载领域配置与编辑工坊中…</div>}>
           <DomainConfigPanel selectedDomain={selectedDomain} onSaved={handleDomainConfigSaved} />
         </Suspense>
-      ) : <>
-        {selectedDomain && (section === 'monitor' || section === 'themes') && (
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-            <ResearchActionBar
-              compact
-              payload={{
-                kind: 'theme',
-                title: themeDetail?.theme?.name || overview?.domain?.name || selectedDomain,
-                sourceSurface: section === 'themes' ? '领域研究 · 题材详情' : '领域研究 · 领域监控',
-                tradeDate: dailyBrief?.trade_date || undefined,
-                domainId: selectedDomain,
-                objectId: selectedTheme || undefined,
-                symbols: Array.isArray(themeDetail?.top_stocks)
-                  ? themeDetail.top_stocks.slice(0, 10).map((s: any) => String(s.stock_code || s.symbol || '')).filter(Boolean)
-                  : [],
-                summary: `研究领域 ${selectedDomain}${selectedTheme ? ` · 题材 ${themeDetail?.theme?.name || selectedTheme}` : ''}`,
-              }}
+      ) : section === 'objects' ? (
+        ObjectGraphExplorerTab ? (
+          <Suspense fallback={<div className="panel-loading">加载全局标准对象百科中…</div>}>
+            <ObjectGraphExplorerTab
+              domains={domains}
+              selectedDomain={selectedDomain}
+              onSelectDomain={setSelectedDomain}
+              onPickStock={pickStock}
             />
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                className="quiet-button inline-flex items-center gap-1.5"
-                data-action="import-domain-to-quant"
-                onClick={async () => {
-                  try {
-                    const label = overview?.domain?.name || selectedDomain;
-                    const created = await createQuantUniverse({
-                      name: `${label}（领域成分）`,
-                      source_type: 'domain',
-                      domain_id: selectedDomain,
-                      theme_id: selectedTheme || undefined,
-                    });
-                    toast.success(`已将领域「${label}」导入量化工作坊股票池（${created.symbol_count ?? 0} 只）`);
-                  } catch (err) {
-                    toast.error(err instanceof Error ? err.message : '导入量化股票池失败');
-                  }
-                }}
-              >
-                <Cpu size={14} />
-                <span>导入量化股票池</span>
-              </button>
-              <a
-                href={`/?tool=visual-workbench&domain_id=${encodeURIComponent(selectedDomain)}`}
-                className="quiet-button inline-flex items-center gap-1.5"
-                data-action="open-domain-in-workbench"
-              >
-                <Network size={14} />
-                <span>在图谱工作台打开本领域</span>
-              </a>
+          </Suspense>
+        ) : (
+          <div className="panel">全局标准对象百科模块加载中…</div>
+        )
+      ) : (
+        <>
+          <DomainOverviewBar
+            domains={domains}
+            selectedDomain={selectedDomain}
+            onSelectDomain={setSelectedDomain}
+            overview={overview}
+            heatmap={chainHeatmap}
+            themeDetail={themeDetail}
+            selectedTheme={selectedTheme}
+            tradeDate={dailyBrief?.trade_date}
+            refreshingSnapshots={refreshingSnapshots}
+            onRefreshSnapshots={refreshSnapshots}
+          />
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            <div className="lg:col-span-8">
+              <ChainHeatmapPanel
+                heatmap={chainHeatmap}
+                loading={chainHeatmapLoading}
+                error={chainHeatmapError}
+                selectedNodeId={selectedTheme}
+                onSelectNode={handleInspectNode}
+              />
+            </div>
+            <div className="lg:col-span-4">
+              <ThemeRankPanel
+                themes={themes}
+                opportunities={chainOpportunities}
+                selectedThemeId={selectedTheme}
+                loading={chainOpportunityLoading || Boolean(loading.domain)}
+                error={chainOpportunityError || domainError}
+                onSelectTheme={handleInspectNode}
+              />
             </div>
           </div>
-        )}
-        {section === 'monitor' && <>
-          <DataState loading={loading.domain} error={domainError}>
-            <DomainOverviewPanel overview={overview} />
-          </DataState>
-          <DomainTextEvidence domainId={selectedDomain} themes={themes} onPickStock={pickStock} />
-          <ChainOpportunityPanel
-            domainId={selectedDomain}
-            opportunities={chainOpportunities}
-            loading={chainOpportunityLoading}
-            error={chainOpportunityError}
-            selectedNodeId={selectedChainNode}
-            onSelect={setSelectedChainNode}
-          />
-        </>}
-          {section === 'themes' && <section className="two-col wide-left">
-            <ThemeList themes={themes} selectedThemeId={selectedTheme} onSelect={setSelectedTheme} />
-            <div>
-            {selectedTheme && <StandardTargetImpacts
-              targetType="theme" targetId={selectedTheme} domainId={selectedDomain} themes={themes} onPickStock={pickStock}
-            />}
-            <DataState loading={loading.theme} error={themeError}>
-              <ThemeDetailPanel
-                domainId={selectedDomain}
-                detail={themeDetail}
-                evidence={themeEvidence}
-                evidenceDetail={themeEvidenceDetail}
-                evidenceSaving={themeEvidenceSaving}
-                dynamicLoading={themeDynamicLoading}
-                scoreHistory={themeScoreHistory}
-                stageHistory={themeStageHistory}
-                researchSaving={researchSaving}
-                researchEventDate={researchEventDate}
-                onResearchEventDateChange={setResearchEventDate}
-                onPickStock={pickStock}
-                onPersistEvidence={saveThemeEvidence}
-                onRefreshDynamicScore={saveDynamicThemeScoreSnapshot}
-                onCreateResearch={pushThemeToResearch}
-                onOpenResearch={() => openResearch({ domainId: selectedDomain, themeId: selectedTheme })}
+
+          <Accordion
+            type="multiple"
+            persistKey="serendipity.domain.accordions.v1"
+            defaultValue={[]}
+          >
+            <AccordionItem id="domain-overview" title="领域概览与产业链配置摘要">
+              <DataState loading={loading.domain} error={domainError}>
+                <DomainOverviewPanel overview={overview} />
+              </DataState>
+            </AccordionItem>
+            <AccordionItem id="text-evidence" title="领域文本传导与新闻映射（AnimatedBeam）">
+              <DomainTextEvidence domainId={selectedDomain} themes={themes} onPickStock={pickStock} />
+            </AccordionItem>
+            <AccordionItem id="review-context" title="核心题材历史复盘上下文">
+              <ThemeReviewContextPanel
+                context={themeDetail?.review_context}
                 onOpenResearchEvent={openResearchEvent}
               />
-            </DataState>
-            </div>
-          </section>}
-        <details className="domain-source-details" open={showFacts}
-          onToggle={event => setShowFacts(event.currentTarget.open)}><summary>市场源事实覆盖</summary>
-          {showFacts && <FactEvidencePanel title="市场源事实覆盖" tradeDate={dailyBrief?.trade_date} />}
-        </details>
-      </>}
+            </AccordionItem>
+            <AccordionItem id="fact-coverage" title="关联个股事实覆盖与市场源覆盖">
+              <div className="space-y-3">
+                <FactCoverageSummaryPanel
+                  summary={themeDetail?.theme?.fact_coverage ?? null}
+                  title="当前题材关联个股事实覆盖"
+                />
+                <FactEvidencePanel title="市场源事实覆盖" tradeDate={dailyBrief?.trade_date} />
+              </div>
+            </AccordionItem>
+          </Accordion>
+
+          <DomainNodeDetailDrawer
+            open={drawerOpen}
+            onClose={() => setDrawerOpen(false)}
+            domainId={selectedDomain}
+            detail={themeDetail}
+            opportunity={activeOpportunity}
+            heatmapNode={activeHeatmapNode}
+            themes={themes}
+            loading={Boolean(loading.theme)}
+            error={themeError}
+            evidence={themeEvidence}
+            evidenceDetail={themeEvidenceDetail}
+            evidenceSaving={themeEvidenceSaving}
+            dynamicLoading={themeDynamicLoading}
+            scoreHistory={themeScoreHistory}
+            stageHistory={themeStageHistory}
+            researchSaving={researchSaving}
+            researchEventDate={researchEventDate}
+            onResearchEventDateChange={setResearchEventDate}
+            onPickStock={pickStock}
+            onPersistEvidence={saveThemeEvidence}
+            onRefreshDynamicScore={saveDynamicThemeScoreSnapshot}
+            onCreateResearch={pushThemeToResearch}
+            onOpenResearch={() => openResearch({ domainId: selectedDomain, themeId: selectedTheme })}
+            onOpenResearchEvent={openResearchEvent}
+          />
+        </>
+      )}
     </section>
   );
 }

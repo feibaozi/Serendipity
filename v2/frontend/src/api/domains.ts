@@ -446,15 +446,17 @@ export function createDomainInitializationRun(payload: {
   themeWorkers?: number;
   chainNodeLimit?: number;
   analysisStockLimit?: number;
+  confirmPaidLlm?: boolean;
 }): Promise<ApiResponse<PipelineRun>> {
   return postJson<ApiResponse<PipelineRun>>(
     `/api/v2/domains/${encodeURIComponent(payload.domainId)}/initialization`,
     {
       universe_snapshot_id: payload.universeSnapshotId ?? null,
-    theme_limit: payload.themeLimit ?? 100,
+      theme_limit: payload.themeLimit ?? 100,
       theme_workers: payload.themeWorkers ?? 2,
       chain_node_limit: payload.chainNodeLimit ?? 200,
       analysis_stock_limit: payload.analysisStockLimit ?? 20,
+      confirm_paid_llm: Boolean(payload.confirmPaidLlm),
     },
   );
 }
@@ -469,6 +471,7 @@ export function sendDomainWizardChat(
     sourceCandidateId?: string;
     domainYaml?: string;
     chainJson?: string;
+    confirmPaidLlm?: boolean;
   } = {},
 ): Promise<ApiResponse<DomainWizardChatResult>> {
   return postJson<ApiResponse<DomainWizardChatResult>>('/api/v2/domains/config/chat', {
@@ -480,6 +483,7 @@ export function sendDomainWizardChat(
     source_candidate_id: options.sourceCandidateId ?? '',
     domain_yaml: options.domainYaml ?? '',
     chain_json: options.chainJson ?? '',
+    confirm_paid_llm: Boolean(options.confirmPaidLlm),
   });
 }
 
@@ -600,4 +604,405 @@ export function persistThemeBottleneckEvidence(domainId: string, themeId: string
 
 export function fetchLatestThemeBottleneckEvidence(domainId: string, themeId: string): Promise<ApiResponse<ScoreEvidenceDetail>> {
   return getJson<ApiResponse<ScoreEvidenceDetail>>(`/api/v2/domains/${domainId}/themes/${themeId}/evidence`);
+}
+
+/* ── SOP 18 G0 + G1 Domain Snapshot Refresh, Live Chain Heatmap, Object Explorer & Config Diff ── */
+
+export interface DomainSnapshotRefreshResult {
+  domain_id: string;
+  config_hash: string;
+  universe_snapshot_id: string;
+  scope_status: string;
+  status: string;
+  quality_status: string;
+  trade_dates: string[];
+  latest_trade_date?: string | null;
+  lookback_days?: number;
+  node_count?: number;
+  theme_score_count: number;
+  theme_stage_count: number;
+  stage_ready_count?: number;
+  stage_warmup_count?: number;
+  chain_opportunity_count: number;
+  partial_count: number;
+  llm_calls: number;
+  refreshed_at?: string;
+  elapsed_seconds?: number;
+  note?: string;
+}
+
+export interface AllDomainSnapshotRefreshResult {
+  status: string;
+  quality_status: string;
+  universe_snapshot_id: string;
+  scope_status: string;
+  domain_count: number;
+  succeeded_domain_count: number;
+  failed_domain_count: number;
+  theme_score_count: number;
+  theme_stage_count: number;
+  chain_opportunity_count: number;
+  llm_calls: number;
+  domains: DomainSnapshotRefreshResult[];
+  failed_domains: Array<{ domain_id: string; error: string }>;
+  refreshed_at: string;
+  elapsed_seconds: number;
+}
+
+export interface ChainHeatmapStockLeader {
+  code6: string;
+  symbol: string;
+  stock_name: string;
+  close: number;
+  pct_1d: number | null;
+  pct_5d: number | null;
+  pct_20d: number | null;
+  amount_yuan: number | null;
+  main_net_1d_yuan: number | null;
+  main_net_5d_yuan: number | null;
+}
+
+export interface ChainHeatmapNode {
+  node_id: string;
+  node_name: string;
+  parent_node_id: string | null;
+  layer: number;
+  layer_name: string;
+  mapping_scope: string | null;
+  object_id: string | null;
+  mapped_count: number;
+  valid_count: number;
+  up_count: number | null;
+  up_ratio_pct: number | null;
+  pct_1d_median: number | null;
+  pct_5d_median: number | null;
+  pct_20d_median: number | null;
+  amount_yuan_total: number | null;
+  amount_share_pct: number | null;
+  main_net_1d_yuan: number | null;
+  main_net_5d_yuan: number | null;
+  top_leaders: ChainHeatmapStockLeader[];
+  quality_status: 'passed' | 'partial' | 'missing' | 'reference_only' | string;
+  missing_items: string[];
+}
+
+export interface ChainHeatmapLayer {
+  layer: number;
+  layer_name: string;
+  node_count: number;
+  nodes: ChainHeatmapNode[];
+}
+
+export interface DomainChainMarketHeatmap {
+  domain_id: string;
+  chain_name: string;
+  config_hash: string;
+  trade_date: string | null;
+  as_of: string | null;
+  generated_at: string;
+  layers: ChainHeatmapLayer[];
+  nodes: ChainHeatmapNode[];
+  summary: {
+    total_nodes: number;
+    total_unique_tickers: number;
+    valid_ticker_count: number;
+    total_amount_yuan: number | null;
+    main_net_1d_yuan: number | null;
+    main_net_5d_yuan: number | null;
+    quality_status: string;
+  };
+  llm_calls: number;
+}
+
+export interface ObjectCatalogBinding {
+  binding_id: string;
+  domain_id: string;
+  node_id: string;
+  config_hash: string;
+  reason: string;
+}
+
+export interface ObjectCatalogItem {
+  object_id: string;
+  kind: string;
+  name: string;
+  definition: string;
+  aliases: string[];
+  bindings: ObjectCatalogBinding[];
+  domain_ids: string[];
+  binding_count: number;
+  in_degree: number;
+  out_degree: number;
+  relation_degree: number;
+  card_summary: string;
+  recent_news_7d_count: number;
+  has_recent_news: boolean;
+  updated_at: string;
+}
+
+export interface ObjectCatalogData {
+  network_id: string | null;
+  network_revision: number | null;
+  total: number;
+  limit: number;
+  offset: number;
+  kind_counts: Record<string, number>;
+  domain_counts: Record<string, number>;
+  items: ObjectCatalogItem[];
+  llm_calls: number;
+}
+
+export interface ObjectPanoramaNeighbor {
+  edge_id: string;
+  object_id: string;
+  name: string;
+  kind: string;
+  relation_kind: string;
+  mechanism: string;
+  condition: string;
+}
+
+export interface ObjectPanoramaStockQuote {
+  code6: string;
+  symbol: string;
+  stock_name: string;
+  trade_date: string | null;
+  latest_close: number | null;
+  pct_1d: number | null;
+  amount_yuan: number | null;
+  stock_fact_v3: {
+    score_version?: string | null;
+    total_score?: number | null;
+    rating?: string | null;
+    quality_status?: string | null;
+  } | null;
+}
+
+export interface ObjectPanoramaNewsItem {
+  news_id: string;
+  label: string;
+  title: string;
+  summary: string;
+  published_at: string | null;
+  event_date: string | null;
+  source: string | null;
+  url: string | null;
+}
+
+export interface ObjectPanoramaData {
+  object: {
+    object_id: string;
+    kind: string;
+    name: string;
+    definition: string;
+    aliases: string[];
+    identity: Record<string, unknown>;
+    evidence: unknown[];
+    created_at?: string;
+    updated_at?: string;
+  };
+  profile: {
+    version: number;
+    profile_hash: string;
+    created_at: string;
+    claims: Array<Record<string, unknown>>;
+    sources: Array<Record<string, unknown>>;
+  } | null;
+  card: {
+    card_key: string;
+    profile_version: number;
+    contract_version: string;
+    claimed_at: string;
+    summary: string;
+    parsed: Record<string, unknown> | null;
+    raw_answer: string;
+  } | null;
+  bindings: Array<{
+    binding_id: string;
+    domain_id: string;
+    node_id: string;
+    config_hash: string;
+    research_profile: Record<string, unknown>;
+    reason: string;
+    created_at: string;
+  }>;
+  relations: {
+    network_id: string | null;
+    network_revision: number | null;
+    upstream: ObjectPanoramaNeighbor[];
+    downstream: ObjectPanoramaNeighbor[];
+    in_degree: number;
+    out_degree: number;
+  };
+  associated_stocks: ObjectPanoramaStockQuote[];
+  recent_news: ObjectPanoramaNewsItem[];
+  adr_05_notice: string;
+  llm_calls: number;
+}
+
+export interface DomainConfigRawLayer {
+  layer: number;
+  name: string;
+  nodes: Array<Record<string, unknown>>;
+}
+
+export interface DomainConfigRawData {
+  domain_id: string;
+  domain_name: string;
+  config_hash: string;
+  domain_yaml: string;
+  chain_json: string;
+  layers: DomainConfigRawLayer[];
+  node_count: number;
+  llm_calls: number;
+}
+
+export interface DomainConfigDiffData {
+  domain_id: string;
+  is_new_domain: boolean;
+  current_config_hash: string | null;
+  draft_config_hash: string;
+  yaml_changed: boolean;
+  config_changed: boolean;
+  summary: {
+    draft_node_count: number;
+    current_node_count: number;
+    nodes_added_count: number;
+    nodes_removed_count: number;
+    nodes_modified_count: number;
+    stocks_added_count: number;
+    stocks_removed_count: number;
+    reusable_bindings_count: number;
+    incremental_objects_needed_count: number;
+    structural_group_count: number;
+  };
+  nodes_added: Array<{ node_id: string; name: string; layer: number; parent?: string | null; stock_count: number }>;
+  nodes_removed: Array<{ node_id: string; name: string; layer: number; stock_count: number }>;
+  nodes_modified: Array<{ node_id: string; name: string; changed_fields: string[]; identity_changed: boolean }>;
+  stocks_added: Array<{ node_id: string; code6: string }>;
+  stocks_removed: Array<{ node_id: string; code6: string }>;
+  llm_calls: number;
+}
+
+export interface EastmoneySeedStockItem {
+  code6: string;
+  symbol: string;
+  stock_name: string;
+  latest_close: number | null;
+  pct_1d: number | null;
+  trade_date: string | null;
+  matched_boards: string[];
+}
+
+export interface EastmoneySeedStocksData {
+  system: string;
+  board_codes: string[];
+  trade_date: string | null;
+  boards: Array<{
+    board_code: string;
+    name: string | null;
+    classification: string | null;
+    trade_day: string;
+    observed_member_count: number;
+    expected_member_count: null;
+    member_ranking_ready: false;
+  }>;
+  stock_count: number;
+  stocks: EastmoneySeedStockItem[];
+  expected_member_count: null;
+  member_ranking_ready: false;
+  adr_02_notice: string;
+  llm_calls: number;
+}
+
+export function refreshDomainSnapshots(
+  domainId: string,
+  options: { tradeDate?: string; lookbackDays?: number } = {},
+): Promise<ApiResponse<DomainSnapshotRefreshResult>> {
+  return postJson<ApiResponse<DomainSnapshotRefreshResult>>(
+    `/api/v2/domains/${encodeURIComponent(domainId)}/snapshots/refresh`,
+    {
+      trade_date: options.tradeDate ?? null,
+      lookback_days: options.lookbackDays ?? 1,
+    },
+  );
+}
+
+export function refreshAllDomainSnapshots(
+  options: { tradeDate?: string; lookbackDays?: number } = {},
+): Promise<ApiResponse<AllDomainSnapshotRefreshResult>> {
+  return postJson<ApiResponse<AllDomainSnapshotRefreshResult>>(
+    '/api/v2/domains/snapshots/refresh-all',
+    {
+      trade_date: options.tradeDate ?? null,
+      lookback_days: options.lookbackDays ?? 1,
+    },
+  );
+}
+
+export function fetchDomainChainHeatmap(
+  domainId: string,
+  tradeDate?: string,
+): Promise<ApiResponse<DomainChainMarketHeatmap>> {
+  const query = tradeDate ? `?trade_date=${encodeURIComponent(tradeDate)}` : '';
+  return getJson<ApiResponse<DomainChainMarketHeatmap>>(
+    `/api/v2/domains/${encodeURIComponent(domainId)}/chain-market-heatmap${query}`,
+  );
+}
+
+export function fetchObjectGraphCatalog(params: {
+  kind?: string;
+  domainId?: string;
+  q?: string;
+  hasRecentNews?: boolean;
+  limit?: number;
+  offset?: number;
+} = {}): Promise<ObjectCatalogData> {
+  const query = new URLSearchParams();
+  if (params.kind) query.set('kind', params.kind);
+  if (params.domainId) query.set('domain_id', params.domainId);
+  if (params.q) query.set('q', params.q);
+  if (params.hasRecentNews !== undefined) query.set('has_recent_news', String(params.hasRecentNews));
+  if (params.limit !== undefined) query.set('limit', String(params.limit));
+  if (params.offset !== undefined) query.set('offset', String(params.offset));
+  const qs = query.toString();
+  return getJson<ObjectCatalogData>(`/api/v2/object-graph/catalog${qs ? `?${qs}` : ''}`);
+}
+
+export function fetchObjectPanorama(
+  objectId: string,
+  newsLimit = 20,
+): Promise<ObjectPanoramaData> {
+  return getJson<ObjectPanoramaData>(
+    `/api/v2/object-graph/objects/${encodeURIComponent(objectId)}/panorama?news_limit=${newsLimit}`,
+  );
+}
+
+export function fetchDomainConfigRaw(domainId: string): Promise<ApiResponse<DomainConfigRawData>> {
+  return getJson<ApiResponse<DomainConfigRawData>>(
+    `/api/v2/domains/${encodeURIComponent(domainId)}/config/raw`,
+  );
+}
+
+export function diffDomainConfig(payload: {
+  domainId: string;
+  domainYaml: string;
+  chainJson: string;
+}): Promise<ApiResponse<DomainConfigDiffData>> {
+  return postJson<ApiResponse<DomainConfigDiffData>>('/api/v2/domains/config/diff', {
+    domain_id: payload.domainId,
+    domain_yaml: payload.domainYaml,
+    chain_json: payload.chainJson,
+  });
+}
+
+export function fetchEastmoneySeedStocks(
+  boardCodes: string[],
+  tradeDate?: string,
+): Promise<ApiResponse<EastmoneySeedStocksData>> {
+  const query = new URLSearchParams({ board_codes: boardCodes.join(',') });
+  if (tradeDate) query.set('trade_date', tradeDate);
+  return getJson<ApiResponse<EastmoneySeedStocksData>>(
+    `/api/v2/domains/eastmoney-seed-stocks?${query.toString()}`,
+  );
 }
