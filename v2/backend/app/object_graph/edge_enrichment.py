@@ -31,7 +31,7 @@ from app.object_graph.network import NetworkEdge, NetworkNode, NetworkPublicatio
 from app.object_graph.repository import json_value
 
 EDGE_ROLE_CONTRACT = "object_edge_role_classify_v1"
-DEFAULT_LLM_BATCH_SIZE = 20
+DEFAULT_LLM_BATCH_SIZE = 15
 
 RoleType = Literal["demand_pull", "cost_input", "substitute", "bottleneck", "company_exposure", "other"]
 Polarity = Literal[-1, 0, 1]

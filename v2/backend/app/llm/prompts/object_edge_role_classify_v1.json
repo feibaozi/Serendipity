@@ -28,6 +28,6 @@
   },
   "forbidden_output": ["investment_score", "fabricated_edge"],
   "max_text_chars": 60000,
-  "model": {"temperature": 0, "max_tokens": 8192},
+  "model": {"temperature": 0, "max_tokens": 32768},
   "failure_policy": "single_slot_deepseek_no_fallback; caller_owns_confirmation_gate_and_batch_isolation"
 }
