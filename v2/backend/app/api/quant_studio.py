@@ -189,6 +189,7 @@ class UniverseCreateRequest(BaseModel):
     board_code: str | None = None
     domain_id: str | None = None
     theme_id: str | None = None
+    min_exposure_weight: float | None = Field(default=None, ge=0.0, le=1.0)
     entry_date: str | None = None
     source_ref: dict[str, Any] = Field(default_factory=dict)
 
@@ -374,13 +375,19 @@ def create_or_import_universe(payload: UniverseCreateRequest) -> dict[str, Any]:
             raise HTTPException(status_code=400, detail=f"Eastmoney board import failed: {exc}") from exc
     elif payload.source_type == "domain" and payload.domain_id:
         try:
-            codes6 = _collect_domain_stock_codes(payload.domain_id, theme_id=payload.theme_id)
+            codes6 = _collect_domain_stock_codes(
+                payload.domain_id,
+                theme_id=payload.theme_id,
+                min_exposure_weight=payload.min_exposure_weight,
+            )
             resolved_symbols = sorted(
                 {n for c in codes6 if (n := normalize_instrument_id(c)) is not None}
             )
             source_ref.setdefault("domain_id", payload.domain_id)
             if payload.theme_id:
                 source_ref.setdefault("theme_id", payload.theme_id)
+            if payload.min_exposure_weight is not None:
+                source_ref["min_exposure_weight"] = float(payload.min_exposure_weight)
         except Exception as exc:
             raise HTTPException(status_code=400, detail=f"Domain import failed: {exc}") from exc
     else:

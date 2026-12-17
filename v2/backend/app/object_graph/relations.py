@@ -2,6 +2,7 @@
 from datetime import datetime, timedelta, timezone
 import json
 from uuid import uuid4
+import numpy as np
 
 from pydantic import Field
 
@@ -203,13 +204,55 @@ def _packet(pairs, profiles, terminals, fingerprints):
             'allowed_supporting_evidence_refs': {oid: _supporting_refs(profiles[oid]) for oid in ids}}
 
 
-def propose_relations(profiles, nodes):
+def _normalize_vector_matrix(raw_vecs):
+    if raw_vecs is None:
+        return None
+    arr = np.asarray(raw_vecs, dtype=np.float32)
+    if arr.size == 0:
+        return None
+    if arr.ndim == 1:
+        arr = arr.reshape(1, -1)
+    if arr.ndim != 2 or arr.shape[1] == 0:
+        return None
+    norms = np.linalg.norm(arr, axis=1, keepdims=True)
+    valid = (norms[:, 0] > 1e-8) & np.isfinite(norms[:, 0])
+    if not np.any(valid):
+        return None
+    arr = arr[valid] / norms[valid]
+    return arr
+
+
+def propose_relations(
+    profiles,
+    nodes,
+    *,
+    domain_members=None,
+    object_vectors=None,
+    cross_domain_min_cosine=0.50,
+):
     terminals = {node['id']: node['terminal'] for node in nodes}
     profiles = {oid: {key: value[key] for key in ('identity', 'claims', 'source_status')}
                 for oid, value in sorted(profiles.items())}
     fingerprints = {oid: digest([profile, terminals[oid]]) for oid, profile in profiles.items()}
     accepted = _accepted(fingerprints)
     edges, diagnostics, calls = {}, [], 0
+    pruning_enabled = domain_members is not None or object_vectors is not None
+    normalized_members = {
+        str(oid): {str(d) for d in (domains or ()) if str(d).strip()}
+        for oid, domains in (domain_members or {}).items()
+    }
+    normalized_vectors = {
+        str(oid): mat
+        for oid, raw_v in (object_vectors or {}).items()
+        if (mat := _normalize_vector_matrix(raw_v)) is not None
+    }
+    pruning_stats = {
+        'same_domain_kept': 0,
+        'cross_domain_kept': 0,
+        'cross_domain_pruned': 0,
+        'missing_vector_kept': 0,
+        'threshold': float(cross_domain_min_cosine),
+    }
 
     def collect(answer):
         for proposal in answer.edges:
@@ -258,6 +301,22 @@ def propose_relations(profiles, nodes):
             pair = (left, right)
             if pair in accepted or (terminals[left] and terminals[right]):
                 continue
+            if pruning_enabled:
+                left_domains = normalized_members.get(left, set())
+                right_domains = normalized_members.get(right, set())
+                if left_domains & right_domains:
+                    pruning_stats['same_domain_kept'] += 1
+                else:
+                    v_left = normalized_vectors.get(left)
+                    v_right = normalized_vectors.get(right)
+                    if v_left is None or v_right is None:
+                        pruning_stats['missing_vector_kept'] += 1
+                    else:
+                        max_cos = float((v_left @ v_right.T).max())
+                        if max_cos < float(cross_domain_min_cosine):
+                            pruning_stats['cross_domain_pruned'] += 1
+                            continue
+                        pruning_stats['cross_domain_kept'] += 1
             size = added_size(pair)
             if len(pending) >= MAX_PAIRS_PER_BATCH or pending_size + size > limit:
                 flush()
@@ -269,5 +328,10 @@ def propose_relations(profiles, nodes):
             pending_ids.update(pair)
             pending_size += size
     flush()
-    return {'status': 'partial' if diagnostics else 'passed', 'edges': sorted(edges.values(), key=lambda e: e['id']),
-            'llm_calls': calls, 'diagnostics': diagnostics}
+    return {
+        'status': 'partial' if diagnostics else 'passed',
+        'edges': sorted(edges.values(), key=lambda e: e['id']),
+        'llm_calls': calls,
+        'diagnostics': diagnostics,
+        'pruning_stats': pruning_stats,
+    }

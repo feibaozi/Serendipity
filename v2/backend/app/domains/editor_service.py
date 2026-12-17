@@ -16,7 +16,14 @@ from typing import Any
 import yaml
 
 from app.db.connection import get_conn
-from app.domains.catalog import _chain_file_from_ref, _domain_file, flatten_chain_nodes, load_domain_config
+from app.domains.catalog import (
+    _chain_file_from_ref,
+    _domain_file,
+    flatten_chain_nodes,
+    get_stock_exposure,
+    load_domain_config,
+    normalize_stock_weights,
+)
 from app.object_graph.service import domain_context, is_structural_group
 from app.platform_data.market_store import connect_ro
 from app.platform_data.queries.common import _resolve_store
@@ -38,11 +45,19 @@ def _extract_tree_layers(chain_dict: dict[str, Any]) -> list[dict[str, Any]]:
     for layer in normalized.get("layers") or []:
         if not isinstance(layer, dict):
             continue
+        layer_nodes: list[dict[str, Any]] = []
+        for raw_node in layer.get("nodes") or []:
+            if not isinstance(raw_node, dict):
+                continue
+            node_copy = dict(raw_node)
+            if "stock_weights" in node_copy:
+                node_copy["stock_weights"] = normalize_stock_weights(node_copy.get("stock_weights"))
+            layer_nodes.append(node_copy)
         layers_out.append(
             {
                 "layer": int(layer.get("layer", 0)),
                 "name": str(layer.get("name") or f"Layer {layer.get('layer', 0)}"),
-                "nodes": list(layer.get("nodes") or []),
+                "nodes": layer_nodes,
             }
         )
     layers_out.sort(key=lambda item: item["layer"])
@@ -160,6 +175,7 @@ def diff_domain_config_draft(
     nodes_modified: list[dict[str, Any]] = []
     stocks_added: list[dict[str, Any]] = []
     stocks_removed: list[dict[str, Any]] = []
+    weight_changes: list[dict[str, Any]] = []
 
     reusable_bindings_count = 0
     incremental_objects_needed_count = 0
@@ -172,6 +188,7 @@ def diff_domain_config_draft(
             structural_group_count += 1
 
         d_tickers = set(str(c).strip() for c in (dnode.get("a_share_tickers") or []) if str(c).strip())
+        d_weights = normalize_stock_weights(d_raw.get("stock_weights"))
         cnode = current_by_id.get(nid)
         if cnode is None:
             nodes_added.append(
@@ -185,10 +202,23 @@ def diff_domain_config_draft(
             )
             for code in sorted(d_tickers):
                 stocks_added.append({"node_id": nid, "code6": code})
+                if code in d_weights:
+                    weight_changes.append(
+                        {
+                            "node_id": nid,
+                            "code6": code,
+                            "before_tier": None,
+                            "before_weight": None,
+                            "after_tier": d_weights[code]["tier"],
+                            "after_weight": d_weights[code]["weight"],
+                        }
+                    )
             if not is_structural:
                 incremental_objects_needed_count += 1
             continue
 
+        c_raw = cnode.get("raw_node") if isinstance(cnode.get("raw_node"), dict) else {}
+        c_weights = normalize_stock_weights(c_raw.get("stock_weights"))
         c_tickers = set(str(c).strip() for c in (cnode.get("a_share_tickers") or []) if str(c).strip())
         added_here = sorted(d_tickers - c_tickers)
         removed_here = sorted(c_tickers - d_tickers)
@@ -196,6 +226,49 @@ def diff_domain_config_draft(
             stocks_added.append({"node_id": nid, "code6": code})
         for code in removed_here:
             stocks_removed.append({"node_id": nid, "code6": code})
+
+        node_weight_changed = False
+        for code in sorted(d_tickers | c_tickers | set(d_weights) | set(c_weights)):
+            before_exp = get_stock_exposure(c_weights, code) if (code in c_tickers or code in c_weights) else None
+            after_exp = get_stock_exposure(d_weights, code) if (code in d_tickers or code in d_weights) else None
+            if before_exp != after_exp:
+                # Ignore pure stock add/remove when both sides are default core/1.0 unless explicit weight changed
+                if before_exp is not None and after_exp is not None:
+                    node_weight_changed = True
+                    weight_changes.append(
+                        {
+                            "node_id": nid,
+                            "code6": code,
+                            "before_tier": before_exp["tier"],
+                            "before_weight": before_exp["weight"],
+                            "after_tier": after_exp["tier"],
+                            "after_weight": after_exp["weight"],
+                        }
+                    )
+                elif after_exp is not None and (after_exp["tier"] != "core" or after_exp["weight"] != 1.0):
+                    node_weight_changed = True
+                    weight_changes.append(
+                        {
+                            "node_id": nid,
+                            "code6": code,
+                            "before_tier": None,
+                            "before_weight": None,
+                            "after_tier": after_exp["tier"],
+                            "after_weight": after_exp["weight"],
+                        }
+                    )
+                elif before_exp is not None and (before_exp["tier"] != "core" or before_exp["weight"] != 1.0):
+                    node_weight_changed = True
+                    weight_changes.append(
+                        {
+                            "node_id": nid,
+                            "code6": code,
+                            "before_tier": before_exp["tier"],
+                            "before_weight": before_exp["weight"],
+                            "after_tier": None,
+                            "after_weight": None,
+                        }
+                    )
 
         changed_fields: list[str] = []
         if str(dnode.get("name") or "") != str(cnode.get("name") or ""):
@@ -210,6 +283,8 @@ def diff_domain_config_draft(
             changed_fields.append("supply_data")
         if added_here or removed_here:
             changed_fields.append("a_share_tickers")
+        if node_weight_changed:
+            changed_fields.append("stock_weights")
 
         identity_changed = _node_identity_signature(dnode) != _node_identity_signature(cnode)
         if identity_changed and "object_identity" not in changed_fields:
@@ -263,6 +338,7 @@ def diff_domain_config_draft(
             "nodes_modified_count": len(nodes_modified),
             "stocks_added_count": len(stocks_added),
             "stocks_removed_count": len(stocks_removed),
+            "weight_changes_count": len(weight_changes),
             "reusable_bindings_count": reusable_bindings_count,
             "incremental_objects_needed_count": incremental_objects_needed_count,
             "structural_group_count": structural_group_count,
@@ -272,6 +348,7 @@ def diff_domain_config_draft(
         "nodes_modified": nodes_modified,
         "stocks_added": stocks_added,
         "stocks_removed": stocks_removed,
+        "weight_changes": weight_changes,
         "llm_calls": 0,
     }
 

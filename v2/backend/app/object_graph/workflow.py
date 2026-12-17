@@ -1,5 +1,8 @@
 """Finish saved domains against one coherent, current global publication scope."""
+import json
+import numpy as np
 from app.db.connection import get_conn
+from app.news_policy.embeddings import MODEL_REVISION
 from app.news_policy.screening_store import _transaction
 from app.object_graph.market_drivers import load_catalog, load_required_driver_ids, register_catalog
 from app.object_graph.network import (NetworkPublication, _bindings, _profile, publish_network,
@@ -8,7 +11,7 @@ from app.object_graph.relations import propose_relations
 from app.object_graph.repository import json_value
 from app.object_graph.service import domain_context, get_domain_binding_status
 from app.object_graph.stock_preparation import mapped_tickers, prepare_domain_stocks, stock_record, stock_identity
-from app.object_graph.views import index_profile
+from app.object_graph.views import index_profile, retrieval_facets
 
 
 def domain_graph_readiness(domain_id, *, expected_config_hash=None):
@@ -46,6 +49,35 @@ def domain_graph_readiness(domain_id, *, expected_config_hash=None):
         return {'status': 'blocked', 'network_id': network_id, 'error_code': str(exc), 'llm_calls': 0}
 
 
+def _collect_domain_members_and_vectors(conn, profiles, bindings, scope_terminals):
+    domain_members = {}
+    for row in bindings:
+        oid = str(row['object_id'])
+        did = str(row['domain_id'])
+        domain_members.setdefault(oid, set()).add(did)
+    for scope, terminal_oids in (scope_terminals or {}).items():
+        for oid in terminal_oids:
+            domain_members.setdefault(str(oid), set()).add(str(scope))
+
+    object_vectors = {}
+    has_emb = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='object_facet_embedding_v2'"
+    ).fetchone()
+    if has_emb:
+        for oid, content in profiles.items():
+            vecs = []
+            for facet in retrieval_facets(content):
+                row = conn.execute(
+                    'SELECT vector_json FROM object_facet_embedding_v2 WHERE facet_hash=? AND model_revision=?',
+                    (facet['facet_hash'], MODEL_REVISION),
+                ).fetchone()
+                if row is not None:
+                    vecs.append(json.loads(row['vector_json']))
+            if vecs:
+                object_vectors[oid] = np.asarray(vecs, dtype=np.float32)
+    return domain_members, object_vectors
+
+
 def complete_domain_graph(domain_id, *, expected_config_hash=None):
     calls, diagnostics = 0, []
     try:
@@ -61,7 +93,7 @@ def complete_domain_graph(domain_id, *, expected_config_hash=None):
                 register_catalog(conn, load_catalog())
         finally:
             conn.close()
-        configs, stock_results = {}, []
+        configs, stock_results, scope_terminals = {}, [], {}
         for scope in sorted(domains | {domain_id}):
             configs[scope] = domain_context(scope)[1]
             if scope == domain_id and configs[scope] != fingerprint:
@@ -70,6 +102,7 @@ def complete_domain_graph(domain_id, *, expected_config_hash=None):
                 raise ValueError('domain_identity_not_ready: ' + scope)
             stocks = prepare_domain_stocks(scope, expected_config_hash=configs[scope])
             stock_results.extend(stocks['results'])
+            scope_terminals[scope] = {r['object_id'] for r in stocks['results'] if r.get('object_id')}
             calls += stocks['llm_calls']
             if stocks['status'] != 'passed':
                 return {'status': 'partial', 'domain_id': domain_id, 'llm_calls': calls,
@@ -105,7 +138,20 @@ def complete_domain_graph(domain_id, *, expected_config_hash=None):
                 return {'status': 'partial', 'domain_id': domain_id, 'llm_calls': calls,
                         'diagnostics': [{'stage': 'navigation_card', 'code': card.get('error', 'card_not_ready'), 'object_id': oid}]}
             index_profile(oid, version=version['version'])
-        relation = propose_relations(profiles, list(nodes.values()))
+        conn = get_conn()
+        try:
+            domain_members, object_vectors = _collect_domain_members_and_vectors(
+                conn, profiles, bindings, scope_terminals
+            )
+        finally:
+            conn.close()
+        relation = propose_relations(
+            profiles,
+            list(nodes.values()),
+            domain_members=domain_members,
+            object_vectors=object_vectors,
+            cross_domain_min_cosine=0.50,
+        )
         calls += relation['llm_calls']
         diagnostics.extend(relation['diagnostics'])
         if relation['status'] != 'passed':

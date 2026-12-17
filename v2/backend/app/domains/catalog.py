@@ -160,6 +160,56 @@ def load_domain_chain(domain_id: str) -> dict[str, Any]:
     raise FileNotFoundError(f"No chain JSON found for domain: {domain_id}")
 
 
+_VALID_EXPOSURE_TIERS = frozenset({"core", "partial", "concept"})
+
+
+def normalize_stock_weights(raw_weights: Any) -> dict[str, dict[str, Any]]:
+    """Normalize optional node ``stock_weights`` mapping (code6 -> {tier, weight, basis?})."""
+    if not isinstance(raw_weights, dict):
+        return {}
+    normalized: dict[str, dict[str, Any]] = {}
+    for raw_code, raw_entry in raw_weights.items():
+        code6 = str(raw_code or "").strip().split(".", 1)[0]
+        if not code6:
+            continue
+        if isinstance(raw_entry, (int, float)):
+            weight = round(max(0.05, min(1.0, float(raw_entry))), 4)
+            tier = "core" if weight >= 0.75 else ("partial" if weight >= 0.35 else "concept")
+            normalized[code6] = {"tier": tier, "weight": weight}
+            continue
+        if not isinstance(raw_entry, dict):
+            continue
+        try:
+            weight = round(max(0.05, min(1.0, float(raw_entry.get("weight", 1.0)))), 4)
+        except (TypeError, ValueError):
+            weight = 1.0
+        raw_tier = str(raw_entry.get("tier") or "").strip().lower()
+        tier = (
+            raw_tier
+            if raw_tier in _VALID_EXPOSURE_TIERS
+            else ("core" if weight >= 0.75 else ("partial" if weight >= 0.35 else "concept"))
+        )
+        entry: dict[str, Any] = {"tier": tier, "weight": weight}
+        basis = str(raw_entry.get("basis") or "").strip()
+        if basis:
+            entry["basis"] = basis
+        normalized[code6] = entry
+    return normalized
+
+
+def get_stock_exposure(stock_weights: dict[str, dict[str, Any]] | None, code6: str) -> dict[str, Any]:
+    """Return normalized exposure {tier, weight} for a ticker; defaults to core / 1.0."""
+    clean = str(code6 or "").strip().split(".", 1)[0]
+    if stock_weights and clean in stock_weights:
+        entry = stock_weights[clean]
+        return {
+            "tier": str(entry.get("tier") or "core"),
+            "weight": float(entry.get("weight", 1.0)),
+            **({"basis": str(entry["basis"])} if entry.get("basis") else {}),
+        }
+    return {"tier": "core", "weight": 1.0}
+
+
 def flatten_chain_nodes(chain: dict[str, Any]) -> list[dict[str, Any]]:
     chain = normalize_chain_structure(chain)
     rows: list[dict[str, Any]] = []
@@ -188,6 +238,7 @@ def flatten_chain_nodes(chain: dict[str, Any]) -> list[dict[str, Any]]:
                     "mapping_scope": resolve_mapping_scope(raw),
                     "a_share_tickers": [str(item) for item in tickers],
                     "a_share_names": [str(item) for item in names],
+                    "stock_weights": normalize_stock_weights(raw.get("stock_weights")),
                     "key_suppliers": list(raw.get("key_suppliers") or []),
                     "supply_data": raw.get("supply_data") or {},
                     "raw_node": raw,

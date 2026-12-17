@@ -29,11 +29,18 @@ def _normalize_board_code(raw: str) -> str:
     return cleaned
 
 
-def _collect_domain_stock_codes(domain_id: str, theme_id: str | None = None) -> list[str]:
-    """Extract 6-digit A-share stock codes mapped in a domain config (optionally narrowed by theme_id)."""
+def _collect_domain_stock_codes(
+    domain_id: str,
+    theme_id: str | None = None,
+    min_exposure_weight: float | None = None,
+) -> list[str]:
+    """Extract 6-digit A-share stock codes mapped in a domain config (optionally narrowed by theme_id and min_exposure_weight)."""
+    from app.domains.catalog import flatten_chain_nodes, get_stock_exposure, load_domain_chain, normalize_stock_weights
+
     cfg = load_domain_config(domain_id)
     codes: list[str] = []
     seen: set[str] = set()
+    threshold = float(min_exposure_weight) if min_exposure_weight is not None else None
 
     def _add_code(val: Any) -> None:
         c6 = _extract_code6(str(val or ""))
@@ -55,6 +62,29 @@ def _collect_domain_stock_codes(domain_id: str, theme_id: str | None = None) -> 
             for item in obj:
                 _walk_stocks(item)
 
+    # First read canonical chain JSON (with stock_weights purity filtering)
+    try:
+        chain = load_domain_chain(domain_id)
+        for node in flatten_chain_nodes(chain):
+            nid = str(node.get("node_id") or "")
+            if theme_id and nid != theme_id:
+                continue
+            node_weights = normalize_stock_weights(
+                node.get("stock_weights") or (node.get("raw_node") or {}).get("stock_weights")
+            )
+            for ticker in node.get("a_share_tickers") or []:
+                c6 = _extract_code6(str(ticker or ""))
+                if not c6:
+                    continue
+                if threshold is not None and get_stock_exposure(node_weights, c6)["weight"] < threshold:
+                    continue
+                _add_code(c6)
+    except (FileNotFoundError, ValueError):
+        pass
+
+    if codes or threshold is not None:
+        return codes
+
     if theme_id:
         themes = cfg.get("themes") or []
         if isinstance(themes, list):
@@ -63,9 +93,8 @@ def _collect_domain_stock_codes(domain_id: str, theme_id: str | None = None) -> 
                     _walk_stocks(t)
         elif isinstance(themes, dict) and theme_id in themes:
             _walk_stocks(themes[theme_id])
-        # Also check chain nodes matching theme_id / node_id
-        chain = cfg.get("chain") or {}
-        nodes = chain.get("nodes") if isinstance(chain, dict) else []
+        chain_inline = cfg.get("chain") or {}
+        nodes = chain_inline.get("nodes") if isinstance(chain_inline, dict) else []
         for node in nodes or []:
             if isinstance(node, dict) and (
                 str(node.get("node_id") or node.get("id") or "") == theme_id
@@ -75,9 +104,9 @@ def _collect_domain_stock_codes(domain_id: str, theme_id: str | None = None) -> 
     else:
         _walk_stocks(cfg.get("themes"))
         _walk_stocks(cfg.get("stocks"))
-        chain = cfg.get("chain") or {}
-        if isinstance(chain, dict):
-            _walk_stocks(chain.get("nodes"))
+        chain_inline = cfg.get("chain") or {}
+        if isinstance(chain_inline, dict):
+            _walk_stocks(chain_inline.get("nodes"))
     return codes
 
 
@@ -393,9 +422,9 @@ def resolve_backtest_basket(
     }
 
 
-def get_domain_qdc_coverage(domain_id: str) -> dict[str, Any]:
+def get_domain_qdc_coverage(domain_id: str, *, min_exposure_weight: float | None = None) -> dict[str, Any]:
     """Read-only verification of a domain's mapped A-share stocks against qdc_market.sqlite."""
-    codes6 = _collect_domain_stock_codes(domain_id)
+    codes6 = _collect_domain_stock_codes(domain_id, min_exposure_weight=min_exposure_weight)
     market_db = get_market_db_path(configured_only=True)
     if market_db is None or not market_db.is_file():
         return {

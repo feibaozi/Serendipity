@@ -13,7 +13,7 @@ from statistics import median
 from typing import Any
 
 from app.db.connection import get_conn
-from app.domains.catalog import load_domain_chain
+from app.domains.catalog import get_stock_exposure, load_domain_chain, normalize_stock_weights
 from app.object_graph.service import domain_context
 from app.platform_data.market_store import connect_ro
 from app.platform_data.queries.common import _resolve_store
@@ -59,10 +59,24 @@ def _load_active_node_bindings(domain_id: str, config_hash: str) -> dict[str, st
         conn.close()
 
 
+def _weighted_mean(pairs: list[tuple[float, float]]) -> float | None:
+    total_w = sum(w for _, w in pairs if w > 0)
+    if total_w <= 0:
+        return None
+    return round(sum(v * w for v, w in pairs if w > 0) / total_w, 2)
+
+
+def _weighted_sum(pairs: list[tuple[float, float]]) -> float | None:
+    if not pairs:
+        return None
+    return round(sum(v * w for v, w in pairs), 2)
+
+
 def get_domain_chain_market_heatmap(
     domain_id: str,
     *,
     trade_date: str | None = None,
+    min_exposure_weight: float | None = None,
     store_path: str | Path | None = None,
 ) -> dict[str, Any]:
     """Build Layer 0/1/2 QDC market heatmap for a domain's industrial chain."""
@@ -246,14 +260,21 @@ def get_domain_chain_market_heatmap(
         tickers = [str(c).strip() for c in (node.get("a_share_tickers") or []) if str(c).strip()]
         names = [str(n).strip() for n in (node.get("a_share_names") or [])]
         name_by_code = {tickers[i]: names[i] for i in range(min(len(tickers), len(names)))}
+        node_weights = normalize_stock_weights(node.get("stock_weights") or raw_node.get("stock_weights"))
+        if min_exposure_weight is not None:
+            threshold = float(min_exposure_weight)
+            tickers = [c for c in tickers if get_stock_exposure(node_weights, c)["weight"] >= threshold]
 
         matched_stocks: list[dict[str, Any]] = []
         for code6 in tickers:
             metric = stock_metrics.get(code6)
             if metric is not None:
+                exp = get_stock_exposure(node_weights, code6)
                 enriched = dict(metric)
                 if not enriched.get("stock_name") and code6 in name_by_code:
                     enriched["stock_name"] = name_by_code[code6]
+                enriched["exposure_weight"] = exp["weight"]
+                enriched["exposure_tier"] = exp["tier"]
                 matched_stocks.append(enriched)
 
         pct_1d_list = [s["pct_1d"] for s in matched_stocks if s.get("pct_1d") is not None]
@@ -262,6 +283,22 @@ def get_domain_chain_market_heatmap(
         amount_list = [s["amount_yuan"] for s in matched_stocks if s.get("amount_yuan") is not None]
         mf_1d_list = [s["main_net_1d_yuan"] for s in matched_stocks if s.get("main_net_1d_yuan") is not None]
         mf_5d_list = [s["main_net_5d_yuan"] for s in matched_stocks if s.get("main_net_5d_yuan") is not None]
+
+        weighted_pct_1d = _weighted_mean(
+            [(float(s["pct_1d"]), float(s["exposure_weight"])) for s in matched_stocks if s.get("pct_1d") is not None]
+        )
+        weighted_pct_5d = _weighted_mean(
+            [(float(s["pct_5d"]), float(s["exposure_weight"])) for s in matched_stocks if s.get("pct_5d") is not None]
+        )
+        weighted_pct_20d = _weighted_mean(
+            [(float(s["pct_20d"]), float(s["exposure_weight"])) for s in matched_stocks if s.get("pct_20d") is not None]
+        )
+        weighted_net_inflow_1d = _weighted_sum(
+            [(float(s["main_net_1d_yuan"]), float(s["exposure_weight"])) for s in matched_stocks if s.get("main_net_1d_yuan") is not None]
+        )
+        weighted_net_inflow_5d = _weighted_sum(
+            [(float(s["main_net_5d_yuan"]), float(s["exposure_weight"])) for s in matched_stocks if s.get("main_net_5d_yuan") is not None]
+        )
 
         pct_1d_median = round(float(median(pct_1d_list)), 2) if pct_1d_list else None
         pct_5d_median = round(float(median(pct_5d_list)), 2) if pct_5d_list else None
@@ -325,10 +362,15 @@ def get_domain_chain_market_heatmap(
             "pct_1d_median": pct_1d_median,
             "pct_5d_median": pct_5d_median,
             "pct_20d_median": pct_20d_median,
+            "weighted_pct_1d": weighted_pct_1d,
+            "weighted_pct_5d": weighted_pct_5d,
+            "weighted_pct_20d": weighted_pct_20d,
             "amount_yuan_total": node_amount_total,
             "amount_share_pct": amount_share_pct,
             "main_net_1d_yuan": main_net_1d_yuan,
             "main_net_5d_yuan": main_net_5d_yuan,
+            "weighted_net_inflow_1d": weighted_net_inflow_1d,
+            "weighted_net_inflow_5d": weighted_net_inflow_5d,
             "top_leaders": top_leaders,
             "quality_status": quality_status,
             "missing_items": missing_items,
