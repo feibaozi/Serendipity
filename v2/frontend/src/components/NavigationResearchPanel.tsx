@@ -19,6 +19,7 @@ export function NavigationResearchPanel({ newsId, objectId }: { newsId: string; 
   const [parent, setParent] = useState<string | null>(null);
   const [routes, setRoutes] = useState<ResearchRoutes | null>(null);
   const [route, setRoute] = useState<ResearchRoute | ''>('');
+  const [confirmPaidLlm, setConfirmPaidLlm] = useState(false);
   const parentRoute = items.find(item => item.research_id === parent)?.route;
   const activeRoute = parent ? parentRoute : route || routes?.default_route;
   const routeReady = routes?.routes.some(item => item.id === activeRoute && item.configured);
@@ -38,11 +39,18 @@ export function NavigationResearchPanel({ newsId, objectId }: { newsId: string; 
 
   async function send(event: React.FormEvent) {
     event.preventDefault();
-    if (busy || !loaded || !routeReady || !question.trim()) return;
+    if (busy || !loaded || !routeReady || !question.trim() || !confirmPaidLlm) return;
     setBusy(true);
     setError('');
     try {
-      const result = await askNavigationResearch(newsId, objectId, question, parent, parent ? null : route || null);
+      const result = await askNavigationResearch(
+        newsId,
+        objectId,
+        question,
+        parent,
+        parent ? null : route || null,
+        confirmPaidLlm,
+      );
       if (result.status !== 'succeeded') {
         throw new Error(result.status === 'running' ? '相同问题正在处理中，请稍后重新打开。' : '研究生成未完成，可再次明确提交。');
       }
@@ -77,8 +85,17 @@ export function NavigationResearchPanel({ newsId, objectId }: { newsId: string; 
         </select></label>}
       {routes && activeRoute && !routeReady && <p role="status">所选路线未配置。</p>}
       <label>{parent ? '追问' : '新问题'}<textarea value={question} maxLength={2000} rows={3} onChange={e => setQuestion(e.target.value)} /></label>
+      <label className="inline-flex items-center gap-2 text-xs">
+        <input
+          type="checkbox"
+          checked={confirmPaidLlm}
+          disabled={busy}
+          onChange={e => setConfirmPaidLlm(e.target.checked)}
+        />
+        <span>确认调用外部付费模型执行按需精读（confirm_paid_llm=true）</span>
+      </label>
       <div className="action-row">
-        <button type="submit" className="quiet-button" disabled={busy || !loaded || !routeReady || !question.trim()}><Send size={15} />{busy ? '处理中…' : '发送'}</button>
+        <button type="submit" className="quiet-button" disabled={busy || !loaded || !routeReady || !question.trim() || !confirmPaidLlm}><Send size={15} />{busy ? '处理中…' : '发送'}</button>
         {parent && <button type="button" className="quiet-button" disabled={busy} onClick={() => { setParent(null); setRoute(''); }}>新建对话</button>}
       </div>
     </form>

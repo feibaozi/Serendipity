@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { NavigationObjectView } from '../api/client';
 import { AdminTaskDrawer } from './admin/AdminTaskDrawer';
 import {NavigationResearchPanel} from './NavigationResearchPanel';
+import { EdgeRoleBadges } from './news/EdgeRoleBadges';
 
 function objectResearchUrl(objectId: string, asOf: string) {
   return `/?${new URLSearchParams({view: 'research', object_id: objectId, as_of: asOf})}`;
@@ -25,6 +26,11 @@ export function NavigationImpactList({objects, asOf}: {objects: NavigationObject
         return <button type="button" key={item.news_id} className={`navigation-news-tag impact-direction-${tone}`}
           onClick={() => setSelected({object, item})} aria-haspopup="dialog">
           <span>{label}</span>{item.intraday_usable === false && <em> · 仅盘后研究</em>} · {item.title}
+          {item.edge_roles && item.edge_roles.length > 0 && (
+            <span className="ml-1.5 inline-flex align-middle">
+              <EdgeRoleBadges edgeRoles={item.edge_roles} compact maxItems={2} />
+            </span>
+          )}
         </button>;
       })}
     </details>)}
@@ -38,6 +44,11 @@ export function NavigationImpactList({objects, asOf}: {objects: NavigationObject
           </p>
         )}
         <h4>对当前对象的影响</h4>
+        {selected.item.edge_roles && selected.item.edge_roles.length > 0 && (
+          <div className="mb-2">
+            <EdgeRoleBadges edgeRoles={selected.item.edge_roles} maxItems={5} />
+          </div>
+        )}
         {selected.item.disposition === 'unknown' && <p>待研究：尚未确认关联。</p>}
         {selected.item.groups.map((group, index) => <section key={index}>
           <strong>{directions[group.direction]}</strong><p>{group.path}</p>

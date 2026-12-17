@@ -86,7 +86,35 @@ export function DomainConfigPanel({ selectedDomain, onSaved, mode = 'direct', in
     },
   ]);
   const [wizardInput, setWizardInput] = useState('');
+  const [wizardSeedNotice, setWizardSeedNotice] = useState<string | null>(null);
   const [wizardBusy, setWizardBusy] = useState(false);
+
+  useEffect(() => {
+    try {
+      const raw = window.sessionStorage.getItem('serendipity_domain_wizard_seed');
+      if (!raw) return;
+      window.sessionStorage.removeItem('serendipity_domain_wizard_seed');
+      const parsed = JSON.parse(raw) as {
+        name?: string;
+        kind?: string;
+        aliases?: string[];
+        context_label?: string;
+        sample_claims?: string[];
+      };
+      if (!parsed?.name) return;
+      const aliasPart = parsed.aliases && parsed.aliases.length > 0 ? `（别名：${parsed.aliases.join('、')}）` : '';
+      const claimPart =
+        parsed.sample_claims && parsed.sample_claims.length > 0
+          ? `\n参考新闻线索：${parsed.sample_claims.slice(0, 2).join('；')}`
+          : '';
+      setWizardInput(
+        `请围绕高频未入图实体「${parsed.name}」${aliasPart}（建议类型：${parsed.kind || 'organization'}，语境：${parsed.context_label || '综合产业'}）规划或补充相关产业链领域与标准对象节点。${claimPart}`,
+      );
+      setWizardSeedNotice(`已从新闻情报中心预填未入图实体线索「${parsed.name}」（仅预填输入框，需您确认后手动发送）。`);
+    } catch {
+      // Ignore malformed seed
+    }
+  }, []);
   const [wizardError, setWizardError] = useState<string | null>(null);
   const [wizardCaption, setWizardCaption] = useState('');
   const [wizardDraftNotice, setWizardDraftNotice] = useState('');
@@ -788,6 +816,19 @@ export function DomainConfigPanel({ selectedDomain, onSaved, mode = 'direct', in
           ))}
           {wizardBusy && <div className="domain-wizard-message assistant"><span className="domain-wizard-message-role">LLM</span><div>正在整理当前对话…</div></div>}
         </div>
+        {wizardSeedNotice && (
+          <div
+            data-banner="wizard-seed-prefill"
+            className="rounded-lg border px-3 py-2 text-xs mb-2"
+            style={{
+              background: 'var(--accent-soft)',
+              borderColor: 'var(--accent)',
+              color: 'var(--accent)',
+            }}
+          >
+            {wizardSeedNotice}
+          </div>
+        )}
         <form className="domain-wizard-chat-form" onSubmit={(event) => { event.preventDefault(); void sendWizardMessage(wizardInput); }}>
           <textarea
             value={wizardInput}

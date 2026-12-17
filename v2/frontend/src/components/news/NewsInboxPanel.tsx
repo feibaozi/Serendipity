@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  BookOpen,
   CheckCircle2,
   Clock,
+  Download,
   RefreshCw,
+  RotateCcw,
   Search,
   ShieldAlert,
   Sparkles,
@@ -12,18 +15,32 @@ import {
 import {
   fetchNewsInbox,
   triggerManualNavigate,
+  triggerQdcNewsImport,
+  type NewsBucket,
   type NewsInboxData,
   type NewsInboxItem,
+  type NewsInboxStatus,
+  type QdcNewsImportResult,
 } from '../../api/client';
 import { MagicCard, ResearchActionBar, ShimmerButton, toast } from '../ui';
+import { NewsDetailDrawer } from './NewsDetailDrawer';
 
 const MAX_SELECT = 5;
 
 const statusBadges: Record<string, { label: string; color: string; bg: string }> = {
   navigated: { label: '已轻导航', color: 'var(--down)', bg: 'rgba(16, 185, 129, 0.14)' },
   pending: { label: '待精选', color: 'var(--accent)', bg: 'var(--accent-soft)' },
+  failed: { label: '失败待重试', color: '#ef4444', bg: 'rgba(239, 68, 68, 0.14)' },
   blocked: { label: '缺日期阻断', color: 'var(--gold)', bg: 'var(--gold-bg)' },
 };
+
+const BUCKET_META: Array<{ id: NewsBucket; label: string }> = [
+  { id: 'all', label: '全部' },
+  { id: 'direct', label: '直接点名自选与领域' },
+  { id: 'graph', label: '间接命中图谱' },
+  { id: 'macro', label: '宏观政策海外' },
+  { id: 'rest', label: '其余原文' },
+];
 
 export function NewsInboxPanel() {
   const [data, setData] = useState<NewsInboxData | null>(null);
@@ -32,13 +49,21 @@ export function NewsInboxPanel() {
 
   const [availableDate, setAvailableDate] = useState('');
   const [sourceId, setSourceId] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'navigated' | 'blocked'>('all');
+  const [statusFilter, setStatusFilter] = useState<NewsInboxStatus>('all');
+  const [bucketFilter, setBucketFilter] = useState<NewsBucket>('all');
   const [keyword, setKeyword] = useState('');
   const [offset, setOffset] = useState(0);
 
+  // QDC 0-LLM daily import toolbar state
+  const [importDate, setImportDate] = useState('');
+  const [importing, setImporting] = useState(false);
+  const [importReceipt, setImportReceipt] = useState<QdcNewsImportResult | null>(null);
+
+  // Manual navigate & drawer state
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [running, setRunning] = useState(false);
+  const [drawerNewsId, setDrawerNewsId] = useState<string | null>(null);
 
   const loadInbox = (nextOffset = offset) => {
     setLoading(true);
@@ -47,6 +72,7 @@ export function NewsInboxPanel() {
       available_date: availableDate || undefined,
       source_id: sourceId || undefined,
       status: statusFilter,
+      bucket: bucketFilter,
       keyword: keyword.trim() || undefined,
       limit: 25,
       offset: nextOffset,
@@ -62,7 +88,7 @@ export function NewsInboxPanel() {
   useEffect(() => {
     loadInbox(0);
     setOffset(0);
-  }, [availableDate, sourceId, statusFilter]);
+  }, [availableDate, sourceId, statusFilter, bucketFilter]);
 
   const selectedItems = useMemo<NewsInboxItem[]>(() => {
     const map = new Map((data?.items ?? []).map((i) => [i.news_id, i]));
@@ -78,6 +104,29 @@ export function NewsInboxPanel() {
       }
       return [...prev, newsId];
     });
+  }
+
+  async function handleQdcImport() {
+    if (importing) return;
+    setImporting(true);
+    try {
+      const res = await triggerQdcNewsImport({
+        target_date: importDate.trim() || null,
+        limit: 300,
+        apply_noise_filter: true,
+      });
+      if (!res.ok || !res.data) throw new Error(res.error || 'QDC 按日导入失败');
+      setImportReceipt(res.data);
+      toast.success(
+        `QDC 导入完成（${res.data.target_date} · 0 LLM）：新增 ${res.data.inserted} 篇，复用 ${res.data.reused} 篇，过滤噪音 ${res.data.filtered_noise} 篇`,
+      );
+      loadInbox(0);
+      setOffset(0);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+    } finally {
+      setImporting(false);
+    }
   }
 
   async function handleConfirmNavigate() {
@@ -103,16 +152,18 @@ export function NewsInboxPanel() {
     }
   }
 
+  const bucketCounts = data?.bucket_counts;
+
   return (
     <section className="space-y-4" data-panel="news-inbox-panel">
       <MagicCard className="rounded-2xl p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-base font-bold m-0" style={{ color: 'var(--fg-primary)' }}>
-              情报收件箱与精选盘后轻导航
+              四桶情报收件箱与精选盘后轻导航
             </h3>
             <p className="text-xs mt-1 mb-0" style={{ color: 'var(--fg-muted)' }}>
-              免费入库新闻仅做只读浏览；人工勾选 1–5 篇重磅新闻并显式确认后，方按 <code>mode=&quot;eod_research&quot;</code> 执行轻导航。
+              0-LLM 自动清洗分桶保留全部有效原文；点击任意新闻打开右侧一站式深读抽屉，勾选 1–5 篇并显式确认后按 <code>mode=&quot;eod_research&quot;</code> 轻导航。
             </p>
           </div>
 
@@ -134,6 +185,87 @@ export function NewsInboxPanel() {
               <span>对已选 {selectedIds.length} 篇执行盘后轻导航</span>
             </ShimmerButton>
           </div>
+        </div>
+
+        {/* QDC 0-LLM Daily Import Toolbar */}
+        <div
+          className="rounded-xl border px-3 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs"
+          data-panel="qdc-import-toolbar"
+          style={{ background: 'var(--surface-2)', borderColor: 'var(--border-subtle)' }}
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <strong style={{ color: 'var(--fg-primary)' }}>QDC 按日导入（0 LLM）</strong>
+            <input
+              type="date"
+              aria-label="选择 QDC 导入日期"
+              data-control="qdc-import-date"
+              value={importDate}
+              disabled={importing}
+              onChange={(e) => setImportDate(e.target.value)}
+              className="rounded-lg border px-2 py-1 text-xs"
+              style={{
+                background: 'var(--surface-1-solid)',
+                borderColor: 'var(--border-subtle)',
+                color: 'var(--fg-primary)',
+              }}
+            />
+            <button
+              type="button"
+              data-action="trigger-qdc-news-import"
+              className="quiet-button compact"
+              disabled={importing}
+              onClick={() => void handleQdcImport()}
+            >
+              <Download size={13} className={importing ? 'animate-pulse' : ''} />
+              <span>{importing ? '清洗导入中…' : '一键清洗导入（0 LLM）'}</span>
+            </button>
+          </div>
+
+          {importReceipt && (
+            <div
+              className="inline-flex flex-wrap items-center gap-2 text-[11px] font-mono px-2.5 py-1 rounded-full border"
+              data-badge="qdc-import-receipt"
+              style={{
+                background: 'rgba(16, 185, 129, 0.12)',
+                borderColor: 'rgba(16, 185, 129, 0.35)',
+                color: '#10b981',
+              }}
+            >
+              <span>{importReceipt.target_date}</span>
+              <span>扫描 {importReceipt.total_scanned}</span>
+              <span>去转载 {importReceipt.skipped_reposts}</span>
+              <span>滤噪音 {importReceipt.filtered_noise}</span>
+              <span>新增 {importReceipt.inserted} / 复用 {importReceipt.reused}</span>
+              <span>llm_calls=0</span>
+            </div>
+          )}
+        </div>
+
+        {/* Four-Bucket Quick-Switch Pills */}
+        <div className="flex flex-wrap items-center gap-2 text-xs" data-panel="news-bucket-pills">
+          {BUCKET_META.map((b) => {
+            const active = bucketFilter === b.id;
+            const count = bucketCounts ? bucketCounts[b.id] : undefined;
+            return (
+              <button
+                key={b.id}
+                type="button"
+                data-bucket-pill={b.id}
+                onClick={() => setBucketFilter(b.id)}
+                className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition cursor-pointer"
+                style={{
+                  background: active ? 'var(--accent-soft)' : 'var(--surface-2)',
+                  borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
+                  color: active ? 'var(--accent)' : 'var(--fg-secondary)',
+                }}
+              >
+                <span>{b.label}</span>
+                {count !== undefined && (
+                  <span className="font-mono text-[11px] opacity-85">({count})</span>
+                )}
+              </button>
+            );
+          })}
         </div>
 
         {/* Filter bar */}
@@ -166,14 +298,16 @@ export function NewsInboxPanel() {
 
           <select
             aria-label="按处理状态筛选"
+            data-control="inbox-status-filter"
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as 'all' | 'pending' | 'navigated' | 'blocked')}
+            onChange={(e) => setStatusFilter(e.target.value as NewsInboxStatus)}
             className="rounded-lg border px-2.5 py-1.5"
             style={{ background: 'var(--surface-2)', borderColor: 'var(--border-subtle)', color: 'var(--fg-primary)' }}
           >
             <option value="all">全部状态</option>
             <option value="pending">待精选</option>
             <option value="navigated">已轻导航</option>
+            <option value="failed">失败待重试</option>
             <option value="blocked">缺日期阻断</option>
           </select>
 
@@ -231,6 +365,8 @@ export function NewsInboxPanel() {
               return (
                 <div
                   key={item.news_id}
+                  data-inbox-row={item.news_id}
+                  data-nav-status={item.nav_status}
                   className="rounded-xl border p-3 flex items-start gap-3 transition"
                   style={{
                     background: checked ? 'var(--accent-soft)' : 'var(--surface-2)',
@@ -245,11 +381,18 @@ export function NewsInboxPanel() {
                     onChange={() => toggleSelect(item.news_id)}
                     className="mt-1 cursor-pointer"
                   />
-                  <div className="min-w-0 flex-1 space-y-1">
+                  <div className="min-w-0 flex-1 space-y-1.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <strong className="text-xs sm:text-sm leading-snug" style={{ color: 'var(--fg-primary)' }}>
-                        {item.title}
-                      </strong>
+                      <button
+                        type="button"
+                        data-action="open-news-detail-drawer"
+                        onClick={() => setDrawerNewsId(item.news_id)}
+                        className="text-left border-0 bg-transparent p-0 cursor-pointer hover:underline"
+                      >
+                        <strong className="text-xs sm:text-sm leading-snug" style={{ color: 'var(--fg-primary)' }}>
+                          {item.title}
+                        </strong>
+                      </button>
                       <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                         <span
                           className="text-[11px] font-semibold px-2 py-0.5 rounded-full"
@@ -258,6 +401,14 @@ export function NewsInboxPanel() {
                           {badge.label}
                           {item.nav_status === 'navigated' ? ` · ${item.hit_object_count} 对象` : ''}
                         </span>
+                        {(item.repost_count ?? 0) > 0 && (
+                          <span
+                            className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full"
+                            style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
+                          >
+                            +{item.repost_count} 转载
+                          </span>
+                        )}
                         {!item.intraday_usable && (
                           <span
                             className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full"
@@ -268,11 +419,66 @@ export function NewsInboxPanel() {
                         )}
                       </div>
                     </div>
+
                     {item.summary && (
                       <p className="text-xs m-0 leading-relaxed line-clamp-2" style={{ color: 'var(--fg-secondary)' }}>
                         {item.summary}
                       </p>
                     )}
+
+                    {/* Direct stocks + predicted objects + macro tags capsules */}
+                    {((item.direct_linked_stocks?.length ?? 0) > 0 ||
+                      (item.predicted_objects?.length ?? 0) > 0 ||
+                      (item.macro_tags?.length ?? 0) > 0) && (
+                      <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
+                        {(item.direct_linked_stocks ?? []).slice(0, 3).map((st) => (
+                          <span
+                            key={st.stock_code}
+                            className="px-2 py-0.5 rounded-full font-medium border"
+                            style={{
+                              background: 'rgba(16, 185, 129, 0.12)',
+                              borderColor: 'rgba(16, 185, 129, 0.35)',
+                              color: '#10b981',
+                            }}
+                          >
+                            {st.stock_name} {st.stock_code}
+                          </span>
+                        ))}
+                        {(item.predicted_objects ?? []).slice(0, 3).map((obj) => (
+                          <span
+                            key={obj.object_id}
+                            className="px-2 py-0.5 rounded-full font-medium border"
+                            style={{
+                              background: 'var(--accent-soft)',
+                              borderColor: 'var(--accent)',
+                              color: 'var(--accent)',
+                            }}
+                          >
+                            预命中：{obj.name}
+                          </span>
+                        ))}
+                        {(item.macro_tags ?? []).slice(0, 2).map((tag) => (
+                          <span
+                            key={tag}
+                            className="px-2 py-0.5 rounded-full font-medium border"
+                            style={{
+                              background: 'var(--gold-bg)',
+                              borderColor: 'var(--gold)',
+                              color: 'var(--gold)',
+                            }}
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    {item.failure_summary && (
+                      <div className="text-[11px]" style={{ color: '#ef4444' }}>
+                        失败摘要：{item.failure_summary}
+                      </div>
+                    )}
+
                     <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono tabular" style={{ color: 'var(--fg-muted)' }}>
                       <span>来源：{item.source_id}</span>
                       <span className="inline-flex items-center gap-1">
@@ -281,7 +487,16 @@ export function NewsInboxPanel() {
                       </span>
                       <span>news_id: {item.news_id.slice(0, 14)}</span>
                     </div>
-                    <div className="pt-1">
+
+                    <div className="pt-1 flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        className="quiet-button compact"
+                        onClick={() => setDrawerNewsId(item.news_id)}
+                      >
+                        {item.nav_status === 'failed' ? <RotateCcw size={12} /> : <BookOpen size={12} />}
+                        <span>{item.nav_status === 'failed' ? '诊断与断点重试' : '深读抽屉'}</span>
+                      </button>
                       <ResearchActionBar
                         compact
                         payload={{
@@ -339,6 +554,13 @@ export function NewsInboxPanel() {
           </div>
         )}
       </MagicCard>
+
+      {/* One-Stop Right-Side Deep-Read & On-Demand Research Drawer */}
+      <NewsDetailDrawer
+        newsId={drawerNewsId}
+        onClose={() => setDrawerNewsId(null)}
+        onUpdated={() => loadInbox(offset)}
+      />
 
       {/* Explicit Paid LLM Confirmation Modal */}
       {confirmOpen && (

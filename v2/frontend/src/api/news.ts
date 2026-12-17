@@ -23,11 +23,24 @@ export interface StandardNodeImpacts {
   object_view?: NavigationObjectView;
 }
 
+export interface ProjectionEdgeRole {
+  edge_id: string | null;
+  source: string;
+  target: string;
+  source_name: string;
+  target_name: string;
+  kind: string | null;
+  role_type: 'demand_pull' | 'cost_input' | 'substitute' | 'bottleneck' | 'company_exposure' | 'other' | null;
+  polarity: -1 | 0 | 1 | null;
+  lag: 'intraday_theme' | 'short_1_5d' | 'fundamental_quarter' | null;
+}
+
 export interface NavigationObjectView {
   object_id: string;
   object_name?: string;
   as_of: string;
   navigation_contract: string;
+  edge_roles?: ProjectionEdgeRole[];
   items: Array<{
     object_id: string; job_id: string; news_id: string; title: string;
     disposition: 'related' | 'unknown'; published_at: string; decided_at: number;
@@ -39,6 +52,7 @@ export interface NavigationObjectView {
     source: {kind: string; text: string};
     object_names: Record<string, string>;
     groups: Array<{direction: 'positive' | 'negative' | 'neutral' | 'uncertain'; path: string; condition: string; objects: string[]}>;
+    edge_roles?: ProjectionEdgeRole[];
   }>;
 }
 
@@ -100,8 +114,23 @@ export function readNavigationResearch(newsId: string, objectId: string) {
   return getJson<{items: NavigationResearch[]}>(`/api/v2/text-research/answers?${new URLSearchParams({news_id:newsId,object_id:objectId,as_of:new Date().toISOString()})}`);
 }
 
-export function askNavigationResearch(newsId: string, objectId: string, question: string, parentId: string | null, route: ResearchRoute | null) {
-  return postJson<NavigationResearch>('/api/v2/text-research/ask', {news_id:newsId,object_id:objectId,question,parent_id:parentId,route,as_of:new Date().toISOString()});
+export function askNavigationResearch(
+  newsId: string,
+  objectId: string,
+  question: string,
+  parentId: string | null,
+  route: ResearchRoute | null,
+  confirmPaidLlm = false,
+) {
+  return postJson<NavigationResearch>('/api/v2/text-research/ask', {
+    news_id: newsId,
+    object_id: objectId,
+    question,
+    parent_id: parentId,
+    route,
+    as_of: new Date().toISOString(),
+    confirm_paid_llm: confirmPaidLlm,
+  });
 }
 
 export interface StandardTargetImpacts {
@@ -121,6 +150,7 @@ export interface SharedImpact {
   outcome: string; direction: string; mechanism: string;
   conditions: string[]; horizon: string; limitations: string[];
   citations: Record<string, string>;
+  edge_roles?: ProjectionEdgeRole[];
 }
 
 export interface SharedImpacts {
@@ -184,6 +214,26 @@ export function retryPersonalDelivery(identity: string, version: string) {
   return postJson<ApiResponse<PersonalDelivery>>('/api/v2/news-policy/personal-library/retry', {identity, version});
 }
 
+export type NewsBucket = 'all' | 'direct' | 'graph' | 'macro' | 'rest';
+export type NewsInboxStatus = 'all' | 'pending' | 'navigated' | 'failed' | 'blocked';
+
+export interface DirectLinkedStock {
+  stock_code: string;
+  stock_name: string;
+  rel_tier: string;
+  source: 'watchlist' | 'domain' | 'both';
+  domain_ids: string[];
+}
+
+export interface PredictedObjectCapsule {
+  object_id: string;
+  name: string;
+  kind: string;
+  score: number;
+  match_type: string;
+  domain_ids: string[];
+}
+
 export interface NewsInboxItem {
   news_id: string;
   title: string;
@@ -196,8 +246,14 @@ export interface NewsInboxItem {
   intraday_usable: boolean;
   time_scope: 'intraday_exact' | 'eod_research_only';
   time_scope_notice: string | null;
-  nav_status: 'pending' | 'navigated' | 'blocked';
+  nav_status: 'pending' | 'navigated' | 'failed' | 'blocked';
   hit_object_count: number;
+  bucket?: 'direct' | 'graph' | 'macro' | 'rest';
+  repost_count?: number;
+  direct_linked_stocks?: DirectLinkedStock[];
+  predicted_objects?: PredictedObjectCapsule[];
+  macro_tags?: string[];
+  failure_summary?: string | null;
 }
 
 export interface NewsInboxData {
@@ -207,6 +263,8 @@ export interface NewsInboxData {
   offset: number;
   sources: string[];
   available_dates: string[];
+  bucket_counts?: Record<NewsBucket, number>;
+  degraded_security_links?: boolean;
   time_scope_notice: string;
 }
 
@@ -220,6 +278,164 @@ export interface ManualNavigateResult {
   skipped: Array<{ news_id: string; reason: string }>;
   llm_calls: number;
   executed_at: string;
+}
+
+export interface RetryFailedNewsResult {
+  news_id: string;
+  mode: 'eod_research';
+  intraday_usable: false;
+  time_scope_notice: string;
+  reused: boolean;
+  retried: boolean;
+  reused_stages: string[];
+  retried_stages: string[];
+  llm_calls: number;
+  executed_at: string;
+}
+
+export interface QdcNewsImportResult {
+  status: 'succeeded' | 'empty';
+  target_date: string;
+  sources: string[];
+  limit: number;
+  apply_noise_filter: boolean;
+  received: number;
+  inserted: number;
+  reused: number;
+  metadata_updated: number;
+  replaced: number;
+  total_scanned: number;
+  skipped_reposts: number;
+  filtered_noise: number;
+  noise_breakdown: Record<string, number>;
+  cleaned_count: number;
+  selected_count: number;
+  bucket_counts: Record<'direct' | 'graph' | 'macro' | 'rest', number>;
+  degraded_security_links: boolean;
+  llm_calls: 0;
+}
+
+export interface NewsDetailNavigationGroup {
+  direction: 'positive' | 'negative' | 'neutral' | 'uncertain';
+  path: string;
+  condition: string;
+  objects: Array<{ object_id: string; object_name: string }>;
+  edge_roles: ProjectionEdgeRole[];
+}
+
+export interface NewsDetailSharedImpact {
+  impact_id: string;
+  driver_object_id: string;
+  driver_key: string;
+  driver_name: string;
+  markets: string[];
+  direction: string | null;
+  channel: string;
+  summary: string;
+  limitations: string[];
+}
+
+export interface NewsDetailResearchAnswer {
+  research_id: string;
+  object_id: string;
+  object_name: string;
+  question: string;
+  parent_id: string | null;
+  route: ResearchRoute | null;
+  model: string | null;
+  answer: string;
+  decided_at: number | null;
+}
+
+export interface NewsInboxDetailData {
+  news: {
+    news_id: string;
+    title: string;
+    summary: string;
+    content: string;
+    url: string | null;
+    source_id: string;
+    source: string;
+    published_at: string | null;
+    available_date: string | null;
+    fetched_at: string;
+    intraday_usable: boolean;
+    time_scope: 'intraday_exact' | 'eod_research_only';
+    time_scope_notice: string | null;
+    is_repost: boolean;
+    origin_news_id: string | null;
+    repost_count: number;
+  };
+  triage: {
+    bucket: 'direct' | 'graph' | 'macro' | 'rest';
+    direct_linked_stocks: DirectLinkedStock[];
+    predicted_objects: PredictedObjectCapsule[];
+    macro_tags: string[];
+    degraded_security_links: boolean;
+  };
+  checkpoint: {
+    source_low_succeeded: boolean;
+    source_low_failed: boolean;
+    screening_complete: boolean;
+    screening_pending: boolean;
+    navigation_succeeded: boolean;
+    navigation_failed: boolean;
+    has_failure: boolean;
+    is_complete: boolean;
+    failure_summary: string | null;
+    nav_status: 'pending' | 'navigated' | 'failed' | 'blocked';
+  };
+  navigation: {
+    job_ids: string[];
+    groups: NewsDetailNavigationGroup[];
+    unknown: Array<{ object_id: string; object_name: string }>;
+    excluded_count: number;
+  };
+  shared_impacts: NewsDetailSharedImpact[];
+  research_answers: NewsDetailResearchAnswer[];
+  llm_calls: 0;
+  writes_performed: false;
+}
+
+export interface UnmappedEntityClueSample {
+  news_id: string;
+  category: string;
+  claim: string;
+}
+
+export interface UnmappedEntityWizardSeed {
+  name: string;
+  kind: string;
+  aliases: string[];
+  context_label: string;
+  evidence_news_ids: string[];
+  sample_claims: string[];
+  target_route: string;
+}
+
+export interface UnmappedEntityClue {
+  clue_id: string;
+  canonical_name: string;
+  context_label: string;
+  suggested_kind: string;
+  candidate_aliases: string[];
+  distinct_news_count: number;
+  non_market_event_count: number;
+  market_event_count: number;
+  weighted_score: number;
+  top_categories: string[];
+  sample_claims: UnmappedEntityClueSample[];
+  wizard_seed: UnmappedEntityWizardSeed;
+}
+
+export interface UnmappedEntityCluesData {
+  items: UnmappedEntityClue[];
+  total: number;
+  scanned_profiles: number;
+  min_news_count: number;
+  exclude_market_only: boolean;
+  llm_calls: 0;
+  writes_performed: false;
 }
 
 export interface LlmSlotHealthItem {
@@ -251,7 +467,8 @@ export function fetchNewsInbox(params: {
   available_date?: string;
   source_id?: string;
   keyword?: string;
-  status?: 'all' | 'pending' | 'navigated' | 'blocked';
+  status?: NewsInboxStatus;
+  bucket?: NewsBucket;
   limit?: number;
   offset?: number;
 } = {}): Promise<ApiResponse<NewsInboxData>> {
@@ -260,9 +477,52 @@ export function fetchNewsInbox(params: {
   if (params.source_id) query.set('source_id', params.source_id);
   if (params.keyword) query.set('keyword', params.keyword);
   if (params.status) query.set('status', params.status);
+  if (params.bucket) query.set('bucket', params.bucket);
   query.set('limit', String(params.limit ?? 30));
   query.set('offset', String(params.offset ?? 0));
   return getJson<ApiResponse<NewsInboxData>>(`/api/v2/news-policy/inbox?${query.toString()}`);
+}
+
+export function triggerQdcNewsImport(payload: {
+  target_date?: string | null;
+  sources?: string[] | null;
+  limit?: number;
+  apply_noise_filter?: boolean;
+} = {}): Promise<ApiResponse<QdcNewsImportResult>> {
+  return postJson<ApiResponse<QdcNewsImportResult>>('/api/v2/news-policy/qdc-import', {
+    target_date: payload.target_date || null,
+    sources: payload.sources || null,
+    limit: payload.limit ?? 300,
+    apply_noise_filter: payload.apply_noise_filter ?? true,
+  });
+}
+
+export function fetchNewsInboxDetail(newsId: string): Promise<ApiResponse<NewsInboxDetailData>> {
+  return getJson<ApiResponse<NewsInboxDetailData>>(`/api/v2/news-policy/inbox/${encodeURIComponent(newsId)}/detail`);
+}
+
+export function retryFailedNews(payload: {
+  news_id: string;
+  mode?: 'eod_research';
+  confirm_paid_llm: boolean;
+}): Promise<ApiResponse<RetryFailedNewsResult>> {
+  return postJson<ApiResponse<RetryFailedNewsResult>>('/api/v2/news-policy/retry-failed', {
+    news_id: payload.news_id,
+    mode: payload.mode ?? 'eod_research',
+    confirm_paid_llm: payload.confirm_paid_llm,
+  });
+}
+
+export function fetchUnmappedEntityClues(params: {
+  min_news_count?: number;
+  exclude_market_only?: boolean;
+  limit?: number;
+} = {}): Promise<ApiResponse<UnmappedEntityCluesData>> {
+  const query = new URLSearchParams();
+  if (params.min_news_count !== undefined) query.set('min_news_count', String(params.min_news_count));
+  if (params.exclude_market_only !== undefined) query.set('exclude_market_only', String(params.exclude_market_only));
+  if (params.limit !== undefined) query.set('limit', String(params.limit));
+  return getJson<ApiResponse<UnmappedEntityCluesData>>(`/api/v2/news-policy/unmapped-entity-clues?${query.toString()}`);
 }
 
 export function triggerManualNavigate(payload: {

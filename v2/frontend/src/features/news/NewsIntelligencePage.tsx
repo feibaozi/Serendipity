@@ -1,11 +1,15 @@
-import { useState } from 'react';
-import { FileSearch, Inbox, ListChecks, Newspaper } from 'lucide-react';
+import { Suspense, lazy, useState } from 'react';
+import { Compass, FileSearch, Inbox, ListChecks, Newspaper } from 'lucide-react';
 import { StandardEvidencePanel } from '../../components/admin/StandardEvidencePanel';
 import { StandardProcessingRecords } from '../../components/admin/StandardProcessingRecords';
 import { NewsInboxPanel } from '../../components/news/NewsInboxPanel';
 import { FluidTabs } from '../../components/ui';
 
-type NewsTab = 'inbox' | 'impacts' | 'records';
+const UnmappedEntityCluesPanel = lazy(
+  () => import('../../components/news/UnmappedEntityCluesPanel'),
+);
+
+type NewsTab = 'inbox' | 'clues' | 'impacts' | 'records';
 
 export function NewsIntelligencePage() {
   const [tab, setTab] = useState<NewsTab>('inbox');
@@ -30,7 +34,8 @@ export function NewsIntelligencePage() {
           value={tab}
           onChange={setTab}
           options={[
-            { id: 'inbox', label: <span className="inline-flex items-center gap-1.5"><Inbox size={14} />情报收件箱 & 精选触发</span> },
+            { id: 'inbox', label: <span className="inline-flex items-center gap-1.5"><Inbox size={14} />四桶收件箱 & 深读</span> },
+            { id: 'clues', label: <span className="inline-flex items-center gap-1.5"><Compass size={14} />未入图实体线索</span> },
             { id: 'impacts', label: <span className="inline-flex items-center gap-1.5"><FileSearch size={14} />对象影响与传导</span> },
             { id: 'records', label: <span className="inline-flex items-center gap-1.5"><ListChecks size={14} />处理记录与按需精读</span> },
           ]}
@@ -38,6 +43,19 @@ export function NewsIntelligencePage() {
       </div>
 
       {tab === 'inbox' && <NewsInboxPanel />}
+      {tab === 'clues' && (
+        <div data-tab-panel="news-unmapped-clues">
+          <Suspense
+            fallback={
+              <p className="text-xs py-6 text-center" style={{ color: 'var(--fg-muted)' }}>
+                正在加载未入图高频实体线索面板…
+              </p>
+            }
+          >
+            <UnmappedEntityCluesPanel />
+          </Suspense>
+        </div>
+      )}
       {tab === 'impacts' && (
         <div data-tab-panel="news-impacts">
           <StandardEvidencePanel />
