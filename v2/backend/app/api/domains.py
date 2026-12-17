@@ -6,8 +6,14 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from app.domains.catalog import list_domains, load_domain_config
+from app.domains.chain_heatmap import get_domain_chain_market_heatmap
 from app.domains.configuration import save_domain_draft, validate_domain_draft
 from app.domains.creation import build_creation_context
+from app.domains.editor_service import (
+    diff_domain_config_draft,
+    get_domain_config_raw,
+    get_eastmoney_seed_stocks,
+)
 from app.domains.initialization import get_domain_initialization_status
 from app.domains.wizard import run_domain_wizard_chat
 from app.evidence.repository import latest_theme_bottleneck_evidence, persist_theme_bottleneck_evidence
@@ -67,6 +73,12 @@ class DomainInitializationRequest(BaseModel):
 class DomainSnapshotRefreshRequest(BaseModel):
     trade_date: str | None = Field(default=None, min_length=10, max_length=10)
     lookback_days: int = Field(default=1, ge=1, le=90)
+
+
+class DomainConfigDiffRequest(BaseModel):
+    domain_id: str = Field(min_length=1, max_length=64)
+    domain_yaml: str = Field(min_length=1)
+    chain_json: str = Field(min_length=1)
 
 
 @router.post("/config/chat", response_model=DomainResponse)
@@ -151,9 +163,56 @@ def save_domain_config(payload: DomainConfigDraftRequest, background_tasks: Back
     return DomainResponse(ok=True, data=result, error=None)
 
 
+@router.post("/config/diff", response_model=DomainResponse)
+def diff_domain_config(payload: DomainConfigDiffRequest) -> DomainResponse:
+    try:
+        result = diff_domain_config_draft(
+            payload.domain_id,
+            payload.domain_yaml,
+            payload.chain_json,
+        )
+    except (FileNotFoundError, ValueError) as exc:
+        return DomainResponse(ok=False, data=None, error=str(exc))
+    return DomainResponse(ok=True, data=result, error=None)
+
+
+@router.get("/eastmoney-seed-stocks", response_model=DomainResponse)
+def eastmoney_seed_stocks(
+    board_codes: str = Query(..., min_length=1, max_length=120),
+    trade_date: str | None = Query(default=None, min_length=10, max_length=10),
+) -> DomainResponse:
+    codes = [item.strip() for item in board_codes.split(",") if item.strip()]
+    try:
+        result = get_eastmoney_seed_stocks(codes, trade_date=trade_date)
+    except (FileNotFoundError, ValueError, OSError) as exc:
+        return DomainResponse(ok=False, data=None, error=str(exc))
+    return DomainResponse(ok=True, data=result, error=None)
+
+
 @router.get("", response_model=DomainResponse)
 def domains() -> DomainResponse:
     return DomainResponse(ok=True, data=list_domains(), error=None)
+
+
+@router.get("/{domain_id}/config/raw", response_model=DomainResponse)
+def domain_config_raw(domain_id: str) -> DomainResponse:
+    try:
+        result = get_domain_config_raw(domain_id)
+    except (FileNotFoundError, ValueError) as exc:
+        return DomainResponse(ok=False, data=None, error=str(exc))
+    return DomainResponse(ok=True, data=result, error=None)
+
+
+@router.get("/{domain_id}/chain-market-heatmap", response_model=DomainResponse)
+def domain_chain_market_heatmap(
+    domain_id: str,
+    trade_date: str | None = Query(default=None, min_length=10, max_length=10),
+) -> DomainResponse:
+    try:
+        result = get_domain_chain_market_heatmap(domain_id, trade_date=trade_date)
+    except (FileNotFoundError, ValueError, OSError) as exc:
+        return DomainResponse(ok=False, data=None, error=str(exc))
+    return DomainResponse(ok=True, data=result, error=None)
 
 
 @router.get("/{domain_id}/qdc-coverage", response_model=DomainResponse)

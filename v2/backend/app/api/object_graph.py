@@ -17,6 +17,7 @@ from app.object_graph.profiles import ProfileUpdate, get_profile, update_profile
 from app.object_graph.models import Key, StrictModel
 from app.object_graph.views import judgment_package, read_views, index_profile
 from app.object_graph.network import NetworkPublication, publish_network, read_network
+from app.object_graph.catalog_service import get_object_panorama, list_object_catalog
 from pydantic import Field
 
 
@@ -234,6 +235,38 @@ def read_resolution(resolution_id: str):
 @router.post('/objects')
 def register_object(payload: ObjectDraft):
     return create_object(payload)
+
+
+@router.get('/catalog')
+def read_object_catalog(
+    kind: str | None = Query(default=None, min_length=1, max_length=64),
+    domain_id: str | None = Query(default=None, min_length=1, max_length=160),
+    q: str | None = Query(default=None, max_length=160),
+    has_recent_news: bool | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0, le=10000),
+):
+    return list_object_catalog(
+        kind=kind,
+        domain_id=domain_id,
+        q=q,
+        has_recent_news=has_recent_news,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.get('/objects/{object_id}/panorama')
+def read_object_panorama(
+    object_id: str,
+    news_limit: int = Query(default=20, ge=1, le=100),
+):
+    try:
+        return get_object_panorama(object_id, news_limit=news_limit)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @router.get('/objects/{object_id}')
