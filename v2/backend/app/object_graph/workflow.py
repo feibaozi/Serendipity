@@ -165,8 +165,15 @@ def complete_domain_graph(domain_id, *, expected_config_hash=None):
                 if _profile(conn, oid)[1] != version:
                     raise ValueError('network_profiles_changed_during_build')
             validate_indexes(conn, {'profiles': profiles})
-            edges = {edge['id']: edge for edge in relation['edges']}
+            edges = {edge['id']: dict(edge) for edge in relation['edges']}
             if previous:
+                prev_by_id = {edge['id']: edge for edge in previous['graph']['edges']}
+                for eid, edge in edges.items():
+                    prev_edge = prev_by_id.get(eid)
+                    if prev_edge:
+                        for role_field in ('role_type', 'polarity', 'lag'):
+                            if edge.get(role_field) is None and prev_edge.get(role_field) is not None:
+                                edge[role_field] = prev_edge[role_field]
                 for edge in previous['graph']['edges']:
                     if all(previous['profile_versions'][oid] == versions[oid] for oid in (edge['source'], edge['target'])):
                         edges.setdefault(edge['id'], edge)

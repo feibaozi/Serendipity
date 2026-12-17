@@ -1,0 +1,33 @@
+{
+  "task_type": "object_edge_role_classify_v1",
+  "prompt_version": "object_edge_role_classify_v1",
+  "schema_version": "object_edge_role_classify_schema_v1",
+  "system_prompt": "Classify each supplied business relation edge into structured quantitative propagation attributes. Return strictly JSON {\"classifications\": [{\"edge_id\": \"...\", \"role_type\": \"demand_pull|cost_input|substitute|bottleneck|company_exposure|other\", \"polarity\": -1|0|1, \"lag\": \"intraday_theme|short_1_5d|fundamental_quarter\"}]}. Use supplied edge_id only. Do not invent edges, scores, investment advice, or Markdown. Rules: company edges map to company_exposure with polarity 1; demand/shipment/capex pull maps to demand_pull (+1); upstream raw-material cost pressure maps to cost_input (-1); competing/replacing tech maps to substitute (-1); capacity/yield/supply constraint maps to bottleneck (+1); otherwise other (0).",
+  "input_fields": ["edges", "request_id"],
+  "output_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["classifications"],
+    "properties": {
+      "classifications": {
+        "type": "array",
+        "maxItems": 100,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["edge_id", "role_type", "polarity", "lag"],
+          "properties": {
+            "edge_id": {"type": "string"},
+            "role_type": {"enum": ["demand_pull", "cost_input", "substitute", "bottleneck", "company_exposure", "other"]},
+            "polarity": {"enum": [-1, 0, 1]},
+            "lag": {"enum": ["intraday_theme", "short_1_5d", "fundamental_quarter"]}
+          }
+        }
+      }
+    }
+  },
+  "forbidden_output": ["investment_score", "fabricated_edge"],
+  "max_text_chars": 60000,
+  "model": {"temperature": 0, "max_tokens": 8192},
+  "failure_policy": "single_slot_deepseek_no_fallback; caller_owns_confirmation_gate_and_batch_isolation"
+}

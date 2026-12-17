@@ -18,6 +18,7 @@ from app.object_graph.models import Key, StrictModel
 from app.object_graph.views import judgment_package, read_views, index_profile
 from app.object_graph.network import NetworkPublication, publish_network, read_network
 from app.object_graph.catalog_service import get_object_panorama, list_object_catalog
+from app.object_graph.edge_enrichment import build_diffusion_matrix, classify_network_edges
 from pydantic import Field
 
 
@@ -235,6 +236,43 @@ def read_resolution(resolution_id: str):
 @router.post('/objects')
 def register_object(payload: ObjectDraft):
     return create_object(payload)
+
+
+class EdgeRoleClassifyRequest(StrictModel):
+    mode: Literal['heuristic', 'llm'] = 'heuristic'
+    confirm_paid_llm: bool = False
+    dry_run: bool = True
+    only_unclassified: bool = True
+    batch_size: int = Field(default=20, ge=1, le=50)
+
+
+@router.post('/edges/classify-roles')
+def classify_edge_roles_endpoint(payload: EdgeRoleClassifyRequest):
+    try:
+        return classify_network_edges(
+            mode=payload.mode,
+            confirm_paid_llm=payload.confirm_paid_llm,
+            dry_run=payload.dry_run,
+            only_unclassified=payload.only_unclassified,
+            batch_size=payload.batch_size,
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.get('/diffusion-matrix')
+def read_diffusion_matrix(
+    domain_id: str | None = Query(default=None, min_length=1, max_length=160),
+    min_exposure_weight: float | None = Query(default=None, ge=0.0, le=1.0),
+):
+    return build_diffusion_matrix(
+        domain_id=domain_id,
+        min_exposure_weight=min_exposure_weight,
+    )
 
 
 @router.get('/catalog')

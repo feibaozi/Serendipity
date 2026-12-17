@@ -515,6 +515,9 @@ def get_object_panorama(
                             "name": peer["name"],
                             "kind": peer["kind"],
                             "relation_kind": str(edge.get("kind") or ""),
+                            "role_type": edge.get("role_type"),
+                            "polarity": edge.get("polarity"),
+                            "lag": edge.get("lag"),
                             "mechanism": str(edge.get("mechanism") or ""),
                             "condition": str(edge.get("condition") or ""),
                         }
@@ -528,6 +531,9 @@ def get_object_panorama(
                             "name": peer["name"],
                             "kind": peer["kind"],
                             "relation_kind": str(edge.get("kind") or ""),
+                            "role_type": edge.get("role_type"),
+                            "polarity": edge.get("polarity"),
+                            "lag": edge.get("lag"),
                             "mechanism": str(edge.get("mechanism") or ""),
                             "condition": str(edge.get("condition") or ""),
                         }

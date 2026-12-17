@@ -28,6 +28,10 @@ class ClaimReference(StrictModel):
     claim_id: Key
 
 
+EDGE_ROLE_TYPES = ('demand_pull', 'cost_input', 'substitute', 'bottleneck', 'company_exposure', 'other')
+EDGE_LAG_TYPES = ('intraday_theme', 'short_1_5d', 'fundamental_quarter')
+
+
 class NetworkEdge(StrictModel):
     id: Key
     source: Key
@@ -36,6 +40,9 @@ class NetworkEdge(StrictModel):
     mechanism: Text
     condition: Annotated[str, StringConstraints(strip_whitespace=True, max_length=8000)]
     evidence_refs: list[ClaimReference] = Field(min_length=1)
+    role_type: Literal['demand_pull', 'cost_input', 'substitute', 'bottleneck', 'company_exposure', 'other'] | None = None
+    polarity: Literal[-1, 0, 1] | None = None
+    lag: Literal['intraday_theme', 'short_1_5d', 'fundamental_quarter'] | None = None
 
 
 class NetworkPublication(StrictModel):
@@ -141,7 +148,7 @@ def publish_network(conn, request: NetworkPublication):
         for domain_id, fingerprint in request.expected_config_hashes.items():
             if domain_context(domain_id)[1] != fingerprint:
                 raise ValueError('configuration_changed')
-        edges = sorted((edge.model_dump() for edge in request.edges), key=lambda edge: edge['id'])
+        edges = sorted((edge.model_dump(exclude_none=True) for edge in request.edges), key=lambda edge: edge['id'])
         for edge in edges:
             validate_edge(edge, profiles)
         graph = {'profiles': nodes, 'edges': edges}
