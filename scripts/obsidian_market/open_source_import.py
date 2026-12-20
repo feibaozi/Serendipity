@@ -95,14 +95,15 @@ def link_from(page, target):
     return quote(Path(os.path.relpath(target, Path(page).parent)).as_posix(), safe="/")
 
 
-def import_inputs(root, source):
+def import_inputs(root, source, *, inputs=None):
     manifest = safe_path(root, MANIFEST)
     state = json.loads(manifest.read_text(encoding="utf-8")) if manifest.exists() else {
         "source": str(source), "current": {}, "history": [], "projects": {}
     }
     if state["source"] != str(source):
         raise ValueError("source_root_changed")
-    inputs = scan(source)
+    if inputs is None:
+        inputs = scan(source)
     catalog = declarations(inputs)
     previous = state["current"]
     missing = previous.keys() - inputs.keys()
