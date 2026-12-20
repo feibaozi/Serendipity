@@ -1,7 +1,7 @@
 # 模块 06 · Obsidian 个人知识主库与受控知识出口
 
 > **物理主库**：`D:/个人知识库`（手动维护，Obsidian 1.15.1 阅读）；图表本地服务 `127.0.0.1:8874`（隔离 `8896`）  
-> **核对日期**：2026-12-16（`v2.8-workbench-cockpit`：旧 `app/knowledge/*` 已物理下线、`live_chart.py` 已切 `qdc_market.sqlite`、前端全业务面含工作台 8 段完整盘后日报与量化投委会诊断卡均走纯剪贴板复制）  
+> **核对日期**：2026-12-21（`v2.13-workbench-admin-pro` + `f8d6f1e`：旧 `app/knowledge/*` 已物理下线、`live_chart.py` 已切 `qdc_market.sqlite`、完成「开源项目与工具分区」正式首批单次受控导入并关闭许可、前端全业务面含工作台 8 段完整盘后日报与量化投委会诊断卡均走纯剪贴板复制）  
 > **权威设计与 SOP**：[../../2026-11-28-obsidian-personal-knowledge-design.md](../../2026-11-28-obsidian-personal-knowledge-design.md) · [../../obsidian-personal-knowledge-current-sop.md](../../obsidian-personal-knowledge-current-sop.md)
 
 ---
@@ -53,6 +53,7 @@
 | 共享动态图服务（8874）+ 34 份初始归档 + 4 建档指标路由 | `正式启用（手动启停）` | `start_charts.py` / `live_chart.py` 已接入正式库，无自动调度 |
 | 个人收藏独立分区 + 独立待审清单 | `正式启用（空分区）` | `D:/个人知识库` 空分区已在 Obsidian 1.15.1 核验通过；`personal_clips.py` 须显式 `--formal` 手动执行 |
 | 有限 S5 AKShare 央视单日试运行 & Web Clipper 正式单批 | `已完成并永久关闭` | `trial-state.json`（`phase:"closed", enabled:false`，入库 1 篇生成 1 原油待审差异，0 采纳）与 `permit.json`（`phase:"closed"`）均已关闭 |
+| 开源项目与工具分区受控导入（`scripts/obsidian_market/{open_source_import,open_source_trial}.py`） | `隔离已验` + `正式首批完成并关停许可` | 隔离冷启动/增量导入（`e680227`）与正式首批 4 份样本/1 张批次卡/Qlib 档案单次受控导入（`f8d6f1e`）均已通过，写入许可已关闭；HTML 外部渲染待桌面端确认 |
 | QDC 共享日线图表（`live_chart.py` 适配 `qdc_market.sqlite`）与前端纯剪贴板卡片 | `离线单测与回环服务已验` · **桌面内嵌目视待确认** | `live_chart.py` 已实测 225 日 `600519` 收盘/元成交额与三窗口 0 增归档；前端 6 业务面纯剪贴板卡片已验；Obsidian 1.15.1 桌面内嵌目视待用户日常启动确认 |
 | 平台工作流自动投递（`queue_news` / `deliver_research`） | `代码已实现` · **正式关闭** | `news_policy/personal_knowledge.py` 硬门控 `SYNTHETIC == '1'` + `isolated_root`，正式库 `selection-focus.json` 亦关闭研究输入 |
 | PDF 直接剪藏（Web Clipper 直接剪 PDF） | `能力受阻` | 实测官方 Web Clipper 1.8.6 直接打开 PDF 正文为空，采用“发布页网页剪藏 + 单独 PDF 附件”替代 |

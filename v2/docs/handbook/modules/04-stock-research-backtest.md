@@ -40,7 +40,7 @@
 ### 2.2 研究假设账本激活、快捷建档、T+5/10/20 结算与深度统计折叠
 - **核心源码**：
   - 后端：`v2/backend/app/research/{quick_create,service,comparison,conclusion_robustness,cost_sensitivity,statistical_inference,uncertainty,event_report}.py`
-  - 前端：`v2/frontend/src/components/ResearchTrackingPanels.tsx`（已由 `2,656` 行拆解为 `233` 行薄编排层）+ `v2/frontend/src/features/research/{researchFormatters,ResearchEventLedger,ResearchEventDrawer,ResearchDeepDiagnostics}.tsx`（`ResearchDeepDiagnostics` 独立 `lazy()` 拆包）
+  - 前端：`v2/frontend/src/features/research/ResearchTrackingPanels.tsx`（已由 `2,656` 行拆解为 `233` 行薄编排层）+ `v2/frontend/src/features/research/{researchFormatters,ResearchEventLedger,ResearchEventDrawer,ResearchDeepDiagnostics}.tsx`（`ResearchDeepDiagnostics` 独立 `lazy()` 拆包）
 - **统一研究假设快捷建档（`POST /api/v2/research/events/quick-create`，0 LLM）**：支持从个股、题材快检、领域或手工（1..50 标的）只读校验 `qdc_market.sqlite` 标的身份、收盘价与 `stock_adj_factor.hfq_factor`，幂等写入既有 `research_event_v2` + `research_basket_v2`（`universe_snapshot_id="qdc_native_all_a"`，0 新增表），创建后立即可结算；另保留题材推送、物化信号确认与历史种子三类来源。
 - **清爽台账与 T+5 / T+10 / T+20 结算**：`ResearchEventLedger.tsx` 提供顶部「+ 新建研究假设」快捷弹层与单笔/批量一键 T+5/10/20 `hfq` 结算（`POST /api/v2/research/events/{id}/settle` 硬校验 `horizons == [5, 10, 20]`，基于本地基准默认 `000300.SH` 重算收益、超额、最大回撤、个股归因与 6 条规则解释）。
 - **右侧复盘抽屉（`ResearchEventDrawer.tsx`）**：复用 `SlideOverDrawer` 展示纯 SVG 收益曲线、个股归因、规则解释与受控 AI 复盘报告。

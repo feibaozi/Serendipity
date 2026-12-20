@@ -1,7 +1,7 @@
 # 01 · Serendipity V2 项目整体设计
 
 > **文档角色**：项目级架构总纲（设计初衷、问题定义、预期效果、数据底座总览与九大模块设计方案）  
-> **核对日期**：2026-12-21（`v2.12-stock-research-pro`：D 盘统一双库切源 + 代码瘦身 + 双主题终端翻新 + 全站闭环 + 独立量化工作坊 Q1–Q6 全栈 + 今日工作台单页全站总控 + 领域与对象图谱量化就绪 + 新闻情报 QDC 四桶分流 + M4 个股 QDC 4 座免费富矿尽调台、研究账本激活与题材快检纯度升级核验）  
+> **核对日期**：2026-12-21（`v2.13-workbench-admin-pro`：D 盘统一双库切源 + 代码瘦身 + 双主题终端翻新 + 全站闭环 + 独立量化工作坊 Q1–Q6 全栈 + 今日工作台单页全站总控 + 领域与对象图谱量化就绪及 `rev=4` 全量补标 + 新闻情报 QDC 四桶分流 + M4 个股 QDC 4 座免费富矿尽调台/研究账本激活/题材快检纯度升级 + M7 图谱工作台 `rev=4` 着色/拆解与双库只读运维总控核验）  
 > **实时进度与缺口**：不在此文堆叠，统一查阅 [05-status-and-gaps.md](05-status-and-gaps.md)
 
 ---
@@ -150,14 +150,14 @@ flowchart TB
 | **量化工作坊** (`?view=quant`) | [M9 独立量化工作坊](modules/09-quant-studio.md) | 6 大工作台全 SVG 懒加载：5 入口因子中心与未来函数安检门（含 Paper-to-Factor 副驾 / Alpha-Evolve / 本地 RTX 5060 NLP 因子）、单因子检验 & Event Study CAR & 微观结构流式聚合、声明式/CVXPY/HRP/BL（含冻结情报草案）/Python SDK/Purged ML & CUDA DL & DFL/因果 HMM/GP/Multi-Pod（含 Bandit）、双引擎高保真回测 & ETF/转债/股指期货对冲 & 投委会 AI 诊断、Lite-Barra/CPCV/PBO 归因、手工盘后模拟盘 & Obsidian 卡片 | **全栈收官（`v2.7-quant-ai`）**：后端 57 模块 / 83 路由、前端全 6 Tab 全 SVG；225 日短样本由 ADR-19 门禁守护，补拉历史年卷后零改动热扩展 |
 | **独立工具：研究实验室** (`?tool=research-lab`) | [M5 单 Agent 研究实验室](modules/05-research-lab.md) | 方案 A 受控 `.venv` 桥接：新建研究 + 模板/URL 预填 + 多轮对话 + `submit_plan` 审批卡 + 无网 Docker 计算 + 人工结项 | **主前端正式上线**：支持完整前后端闭环（并发互斥、脱敏报错）；与量化工作坊零耦合，多 Agent 112 路由默认 0 挂载 |
 | **Obsidian 个人知识主库** (`D:/个人知识库`) | [M6 Obsidian 知识库](modules/06-obsidian-knowledge.md) | 个人主库四重点页与差异审核、`live_chart.py` 动态图（已切 `qdc_market.sqlite`）、剪藏、前端纯剪贴板 Markdown 卡片复制 | **隔离与手动维护运行**：旧后端 `app/knowledge/*` 已物理下线，前端卡片复制零自动写盘 |
-| **独立工具：图谱工作台** (`?tool=visual-workbench`)<br>**系统管理** (`?view=admin`) | [M7 可视化与系统管理](modules/07-visual-and-admin.md) | 玻璃态顶栏 + `react-resizable-panels` 可拖拽三栏 + `MagicCard` + 深链聚焦；QDC 9 域水位 + `qdc_eod_update` + LLM 槽位健康度卡 | **正式上线**：进入管理页 `non-GET=0`，槽位健康实时联动 `deepseek_screening`（零密钥泄露） |
+| **独立工具：图谱工作台** (`?tool=visual-workbench`)<br>**系统管理** (`?view=admin`) | [M7 可视化与系统管理](modules/07-visual-and-admin.md) | 拆解重构后的图谱工作台（`rev=4` 边角色/极性着色与过滤、M2 纯度透传、3D/2D/子图、可拖拽三栏、`MagicCard` 与深链聚焦）；盘后 5 步总控（QDC 9 域 + `quant_lake` PIT 水位 + 默认关闭的可选 PIT 刷新）+ 真·双库只读数据浏览器 + `LlmSlotHealthCard` 与 8 任务门禁一览 | **正式上线（`v2.13-workbench-admin-pro`）**：`VisualWorkbench.tsx=430L`、`main.tsx=756L`、进入管理页 `non-GET=0`，全站槽位健康与任务门禁实时脱敏联动（零密钥泄露） |
 | 本地三运行环 + 云端规划 | [M8 云端与运行环境](modules/08-cloud-and-runtime.md) | 宿主 8703/5173（含量化工作坊与桌面启动器）vs 独立 `.venv`（方案 A 桥接）vs Docker 3.12 无网容器；云端 4C16G 方案 C0–C8 | 本地三环已全量贯通；**个人云端 C0–C8 保持仅设计规划，未施工** |
 
 ---
 
 ## 五、当前系统整体成熟度与留存演进边界
 
-经过 `v2.0-qdc-unified` → `v2.1-slim-clean` → `v2.2-ui-productized` → `v2.3-product-closure` → `v2.4-quant-core` → `v2.5-quant-pro` → `v2.6-quant-frontier` → `v2.7-quant-ai` → `v2.8-workbench-cockpit` → `v2.9-domain-graph-pro` → `v2.10-graph-quant-ready` → `v2.11-news-intel-pro` → `v2.12-stock-research-pro` 十三个里程碑演进，**主客观产业投研翼（含今日工作台总控、量化就绪领域图谱、QDC 四桶新闻情报、M4 个股深度尽调台/研究假设账本/题材快检）、独立量化工作坊 Q1–Q6 全栈与单 Agent 探索环已全部建成收口**。当前仅保留以下受控边界与按需演进项（明细见 [05-status-and-gaps.md](05-status-and-gaps.md)）：
+经过 `v2.0-qdc-unified` → `v2.1-slim-clean` → `v2.2-ui-productized` → `v2.3-product-closure` → `v2.4-quant-core` → `v2.5-quant-pro` → `v2.6-quant-frontier` → `v2.7-quant-ai` → `v2.8-workbench-cockpit` → `v2.9-domain-graph-pro` → `v2.10-graph-quant-ready` → `v2.11-news-intel-pro` → `v2.12-stock-research-pro` → `v2.13-workbench-admin-pro` 十四个里程碑演进，**主客观产业投研翼（含今日工作台总控、量化就绪领域图谱 `rev=4`、QDC 四桶新闻情报、M4 个股深度尽调台/研究假设账本/题材快检、M7 图谱工作台与双库运维总控）、独立量化工作坊 Q1–Q6 全栈与单 Agent 探索环已全部建成收口**。当前仅保留以下受控边界与按需演进项（明细见 [05-status-and-gaps.md](05-status-and-gaps.md)）：
 
 1. **人为保留的常驻安全开关**：自动后台调度保持关闭（`scheduler_runtime_v2.enabled=False`）；付费 LLM（单 Agent 提问、新闻精选手动轻导航）必须由用户显式触发确认；盘后模拟盘严禁接入自动下单；多 Agent 源码与 492 测试保持物理封存隔离。
 2. **数据跨度与日常实操观察**：当前日频 QDC 本地卷覆盖 2026 年 225 个交易日（量化工作坊由 ADR-19 `Sample-Adequacy Guard` 自动守护并阻断短样本 ML 直上模拟盘，按需补拉 2018–2025 日频核心年卷后点击刷新 PIT 面板即可热解锁跨周期验证）；`.env` 中 `DEEPSEEK_API_KEY_2` 余额耗尽（已由 `slot_health` 与 402 自动切槽兜底）；正式 `8703/5173` 重启后的新 UI 目视复验与 Obsidian 桌面内嵌目视待日常使用中观察确认。

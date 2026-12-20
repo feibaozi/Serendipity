@@ -27,7 +27,7 @@ milestone.
 - **Evolution backlog**: `v2/docs/handbook/backlog/*.md` holds dated future
   improvement ideas (with current module baseline at top).
 - **Immutable archives**: Never append progress logs to archived blueprints or
-  SOPs (`v2/docs/handbook/milestones/07`–`17`) or modify `v2/docs/audits/**` /
+  SOPs (`v2/docs/handbook/milestones/07`–`22`) or modify `v2/docs/audits/**` /
   `v2/docs/evidence/**`.
 - **Evidence rigor**: Label unverified runtime/external state explicitly as
   `未核实` (never guess); never read or print `.env` secret values.
@@ -46,7 +46,7 @@ milestone.
    `v2/db/schema_app_core.sql`) and latest verified `pytest -m core` / `npm run build`
    metrics recorded in `05-status-and-gaps.md`.
 
-## Step 2: Systematic Drift Audit Across All 29 Handbook Files
+## Step 2: Systematic Drift Audit Across All 34 Handbook Files
 Check every non-archived handbook file against Step 1 ground truth:
 1. **`00-README.md`**: Total doc count, summary table metrics, active vs archived SOP labels.
 2. **`01-project-overview.md`**: System architecture Mermaid diagram, dual-DB topology, frontend nav views, active route count, and high-level maturity summary.

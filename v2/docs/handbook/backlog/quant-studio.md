@@ -8,15 +8,15 @@
 
 ---
 
-## 一、量化工作坊当前真实基线现状（截至 `2026-12-16` · 量化收官 `v2.7-quant-ai` / 平台现行 `v2.8-workbench-cockpit`）
+## 一、量化工作坊当前真实基线现状（截至 `2026-12-21` · 量化收官 `v2.7-quant-ai` / 平台现行 `v2.13-workbench-admin-pro`）
 
 | 维度 | 当前已落地实态（权威索引见 [05-status-and-gaps.md](../05-status-and-gaps.md)） |
 | :--- | :--- |
-| **里程碑与架构** | **Q1–Q6 全部 27 包（`Q1A–Q6F`）已收官并打标 `v2.7-quant-ai`**，并于 **`v2.8-workbench-cockpit`** 单向只读联通今日工作台首屏（8 风格、因果 HMM 双印证、活跃模拟盘快览）；后端 `v2/backend/app/quant_studio/` 共 **57 模块**、`/api/v2/quant/*` 共 **83 条**活跃路由（全站 306 条）；`serendipity_app.sqlite` 含 **20 张 `quant_*` 表**（全库 `165` 表含 `sqlite_sequence`），`qdc_market.sqlite` 保持 `0` 量化膨胀表 |
-| **前端工作台（`/?view=quant`）** | 独立懒加载（`193.54 kB`，主包 `455.29 kB < 500 KB`），维持 **6 个顶级 Tab 零冗余**（内嵌 Paper-to-Factor 抽屉、Alpha-Evolve 演进、本地 GPU NLP 工厂、冻结情报 BL 草案审阅表、因果 HMM SVG、DFL、Multi-Pod Bandit 与投委会 AI 诊断卡），全站图表 **`0 <canvas>`（全 SVGRenderer）**，支持纯前端剪贴板 Obsidian 卡片与个股页 ADR-05 只读风格参考卡 |
+| **里程碑与架构** | **Q1–Q6 全部 27 包（`Q1A–Q6F`）已收官并打标 `v2.7-quant-ai`**，并于 **`v2.8-workbench-cockpit`** 单向只读联通今日工作台首屏（8 风格、因果 HMM 双印证、活跃模拟盘快览）、于 **`v2.10-graph-quant-ready`** 对接只读图谱扩散矩阵 `/object-graph/diffusion-matrix`（正式库 `rev=4` 196 条边已全量补标）、于 **`v2.13-workbench-admin-pro`** 接入管理页只读 `quant_lake_status` 与盘后可选 PIT 刷新（`include_quant_pit_refresh=False` 默认关闭）；后端 `v2/backend/app/quant_studio/` 共 **57 模块**、`/api/v2/quant/*` 共 **83 条**活跃路由（全站 `323` 条）；`serendipity_app.sqlite` 含 **20 张 `quant_*` 表**（全库 `165` 表含 `sqlite_sequence`），`qdc_market.sqlite` 保持 `0` 量化膨胀表 |
+| **前端工作台（`/?view=quant`）** | 独立懒加载（主包 `397.25 kB < 500 KB`），维持 **6 个顶级 Tab 零冗余**（内嵌 Paper-to-Factor 抽屉、Alpha-Evolve 演进、本地 GPU NLP 工厂、冻结情报 BL 草案审阅表、因果 HMM SVG、DFL、Multi-Pod Bandit 与投委会 AI 诊断卡），全站图表 **`0 <canvas>`（全 SVGRenderer）**，支持纯前端剪贴板 Obsidian 卡片与个股页 ADR-05 只读风格参考卡 |
 | **已具备的数值 AI 能力** | ① 表格金融 ML：Rolling/Expanding + `PurgedEmbargoSplitter` + Ridge/Lasso/LightGBM（含 LambdaRank & 自定义 RankIC 早停）+ `SHAP` 漂移归因；② 本机 **RTX 5060 (8 GB) CUDA** 深度学习：`CrossSectionMLP` / `StockSeqGRU` / `StockSeqTransformer` / `IndustryChainGAT`；③ 受限算子树 GP 符号回归挖因子；④ **Q6E 前沿因果数值 AI**：纯 NumPy 因果前向滤波 Gaussian HMM（零 Viterbi/Smoother）、PyTorch 端到端费后可微组合学习 DFL（Net-Sharpe）、Multi-Pod 因果 EXP3-IX / 衰减 LinUCB Bandit 风险预算微调 |
 | **已具备的生成式 LLM 副驾与本地 GPU NLP 能力** | ① **Q6A–Q6C 四项受控 LLM 副驾**（强制 `confirm_paid_llm=true`、402 自动切槽 + `slot_health` 脱敏联动、全量审计落 `quant_copilot_run_v1`、自动化测试严格 `llm_calls=0`）：Paper-to-Factor 自动编译器（含未来函数安检与 `<=2` 轮自修复）、`< 4 KB` 投委会诊断医生（可并入 Obsidian 纯剪贴板卡片）、单步 `<= 5` 轮假设驱动 Alpha-Evolve 闭环（精确计入不可删 `quant_trial_ledger_v1`）、冻结情报 → Black-Litterman 观点草案器；② **Q6D 本地 RTX 5060 零 Token 费用金融 NLP 工厂**：离线加载 `D:\Serendipity_models\Qwen3-Embedding-0.6B`（`local_files_only=True`），严格按 `available_date` 产出 3 类另类因子落盘 `quant_lake/factors/nlp_*/v1.parquet` |
-| **数据跨度与已验范围** | 离线回归 `pytest -m core` **`187/187`** 全绿；RTX 5060 本地 Qwen3-Embedding-0.6B（`3,160` 文本 `15.068 s` / `2178.17 MB`）、DFL（`5.109 s` / `65.72 MB`）、GRU/GAT 与真实 2026-01 高频聚合均已实证（退出显存均归零 `0.0 MB`）；当前日频 QDC 覆盖 **2026 年 225 交易日**（受 ADR-19 `Sample-Adequacy Guard` 门禁保护，短样本 ML/DL/DFL 禁止直上模拟盘）；重启 `8703/5173` 后正式实盘目视态标为 **`未核实`** |
+| **数据跨度与已验范围** | 离线回归 `pytest -m core` **`217/217`** 全绿；RTX 5060 本地 Qwen3-Embedding-0.6B（`3,160` 文本 `15.068 s` / `2178.17 MB`）、DFL（`5.109 s` / `65.72 MB`）、GRU/GAT 与真实 2026-01 高频聚合均已实证（退出显存均归零 `0.0 MB`）；当前日频 QDC 覆盖 **2026 年 225 交易日**（受 ADR-19 `Sample-Adequacy Guard` 门禁保护，短样本 ML/DL/DFL 禁止直上模拟盘）；重启 `8703/5173` 后正式实盘目视态标为 **`未核实`** |
 
 ---
 

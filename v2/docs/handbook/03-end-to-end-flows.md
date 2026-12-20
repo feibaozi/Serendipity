@@ -1,7 +1,7 @@
 # 03 · 跨模块核心端到端链路与当前边界图集
 
 > **文档角色**：串联 Serendipity V2 六条核心跨模块业务闭环，并在图上直接标明**当前已贯通环节与受控/待验边界**  
-> **核对日期**：2026-12-21（`v2.12-stock-research-pro` 源码与 Q1–Q6 / W0–W4 / G0–G4 / K0–K2 / N0–N3 / R0–R3 收口回执核实；独立量化工作坊、单页工作台总控、领域/对象图谱、新闻情报与 M4 个股深度尽调/研究账本/题材快检升级详见 [modules/09-quant-studio.md](modules/09-quant-studio.md)、[modules/01-market-tracking.md](modules/01-market-tracking.md)、[modules/02-domain-and-graph.md](modules/02-domain-and-graph.md)、[modules/03-news-and-events.md](modules/03-news-and-events.md) 与 [modules/04-stock-research-backtest.md](modules/04-stock-research-backtest.md)）
+> **核对日期**：2026-12-21（`v2.13-workbench-admin-pro` 源码与 Q1–Q6 / W0–W4 / G0–G4 / K0–K2 / N0–N3 / R0–R3 / A0–A2 收口回执核实；独立量化工作坊、单页工作台总控、领域/对象图谱、新闻情报、M4 个股深度尽调/研究账本/题材快检及 M7 可视化图谱与双库运维总控升级详见 [modules/09-quant-studio.md](modules/09-quant-studio.md)、[modules/01-market-tracking.md](modules/01-market-tracking.md)、[modules/02-domain-and-graph.md](modules/02-domain-and-graph.md)、[modules/03-news-and-events.md](modules/03-news-and-events.md)、[modules/04-stock-research-backtest.md](modules/04-stock-research-backtest.md) 与 [modules/07-visual-and-admin.md](modules/07-visual-and-admin.md)）
 
 ---
 
@@ -36,8 +36,8 @@ flowchart LR
     U2["反向路径：市场发现→东财板块直出候选<br/>或候选协同治理<br/>(market_discovery/candidates.py)"] --> G
     G -->|"配置落盘 + 异步 domain_creation"| I["身份解析 & 证券末端锚定<br/>object_graph/resolution.py + stock_preparation.py<br/>(歧义→manual.py 人工澄清)"]
     I --> P["版本化母画像 + 分面向量 + 对象简卡<br/>object_profile_snapshot_v2<br/>object_navigation_card_v2 (v3)"]
-    P --> R["对象对业务关系 + 图谱 Revision 发布<br/>matching_network_snapshot_v2<br/>【正式已有: 两域90对象/57绑定/196边 (rev 3)】"]
-    R -->|"config_hash + 显式绑定"| V["领域监控 (AnimatedBeam) / 题材 / 个股 / 图谱工作台 (3D·2D·深链)"]
+    P --> R["对象对业务关系 + 图谱 Revision 发布<br/>matching_network_snapshot_v2<br/>【正式已有: 两域90对象/57绑定/196边 (rev 4 · 全量角色补标)】"]
+    R -->|"config_hash + 显式绑定 + rev=4 边角色"| V["领域监控 (AnimatedBeam) / 题材 / 个股 / 图谱工作台 (3D·2D·角色着色·深链)"]
 
     style G fill:#e6f4ea,stroke:#1e8e3e
     style R fill:#e6f4ea,stroke:#1e8e3e
@@ -46,7 +46,7 @@ flowchart LR
 ```
 
 **已通与边界核实**：
-- **已通**：正向两域（`ai_server`、`data_center_infrastructure`）`revision 3`（90 对象、57 绑定、196 边）正式运行；领域配置已移除旧 Tushare 补数按钮，改为 QDC 只读覆盖核验；图谱工作台 `/?tool=visual-workbench` 已产品化（支持可拖拽三栏、`MagicCard` 与 `domain_id/object_id` 深链定位）。
+- **已通**：正向两域（`ai_server`、`data_center_infrastructure`）`revision 4`（90 对象、57 绑定、196 条全量补标 `role_type/polarity/lag` 业务边）正式运行；领域配置已移除旧 Tushare 补数按钮，改为 QDC 只读覆盖核验；图谱工作台 `/?tool=visual-workbench` 已升级支持 `rev=4` 边角色/极性着色与过滤、M2 纯度透传、可拖拽三栏、`MagicCard` 与 `domain_id/object_id` 深链定位。
 - **边界**：隔离库已验证东财板块直出反向发现候选，但正式库尚未从零实跑第三新领域全自动建图与真实人工身份澄清实例。
 
 ---
