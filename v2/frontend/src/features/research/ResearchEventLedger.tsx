@@ -414,7 +414,7 @@ export function ResearchEventLedger({
                       className="cursor-pointer transition"
                       style={{
                         borderBottom: '1px solid var(--border-subtle)',
-                        background: isSelected ? 'var(--surface-2)' : 'transparent',
+                        background: isSelected ? 'var(--accent-soft)' : 'transparent',
                       }}
                     >
                       <td className="py-2.5 pr-2">

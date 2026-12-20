@@ -241,7 +241,7 @@ function NewsHeatSvgChart({ series }: { series: StockNewsHeatDayItem[] }) {
                   fill="var(--down)"
                 />
               )}
-              {(idx === 0 || idx === series.length - 1 || idx % 7 === 0) && (
+              {(idx === 0 || idx === series.length - 1 || (idx % 7 === 0 && series.length - 1 - idx >= 4)) && (
                 <text
                   x={x + barW / 2}
                   y={height - 8}

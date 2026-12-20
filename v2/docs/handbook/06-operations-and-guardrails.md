@@ -1,7 +1,7 @@
 # 06 · 运行环境、红线清单与人工授权关口手册
 
 > **文档角色**：接手开工前的**必读防踩坑手册**（环境拓扑、端口分工、环境变量清单、LLM 路由配置、运维脚本、安全红线与人工授权边界）  
-> **核对日期**：2026-12-18（`v2.11-news-intel-pro` 源码、`.env.example`、`config/llm_routing.yaml`、`v2/scripts/` 及安全门禁核验；**未读取 `.env` 密钥**）
+> **核对日期**：2026-12-21（`v2.12-stock-research-pro` 源码、`.env.example`、`config/llm_routing.yaml`、`v2/scripts/` 及安全门禁核验；**未读取 `.env` 密钥**）
 
 ---
 
@@ -19,7 +19,7 @@ Serendipity V2 实际存在 **3 套独立运行环境**，**严禁混用 Python 
 > **关键运行提示**：
 > - 根目录 V1 遗产（原 `app.py`、`start_serendipity.cmd` 等 470 文件）已于包 D0 物理清除，但启动 V2 后端或单 Agent CLI 仍须将工作目录设为 `v2/backend`（确保 `app.*` 相对导入正确）。
 > - Windows 沙箱下 FastAPI `TestClient` 偶发 `socketpair` 挂起，属已知环境现象；沙箱内只跑纯单测（`pytest -m core --basetemp ../../_tmp/pytest-<tag>`），HTTP/浏览器验收使用隔离本地进程。
-> - 若 Git 写操作在沙箱内遇到 `.git/*.lock` 冲突，仅重跑该单条 Git 写命令；仓库已有完整 Git 历史与 `v2.0-qdc-unified`、`v2.1-slim-clean`、`v2.2-ui-productized`、`v2.3-product-closure`、`v2.4-quant-core`、`v2.5-quant-pro`、`v2.6-quant-frontier`、`v2.7-quant-ai`、`v2.8-workbench-cockpit`、`v2.9-domain-graph-pro`、`v2.10-graph-quant-ready`、`v2.11-news-intel-pro` 十二个里程碑标签，**严禁改写或删除既有黄金标签**。
+> - 若 Git 写操作在沙箱内遇到 `.git/*.lock` 冲突，仅重跑该单条 Git 写命令；仓库已有完整 Git 历史与 `v2.0-qdc-unified`、`v2.1-slim-clean`、`v2.2-ui-productized`、`v2.3-product-closure`、`v2.4-quant-core`、`v2.5-quant-pro`、`v2.6-quant-frontier`、`v2.7-quant-ai`、`v2.8-workbench-cockpit`、`v2.9-domain-graph-pro`、`v2.10-graph-quant-ready`、`v2.11-news-intel-pro`、`v2.12-stock-research-pro` 十三个里程碑标签，**严禁改写或删除既有黄金标签**。
 
 ---
 
@@ -48,7 +48,7 @@ Serendipity V2 实际存在 **3 套独立运行环境**，**严禁混用 Python 
 | 授权关口 | 必须明确的范围要素 | 严禁的越权行为 |
 |---|---|---|
 | **1. QDC 正式双库建库/切源与正式库变更** | 目标库路径、一致性备份留证、验证回执 | 未经授权直接切换正式 `.env` 或修改 D 盘正式库 |
-| **2. 付费 LLM 外发与模型路由变更** | 具体任务、样本范围/条数、选用模型通道（如 `manual-navigate` 勾选 1–5 篇、`retry-failed` 单篇断点重试、`/text-research/ask` 按需精读、`single-agent` 发起对话、量化副驾 `confirm_paid_llm=true` 写端点） | 擅自触发全量历史新闻匹配、动作总线自动提交单 Agent 提问、绕过 `confirm_paid_llm=true` 调起按需精读/重试/量化副驾、重跑已完成模型调用、自动化测试中 `llm_calls > 0` |
+| **2. 付费 LLM 外发与模型路由变更** | 具体任务、样本范围/条数、选用模型通道（如 `manual-navigate` 勾选 1–5 篇、`retry-failed` 单篇断点重试、`/text-research/ask` 按需精读、`/research/events/{id}/ai-report` 事件 AI 复盘与 `/research/daily-brief-comment` AI 简评、`single-agent` 发起对话、量化副驾 `confirm_paid_llm=true` 写端点） | 擅自触发全量历史新闻匹配、动作总线自动提交单 Agent 提问、绕过 `confirm_paid_llm=true` 调起按需精读/重试/AI 复盘/AI 简评/量化副驾、重跑已完成模型调用、自动化测试中 `llm_calls > 0` |
 | **3. 单 Agent 正式研究计算启动** | 具体 `plan_id`、代码快照、输入选择与预算 | 代用户提交 `approved=True, start=True` 或绕过 `submit_plan` 直接物化真实副本 |
 | **4. 单 Agent 研究结项** | 明确会话 ID 与最终交付审阅结果 | 未经用户确认自动置 `closed=True` |
 | **5. Obsidian 正式主库写入 / 核心页采纳** | 精确来源/日期/条数，或精确提案 ID + 页面基线 | 不经审核修改 `更新需审核: true` 正文、自动写入 `D:/个人知识库` |

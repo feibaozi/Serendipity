@@ -1,7 +1,7 @@
 # 03 · 跨模块核心端到端链路与当前边界图集
 
 > **文档角色**：串联 Serendipity V2 六条核心跨模块业务闭环，并在图上直接标明**当前已贯通环节与受控/待验边界**  
-> **核对日期**：2026-12-18（`v2.11-news-intel-pro` 源码与 Q1–Q6 / W0–W4 / G0–G4 / K0–K2 / N0–N3 收口回执核实；独立量化工作坊、单页工作台总控、领域/对象图谱与新闻情报升级详见 [modules/09-quant-studio.md](modules/09-quant-studio.md)、[modules/01-market-tracking.md](modules/01-market-tracking.md)、[modules/02-domain-and-graph.md](modules/02-domain-and-graph.md) 与 [modules/03-news-and-events.md](modules/03-news-and-events.md)）
+> **核对日期**：2026-12-21（`v2.12-stock-research-pro` 源码与 Q1–Q6 / W0–W4 / G0–G4 / K0–K2 / N0–N3 / R0–R3 收口回执核实；独立量化工作坊、单页工作台总控、领域/对象图谱、新闻情报与 M4 个股深度尽调/研究账本/题材快检升级详见 [modules/09-quant-studio.md](modules/09-quant-studio.md)、[modules/01-market-tracking.md](modules/01-market-tracking.md)、[modules/02-domain-and-graph.md](modules/02-domain-and-graph.md)、[modules/03-news-and-events.md](modules/03-news-and-events.md) 与 [modules/04-stock-research-backtest.md](modules/04-stock-research-backtest.md)）
 
 ---
 
@@ -23,7 +23,7 @@ flowchart LR
 ```
 
 **已通与边界核实**：
-- **已通**：9 域统一建库、单页全站总控驾驶舱（W0–W4：5 项只读指挥条、9 宽基与 2 剪刀差、隔夜海外宏观、个人自选池、5 手风琴折叠与东财 4 切片轮动）、东财 1,094 板块轮动与 Treemap（U2/P4）、个股 `stock_fact_rule_v3`（S4/P2）、`hfq/raw` 与定期再平衡回测（S5/P2）、`qdc_eod_update` 盘后一键闭环（0 LLM）全部打通。
+- **已通**：9 域统一建库、单页全站总控驾驶舱（W0–W4：5 项只读指挥条、9 宽基与 2 剪刀差、隔夜海外宏观、个人自选池、5 手风琴折叠与东财 4 切片轮动）、东财 1,094 板块轮动与 Treemap（U2/P4）、个股深度尽调台（S4/P2/R0–R3：`stock_fact_rule_v3` + QDC 4 座免费 Parquet 富矿 + M2 纯度/`rev=4` 一跳传导 + 一键自选/快捷建档 `quick-create`/产业链快检）、清爽研究假设账本（T+5/10/20 `hfq` 结算 + `ResearchEventDrawer` 403 门禁与 `slot_health` + 折叠深度统计）、题材快检（M2 `min_exposure_weight` 纯度选篮 + `hfq/raw` 周/月调仓 + 一键推送研究事件，M4 全程 `qdc_native_all_a` 脱钩旧宇宙表）、`qdc_eod_update` 盘后一键闭环（0 LLM）全部打通。
 - **边界**：自动调度保持关闭（`enabled=False`）；东财历史完整分母未知按 ADR-02 固定 `expected_member_count=NULL, member_ranking_ready=False`；2026-12-09 之后新交易日到货待连续多日 `qdc_eod_update` 观察。
 
 ---
