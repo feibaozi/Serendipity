@@ -197,11 +197,15 @@ def update_runtime(request: RuntimeUpdateRequest) -> SchedulerResponse:
 
 @router.get("/qdc-watermarks", response_model=SchedulerResponse)
 def scheduler_qdc_watermarks() -> SchedulerResponse:
-    """Read-only QDC 9-domain watermark overview (zero DB writes, zero full-table scans)."""
+    """Read-only QDC 9-domain watermark overview + quant_lake PIT status (zero DB writes)."""
+    from app.platform_data.eod_update import get_quant_lake_status
     from app.platform_data.query_facade import get_qdc_watermarks_overview
 
     try:
-        data = get_qdc_watermarks_overview()
+        data = dict(get_qdc_watermarks_overview())
+        data["quant_lake_status"] = get_quant_lake_status()
+        data.setdefault("universe_snapshot_id", "qdc_native_all_a")
+        data.setdefault("scope_status", "qdc_native")
     except (OSError, ValueError) as exc:
         return SchedulerResponse(ok=False, data=None, error=str(exc))
     return SchedulerResponse(ok=True, data=data)
@@ -223,6 +227,19 @@ def scheduler_daily_closeout_assessment(limit: int = Query(default=100, ge=30, l
     return SchedulerResponse(ok=True, data=get_daily_closeout_stability_assessment(limit=limit))
 
 
+def _normalize_qdc_native_diagnostic(data: Any) -> Any:
+    """Eliminate legacy scope_missing diagnostic noise when old universe table is empty."""
+    if not isinstance(data, dict):
+        return data
+    out = dict(data)
+    if out.get("scope_status") == "scope_missing" or (
+        not out.get("universe_snapshot_id") and out.get("status") == "blocked"
+    ):
+        out["universe_snapshot_id"] = out.get("universe_snapshot_id") or "qdc_native_all_a"
+        out["scope_status"] = "qdc_native"
+    return out
+
+
 @router.get("/historical-replay/readiness", response_model=SchedulerResponse)
 def historical_replay_readiness(
     start_date: str = Query(..., min_length=8, max_length=20),
@@ -241,7 +258,7 @@ def historical_replay_readiness(
         )
     except ValueError as exc:
         return SchedulerResponse(ok=False, error=str(exc))
-    return SchedulerResponse(ok=True, data=data)
+    return SchedulerResponse(ok=True, data=_normalize_qdc_native_diagnostic(data))
 
 
 @router.get("/historical-replay/theme-score-readiness", response_model=SchedulerResponse)

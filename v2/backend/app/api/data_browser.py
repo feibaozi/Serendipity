@@ -1,13 +1,18 @@
 from __future__ import annotations
 
 import json
-from typing import Any
+from pathlib import Path
+import sqlite3
+from typing import Any, Literal
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
 from app.catalysts.effects import FORMAL_CATALYST_ORIGIN
-from app.db.connection import get_conn, init_db
+from app.db import connection as db_connection
+
+
+DbTarget = Literal["app", "market"]
 
 
 class DataBrowserResponse(BaseModel):
@@ -16,7 +21,230 @@ class DataBrowserResponse(BaseModel):
     error: str | None = None
 
 
-_DATASETS: tuple[dict[str, Any], ...] = (
+_APP_ACTIVE_DATASETS: tuple[dict[str, Any], ...] = (
+    {
+        "dataset": "matching_network_snapshot",
+        "label": "全局标准对象图谱快照",
+        "description": "已发布的全局对象关系图谱快照（含 rev=4 边角色与极性）。",
+        "table": "matching_network_snapshot_v2",
+        "date_field": "created_at",
+        "entity_field": "network_id",
+        "category": "对象图谱",
+    },
+    {
+        "dataset": "standard_object",
+        "label": "全局标准对象",
+        "description": "全局唯一身份的标准对象目录、定义与别名。",
+        "table": "standard_object_v2",
+        "date_field": "updated_at",
+        "entity_field": "object_id",
+        "category": "对象图谱",
+    },
+    {
+        "dataset": "domain_node_binding",
+        "label": "领域节点绑定",
+        "description": "各领域产业链节点与全局标准对象的显式绑定关系。",
+        "table": "domain_node_binding_v2",
+        "date_field": "created_at",
+        "entity_field": "object_id",
+        "category": "对象图谱",
+    },
+    {
+        "dataset": "user_watchlist_item",
+        "label": "个人自选池",
+        "description": "今日工作台与个股尽调台维护的个人分组自选标的。",
+        "table": "user_watchlist_item_v1",
+        "date_field": "updated_at",
+        "entity_field": "stock_code",
+        "category": "个人工作台",
+    },
+    {
+        "dataset": "news_navigation_job",
+        "label": "新闻轻导航作业",
+        "description": "文章级轻导航（article_navigation_v1）冻结结果与状态记录。",
+        "table": "news_navigation_job_v2",
+        "date_field": "created_at",
+        "entity_field": "news_id",
+        "category": "新闻情报",
+    },
+    {
+        "dataset": "backtest_run",
+        "label": "题材快检回测记录",
+        "description": "静态与定期再平衡篮子回测运行参数、状态与摘要。",
+        "table": "backtest_run_v2",
+        "date_field": "entry_date",
+        "entity_field": "run_id",
+        "category": "研究事实",
+    },
+    {
+        "dataset": "quant_factor",
+        "label": "量化因子注册表",
+        "description": "量化工作坊 5 入口注册因子元数据与当前激活版本。",
+        "table": "quant_factor_v1",
+        "date_field": "updated_at",
+        "entity_field": "factor_id",
+        "category": "量化工作坊",
+    },
+    {
+        "dataset": "quant_strategy",
+        "label": "量化策略注册表",
+        "description": "量化工作坊声明式/优化/SDK/AI 策略元数据与激活版本。",
+        "table": "quant_strategy_v1",
+        "date_field": "updated_at",
+        "entity_field": "strategy_id",
+        "category": "量化工作坊",
+    },
+    {
+        "dataset": "quant_backtest_run",
+        "label": "量化回测运行记录",
+        "description": "量化工作坊双引擎回测 KPI、样本充足度与列式湖路径。",
+        "table": "quant_backtest_run_v1",
+        "date_field": "created_at",
+        "entity_field": "run_id",
+        "category": "量化工作坊",
+    },
+    {
+        "dataset": "quant_paper_portfolio",
+        "label": "量化盘后模拟盘",
+        "description": "手工盘后模拟盘组合净值、现金与状态记录。",
+        "table": "quant_paper_portfolio_v1",
+        "date_field": "updated_at",
+        "entity_field": "portfolio_id",
+        "category": "量化工作坊",
+    },
+)
+
+_MARKET_DATASETS: tuple[dict[str, Any], ...] = (
+    {
+        "dataset": "instrument_identity",
+        "label": "证券身份目录",
+        "description": "QDC 统一证券身份、交易所命名空间、上市日与 A 股标记。",
+        "table": "instrument_identity",
+        "date_field": "listing_date",
+        "entity_field": "instrument_id",
+        "category": "证券身份",
+    },
+    {
+        "dataset": "stock_daily",
+        "label": "A 股日线行情 (QDC)",
+        "description": "QDC 9 域核心日线（开高低收、股成交量 volume_shares 与元成交额 amount_yuan）。",
+        "table": "stock_daily",
+        "date_field": "trade_day",
+        "entity_field": "instrument_id",
+        "category": "行情事实",
+    },
+    {
+        "dataset": "stock_valuation_daily",
+        "label": "个股估值日表 (QDC)",
+        "description": "QDC 日频市盈率 PE_TTM、市净率 PB、市销率 PS_TTM 与总/流通市值。",
+        "table": "stock_valuation_daily",
+        "date_field": "trade_day",
+        "entity_field": "instrument_id",
+        "category": "估值与资金",
+    },
+    {
+        "dataset": "stock_mainflow_daily",
+        "label": "主力资金净流 (QDC)",
+        "description": "QDC 日频主力/超大单/大单净流入金额与占比。",
+        "table": "stock_mainflow_daily",
+        "date_field": "trade_day",
+        "entity_field": "instrument_id",
+        "category": "估值与资金",
+    },
+    {
+        "dataset": "stock_financial_current",
+        "label": "当前财务摘要 (QDC)",
+        "description": "QDC 当前修订版财务指标（毛利率、净利率、资产负债率、营收/净利同比、加权 ROE）。",
+        "table": "stock_financial_current",
+        "date_field": "report_period",
+        "entity_field": "instrument_id",
+        "category": "当前财务",
+    },
+    {
+        "dataset": "index_daily",
+        "label": "宽基指数日线 (QDC)",
+        "description": "沪深 300 / 中证 500 / 创业板等宽基指数日行情。",
+        "table": "index_daily",
+        "date_field": "trade_day",
+        "entity_field": "index_code",
+        "category": "行情事实",
+    },
+    {
+        "dataset": "board_daily",
+        "label": "东财板块日行情 (QDC)",
+        "description": "QDC 东财 1,094 行业与概念板块日度涨跌幅、成交量额。",
+        "table": "board_daily",
+        "date_field": "trade_day",
+        "entity_field": "board_code",
+        "category": "东财板块",
+    },
+    {
+        "dataset": "board_member",
+        "label": "东财板块内容寻址成员 (QDC)",
+        "description": "按内容寻址哈希保存的已观测东财板块成分股（ADR-02 未知完整分母）。",
+        "table": "board_member",
+        "date_field": None,
+        "entity_field": "member_code",
+        "category": "东财板块",
+    },
+    {
+        "dataset": "stock_limit_status",
+        "label": "涨跌停与连板状态 (QDC)",
+        "description": "A 股日频涨停/跌停/触及/连板次数与交易状态事实。",
+        "table": "stock_limit_status",
+        "date_field": "trade_day",
+        "entity_field": "instrument_id",
+        "category": "参考事件",
+    },
+    {
+        "dataset": "stock_st",
+        "label": "ST 风险警示区间 (QDC)",
+        "description": "A 股 ST / *ST 起始与结束交易日区间记录。",
+        "table": "stock_st",
+        "date_field": "start_day",
+        "entity_field": "instrument_id",
+        "category": "参考事件",
+    },
+    {
+        "dataset": "stock_suspend",
+        "label": "停复牌区间 (QDC)",
+        "description": "A 股停牌起始日与复牌日区间记录。",
+        "table": "stock_suspend",
+        "date_field": "start_day",
+        "entity_field": "instrument_id",
+        "category": "参考事件",
+    },
+    {
+        "dataset": "stock_adj_factor",
+        "label": "后复权因子 (QDC)",
+        "description": "A 股除权除息生效日与后复权因子 hfq_factor。",
+        "table": "stock_adj_factor",
+        "date_field": "effective_day",
+        "entity_field": "instrument_id",
+        "category": "参考事件",
+    },
+    {
+        "dataset": "overseas_market_daily",
+        "label": "海外股指与商品宏观 (QDC)",
+        "description": "海外股指、商品期货与宏观基准日度观测序列。",
+        "table": "overseas_market_daily",
+        "date_field": "trade_day",
+        "entity_field": "symbol",
+        "category": "海外宏观",
+    },
+    {
+        "dataset": "trade_calendar",
+        "label": "交易所日历 (QDC)",
+        "description": "各交易所开闭市状态及前后交易日映射。",
+        "table": "trade_calendar",
+        "date_field": "trade_day",
+        "entity_field": "exchange",
+        "category": "证券身份",
+    },
+)
+
+
+_LEGACY_APP_DATASETS: tuple[dict[str, Any], ...] = (
     {
         "dataset": "stock_master",
         "label": "股票主数据",
@@ -424,7 +652,81 @@ _DATASETS: tuple[dict[str, Any], ...] = (
     },
 )
 
-_DATASET_BY_ID = {item["dataset"]: item for item in _DATASETS}
+_LEGACY_COMPAT_TABLES: frozenset[str] = frozenset(
+    {
+        "stock_master_v2",
+        "stock_basic_v2",
+        "stock_daily_v2",
+        "stock_financial_v2",
+        "stock_valuation_daily_v2",
+        "financial_period_calendar_v2",
+        "sector_daily_v2",
+        "choice_sector_registry_v2",
+        "choice_sector_observation_v2",
+        "choice_sector_membership_v2",
+        "sector_daily_canonical_v2",
+        "market_breadth_daily_v2",
+        "market_moneyflow_daily_v2",
+        "universe_market_metric_daily_v2",
+        "trade_calendar_v2",
+        "stock_connect_calendar_v2",
+        "market_universe_snapshot_v2",
+        "stock_master_history_v2",
+        "stock_limit_event_v2",
+        "stock_moneyflow_daily_v2",
+        "capital_event_v2",
+        "overseas_commodity_daily_v2",
+        "macro_series_daily_v2",
+        "stock_adjustment_factor_daily_v2",
+        "stock_corporate_action_v2",
+        "benchmark_daily_v2",
+    }
+)
+
+
+def _normalize_legacy_dataset(item: dict[str, Any]) -> dict[str, Any]:
+    if str(item.get("table") or "") in _LEGACY_COMPAT_TABLES:
+        return {**item, "category": "历史兼容表"}
+    return dict(item)
+
+
+_DATASETS: tuple[dict[str, Any], ...] = (
+    *_APP_ACTIVE_DATASETS,
+    *(_normalize_legacy_dataset(item) for item in _LEGACY_APP_DATASETS),
+)
+
+_DATASET_BY_TARGET: dict[str, dict[str, dict[str, Any]]] = {
+    "app": {item["dataset"]: item for item in _DATASETS},
+    "market": {item["dataset"]: item for item in _MARKET_DATASETS},
+}
+_DATASETS_BY_TARGET: dict[str, tuple[dict[str, Any], ...]] = {
+    "app": _DATASETS,
+    "market": _MARKET_DATASETS,
+}
+_DATASET_BY_ID = _DATASET_BY_TARGET["app"]
+
+
+def _resolve_db_target(db_target: str | None) -> DbTarget:
+    cleaned = str(db_target or "app").strip().lower()
+    if cleaned not in {"app", "market"}:
+        raise ValueError(f"Unsupported db_target: {db_target}")
+    return cleaned  # type: ignore[return-value]
+
+
+def _resolve_target_db_path(target: DbTarget) -> Path | None:
+    if target == "market":
+        return db_connection.get_market_db_path()
+    path = db_connection.get_v2_db_path()
+    if not path.exists():
+        db_connection.init_db()
+    return path
+
+
+def _open_readonly_conn(db_path: Path) -> sqlite3.Connection:
+    conn = sqlite3.connect(db_path.resolve().as_uri() + "?mode=ro", uri=True)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA query_only=ON")
+    return conn
 
 
 def _dataset_scope(dataset: str) -> tuple[list[str], list[Any]]:
@@ -474,52 +776,91 @@ def _table_exists(conn: Any, table: str) -> bool:
     )
 
 
-def list_data_browser_catalog() -> dict[str, Any]:
-    init_db()
-    conn = get_conn()
-    try:
-        datasets: list[dict[str, Any]] = []
-        for definition in _DATASETS:
-            table = str(definition["table"])
-            columns = _table_columns(conn, table) if _table_exists(conn, table) else []
-            available = bool(columns)
-            date_field = str(definition["date_field"])
-            latest_field = "updated_at" if any(item["name"] == "updated_at" for item in columns) else "created_at"
-            if not any(item["name"] == latest_field for item in columns):
-                latest_field = date_field
-            summary = {"row_count": 0, "min_date": None, "max_date": None, "latest_updated_at": None}
-            if available:
-                scope, scope_params = _dataset_scope(str(definition["dataset"]))
-                where = f" WHERE {' AND '.join(scope)}" if scope else ""
-                row = conn.execute(
-                    f"SELECT COUNT(*) AS row_count, MIN({date_field}) AS min_date, "
-                    f"MAX({date_field}) AS max_date, MAX({latest_field}) AS latest_updated_at "
-                    f"FROM {table}{where}",
-                    scope_params,
-                ).fetchone()
-                summary = dict(row)
+def list_data_browser_catalog(db_target: str = "app") -> dict[str, Any]:
+    target = _resolve_db_target(db_target)
+    dataset_defs = _DATASETS_BY_TARGET[target]
+    db_path = _resolve_target_db_path(target)
+    db_exists = bool(db_path is not None and db_path.exists())
+
+    datasets: list[dict[str, Any]] = []
+    if not db_exists or db_path is None:
+        for definition in dataset_defs:
             datasets.append(
                 {
                     **definition,
-                    "available": available,
-                    "columns": columns,
-                    **summary,
+                    "db_target": target,
+                    "available": False,
+                    "columns": [],
+                    "row_count": 0,
+                    "min_date": None,
+                    "max_date": None,
+                    "latest_updated_at": None,
                 }
             )
-    finally:
-        conn.close()
+    else:
+        conn = _open_readonly_conn(db_path)
+        try:
+            for definition in dataset_defs:
+                table = str(definition["table"])
+                columns = _table_columns(conn, table) if _table_exists(conn, table) else []
+                available = bool(columns)
+                col_names = {item["name"] for item in columns}
+                date_field = definition.get("date_field")
+                if date_field and date_field not in col_names:
+                    date_field = None
+                latest_field = (
+                    "updated_at"
+                    if "updated_at" in col_names
+                    else ("created_at" if "created_at" in col_names else date_field)
+                )
+                summary: dict[str, Any] = {
+                    "row_count": 0,
+                    "min_date": None,
+                    "max_date": None,
+                    "latest_updated_at": None,
+                }
+                if available:
+                    scope, scope_params = _dataset_scope(str(definition["dataset"]))
+                    where = f" WHERE {' AND '.join(scope)}" if scope else ""
+                    min_expr = f"MIN({date_field})" if date_field else "NULL"
+                    max_expr = f"MAX({date_field})" if date_field else "NULL"
+                    latest_expr = f"MAX({latest_field})" if latest_field else "NULL"
+                    row = conn.execute(
+                        f"SELECT COUNT(*) AS row_count, {min_expr} AS min_date, "
+                        f"{max_expr} AS max_date, {latest_expr} AS latest_updated_at "
+                        f"FROM {table}{where}",
+                        scope_params,
+                    ).fetchone()
+                    summary = dict(row)
+                datasets.append(
+                    {
+                        **definition,
+                        "db_target": target,
+                        "available": available,
+                        "columns": columns,
+                        **summary,
+                    }
+                )
+        finally:
+            conn.close()
+
     return {
+        "db_target": target,
+        "db_label": "行情参考库 (qdc_market)" if target == "market" else "业务应用库 (serendipity_app)",
+        "db_exists": db_exists,
         "datasets": datasets,
         "dataset_count": len(datasets),
         "available_count": sum(1 for item in datasets if item["available"]),
         "read_only": True,
-        "policy": "只读取现有 V2 事实表，不触发更新、不创建快照、不改变任何数据。",
+        "writes_performed": False,
+        "policy": "强制 SQLite ?mode=ro + PRAGMA query_only=ON 白名单只读浏览，绝不触发更新或写入。",
     }
 
 
 def list_data_browser_records(
     dataset: str,
     *,
+    db_target: str = "app",
     start_date: str | None = None,
     end_date: str | None = None,
     domain_id: str | None = None,
@@ -527,56 +868,67 @@ def list_data_browser_records(
     limit: int = 100,
     offset: int = 0,
 ) -> dict[str, Any]:
-    definition = _DATASET_BY_ID.get(dataset)
+    target = _resolve_db_target(db_target)
+    definition = _DATASET_BY_TARGET[target].get(dataset)
     if definition is None:
-        raise ValueError(f"Unknown data browser dataset: {dataset}")
-    init_db()
+        raise ValueError(f"Unknown data browser dataset ({target}): {dataset}")
+    db_path = _resolve_target_db_path(target)
+    if db_path is None or not db_path.exists():
+        raise ValueError(f"Target database is unavailable: {target}")
+
     safe_limit = max(1, min(int(limit), 5000))
     safe_offset = max(0, min(int(offset), 100000))
     table = str(definition["table"])
-    date_field = str(definition["date_field"])
+    date_field = definition.get("date_field")
     entity_field = str(definition["entity_field"])
-    conn = get_conn()
+
+    conn = _open_readonly_conn(db_path)
     try:
         columns = {item["name"] for item in _table_columns(conn, table)}
-    finally:
-        conn.close()
-    if not columns:
-        raise ValueError(f"Data browser table is unavailable: {table}")
-    if date_field not in columns or entity_field not in columns:
-        raise ValueError(f"Data browser schema is incomplete: {table}")
-    if domain_id and "domain_id" not in columns:
-        raise ValueError(f"Dataset does not support domain_id filter: {dataset}")
-    clauses, params = _dataset_scope(dataset)
-    if start_date:
-        clauses.append(f"substr({date_field}, 1, 10) >= ?")
-        params.append(str(start_date)[:10])
-    if end_date:
-        clauses.append(f"substr({date_field}, 1, 10) <= ?")
-        params.append(str(end_date)[:10])
-    if domain_id:
-        clauses.append("domain_id=?")
-        params.append(domain_id)
-    if entity:
-        clauses.append(f"{entity_field}=?")
-        params.append(entity)
-    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
-    conn = get_conn()
-    try:
+        if not columns:
+            raise ValueError(f"Data browser table is unavailable: {table}")
+        if entity_field not in columns:
+            raise ValueError(f"Data browser schema is incomplete: {table}")
+        if date_field and date_field not in columns:
+            raise ValueError(f"Data browser schema is incomplete: {table}")
+        if domain_id and "domain_id" not in columns:
+            raise ValueError(f"Dataset does not support domain_id filter: {dataset}")
+
+        clauses, params = _dataset_scope(dataset)
+        if start_date and date_field:
+            clauses.append(f"substr({date_field}, 1, 10) >= ?")
+            params.append(str(start_date)[:10])
+        if end_date and date_field:
+            clauses.append(f"substr({date_field}, 1, 10) <= ?")
+            params.append(str(end_date)[:10])
+        if domain_id:
+            clauses.append("domain_id=?")
+            params.append(domain_id)
+        if entity:
+            clauses.append(f"{entity_field}=?")
+            params.append(entity)
+
+        where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
         total = int(conn.execute(f"SELECT COUNT(*) FROM {table}{where}", params).fetchone()[0])
-        order_field = date_field
-        columns = {item["name"] for item in _table_columns(conn, table)}
-        order_sql = f"{order_field} DESC"
-        if "updated_at" in columns and order_field != "updated_at":
-            order_sql += ", updated_at DESC"
+        if date_field:
+            order_sql = f"{date_field} DESC"
+            if "updated_at" in columns and date_field != "updated_at":
+                order_sql += ", updated_at DESC"
+        elif "updated_at" in columns:
+            order_sql = "updated_at DESC"
+        else:
+            order_sql = f"{entity_field} ASC"
+
         rows = conn.execute(
             f"SELECT * FROM {table}{where} ORDER BY {order_sql} LIMIT ? OFFSET ?",
             [*params, safe_limit, safe_offset],
         ).fetchall()
     finally:
         conn.close()
+
     records = [_row_to_browser_item(row) for row in rows]
     return {
+        "db_target": target,
         "dataset": dataset,
         "label": definition["label"],
         "table": table,
@@ -589,12 +941,14 @@ def list_data_browser_records(
         "limit": safe_limit,
         "has_more": safe_offset + len(records) < total,
         "filters": {
+            "db_target": target,
             "start_date": start_date,
             "end_date": end_date,
             "domain_id": domain_id,
             "entity": entity,
         },
         "read_only": True,
+        "writes_performed": False,
     }
 
 
@@ -602,13 +956,20 @@ router = APIRouter(prefix="/data-browser", tags=["data-browser"])
 
 
 @router.get("/catalog", response_model=DataBrowserResponse)
-def data_browser_catalog() -> DataBrowserResponse:
-    return DataBrowserResponse(ok=True, data=list_data_browser_catalog(), error=None)
+def data_browser_catalog(
+    db_target: DbTarget = Query(default="app"),
+) -> DataBrowserResponse:
+    try:
+        data = list_data_browser_catalog(db_target=db_target)
+    except ValueError as exc:
+        return DataBrowserResponse(ok=False, data=None, error=str(exc))
+    return DataBrowserResponse(ok=True, data=data, error=None)
 
 
 @router.get("/records", response_model=DataBrowserResponse)
 def data_browser_records(
     dataset: str = Query(..., min_length=1, max_length=80),
+    db_target: DbTarget = Query(default="app"),
     start_date: str | None = Query(default=None, max_length=10),
     end_date: str | None = Query(default=None, max_length=10),
     domain_id: str | None = Query(default=None, max_length=120),
@@ -619,6 +980,7 @@ def data_browser_records(
     try:
         data = list_data_browser_records(
             dataset,
+            db_target=db_target,
             start_date=start_date,
             end_date=end_date,
             domain_id=domain_id,

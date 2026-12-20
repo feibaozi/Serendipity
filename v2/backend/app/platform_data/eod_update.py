@@ -50,6 +50,7 @@ class QdcEodUpdateSettings(BaseModel):
     include_brief_check: bool = True
     brief_domain_id: str | None = None
     include_domain_snapshots: bool = True
+    include_quant_pit_refresh: bool = False
 
     @field_validator("target_date")
     @classmethod
@@ -338,6 +339,144 @@ def _run_domain_snapshots_step(
     }
 
 
+def get_quant_lake_status(lake_root: Path | None = None) -> dict[str, Any]:
+    """Read-only filesystem summary of the Quant Studio Parquet lake (zero writes, zero LLM)."""
+    from app.quant_studio.config import get_quant_config
+
+    try:
+        resolved_root = (lake_root or get_quant_config().quant_lake_root).resolve()
+        configured = True
+    except (OSError, ValueError):
+        return {
+            "configured": False,
+            "exists": False,
+            "pit_ready": False,
+            "pit_years": [],
+            "latest_year": None,
+            "pit_file_count": 0,
+            "pit_total_mb": 0.0,
+            "style_factor_count": 0,
+            "nlp_factor_count": 0,
+            "latest_updated_at": None,
+            "status": "unconfigured",
+            "writes_performed": False,
+        }
+
+    if not resolved_root.exists() or not resolved_root.is_dir():
+        return {
+            "configured": configured,
+            "exists": False,
+            "pit_ready": False,
+            "pit_years": [],
+            "latest_year": None,
+            "pit_file_count": 0,
+            "pit_total_mb": 0.0,
+            "style_factor_count": 0,
+            "nlp_factor_count": 0,
+            "latest_updated_at": None,
+            "status": "missing_directory",
+            "writes_performed": False,
+        }
+
+    pit_dir = resolved_root / "pit_panels"
+    pit_files = sorted(pit_dir.glob("*.parquet")) if pit_dir.is_dir() else []
+    pit_years: list[int] = []
+    total_bytes = 0
+    max_mtime: float | None = None
+    for pf in pit_files:
+        try:
+            st = pf.stat()
+            total_bytes += int(st.st_size)
+            if max_mtime is None or st.st_mtime > max_mtime:
+                max_mtime = st.st_mtime
+        except OSError:
+            continue
+        if len(pf.stem) == 4 and pf.stem.isdigit():
+            pit_years.append(int(pf.stem))
+    pit_years.sort()
+
+    factors_dir = resolved_root / "factors"
+    style_count = 0
+    nlp_count = 0
+    if factors_dir.is_dir():
+        for child in factors_dir.iterdir():
+            if not child.is_dir():
+                continue
+            name = child.name.lower()
+            if name.startswith("style_"):
+                style_count += 1
+            elif name.startswith("nlp_"):
+                nlp_count += 1
+
+    latest_updated_at = (
+        datetime.fromtimestamp(max_mtime, tz=timezone.utc).isoformat(timespec="seconds")
+        if max_mtime is not None
+        else None
+    )
+    pit_ready = len(pit_files) > 0
+    return {
+        "configured": configured,
+        "exists": True,
+        "pit_ready": pit_ready,
+        "pit_years": pit_years,
+        "latest_year": pit_years[-1] if pit_years else None,
+        "pit_file_count": len(pit_files),
+        "pit_total_mb": round(total_bytes / (1024 * 1024), 2),
+        "style_factor_count": style_count,
+        "nlp_factor_count": nlp_count,
+        "latest_updated_at": latest_updated_at,
+        "status": "ready" if pit_ready else "empty",
+        "writes_performed": False,
+    }
+
+
+def _run_quant_pit_refresh_step(
+    settings: QdcEodUpdateSettings,
+    *,
+    effective_trade_date: str | None,
+) -> dict[str, Any]:
+    if not settings.include_quant_pit_refresh:
+        return {
+            "status": "skipped",
+            "reason": "disabled_by_config",
+            "llm_calls": 0,
+        }
+    t0 = perf_counter()
+    from app.quant_studio.config import get_quant_config
+    from app.quant_studio.pit_builder import build_all_available_pit_panels
+
+    years: list[int] | None = None
+    if effective_trade_date and len(effective_trade_date) >= 4 and effective_trade_date[:4].isdigit():
+        years = [int(effective_trade_date[:4])]
+
+    try:
+        cfg = get_quant_config()
+        built = build_all_available_pit_panels(
+            config=cfg,
+            years=years,
+            overwrite=True,
+        )
+    except (OSError, ValueError, RuntimeError) as exc:
+        return {
+            "status": "degraded",
+            "years_requested": years,
+            "error": str(exc),
+            "elapsed_seconds": round(perf_counter() - t0, 3),
+            "llm_calls": 0,
+        }
+
+    built_years = [int(item.get("year")) for item in (built or []) if item.get("year") is not None]
+    total_rows = sum(int(item.get("row_count") or 0) for item in (built or []))
+    return {
+        "status": "succeeded" if built else "empty",
+        "years_requested": years,
+        "built_years": built_years,
+        "total_rows": total_rows,
+        "elapsed_seconds": round(perf_counter() - t0, 3),
+        "llm_calls": 0,
+    }
+
+
 def run_qdc_eod_update(config: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """Explicit manual one-click EOD update entrypoint for `qdc_eod_update`."""
     started = perf_counter()
@@ -369,6 +508,10 @@ def run_qdc_eod_update(config: Mapping[str, Any] | None = None) -> dict[str, Any
         settings,
         effective_trade_date=effective_trade_date,
     )
+    quant_pit_step = _run_quant_pit_refresh_step(
+        settings,
+        effective_trade_date=effective_trade_date,
+    )
 
     sync_status = str(market_sync_res.get("status") or "failed")
     if sync_status == "failed":
@@ -379,6 +522,7 @@ def run_qdc_eod_update(config: Mapping[str, Any] | None = None) -> dict[str, Any
         or news_step.get("status") == "degraded"
         or domain_snapshots_step.get("status") == "degraded"
         or brief_step.get("status") == "degraded"
+        or quant_pit_step.get("status") == "degraded"
     ):
         overall_status = "partial"
         quality_status = "partial"
@@ -419,6 +563,7 @@ def run_qdc_eod_update(config: Mapping[str, Any] | None = None) -> dict[str, Any
             "news_import": news_step,
             "domain_snapshots": domain_snapshots_step,
             "daily_brief_check": brief_step,
+            "quant_pit_refresh": quant_pit_step,
         },
     }
 
@@ -426,5 +571,6 @@ def run_qdc_eod_update(config: Mapping[str, Any] | None = None) -> dict[str, Any
 __all__ = [
     "DEFAULT_EOD_NEWS_SOURCES",
     "QdcEodUpdateSettings",
+    "get_quant_lake_status",
     "run_qdc_eod_update",
 ]

@@ -193,9 +193,118 @@ def get_llm_slot_health(conn: sqlite3.Connection | None = None) -> dict[str, Any
             }
         )
 
+    slot_by_provider: dict[str, dict[str, Any]] = {}
+    for s in slots:
+        prov = str(s["provider"])
+        existing = slot_by_provider.get(prov)
+        if existing is None or (not existing["configured"] and s["configured"]) or (
+            existing["health_status"] != "healthy" and s["health_status"] == "healthy"
+        ):
+            slot_by_provider[prov] = s
+
+    def _task_entry(
+        task_id: str,
+        label: str,
+        module: str,
+        primary_provider: str,
+        *,
+        fallback_enabled: bool,
+        confirm_paid_llm_required: bool,
+        notes: str,
+    ) -> dict[str, Any]:
+        slot_info = slot_by_provider.get(primary_provider) or {}
+        return {
+            "task_id": task_id,
+            "label": label,
+            "module": module,
+            "primary_provider": primary_provider,
+            "primary_slot_label": slot_info.get("label") or primary_provider,
+            "fallback_enabled": fallback_enabled,
+            "confirm_paid_llm_required": confirm_paid_llm_required,
+            "slot_configured": bool(slot_info.get("configured", False)),
+            "slot_health_status": str(slot_info.get("health_status") or "unverified"),
+            "notes": notes,
+        }
+
+    task_routing_summary: list[dict[str, Any]] = [
+        _task_entry(
+            "L0a_domain_wizard",
+            "领域配置向导",
+            "M2 领域配置",
+            "deepseek",
+            fallback_enabled=False,
+            confirm_paid_llm_required=True,
+            notes="DeepSeek 单槽直连无跨厂商 fallback，未确认返回 403",
+        ),
+        _task_entry(
+            "object_graph_build",
+            "全局标准对象建图 (身份/画像/关系)",
+            "M2 对象图谱",
+            "deepseek",
+            fallback_enabled=False,
+            confirm_paid_llm_required=True,
+            notes="DeepSeek 单槽无 fallback，支持 402 自动轮转健康槽位",
+        ),
+        _task_entry(
+            "object_edge_role_classify_v1",
+            "rev=4 边角色与正负极性补标",
+            "M2 对象图谱",
+            "deepseek",
+            fallback_enabled=False,
+            confirm_paid_llm_required=True,
+            notes="mode=heuristic 0 LLM；mode=llm 强制 confirm_paid_llm=true (403)",
+        ),
+        _task_entry(
+            "news_screening",
+            "新闻四通道筛选与轻导航",
+            "M3 新闻情报",
+            "deepseek",
+            fallback_enabled=False,
+            confirm_paid_llm_required=True,
+            notes="手选 1–5 篇盘后触发或单篇断点重试，402 自动切健康槽位",
+        ),
+        _task_entry(
+            "text_research_ask",
+            "新闻按需多轮精读问答",
+            "M3 新闻情报",
+            "qwen",
+            fallback_enabled=False,
+            confirm_paid_llm_required=True,
+            notes="默认百炼 Qwen（可显式切 DeepSeek），未确认返回 403",
+        ),
+        _task_entry(
+            "research_event_ai_report",
+            "研究事件 AI 复盘与每日简评",
+            "M4 研究跟踪",
+            "deepseek",
+            fallback_enabled=False,
+            confirm_paid_llm_required=True,
+            notes="/ai-report 与 /daily-brief-comment 均强制 confirm_paid_llm=true (403)",
+        ),
+        _task_entry(
+            "quant_copilot",
+            "量化工作坊 AI 副驾四件套",
+            "M9 量化工作坊",
+            "deepseek",
+            fallback_enabled=False,
+            confirm_paid_llm_required=True,
+            notes="Paper-to-Factor / 投委会诊断 / Alpha-Evolve / BL 草案强制 403 门禁",
+        ),
+        _task_entry(
+            "single_agent_lab",
+            "单 Agent 量化研究实验室",
+            "M5 研究实验室",
+            "deepseek",
+            fallback_enabled=False,
+            confirm_paid_llm_required=True,
+            notes="方案 A .venv 桥接，强制 confirm_paid_llm=true 与 submit_plan 人工审批",
+        ),
+    ]
+
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "window_days": 7,
         "slots": slots,
-        "security_note": "仅返回脱敏槽位编号、配置布尔值与运行态健康状态，严禁输出任何 API Key 明文或前缀。",
+        "task_routing_summary": task_routing_summary,
+        "security_note": "仅返回脱敏槽位编号、配置布尔值、运行态健康状态与任务门禁摘要，严禁输出任何 API Key 明文或前缀。",
     }

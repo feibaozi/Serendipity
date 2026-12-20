@@ -1,12 +1,21 @@
 """Read-only, compact projections. Never initialize, repair or execute a task."""
 import json
+import re
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app.db.connection import get_v2_db_path
+from app.db.connection import get_project_root, get_v2_db_path
+from app.domains.catalog import (
+    flatten_chain_nodes,
+    get_stock_exposure,
+    list_domains,
+    load_domain_chain,
+    normalize_stock_weights,
+)
 from app.news_policy.processing_records import get_processing_record, list_processing_records
 from app.news_policy.screening_store import get_run
 from app.news_policy.traversal import digest
@@ -14,6 +23,8 @@ from app.object_graph.network import read_network
 from app.object_graph.service import domain_context, is_structural_group
 
 router = APIRouter(prefix='/workbench', tags=['workbench'])
+
+_CODE6_RE = re.compile(r'(?<!\d)(\d{6})(?!\d)')
 
 
 @router.get('/live')
@@ -40,14 +51,167 @@ def read_connection():
         conn.close()
 
 
+def _load_readonly_chain_exposures():
+    """Read-only scan of configured domains and config/chains/*.json for M2 stock purity weights."""
+    by_code6: dict[str, list[dict]] = {}
+    node_meta: dict[tuple[str, str], dict] = {}
+    visited_paths: set[str] = set()
+
+    def _ingest_chain(domain_id: str, domain_name: str, chain: dict) -> None:
+        cpath = str(chain.get('chain_path') or '')
+        if cpath:
+            visited_paths.add(str(Path(cpath).resolve()))
+        for node in flatten_chain_nodes(chain):
+            node_id = str(node.get('node_id') or '')
+            node_name = str(node.get('name') or node_id)
+            raw_node = node.get('raw_node') if isinstance(node.get('raw_node'), dict) else {}
+            weights = normalize_stock_weights(node.get('stock_weights') or raw_node.get('stock_weights'))
+            explicit_tickers = list(raw_node.get('a_share_tickers') or [])
+            mapping_source = str(node.get('mapping_source') or 'explicit')
+            tickers = explicit_tickers if explicit_tickers else (
+                list(node.get('a_share_tickers') or []) if mapping_source == 'explicit' else []
+            )
+            node_meta[(domain_id, node_id)] = {
+                'domain_id': domain_id,
+                'domain_name': domain_name,
+                'node_id': node_id,
+                'node_name': node_name,
+            }
+            seen_codes: set[str] = set()
+            for raw_ticker in tickers:
+                match = _CODE6_RE.search(str(raw_ticker or ''))
+                if not match:
+                    continue
+                code6 = match.group(1)
+                if code6 in seen_codes:
+                    continue
+                seen_codes.add(code6)
+                exp = get_stock_exposure(weights, code6)
+                by_code6.setdefault(code6, []).append({
+                    'domain_id': domain_id,
+                    'domain_name': domain_name,
+                    'node_id': node_id,
+                    'node_name': node_name,
+                    'exposure_weight': round(float(exp.get('weight', 1.0)), 4),
+                    'exposure_tier': str(exp.get('tier') or 'core'),
+                    'basis': exp.get('basis'),
+                })
+
+    try:
+        for dom in list_domains():
+            dom_id = str(dom.get('domain_id') or '').strip()
+            if not dom_id:
+                continue
+            dom_name = str(dom.get('name') or dom_id)
+            try:
+                chain = load_domain_chain(dom_id)
+            except (FileNotFoundError, ValueError, OSError):
+                continue
+            _ingest_chain(dom_id, dom_name, chain)
+    except Exception:
+        pass
+
+    chains_dir = get_project_root() / 'config' / 'chains'
+    if chains_dir.is_dir():
+        for path in sorted(chains_dir.glob('*.json')):
+            resolved = str(path.resolve())
+            if resolved in visited_paths:
+                continue
+            try:
+                raw_chain = json.loads(path.read_text(encoding='utf-8'))
+            except Exception:
+                continue
+            if not isinstance(raw_chain, dict):
+                continue
+            raw_chain['chain_path'] = str(path)
+            dom_id = str(raw_chain.get('chain_id') or path.stem)
+            dom_name = str(raw_chain.get('chain_name') or dom_id)
+            _ingest_chain(dom_id, dom_name, raw_chain)
+
+    for items in by_code6.values():
+        items.sort(key=lambda item: (-float(item['exposure_weight']), item['domain_id'], item['node_id']))
+    return by_code6, node_meta
+
+
+def _extract_profile_code6(profile: dict) -> str | None:
+    identity = profile.get('identity') if isinstance(profile.get('identity'), dict) else {}
+    for field in ('registry_id', 'stock_code', 'code6', 'symbol', 'ticker', 'name', 'definition'):
+        raw = str(identity.get(field) or '')
+        if not raw:
+            continue
+        match = _CODE6_RE.search(raw)
+        if match:
+            return match.group(1)
+    for alias in (identity.get('aliases') or []):
+        match = _CODE6_RE.search(str(alias or ''))
+        if match:
+            return match.group(1)
+    return None
+
+
 def project_graph(graph, profiles, bindings):
+    by_code6, node_meta = _load_readonly_chain_exposures()
+    bindings_by_obj: dict[str, list[dict]] = {}
+    for b in bindings or []:
+        oid = b.get('object_id')
+        if oid:
+            bindings_by_obj.setdefault(oid, []).append(b)
+
+    nodes = []
+    for node in graph['profiles']:
+        oid = node['id']
+        profile = profiles[oid]
+        identity = profile['identity']
+        code6 = _extract_profile_code6(profile)
+        domain_exposures: list[dict] = []
+        if code6 and code6 in by_code6:
+            domain_exposures = list(by_code6[code6])
+        else:
+            seen_dom_node: set[tuple[str, str]] = set()
+            for b in bindings_by_obj.get(oid, []):
+                key = (str(b.get('domain_id') or ''), str(b.get('node_id') or ''))
+                if not key[0] or key in seen_dom_node:
+                    continue
+                seen_dom_node.add(key)
+                meta = node_meta.get(key) or {
+                    'domain_id': key[0],
+                    'domain_name': key[0],
+                    'node_id': key[1],
+                    'node_name': key[1],
+                }
+                domain_exposures.append({
+                    **meta,
+                    'exposure_weight': None,
+                    'exposure_tier': None,
+                    'basis': None,
+                })
+        weighted = [item for item in domain_exposures if item.get('exposure_weight') is not None]
+        exposure_weight = weighted[0]['exposure_weight'] if weighted else None
+        exposure_tier = weighted[0]['exposure_tier'] if weighted else None
+        nodes.append(dict(
+            id=oid,
+            object_id=oid,
+            terminal=node['terminal'],
+            name=identity['name'],
+            definition=identity['definition'],
+            kind=identity['kind'],
+            exposure_weight=exposure_weight,
+            exposure_tier=exposure_tier,
+            domain_exposures=domain_exposures,
+        ))
+
+    edges = [
+        {
+            **{key: edge[key] for key in ('id', 'source', 'target', 'kind', 'mechanism', 'condition')},
+            'role_type': edge.get('role_type'),
+            'polarity': edge.get('polarity'),
+            'lag': edge.get('lag'),
+        }
+        for edge in graph['edges']
+    ]
     return {
-        'nodes': [dict(id=node['id'], object_id=node['id'], terminal=node['terminal'],
-                       name=profiles[node['id']]['identity']['name'],
-                       definition=profiles[node['id']]['identity']['definition'],
-                       kind=profiles[node['id']]['identity']['kind']) for node in graph['profiles']],
-        'edges': [{key: edge[key] for key in ('id', 'source', 'target', 'kind', 'mechanism', 'condition')}
-                  for edge in graph['edges']],
+        'nodes': nodes,
+        'edges': edges,
         'bindings': bindings,
     }
 
