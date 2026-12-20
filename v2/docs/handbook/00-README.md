@@ -1,7 +1,7 @@
 # Serendipity V2 系统设计与接手手册（Handbook）
 
 > **状态**：当前权威基线（静动分离版）  
-> **建立与核对日期**：2026-12-09 建立 · **2026-12-21 同步至 `v2.12-stock-research-pro`**  
+> **建立与核对日期**：2026-12-09 建立 · **2026-12-21 同步至 `v2.13-workbench-admin-pro`**  
 > **核对方式**：全仓源码静态审计（`v2/backend/`、`v2/frontend/`、`v2/db/schema_app_core.sql`、`scripts/obsidian_market/`、`config/`）+ 既有权威设计/SOP/合同/进度页交叉核验；**未读取 `.env` 密钥、未修改业务代码/数据库、未发起外部请求或模型调用**。  
 > **适用边界**：本套文档是面向后续接手开发与架构演进的**单一事实清晰视图**；不替代用户的具体授权审批，也不改写 `v2/docs/audits/` 与 `v2/docs/evidence/` 中的原始审计证据。
 
@@ -88,8 +88,8 @@
 | 19 | [milestones/19-graph-pruning-purity-and-typed-edges-sop.md](milestones/19-graph-pruning-purity-and-typed-edges-sop.md) | 第九阶段施工 SOP（`K0–K2` 已收口 `v2.10-graph-quant-ready`）：全局建边同领域全保留 + 跨领域 `0.50` 向量预剪枝、领域公司业务纯度权重与加权热力/选股、全局边角色类型与量化扩散邻接矩阵 | 归档参考 |
 | 20 | [milestones/20-news-intelligence-qdc-and-graph-upgrade-sop.md](milestones/20-news-intelligence-qdc-and-graph-upgrade-sop.md) | 第十阶段施工 SOP（`N0–N3` 已收口 `v2.11-news-intel-pro`）：保留完整横/纵向图谱筛选并接入 `rev=4` 边角色、QDC `imai_news` + `news_security_link_scored` 0-LLM 清洗与四桶收件箱（接入 `eod_update`）、一站式深读追问抽屉、失败单篇重试与未入图高频实体反哺线索 | 归档参考 |
 | 21 | [milestones/21-stock-research-tracking-and-backtest-upgrade-sop.md](milestones/21-stock-research-tracking-and-backtest-upgrade-sop.md) | 第十一阶段施工 SOP（`R0–R3` 已收口 `v2.12-stock-research-pro`）：个股深度尽调台（QDC 4 座免费富矿 + M2 纯度/`rev=4` 传导）、选项 A 彻底激活研究跟踪与拆解 2,656L/1,028L 单体、题材快检纯度选篮与 M4 旧宇宙脱钩 | 归档参考 |
-| 22 | [milestones/22-visual-workbench-and-admin-upgrade-sop.md](milestones/22-visual-workbench-and-admin-upgrade-sop.md) | 第十二阶段施工 SOP（`A0–A2` → `v2.13-workbench-admin-pro`）：图谱工作台 `rev=4` 边角色着色/纯度透传与拆解 `1,067L` 单体、双库只读数据浏览器、盘后 5 步总控（量化 PIT 默认关）、脱敏任务路由总览与 `main.tsx < 800L` | 待执行 |
-| 总账 | [milestones/closeout-ledger.md](milestones/closeout-ledger.md) | 十一轮 72 个分包（`S0–R3`）完整实测指标与逐包收口详账 | 只增不删归档 |
+| 22 | [milestones/22-visual-workbench-and-admin-upgrade-sop.md](milestones/22-visual-workbench-and-admin-upgrade-sop.md) | 第十二阶段施工 SOP（`A0–A2` 已收口 `v2.13-workbench-admin-pro`）：图谱工作台 `rev=4` 边角色着色/纯度透传与拆解 `1,067L` 单体、双库只读数据浏览器、盘后 5 步总控（量化 PIT 默认关）、脱敏任务路由总览与 `main.tsx < 800L` | 归档参考 |
+| 总账 | [milestones/closeout-ledger.md](milestones/closeout-ledger.md) | 十二轮 75 个分包（`S0–A2`）完整实测指标与逐包收口详账 | 只增不删归档 |
 
 ---
 

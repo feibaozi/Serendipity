@@ -1,7 +1,7 @@
 # 04 · 关键口径决议录（ADR）与核心术语表
 
 > **文档角色**：集中冻结已经用户或架构拍板、跨模块必须共同遵守的底层规则与标准术语，防止后续迭代发生“旧口径回流”或“语义混用”。  
-> **核对日期**：2026-12-21（同步 `v2.0-qdc-unified` → `v2.12-stock-research-pro` 全量决议 ADR-01~ADR-20，含第八阶段 DeepSeek 单槽无 fallback 与方案 A 脱钩、第九阶段全局建边分治预剪枝/公司纯度权重/结构化边角色与量化扩散矩阵、第十阶段 QDC 0-LLM 四桶分流/`rev=4` 边角色透传与 `/text-research/ask` + `/retry-failed` 403 门禁、以及第十一阶段 M4 全模块 `qdc_native_all_a` 旧宇宙脱钩、QDC 4 座免费富矿 `formal_score_impact=False` 严格守约与 `ai-report`/`daily-brief-comment` 403 门禁 + `slot_health` 联动落地）
+> **核对日期**：2026-12-21（同步 `v2.0-qdc-unified` → `v2.13-workbench-admin-pro` 全量决议 ADR-01~ADR-20，含第八至十一阶段全栈升级及第十二阶段 M7 图谱工作台 `rev=4` 边角色/纯度只读透传、真·双库 `?mode=ro` 数据浏览器、`qdc_eod_update` 量化 PIT 面板刷新默认关闭按需勾选与脱敏任务门禁总览）
 
 ---
 
