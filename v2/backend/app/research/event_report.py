@@ -8,6 +8,7 @@ from typing import Any
 
 from app.db.connection import get_conn, init_db
 from app.llm.runtime import friendly_error, load_shared_router
+from app.llm.slot_health import record_task_result_slot_status
 from app.research.service import build_research_event_explanation, get_research_event
 
 
@@ -470,6 +471,7 @@ def run_research_event_report(research_event_id: str) -> dict[str, Any]:
         ),
         _validate_report,
     )
+    record_task_result_slot_status(result, default_provider="deepseek")
     if result.get("status") != "success":
         category = str(result.get("error_category") or "provider_error")
         message = friendly_error(category)

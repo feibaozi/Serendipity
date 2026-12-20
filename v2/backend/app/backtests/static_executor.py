@@ -29,6 +29,10 @@ from app.backtests.order_facts import list_order_facts
 from app.backtests.order_source_probe import run_order_source_probe
 from app.db.connection import get_conn, get_market_db_path, init_db
 from app.market_universe.scope import resolve_universe_scope
+from app.themes.configuration import (
+    QDC_NATIVE_UNIVERSE_SNAPSHOT_ID,
+    _legacy_universe_table_is_empty,
+)
 
 
 STRATEGY_ID = "equal_weight_buy_hold_v1"
@@ -1292,7 +1296,10 @@ def execute_static_backtest(
     """
 
     use_qdc = get_market_db_path(configured_only=True) is not None and (
-        not universe_snapshot_id or str(universe_snapshot_id).startswith("qdc_universe:")
+        not universe_snapshot_id
+        or str(universe_snapshot_id).startswith("qdc_universe:")
+        or str(universe_snapshot_id).strip() == QDC_NATIVE_UNIVERSE_SNAPSHOT_ID
+        or _legacy_universe_table_is_empty()
     )
     effective_pricing_mode = (pricing_mode or ("hfq" if use_qdc else PRICING_MODE)).strip().lower()
     if effective_pricing_mode not in SUPPORTED_PRICING_MODES:
@@ -1354,7 +1361,7 @@ def execute_static_backtest(
     snapshot_id = str(
         (readiness_data.get("universe_scope") or {}).get("universe_snapshot_id")
         or universe_snapshot_id
-        or f"qdc_universe:{start}"
+        or QDC_NATIVE_UNIVERSE_SNAPSHOT_ID
     )
 
     qdc_limit_status: dict[tuple[str, str], dict[str, Any]] = {}

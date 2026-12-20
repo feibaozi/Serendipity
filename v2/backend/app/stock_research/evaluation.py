@@ -13,6 +13,12 @@ from app.data_sources.published_daily import routed_daily_reader
 from app.data_history.stock_daily import ACCEPTED_HISTORICAL_STOCK_DAILY_SOURCES, select_stock_daily_facts
 from app.evidence.facts import get_fact_evidence
 from app.market_universe.scope import resolve_universe_scope, resolve_universe_scope_for_trade_date
+from app.themes.configuration import (
+    QDC_NATIVE_SCOPE_STATUS,
+    QDC_NATIVE_UNIVERSE_SNAPSHOT_ID,
+    _legacy_universe_table_is_empty,
+    resolve_domain_universe_scope,
+)
 from app.object_graph.service import domain_context
 from app.scoring.context import StockEvaluationContext
 from app.scoring.explainable import (
@@ -322,7 +328,7 @@ def _evaluate_stock_qdc_v3(
     }
 
     view = _research_view(code, domain_id, chain_node_id)
-    universe_id = f"qdc_identity_v3:{trade_date}"
+    universe_id = QDC_NATIVE_UNIVERSE_SNAPSHOT_ID
     eval_context = StockEvaluationContext(
         code, "fact", STOCK_FACT_V3_VERSION, cutoff, trade_date, universe_id
     )
@@ -354,6 +360,7 @@ def _evaluate_stock_qdc_v3(
                 "analysis_cutoff": cutoff,
                 "trade_date": trade_date,
                 "universe_snapshot_id": universe_id,
+                "scope_status": QDC_NATIVE_SCOPE_STATUS,
                 **view,
             },
             "profile": profile,
@@ -386,7 +393,15 @@ def evaluate_stock(symbol: str, *, as_of: str, universe_snapshot_id: str | None 
         raise ValueError("stock_code must be an explicit security code")
     code = symbol.strip().split(".")[0]
     cutoff = observation_cutoff(as_of)
-    if published_daily_reader is None and get_market_db_path(configured_only=True) is not None and not universe_snapshot_id:
+    if (
+        published_daily_reader is None
+        and get_market_db_path(configured_only=True) is not None
+        and (
+            not universe_snapshot_id
+            or str(universe_snapshot_id).strip() == QDC_NATIVE_UNIVERSE_SNAPSHOT_ID
+            or _legacy_universe_table_is_empty()
+        )
+    ):
         return _evaluate_stock_qdc_v3(
             symbol,
             cutoff=cutoff,
@@ -415,9 +430,18 @@ def evaluate_stock(symbol: str, *, as_of: str, universe_snapshot_id: str | None 
             raise ValueError('published_trade_calendar_missing_for_observation_date')
     else:
         trade_date = _trade_date_at(cutoff)
-    scope = (resolve_universe_scope(universe_snapshot_id) if universe_snapshot_id
-             else resolve_universe_scope_for_trade_date(trade_date))
-    scope_ready = scope.get('status') == 'resolved' and scope.get('trade_date') == trade_date
+    if (
+        not universe_snapshot_id
+        or str(universe_snapshot_id).strip() == QDC_NATIVE_UNIVERSE_SNAPSHOT_ID
+        or _legacy_universe_table_is_empty()
+    ):
+        scope = resolve_domain_universe_scope(universe_snapshot_id)
+    else:
+        scope = resolve_universe_scope(universe_snapshot_id)
+    scope_ready = (
+        scope.get("status") == QDC_NATIVE_SCOPE_STATUS
+        or (scope.get("status") == "resolved" and scope.get("trade_date") == trade_date)
+    )
     if universe_snapshot_id and not scope_ready:
         raise ValueError("universe scope must resolve to the evaluation trade_date")
     profile_result = _local_profile(code, cutoff, trade_date, lookback_days, published_daily_reader)

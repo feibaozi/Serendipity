@@ -7,6 +7,7 @@ from typing import Any
 
 from app.db.connection import get_conn, init_db
 from app.llm.runtime import friendly_error, load_shared_router
+from app.llm.slot_health import record_task_result_slot_status
 from app.research.daily_brief import build_daily_research_brief
 
 
@@ -343,6 +344,7 @@ def run_daily_brief_comment(
             },
         )
     )
+    record_task_result_slot_status(result, default_provider="deepseek")
     if result.get("status") != "success":
         category = str(result.get("error_category") or "provider_error")
         message = friendly_error(category)

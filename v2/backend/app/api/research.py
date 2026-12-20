@@ -1,11 +1,14 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from app.research.daily_brief import build_daily_research_brief
 from app.platform_data.board_runtime import configured_published_board_reader
 from app.research.daily_brief_comment import load_stored_daily_brief_comment, run_daily_brief_comment
+from app.research.quick_create import quick_create_research_event
 from app.research.comparison import (
     build_research_comparison,
     build_research_comparison_matrix,
@@ -46,6 +49,23 @@ class DailyBriefCommentRequest(BaseModel):
     trade_date: str | None = Field(default=None, max_length=10)
     domain_id: str | None = Field(default=None, max_length=120)
     limit: int = Field(default=8, ge=1, le=12)
+    confirm_paid_llm: bool = False
+
+
+class ResearchEventAiReportRequest(BaseModel):
+    confirm_paid_llm: bool = False
+
+
+class QuickCreateResearchEventRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    symbols: list[str] = Field(min_length=1, max_length=50)
+    hypothesis_note: str = Field(default="", max_length=2000)
+    source_surface: Literal["stock", "backtest", "domain", "manual"] = "manual"
+    domain_id: str | None = Field(default=None, max_length=120)
+    theme_id: str | None = Field(default=None, max_length=120)
+    entry_date: str | None = Field(default=None, max_length=10)
+    benchmark_symbol: str | None = Field(default="000300.SH", max_length=40)
+    benchmark_name: str | None = Field(default="\u6caa\u6df1300", max_length=60)
 
 
 class CreateThemeResearchRequest(BaseModel):
@@ -132,6 +152,11 @@ def daily_research_brief(
 
 @router.post('/daily-brief-comment', response_model=ResearchResponse)
 def daily_research_brief_comment(request: DailyBriefCommentRequest) -> ResearchResponse:
+    if request.confirm_paid_llm is not True:
+        raise HTTPException(
+            status_code=403,
+            detail="Explicit confirm_paid_llm=true is required before triggering paid LLM daily brief comment",
+        )
     try:
         result = run_daily_brief_comment(
             trade_date=request.trade_date,
@@ -304,8 +329,36 @@ def research_events(limit: int = Query(default=20, ge=1, le=100)) -> ResearchRes
     return ResearchResponse(**list_research_events(limit=limit))
 
 
+@router.post('/events/quick-create', response_model=ResearchResponse)
+def research_event_quick_create(request: QuickCreateResearchEventRequest) -> ResearchResponse:
+    """Zero-LLM quick research hypothesis event creation backed by qdc_market.sqlite."""
+    try:
+        result = quick_create_research_event(
+            title=request.title,
+            symbols=request.symbols,
+            hypothesis_note=request.hypothesis_note,
+            source_surface=request.source_surface,
+            domain_id=request.domain_id,
+            theme_id=request.theme_id,
+            entry_date=request.entry_date,
+            benchmark_symbol=request.benchmark_symbol,
+            benchmark_name=request.benchmark_name,
+        )
+    except (FileNotFoundError, ValueError) as exc:
+        return ResearchResponse(ok=False, data=None, error=str(exc))
+    return ResearchResponse(**result)
+
+
 @router.post('/events/{research_event_id}/ai-report', response_model=ResearchResponse)
-def research_event_ai_report(research_event_id: str) -> ResearchResponse:
+def research_event_ai_report(
+    research_event_id: str,
+    request: ResearchEventAiReportRequest | None = None,
+) -> ResearchResponse:
+    if not (request and request.confirm_paid_llm is True):
+        raise HTTPException(
+            status_code=403,
+            detail="Explicit confirm_paid_llm=true is required before triggering paid LLM research event report",
+        )
     return ResearchResponse(**run_research_event_report(research_event_id))
 
 

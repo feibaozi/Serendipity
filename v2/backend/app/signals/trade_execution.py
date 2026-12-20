@@ -7,6 +7,11 @@ from typing import Any
 
 from app.db.connection import get_conn, init_db
 from app.market_universe.scope import resolve_universe_scope
+from app.themes.configuration import (
+    QDC_NATIVE_SCOPE_STATUS,
+    QDC_NATIVE_UNIVERSE_SNAPSHOT_ID,
+    resolve_domain_universe_scope,
+)
 from app.scoring.protocol import ScoreFactor, build_score_result, normalize_weights
 from app.themes.service import THEME_MAINLINE_DYNAMIC_SCORE_VERSION
 
@@ -417,7 +422,7 @@ def _snapshot_id(stock_code: str, score: dict[str, Any], snapshot_date: str, sco
         str(score.get("context", {}).get("chain_node_id") or "none"),
         TRADE_SIGNAL_SCORE_VERSION,
         snapshot_date,
-        str(scope_id or "scope_missing"),
+        str(scope_id or QDC_NATIVE_UNIVERSE_SNAPSHOT_ID),
     ]
     return "trade_signal:" + ":".join(parts)
 
@@ -441,8 +446,8 @@ def persist_trade_signal_snapshot(
     if evaluation_context and evaluation_context["trade_date"] != _snapshot_date(score.get("as_of")):
         raise ValueError("daily_signal_snapshot_requires_same_observation_trade_date")
     init_db()
-    scope = resolve_universe_scope(universe_snapshot_id)
-    scope_id = scope.get("universe_snapshot_id")
+    scope = resolve_domain_universe_scope(universe_snapshot_id)
+    scope_id = scope.get("universe_snapshot_id") or QDC_NATIVE_UNIVERSE_SNAPSHOT_ID
     snapshot_date = evaluation_context["trade_date"] if evaluation_context else _snapshot_date(score.get("as_of"))
     snapshot_id = _snapshot_id(normalized_code, {**score, "context": {**(score.get("context") or {}), "domain_id": domain_id or (score.get("context") or {}).get("domain_id"), "theme_id": theme_id or (score.get("context") or {}).get("theme_id"), "chain_node_id": chain_node_id or (score.get("context") or {}).get("chain_node_id")}}, snapshot_date, scope_id)
     context = score.get("context") or {}
@@ -483,7 +488,7 @@ def persist_trade_signal_snapshot(
                 TRADE_SIGNAL_SCORE_VERSION,
                 str(score.get("score_schema_version") or "score_v2_protocol_v1"),
                 scope_id,
-                scope.get("status") or "scope_missing",
+                scope.get("status") or QDC_NATIVE_SCOPE_STATUS,
                 snapshot_date,
                 str(score.get("as_of") or f"{snapshot_date}T00:00:00+08:00"),
                 float(score.get("total_score") or 0),
@@ -514,7 +519,7 @@ def list_trade_signal_snapshots(
     theme_id: str | None = None,
     universe_snapshot_id: str | None = None,
 ) -> dict[str, Any]:
-    scope = resolve_universe_scope(universe_snapshot_id)
+    scope = resolve_domain_universe_scope(universe_snapshot_id)
     clauses = ["stock_code=?"]
     params: list[Any] = [str(stock_code).strip()]
     if domain_id:

@@ -10,6 +10,11 @@ from app.data_history.exceptions import list_confirmed_financial_exemption_cells
 from app.data_sources.router import get_index_daily, get_stock_daily, normalize_stock_code
 from app.db.connection import get_conn, get_market_db_path, init_db
 from app.market_universe.scope import resolve_universe_scope
+from app.themes.configuration import (
+    QDC_NATIVE_SCOPE_STATUS,
+    QDC_NATIVE_UNIVERSE_SNAPSHOT_ID,
+    resolve_domain_universe_scope,
+)
 from app.research.cost_sensitivity import build_cost_sensitivity
 from app.research.conclusion_robustness import build_conclusion_robustness_summary
 from app.themes.service import get_theme_detail
@@ -503,8 +508,8 @@ def _persist_event(event: dict[str, Any], basket: list[dict[str, Any]]) -> None:
                 event.get('domain_id'),
                 event.get('theme_id'),
                 event.get('chain_node_id'),
-                event.get('universe_snapshot_id'),
-                event.get('scope_status') or 'scope_missing',
+                event.get('universe_snapshot_id') or QDC_NATIVE_UNIVERSE_SNAPSHOT_ID,
+                event.get('scope_status') or QDC_NATIVE_SCOPE_STATUS,
                 event.get('source_score_record_key'),
                 event.get('user_note'),
                 event.get('status') or 'active',
@@ -817,8 +822,8 @@ def preview_research_event_from_theme(
     """
     event_at = event_time or _now()
     entry_trade_date = _date10(event_at)
-    universe_scope = resolve_universe_scope(universe_snapshot_id)
-    if universe_snapshot_id:
+    universe_scope = resolve_domain_universe_scope(universe_snapshot_id)
+    if universe_snapshot_id and universe_scope.get('status') != QDC_NATIVE_SCOPE_STATUS:
         if universe_scope.get('status') != 'resolved':
             return {'ok': False, 'data': None, 'error': 'research_event_universe_unresolved'}
         if (universe_scope.get('snapshot') or {}).get('as_of_date') != entry_trade_date:
@@ -973,8 +978,8 @@ def create_research_event_from_theme(
         'domain_id': domain_id,
         'theme_id': theme_id,
         'chain_node_id': theme.get('theme_id') or theme_id,
-        'universe_snapshot_id': universe_scope.get('universe_snapshot_id'),
-        'scope_status': universe_scope.get('status') or 'scope_missing',
+        'universe_snapshot_id': universe_scope.get('universe_snapshot_id') or QDC_NATIVE_UNIVERSE_SNAPSHOT_ID,
+        'scope_status': universe_scope.get('status') or QDC_NATIVE_SCOPE_STATUS,
         'universe_scope': universe_scope,
         'source_score_record_key': None,
         'user_note': user_note,
@@ -1071,8 +1076,8 @@ def create_research_event_from_historical_preview(
 
     lag_days = max(0, (date.fromisoformat(selected_date) - first_signal).days)
 
-    universe_scope = resolve_universe_scope(universe_snapshot_id)
-    if universe_scope.get('status') != 'resolved':
+    universe_scope = resolve_domain_universe_scope(universe_snapshot_id)
+    if universe_scope.get('status') not in {'resolved', QDC_NATIVE_SCOPE_STATUS}:
         return {
             'ok': False,
             'data': None,
@@ -1316,9 +1321,9 @@ def settle_deferred_research_event(
     data = detail.get('data') or {}
     event = data.get('event') or {}
     metadata = dict(event.get('metadata') or {})
-    allowed_event_types = {'theme_push', 'historical_signal_confirmed'}
+    allowed_event_types = {'theme_push', 'historical_signal_confirmed', 'quick_hypothesis'}
     if event.get('event_type') not in allowed_event_types:
-        return {'ok': False, 'data': None, 'error': 'Only theme push or confirmed historical research events can use this settlement flow'}
+        return {'ok': False, 'data': None, 'error': 'Only theme push, quick hypothesis, or confirmed historical research events can use this settlement flow'}
     if event.get('event_type') == 'historical_signal_confirmed' and metadata.get('historical_preview_id') is None:
         return {'ok': False, 'data': None, 'error': 'Historical research event is missing its confirmation identity'}
 
@@ -1393,7 +1398,7 @@ def get_research_event(research_event_id: str) -> dict[str, Any]:
         conn.close()
     event = dict(event_row)
     event['metadata'] = _loads(event.pop('metadata_json', '{}'), {})
-    event['universe_scope'] = resolve_universe_scope(event.get('universe_snapshot_id'))
+    event['universe_scope'] = resolve_domain_universe_scope(event.get('universe_snapshot_id'))
     basket = []
     for row in basket_rows:
         item = dict(row)
@@ -1905,7 +1910,7 @@ def _explanation_quality_status(event: dict[str, Any], metadata: dict[str, Any],
         for value in (evidence.get('quality_statuses') or [])
         if str(value).strip()
     }
-    if event.get('scope_status') != 'resolved' or evidence_statuses.intersection({'partial', 'blocked', 'degraded', 'unverified'}):
+    if event.get('scope_status') not in {'resolved', QDC_NATIVE_SCOPE_STATUS} or evidence_statuses.intersection({'partial', 'blocked', 'degraded', 'unverified'}):
         return 'partial'
     return 'passed'
 
@@ -2005,7 +2010,7 @@ def _load_event_decision_facts(
     domain_id = str(event.get('domain_id') or '').strip()
     theme_id = str(event.get('theme_id') or '').strip()
     scope_id = str(event.get('universe_snapshot_id') or '').strip()
-    if event.get('scope_status') != 'resolved' or not domain_id or not theme_id or not scope_id:
+    if event.get('scope_status') not in {'resolved', QDC_NATIVE_SCOPE_STATUS} or not domain_id or not theme_id or not scope_id:
         return {}
 
     init_db()
@@ -2700,7 +2705,7 @@ def list_research_events(limit: int = 20) -> dict[str, Any]:
     for row in rows:
         item = dict(row)
         item['metadata'] = _loads(item.pop('metadata_json', '{}'), {})
-        item['universe_scope'] = resolve_universe_scope(item.get('universe_snapshot_id'))
+        item['universe_scope'] = resolve_domain_universe_scope(item.get('universe_snapshot_id'))
         review_summary = build_research_review_summary(str(item['research_event_id']))
         item['review_summary'] = review_summary.get('data') if review_summary.get('ok') else {
             'version': RESEARCH_REVIEW_SUMMARY_VERSION,

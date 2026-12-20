@@ -9,6 +9,7 @@ from app.data_history.stock_daily import list_stock_daily_records
 from app.db.connection import get_conn, init_db
 from app.signals.cohort_explanation import explain_trade_signal_cohort
 from app.signals.trade_execution import list_trade_signal_snapshots
+from app.themes.configuration import QDC_NATIVE_SCOPE_STATUS
 
 
 TRADE_SIGNAL_REVIEW_VERSION = "trade_signal_review_rule_v1"
@@ -287,7 +288,7 @@ def _persist_review(snapshot: dict[str, Any], review: dict[str, Any], universe_s
                 snapshot.get("score_version"),
                 TRADE_SIGNAL_REVIEW_VERSION,
                 universe_snapshot_id,
-                snapshot.get("scope_status") or "scope_missing",
+                snapshot.get("scope_status") or QDC_NATIVE_SCOPE_STATUS,
                 snapshot.get("snapshot_date"),
                 snapshot.get("action_label") or "observe",
                 snapshot.get("total_score"),

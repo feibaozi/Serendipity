@@ -5,6 +5,11 @@ from typing import Any
 
 from app.db.connection import get_conn, get_market_db_path, init_db
 from app.market_universe.scope import resolve_universe_scope
+from app.themes.configuration import (
+    QDC_NATIVE_SCOPE_STATUS,
+    QDC_NATIVE_UNIVERSE_SNAPSHOT_ID,
+    _legacy_universe_table_is_empty,
+)
 
 
 _STRICT_DAILY_QUALITIES = ("verified", "passed")
@@ -287,7 +292,11 @@ def _get_qdc_backtest_readiness(
     if finish < start:
         return {"ok": False, "data": None, "error": "end_date must be on or after entry_date"}
 
-    effective_snap_id = universe_snapshot_id or f"qdc_universe:{start}"
+    effective_snap_id = (
+        str(universe_snapshot_id).strip()
+        if universe_snapshot_id and str(universe_snapshot_id).startswith("qdc_universe:")
+        else QDC_NATIVE_UNIVERSE_SNAPSHOT_ID
+    )
     open_dates = get_open_trade_days(start, finish)
     source_dates = get_source_observed_days(start, finish)
     source_set = set(source_dates)
@@ -340,9 +349,10 @@ def _get_qdc_backtest_readiness(
     ]
     blocking_reasons = [str(item["blocking_reason"]) for item in checks if item["status"] != "passed"]
     scope = {
-        "status": "resolved",
+        "status": QDC_NATIVE_SCOPE_STATUS,
         "universe_snapshot_id": effective_snap_id,
         "is_strict": True,
+        "resolution_mode": "qdc_native",
         "snapshot": {
             "snapshot_id": effective_snap_id,
             "as_of_date": start,
@@ -390,7 +400,10 @@ def get_backtest_readiness(
     if valuation_policy not in _VALUATION_POLICIES:
         return {"ok": False, "data": None, "error": f"Unsupported valuation_policy: {valuation_policy}"}
     if get_market_db_path(configured_only=True) is not None and (
-        not universe_snapshot_id or str(universe_snapshot_id).startswith("qdc_universe:")
+        not universe_snapshot_id
+        or str(universe_snapshot_id).startswith("qdc_universe:")
+        or str(universe_snapshot_id).strip() == QDC_NATIVE_UNIVERSE_SNAPSHOT_ID
+        or _legacy_universe_table_is_empty()
     ):
         return _get_qdc_backtest_readiness(
             universe_snapshot_id,

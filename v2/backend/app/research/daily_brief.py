@@ -19,6 +19,11 @@ from app.scoring.market_environment import MARKET_ENVIRONMENT_SCORE_VERSION
 from app.scoring.context import analysis_cutoff_for_date, text_observation_for_date, StockEvaluationContext
 from app.scoring.explainable import STOCK_ALPHA_SCORE_VERSION
 from app.market_universe.scope import resolve_universe_scope, resolve_universe_scope_for_trade_date
+from app.themes.configuration import (
+    QDC_NATIVE_SCOPE_STATUS,
+    QDC_NATIVE_UNIVERSE_SNAPSHOT_ID,
+    resolve_domain_universe_scope,
+)
 
 
 DAILY_RESEARCH_BRIEF_VERSION = "daily_research_brief_v2"
@@ -304,10 +309,18 @@ def _current_snapshot_rows(rows, trade_date, *, as_of=None, universe_snapshot_id
     if universe_snapshot_ids is None:
         scope = resolve_universe_scope_for_trade_date(trade_date)
         scopes = [scope]
+        if not scope.get("is_strict"):
+            scopes.append(resolve_domain_universe_scope(None))
     else:
-        scopes = [resolve_universe_scope(scope_id) for scope_id in universe_snapshot_ids]
-    allowed = {scope["universe_snapshot_id"] for scope in scopes
-               if scope.get("is_strict") and (scope.get("snapshot") or {}).get("as_of_date") == trade_date}
+        scopes = [resolve_domain_universe_scope(scope_id) for scope_id in universe_snapshot_ids]
+    allowed = {
+        scope["universe_snapshot_id"]
+        for scope in scopes
+        if (
+            scope.get("status") == QDC_NATIVE_SCOPE_STATUS
+            or (scope.get("is_strict") and (scope.get("snapshot") or {}).get("as_of_date") == trade_date)
+        )
+    }
     if not allowed:
         return []
     configurations = {}

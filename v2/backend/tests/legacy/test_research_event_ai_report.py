@@ -174,7 +174,7 @@ def test_research_event_ai_report_api_reads_and_generates(monkeypatch):
     monkeypatch.setattr(api_research, "load_latest_research_event_report", lambda event_id: {**generated, "research_event_id": event_id})
     client = TestClient(app)
 
-    post_response = client.post("/api/v2/research/events/re-demo/ai-report", json={})
+    post_response = client.post("/api/v2/research/events/re-demo/ai-report", json={"confirm_paid_llm": True})
     get_response = client.get("/api/v2/research/events/re-demo/ai-report")
 
     assert post_response.status_code == 200

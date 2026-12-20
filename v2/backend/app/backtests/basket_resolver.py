@@ -110,6 +110,59 @@ def _collect_domain_stock_codes(
     return codes
 
 
+def _collect_domain_stock_exposures(
+    domain_id: str,
+    theme_id: str | None = None,
+) -> tuple[list[str], dict[str, dict[str, Any]]]:
+    """Return ordered 6-digit codes and best (highest-weight) M2 purity exposure per stock."""
+    from app.domains.catalog import flatten_chain_nodes, get_stock_exposure, load_domain_chain, normalize_stock_weights
+
+    codes: list[str] = []
+    seen: set[str] = set()
+    exposures: dict[str, dict[str, Any]] = {}
+
+    def _record(c6: str, exp: dict[str, Any]) -> None:
+        if c6 not in seen:
+            seen.add(c6)
+            codes.append(c6)
+        weight = float(exp.get("weight", 1.0))
+        tier = str(exp.get("tier") or "core")
+        prev = exposures.get(c6)
+        if prev is None or weight > float(prev.get("exposure_weight", 0.0)):
+            entry: dict[str, Any] = {
+                "exposure_weight": round(weight, 4),
+                "exposure_tier": tier,
+            }
+            if exp.get("basis"):
+                entry["exposure_basis"] = str(exp["basis"])
+            exposures[c6] = entry
+
+    try:
+        chain = load_domain_chain(domain_id)
+        for node in flatten_chain_nodes(chain):
+            nid = str(node.get("node_id") or "")
+            if theme_id and nid != theme_id:
+                continue
+            node_weights = normalize_stock_weights(
+                node.get("stock_weights") or (node.get("raw_node") or {}).get("stock_weights")
+            )
+            for ticker in node.get("a_share_tickers") or []:
+                c6 = _extract_code6(str(ticker or ""))
+                if not c6:
+                    continue
+                _record(c6, get_stock_exposure(node_weights, c6))
+    except (FileNotFoundError, ValueError):
+        pass
+
+    if codes:
+        return codes, exposures
+
+    fallback_codes = _collect_domain_stock_codes(domain_id, theme_id=theme_id)
+    for c6 in fallback_codes:
+        _record(c6, {"weight": 1.0, "tier": "core"})
+    return codes, exposures
+
+
 def resolve_backtest_basket(
     *,
     source_type: Literal["eastmoney_board", "domain_theme"],
@@ -121,9 +174,17 @@ def resolve_backtest_basket(
     pe_ttm_max: float | None = None,
     roe_min: float | None = None,
     main_net_ratio_min: float | None = None,
+    min_exposure_weight: float | None = None,
     max_symbols: int = 30,
 ) -> dict[str, Any]:
     """Resolve an auditable A-share backtest basket strictly from qdc_market.sqlite as of <= entry_date."""
+    if min_exposure_weight is not None:
+        threshold_val = float(min_exposure_weight)
+        if threshold_val < 0.0 or threshold_val > 1.0:
+            raise ValueError("min_exposure_weight must be between 0.0 and 1.0")
+    else:
+        threshold_val = None
+
     market_db = get_market_db_path(configured_only=True)
     if market_db is None or not market_db.is_file():
         raise ValueError("qdc_market.sqlite is not configured or unavailable")
@@ -140,6 +201,7 @@ def resolve_backtest_basket(
             raise ValueError("Unable to determine effective entry_date from qdc_market.sqlite")
 
         candidate_codes6: list[str] = []
+        exposure_map: dict[str, dict[str, Any]] = {}
         source_meta: dict[str, Any] = {}
 
         if source_type == "eastmoney_board":
@@ -186,10 +248,11 @@ def resolve_backtest_basket(
         elif source_type == "domain_theme":
             if not domain_id:
                 raise ValueError("domain_id is required when source_type='domain_theme'")
-            candidate_codes6 = _collect_domain_stock_codes(domain_id, theme_id=theme_id)
+            candidate_codes6, exposure_map = _collect_domain_stock_exposures(domain_id, theme_id=theme_id)
             source_meta = {
                 "domain_id": domain_id,
                 "theme_id": theme_id,
+                "min_exposure_weight": threshold_val,
             }
         else:
             raise ValueError(f"Unsupported source_type: {source_type}")
@@ -354,9 +417,20 @@ def resolve_backtest_basket(
     excluded_items: list[dict[str, Any]] = []
 
     for c6 in candidate_codes6:
+        exp_info = exposure_map.get(c6) if source_type == "domain_theme" else None
+        exp_weight = exp_info.get("exposure_weight") if exp_info else None
+        exp_tier = exp_info.get("exposure_tier") if exp_info else None
         mapped = code6_to_inst.get(c6)
         if not mapped:
-            excluded_items.append({"stock_code": c6, "name": c6, "reasons": ["not_in_a_share_identity"]})
+            excluded_items.append(
+                {
+                    "stock_code": c6,
+                    "name": c6,
+                    "exposure_weight": exp_weight,
+                    "exposure_tier": exp_tier,
+                    "reasons": ["not_in_a_share_identity"],
+                }
+            )
             continue
         iid, name = mapped
         reasons: list[str] = []
@@ -366,6 +440,9 @@ def resolve_backtest_basket(
         fin = fin_map.get(iid) or {}
         mf = mf_map.get(iid) or {}
 
+        if source_type == "domain_theme" and threshold_val is not None:
+            if exp_weight is None or float(exp_weight) < threshold_val:
+                reasons.append("exposure_weight_filtered")
         if exclude_st and is_st:
             reasons.append("st_excluded")
         if daily.get("close") is None:
@@ -394,6 +471,8 @@ def resolve_backtest_basket(
             "pe_ttm": val.get("pe_ttm"),
             "weighted_roe_pct": fin.get("weighted_roe_pct"),
             "main_net_ratio": mf.get("main_net_ratio"),
+            "exposure_weight": exp_weight,
+            "exposure_tier": exp_tier,
         }
         if reasons:
             excluded_items.append({**record, "reasons": reasons})

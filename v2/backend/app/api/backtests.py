@@ -95,6 +95,7 @@ class ResolveBasketRequest(BaseModel):
     pe_ttm_max: float | None = Field(default=None, gt=0)
     roe_min: float | None = None
     main_net_ratio_min: float | None = None
+    min_exposure_weight: float | None = Field(default=None, ge=0.0, le=1.0)
     max_symbols: int = Field(default=30, ge=1, le=200)
 
 

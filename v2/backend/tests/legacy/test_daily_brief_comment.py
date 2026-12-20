@@ -141,7 +141,7 @@ def test_daily_brief_comment_api_forwards_request(monkeypatch):
     monkeypatch.setattr(api_research, "run_daily_brief_comment", fake_run_daily_brief_comment)
     response = TestClient(app).post(
         "/api/v2/research/daily-brief-comment",
-        json={"trade_date": "2026-08-18", "domain_id": "demo", "limit": 5},
+        json={"trade_date": "2026-08-18", "domain_id": "demo", "limit": 5, "confirm_paid_llm": True},
     )
 
     assert response.status_code == 200
