@@ -132,7 +132,7 @@ def quick_create_research_event(
         inst_ph = ",".join("?" for _ in inst_ids)
         bar_rows = conn.execute(
             f"""
-            SELECT d.instrument_id, d.trade_day, d.close, d.hfq_factor
+            SELECT d.instrument_id, d.trade_day, d.close
             FROM stock_daily d
             INNER JOIN (
                 SELECT instrument_id, MAX(trade_day) AS max_day
@@ -144,12 +144,27 @@ def quick_create_research_event(
             """,
             [*inst_ids, effective_date],
         ).fetchall()
+        adj_rows = conn.execute(
+            f"""
+            SELECT a.instrument_id, a.effective_day, a.hfq_factor
+            FROM stock_adj_factor a
+            WHERE a.instrument_id IN ({inst_ph}) AND a.effective_day <= ?
+            ORDER BY a.effective_day DESC, a.publication_id DESC
+            """,
+            [*inst_ids, effective_date],
+        ).fetchall()
+        adj_map: dict[str, float] = {}
+        for row in adj_rows:
+            iid = str(row["instrument_id"])
+            if iid not in adj_map and row["hfq_factor"] is not None:
+                adj_map[iid] = float(row["hfq_factor"])
+
         price_map: dict[str, dict[str, Any]] = {}
         for row in bar_rows:
             iid = str(row["instrument_id"])
             if iid not in price_map:
                 raw_close = float(row["close"]) if row["close"] is not None else None
-                hfq_factor = float(row["hfq_factor"]) if row["hfq_factor"] is not None else None
+                hfq_factor = adj_map.get(iid)
                 close_hfq = (
                     round(raw_close * hfq_factor, 6)
                     if raw_close is not None and hfq_factor is not None

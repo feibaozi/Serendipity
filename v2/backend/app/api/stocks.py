@@ -6,8 +6,10 @@ from pydantic import BaseModel
 
 from app.data_history.stock_basic import search_stock_basic_records
 from app.db.connection import get_market_db_path
+from app.stock_research.graph_exposure import get_stock_graph_exposure
 from app.stock_research.profile import build_stock_profile
 from app.stock_research.evaluation import evaluate_stock
+from app.stock_research.qdc_intel import get_stock_qdc_intel
 from app.data_sources.router import get_stock_daily
 
 
@@ -94,3 +96,26 @@ def stock_profile(
             return StockProfileResponse(ok=False, error=str(exc))
     result = build_stock_profile(symbol=symbol, lookback_days=lookback_days, daily_reader=daily_reader)
     return StockProfileResponse(**result)
+
+
+@router.get("/{symbol}/qdc-intel", response_model=StockProfileResponse)
+def stock_qdc_intel(
+    symbol: str,
+    qdc_root: str | None = Query(default=None, max_length=300),
+) -> StockProfileResponse:
+    """Read-only 4-dimensional QDC stock deep intelligence (0 LLM, ADR-05 compliant)."""
+    try:
+        data = get_stock_qdc_intel(symbol, qdc_root=qdc_root)
+    except ValueError as exc:
+        return StockProfileResponse(ok=False, data=None, error=str(exc))
+    return StockProfileResponse(ok=True, data=data, error=None)
+
+
+@router.get("/{symbol}/graph-exposure", response_model=StockProfileResponse)
+def stock_graph_exposure(symbol: str) -> StockProfileResponse:
+    """Read-only M2 chain purity exposures and rev=4 1-hop relation neighbors (0 LLM)."""
+    try:
+        data = get_stock_graph_exposure(symbol)
+    except ValueError as exc:
+        return StockProfileResponse(ok=False, data=None, error=str(exc))
+    return StockProfileResponse(ok=True, data=data, error=None)
