@@ -96,7 +96,7 @@ function App() {
   const handleStockLoadingChange = useCallback((next: boolean) => setLoading((prev) => ({ ...prev, stock: next })), []);
 
   const backtest = useBacktestWorkspaceState(pipelineRun);
-  const { universeScopeId, backtestEndDate } = backtest;
+  const { backtestEndDate } = backtest;
 
   const [dailyBriefDateMirror, setDailyBriefDateMirror] = useState('');
 
@@ -113,7 +113,6 @@ function App() {
 
   const briefState = useDailyBriefState({
     selectedDomain,
-    universeScopeId,
     researchEventTimeFromDate,
   });
 
@@ -124,7 +123,6 @@ function App() {
   const initialStockContext = useMemo(() => readStockResearchContextFromUrl(), []);
   const stockState = useStockResearchState({
     selectedDomain,
-    universeScopeId,
     initialContext: initialStockContext,
     todayDateValue,
     onStockLoadingChange: handleStockLoadingChange,
@@ -495,7 +493,6 @@ function App() {
       event_time: researchEventTimeFromDate(briefState.dailyBrief?.trade_date || researchState.researchEventDate),
       benchmark_symbol: '000300.SH',
       benchmark_name: '沪深300',
-      universe_snapshot_id: universeScopeId || null,
       user_note: `从每日简报生成，简报日 ${briefState.dailyBrief?.trade_date || researchState.researchEventDate}`,
       source_context: {
         source_type: 'daily_brief',
@@ -536,7 +533,6 @@ function App() {
       event_time: researchEventTimeFromDate(researchState.researchEventDate),
       benchmark_symbol: '000300.SH',
       benchmark_name: '沪深300',
-      universe_snapshot_id: universeScopeId || null,
       user_note: `从题材详情推送，事件日期 ${researchState.researchEventDate || '当前日期'}`,
     })
       .then((result) => {

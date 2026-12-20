@@ -1400,11 +1400,13 @@ export function generateDailyBriefComment(options: {
   tradeDate?: string;
   domainId?: string;
   limit?: number;
+  confirmPaidLlm?: boolean;
 } = {}): Promise<ApiResponse<DailyBriefComment>> {
   return postJson<ApiResponse<DailyBriefComment>>('/api/v2/research/daily-brief-comment', {
     trade_date: options.tradeDate || null,
     domain_id: options.domainId || null,
     limit: options.limit ?? 8,
+    confirm_paid_llm: Boolean(options.confirmPaidLlm),
   });
 }
 
@@ -1456,8 +1458,44 @@ export function fetchResearchEventAiReport(researchEventId: string): Promise<Api
   return getJson<ApiResponse<ResearchEventAiReport>>(`/api/v2/research/events/${researchEventId}/ai-report`);
 }
 
-export function generateResearchEventAiReport(researchEventId: string): Promise<ApiResponse<ResearchEventAiReport>> {
-  return postJson<ApiResponse<ResearchEventAiReport>>(`/api/v2/research/events/${researchEventId}/ai-report`, {});
+export function generateResearchEventAiReport(
+  researchEventId: string,
+  options: { confirmPaidLlm?: boolean } = {},
+): Promise<ApiResponse<ResearchEventAiReport>> {
+  return postJson<ApiResponse<ResearchEventAiReport>>(
+    `/api/v2/research/events/${researchEventId}/ai-report`,
+    { confirm_paid_llm: Boolean(options.confirmPaidLlm) },
+  );
+}
+
+export type QuickCreateSourceSurface = 'stock' | 'backtest' | 'domain' | 'manual';
+
+export interface QuickCreateResearchEventPayload {
+  title: string;
+  symbols: string[];
+  hypothesis_note?: string;
+  source_surface?: QuickCreateSourceSurface;
+  domain_id?: string | null;
+  theme_id?: string | null;
+  entry_date?: string | null;
+  benchmark_symbol?: string | null;
+  benchmark_name?: string | null;
+}
+
+export interface QuickCreateResearchEventData extends ResearchEventDetail {
+  created: boolean;
+  already_exists: boolean;
+  idempotency_key: string;
+  llm_calls: number;
+}
+
+export function quickCreateResearchEvent(
+  payload: QuickCreateResearchEventPayload,
+): Promise<ApiResponse<QuickCreateResearchEventData>> {
+  return postJson<ApiResponse<QuickCreateResearchEventData>>(
+    '/api/v2/research/events/quick-create',
+    payload,
+  );
 }
 
 export function submitResearchEventAiReportFeedback(

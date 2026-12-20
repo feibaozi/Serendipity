@@ -11,13 +11,11 @@ import {
 
 type UseDailyBriefStateParams = {
   selectedDomain: string;
-  universeScopeId: string;
   researchEventTimeFromDate: (tradeDate: string) => string | undefined;
 };
 
 export function useDailyBriefState({
   selectedDomain,
-  universeScopeId,
   researchEventTimeFromDate,
 }: UseDailyBriefStateParams) {
   const [dailyBrief, setDailyBrief] = useState<DailyResearchBrief | null>(null);
@@ -142,7 +140,6 @@ export function useDailyBriefState({
       event_time: researchEventTimeFromDate(brief.trade_date),
       benchmark_symbol: '000300.XSHG',
       benchmark_name: '沪深300',
-      universe_snapshot_id: universeScopeId || null,
       source_context: {
         source_type: 'daily_brief',
         entry_point: 'daily_research_brief',

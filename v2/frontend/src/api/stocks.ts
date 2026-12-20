@@ -421,3 +421,180 @@ export function fetchTradeSignalReviewCohorts(
   if (filters.horizonDays) query.set('horizon_days', String(filters.horizonDays));
   return getJson<ApiResponse<TradeSignalReviewCohortData>>(`/api/v2/signals/review-cohorts?${query.toString()}`);
 }
+
+// ---------------------------------------------------------------------------
+// SOP 21 R1: QDC 4-Dimensional Stock Intelligence & M2 Graph Exposure
+// ---------------------------------------------------------------------------
+
+export interface StockRevenueSegmentItem {
+  report_date: string;
+  category_type: string;
+  main_business_composition: string;
+  operating_revenue: number | null;
+  revenue_ratio: number | null;
+  profit_ratio: number | null;
+  gross_margin: number | null;
+}
+
+export interface StockAnnouncementItem {
+  ann_id: string;
+  title: string;
+  category: string | null;
+  disclosure_time: string | null;
+  pdf_url: string | null;
+}
+
+export interface StockEarningsForecastItem {
+  event_id: string | null;
+  report_period: string | null;
+  report_period_type: string | null;
+  forecast_type: string | null;
+  np_low: number | null;
+  np_high: number | null;
+  yoy_low: number | null;
+  yoy_high: number | null;
+  actual_np: number | null;
+  within_range: boolean | null;
+  gap_pct: number | null;
+  status: string;
+  revised_np_low?: number | null;
+  revised_np_high?: number | null;
+  revision_disclosure_time?: string | null;
+  forecast_available_date?: string | null;
+  actual_available_date?: string | null;
+}
+
+export interface StockBrokerResearchItem {
+  info_code: string | null;
+  title: string;
+  org: string | null;
+  researcher: string | null;
+  publish_date: string | null;
+  rating: string | null;
+  rating_change: string | null;
+  eps_y1: number | null;
+  eps_y2: number | null;
+  eps_y3: number | null;
+  aim_price_low: number | null;
+  aim_price_high: number | null;
+}
+
+export interface StockNewsHeatDayItem {
+  trade_date: string;
+  news_cnt: number | null;
+  novel_cnt: number | null;
+  title_hit_cnt: number | null;
+  risk_cnt: number | null;
+  policy_cnt: number | null;
+}
+
+export interface StockQdcIntelData {
+  stock_code: string;
+  qdc_root_available: boolean;
+  latest_revenue_report_date: string | null;
+  revenue_segments: StockRevenueSegmentItem[];
+  announcements: StockAnnouncementItem[];
+  earnings_forecasts: StockEarningsForecastItem[];
+  broker_research: StockBrokerResearchItem[];
+  news_heat_30d: StockNewsHeatDayItem[];
+  availability: {
+    revenue_segments: boolean;
+    announcements: boolean;
+    earnings_forecasts: boolean;
+    broker_research: boolean;
+    news_heat_30d: boolean;
+  };
+  counts: {
+    revenue_segments: number;
+    announcements: number;
+    earnings_forecasts: number;
+    broker_research: number;
+    news_heat_30d: number;
+  };
+  formal_score_impact: boolean;
+  llm_calls: number;
+  adr_notice: string;
+}
+
+export interface StockDomainExposureItem {
+  domain_id: string;
+  domain_name: string;
+  node_id: string;
+  node_name: string;
+  layer: number | null;
+  layer_name: string | null;
+  exposure_weight: number;
+  exposure_tier: 'core' | 'partial' | 'concept' | string;
+  basis?: string | null;
+  bound_object_id: string | null;
+}
+
+export interface StockStandardObjectCardSummary {
+  card_key?: string | null;
+  profile_version?: number | null;
+  contract_version?: string | null;
+  summary: string | null;
+  core_keywords: string[];
+  key_mechanisms: string[];
+  updated_at?: string | null;
+}
+
+export interface StockStandardObjectSummary {
+  object_id: string;
+  name: string;
+  kind: string;
+  definition: string;
+  aliases: string[];
+  identity: Record<string, unknown>;
+  card_summary: StockStandardObjectCardSummary | null;
+}
+
+export interface StockRelationNeighborItem {
+  edge_id: string;
+  direction: 'upstream' | 'downstream';
+  hop_source: 'company_object' | 'domain_node';
+  via_object_id: string;
+  via_domain_id: string | null;
+  via_node_id: string | null;
+  object_id: string;
+  name: string;
+  kind: string;
+  peer_domains: Array<{ domain_id: string; node_id: string }>;
+  relation_kind: string;
+  role_type: string | null;
+  polarity: number | null;
+  lag: string | null;
+  mechanism: string;
+  condition: string;
+}
+
+export interface StockGraphExposureData {
+  stock_code: string;
+  network_id: string | null;
+  network_revision: number | null;
+  domain_exposures: StockDomainExposureItem[];
+  domain_exposure_count: number;
+  standard_object: StockStandardObjectSummary | null;
+  relation_neighbors: StockRelationNeighborItem[];
+  relation_neighbor_count: number;
+  formal_score_impact: boolean;
+  llm_calls: number;
+}
+
+export function fetchStockQdcIntel(
+  symbol: string,
+  qdcRoot?: string,
+): Promise<ApiResponse<StockQdcIntelData>> {
+  const qs = qdcRoot ? `?qdc_root=${encodeURIComponent(qdcRoot)}` : '';
+  return getJson<ApiResponse<StockQdcIntelData>>(
+    `/api/v2/stocks/${encodeURIComponent(symbol)}/qdc-intel${qs}`,
+  );
+}
+
+export function fetchStockGraphExposure(
+  symbol: string,
+): Promise<ApiResponse<StockGraphExposureData>> {
+  return getJson<ApiResponse<StockGraphExposureData>>(
+    `/api/v2/stocks/${encodeURIComponent(symbol)}/graph-exposure`,
+  );
+}

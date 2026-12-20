@@ -28,7 +28,6 @@ export type StockResearchContext = {
 
 type UseStockResearchStateParams = {
   selectedDomain: string;
-  universeScopeId: string;
   initialContext: StockResearchContext | null;
   todayDateValue: () => string;
   onStockLoadingChange: (loading: boolean) => void;
@@ -37,7 +36,6 @@ type UseStockResearchStateParams = {
 
 export function useStockResearchState({
   selectedDomain,
-  universeScopeId,
   initialContext,
   todayDateValue,
   onStockLoadingChange,
@@ -96,7 +94,7 @@ export function useStockResearchState({
       ),
     ).toISOString();
     const nodeId = chainNodeOverride ?? (stockAlphaScore?.context?.domain_id === stockDomainId ? stockChainNodeId : '');
-    fetchStockEvaluation(normalizedSymbol, asOf, universeScopeId || undefined, stockDomainId, nodeId || undefined)
+    fetchStockEvaluation(normalizedSymbol, asOf, undefined, stockDomainId, nodeId || undefined)
       .then(async (result) => {
         if (requestSeq !== stockRequestSeq.current) return;
         if (!result.ok || !result.data) throw new Error(result.error || '个股评价不可用');
@@ -240,7 +238,7 @@ export function useStockResearchState({
     return () => {
       stockRequestSeq.current++;
     };
-  }, [universeScopeId, selectedDomain]);
+  }, [selectedDomain]);
 
   return {
     stockSymbol,

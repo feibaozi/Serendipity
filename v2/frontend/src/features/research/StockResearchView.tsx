@@ -45,7 +45,7 @@ import {
   type ResearchFilterState,
   type ViewKey,
 } from '../shell/navigation';
-import { ResearchPage } from './ResearchPage';
+import { ResearchPage, type ResearchPageContext } from './ResearchPage';
 import {
   ResearchComparisonPanel,
   ResearchPanel,
@@ -278,11 +278,15 @@ export function useResearchTrackingState({
       });
   }
 
-  function generateResearchEventReport() {
+  function generateResearchEventReport(confirmPaidLlm = false) {
     if (!selectedResearchEvent || researchAiReportGenerating) return;
+    if (!confirmPaidLlm) {
+      setResearchAiReportError('请先勾选付费 LLM 确认门禁（confirm_paid_llm=true）后再生成复盘报告。');
+      return;
+    }
     setResearchAiReportGenerating(true);
     setResearchAiReportError(null);
-    generateResearchEventAiReport(selectedResearchEvent)
+    generateResearchEventAiReport(selectedResearchEvent, { confirmPaidLlm: true })
       .then((result) => {
         if (!result.ok || !result.data) throw new Error(result.error || '研究事件复盘报告生成失败');
         setResearchAiReport(result.data);
@@ -639,7 +643,7 @@ export function useResearchTrackingState({
   };
 }
 
-export function StockResearchView({ context }: { context: Record<string, any> }) {
+export function StockResearchView({ context }: { context: ResearchPageContext }) {
   return (
     <ResearchPage
       components={{

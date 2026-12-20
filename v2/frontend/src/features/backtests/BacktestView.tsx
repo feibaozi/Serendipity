@@ -5,7 +5,6 @@ import {
   executeStaticBacktest,
   fetchBacktestAnalytics,
   fetchBacktestBenchmarkCoverage,
-  fetchBacktestBulkDailyBackfill,
   fetchBacktestIndustryAttribution,
   fetchBacktestIndustryCurve,
   fetchBacktestLimitFactCoverage,
@@ -14,9 +13,7 @@ import {
   fetchBacktestReadiness,
   fetchStaticBacktest,
   fetchStaticBacktests,
-  fetchUniverseScope,
   refreshBacktestLimitFacts as refreshBacktestLimitFactsApi,
-  startBacktestBulkDailyBackfill,
   type BacktestAnalytics,
   type BacktestBenchmarkCoverage,
   type BacktestBulkDailyBackfillJob,
@@ -29,8 +26,8 @@ import {
   type BacktestRun,
   type BacktestRunSummary,
   type PipelineRun,
-  type UniverseScope,
 } from '../../api/client';
+import type { BacktestPanelProps } from '../../components/BacktestPanel';
 import { BacktestPage } from '../backtest/BacktestPage';
 import type { SectionKey } from '../shell/navigation';
 
@@ -41,8 +38,6 @@ const BacktestPanel = lazy(() =>
 );
 
 export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null) {
-  const [universeScopeId, setUniverseScopeId] = useState('');
-  const [universeScope, setUniverseScope] = useState<UniverseScope | null>(null);
   const [backtestReadiness, setBacktestReadiness] = useState<BacktestReadiness | null>(null);
   const [backtestReadinessLoading, setBacktestReadinessLoading] = useState(false);
   const [backtestBenchmarkCoverage, setBacktestBenchmarkCoverage] = useState<BacktestBenchmarkCoverage | null>(null);
@@ -61,8 +56,8 @@ export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null) {
   const [backtestHistoricalRuns, setBacktestHistoricalRuns] = useState<BacktestRunSummary[]>([]);
   const [backtestHistoricalRunsLoading, setBacktestHistoricalRunsLoading] = useState(false);
   const [backtestHistoricalRunsError, setBacktestHistoricalRunsError] = useState<string | null>(null);
-  const [backtestBulkBackfillJob, setBacktestBulkBackfillJob] = useState<BacktestBulkDailyBackfillJob | null>(null);
-  const [backtestBulkBackfillLoading, setBacktestBulkBackfillLoading] = useState(false);
+  const [backtestBulkBackfillJob] = useState<BacktestBulkDailyBackfillJob | null>(null);
+  const [backtestBulkBackfillLoading] = useState(false);
   const [backtestBulkBackfillError, setBacktestBulkBackfillError] = useState<string | null>(null);
   const [selectedBacktestRunId, setSelectedBacktestRunId] = useState('');
   const [backtestAnalytics, setBacktestAnalytics] = useState<BacktestAnalytics | null>(null);
@@ -105,69 +100,9 @@ export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null) {
       .finally(() => setBacktestHistoricalRunsLoading(false));
   }
 
-  function refreshUniverseScope(snapshotId = universeScopeId, endDateOverride?: string) {
-    const resolvedEndDate = endDateOverride || backtestEndDate;
-    if (!snapshotId) {
-      setBacktestReadiness(null);
-      setBacktestReadinessLoading(false);
-      setBacktestBenchmarkCoverage(null);
-      setBacktestBenchmarkCoverageError(null);
-      fetchUniverseScope()
-        .then((result) => {
-          if (!result.ok || !result.data) {
-            throw new Error(result.error || '解析宇宙作用域失败');
-          }
-          setUniverseScope(result.data);
-          setBacktestBenchmarkCoverage(null);
-          setBacktestBenchmarkCoverageError(null);
-        })
-        .catch(() => undefined);
-      return;
-    }
-    setBacktestReadinessLoading(true);
-    Promise.all([
-      fetchUniverseScope(snapshotId),
-      fetchBacktestReadiness(snapshotId, resolvedEndDate || undefined, 'carry_forward_last_close'),
-    ])
-      .then(([scopeResult, readinessResult]) => {
-        if (!scopeResult.ok || !scopeResult.data) {
-          throw new Error(scopeResult.error || '解析宇宙作用域失败');
-        }
-        setUniverseScope(scopeResult.data);
-        if (!readinessResult.ok || !readinessResult.data) {
-          throw new Error(readinessResult.error || '读取回测准入失败');
-        }
-        setBacktestReadiness(readinessResult.data);
-        refreshBenchmarkCoverage(
-          String(scopeResult.data.snapshot?.as_of_date ?? ''),
-          resolvedEndDate || String(scopeResult.data.snapshot?.as_of_date ?? ''),
-        );
-      })
-      .catch((err: Error) => setBacktestError(err.message))
-      .finally(() => setBacktestReadinessLoading(false));
-  }
-
   useEffect(() => {
     refreshBacktestHistory();
-    refreshUniverseScope('');
   }, []);
-
-  useEffect(() => {
-    const snapshotDate = String(universeScope?.snapshot?.as_of_date ?? '');
-    if (snapshotDate) {
-      setBacktestEndDate((previous) => (previous && previous >= snapshotDate ? previous : snapshotDate));
-    } else {
-      setBacktestEndDate('2026-07-15');
-    }
-    setBacktestRun(null);
-    setBacktestAnalytics(null);
-    setBacktestAnalyticsError(null);
-    setBacktestIndustryAttribution(null);
-    setBacktestIndustryAttributionError(null);
-    setBacktestIndustryCurve(null);
-    setBacktestIndustryCurveError(null);
-    setBacktestError(null);
-  }, [universeScopeId, universeScope?.snapshot?.as_of_date]);
 
   function parsedBacktestSymbols(): string[] | undefined {
     const items = backtestSymbolsText
@@ -178,7 +113,7 @@ export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null) {
   }
 
   function refreshBenchmarkCoverage(
-    startDate = String(universeScope?.snapshot?.as_of_date ?? backtestEntryDate ?? ''),
+    startDate = backtestEntryDate,
     endDate?: string,
     benchmarkOverride?: string,
   ) {
@@ -205,7 +140,7 @@ export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null) {
   }
 
   function refreshSelectedBacktestLimitFacts() {
-    const startDate = String(universeScope?.snapshot?.as_of_date ?? '');
+    const startDate = backtestEntryDate;
     const resolvedEndDate = backtestEndDate || startDate;
     if (!startDate || !resolvedEndDate) return;
     setBacktestLimitFactLoading(true);
@@ -264,16 +199,15 @@ export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null) {
   }
 
   function refreshSelectedBacktestReadiness() {
-    const effectiveEntry = String(universeScope?.snapshot?.as_of_date ?? backtestEntryDate ?? '');
-    const effectiveSnap = universeScopeId || (effectiveEntry ? `qdc_universe:${effectiveEntry}` : '');
-    if (!effectiveSnap && !effectiveEntry) return;
+    const effectiveEntry = backtestEntryDate;
+    if (!effectiveEntry) return;
     setBacktestReadinessLoading(true);
     setBacktestError(null);
     fetchBacktestReadiness(
-      effectiveSnap || undefined,
+      undefined,
       backtestEndDate || undefined,
       'carry_forward_last_close',
-      effectiveEntry || undefined,
+      effectiveEntry,
       parsedBacktestSymbols(),
     )
       .then((result) => {
@@ -285,46 +219,8 @@ export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null) {
     refreshBenchmarkCoverage(effectiveEntry, backtestEndDate || undefined);
   }
 
-  function pollBacktestBulkBackfill(jobId: string, attempt = 0) {
-    fetchBacktestBulkDailyBackfill(jobId)
-      .then((result) => {
-        if (!result.ok || !result.data) throw new Error(result.error || '读取日行情回填状态失败');
-        const job = result.data;
-        setBacktestBulkBackfillJob(job);
-        if (['queued', 'running'].includes(job.status) && attempt < 180) {
-          window.setTimeout(() => pollBacktestBulkBackfill(jobId, attempt + 1), 2000);
-          return;
-        }
-        setBacktestBulkBackfillLoading(false);
-        if (job.status === 'succeeded' || job.status === 'partial') {
-          refreshSelectedBacktestReadiness();
-        }
-      })
-      .catch((err: Error) => {
-        setBacktestBulkBackfillError(err.message);
-        setBacktestBulkBackfillLoading(false);
-      });
-  }
-
   function startBacktestBulkBackfill() {
-    if (!universeScopeId) return;
-    setBacktestBulkBackfillLoading(true);
-    setBacktestBulkBackfillError(null);
-    startBacktestBulkDailyBackfill({
-      universe_snapshot_id: universeScopeId,
-      start_date: String(universeScope?.snapshot?.as_of_date ?? ''),
-      end_date: backtestEndDate || undefined,
-      max_retries: 2,
-    })
-      .then((result) => {
-        if (!result.ok || !result.data) throw new Error(result.error || '启动日行情批量回填失败');
-        setBacktestBulkBackfillJob(result.data);
-        pollBacktestBulkBackfill(result.data.job_id);
-      })
-      .catch((err: Error) => {
-        setBacktestBulkBackfillError(err.message);
-        setBacktestBulkBackfillLoading(false);
-      });
+    setBacktestBulkBackfillError('QDC 原生双库模式下无需旧宇宙批量回填，请在系统管理执行今日盘后更新。');
   }
 
   function clearSelectedBacktestResult() {
@@ -422,7 +318,6 @@ export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null) {
         const loadedRun = runResult.data;
         const requestedEnd = loadedRun.requested_end_date || loadedRun.exit_date;
         setBacktestRun(loadedRun);
-        setUniverseScopeId(loadedRun.universe_snapshot_id);
         setBacktestEntryDate(loadedRun.entry_date);
         setBacktestEndDate(requestedEnd);
         setBacktestPricingMode(loadedRun.pricing_mode === 'raw' ? 'raw' : 'hfq');
@@ -433,9 +328,6 @@ export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null) {
               ? 'a_share_fact_check_v1'
               : 'valuation_only',
         );
-        if (!String(loadedRun.universe_snapshot_id || '').startsWith('qdc_universe:')) {
-          refreshUniverseScope(loadedRun.universe_snapshot_id, requestedEnd);
-        }
         return Promise.all([
           fetchBacktestAnalytics(runId),
           fetchBacktestBenchmarkCoverage({ startDate: loadedRun.entry_date, endDate: loadedRun.exit_date }),
@@ -452,10 +344,9 @@ export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null) {
   }
 
   function runStaticBacktest(pricingModeOverride?: 'hfq' | 'raw') {
-    const entryDate = String(universeScope?.snapshot?.as_of_date ?? backtestEntryDate ?? '');
-    const effectiveSnap = universeScopeId || (entryDate ? `qdc_universe:${entryDate}` : '');
+    const entryDate = backtestEntryDate;
     const resolvedPricingMode = pricingModeOverride ?? backtestPricingMode;
-    if ((!effectiveSnap && !entryDate) || !entryDate || (!pricingModeOverride && !backtestReadiness?.strict_ready)) return;
+    if (!entryDate || (!pricingModeOverride && !backtestReadiness?.strict_ready)) return;
     setBacktestLoading(true);
     setBacktestError(null);
     if (!pricingModeOverride) {
@@ -470,7 +361,6 @@ export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null) {
     setBacktestOrderFactError(null);
     setBacktestAnalyticsLoading(false);
     executeStaticBacktest({
-      universe_snapshot_id: effectiveSnap || undefined,
       entry_date: entryDate,
       end_date: backtestEndDate || entryDate,
       valuation_policy: 'carry_forward_last_close',
@@ -529,21 +419,9 @@ export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null) {
     }
   }
 
-  function selectUniverseScope(snapshotId: string) {
-    setSelectedBacktestRunId('');
-    clearSelectedBacktestResult();
-    setBacktestLimitFactCoverage(null);
-    setBacktestLimitFactError(null);
-    setUniverseScopeId(snapshotId);
-    refreshUniverseScope(snapshotId);
-  }
-
-  return {
-    universeScopeId,
-    backtestEndDate,
-    panelProps: {
+  const panelProps: Omit<BacktestPanelProps, 'section'> = {
       coverage: null,
-      scope: universeScope,
+      scope: null,
       readiness: backtestReadiness,
       benchmarkCoverage: backtestBenchmarkCoverage,
       benchmarkCoverageLoading: backtestBenchmarkCoverageLoading,
@@ -618,7 +496,6 @@ export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null) {
       readinessLoading: backtestReadinessLoading,
       error: backtestError,
       onEndDateChange: changeBacktestEndDate,
-      onSelectSnapshot: selectUniverseScope,
       onRefreshReadiness: refreshSelectedBacktestReadiness,
       onRefreshBenchmarkCoverage: () => refreshBenchmarkCoverage(),
       onRefreshLimitFacts: refreshSelectedBacktestLimitFacts,
@@ -643,7 +520,11 @@ export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null) {
       },
       onExecutionConstraintModelChange: changeBacktestExecutionConstraintModel,
       onRun: () => runStaticBacktest(),
-    },
+  };
+
+  return {
+    backtestEndDate,
+    panelProps,
   };
 }
 
@@ -652,7 +533,7 @@ export function BacktestView({
   panelProps,
 }: {
   section: SectionKey;
-  panelProps: Record<string, any>;
+  panelProps: Omit<BacktestPanelProps, 'section'>;
 }) {
   return (
     <BacktestPage

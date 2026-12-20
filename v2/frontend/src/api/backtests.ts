@@ -511,6 +511,8 @@ export interface ResolvedBasketItem {
   pe_ttm?: number | null;
   weighted_roe_pct?: number | null;
   main_net_ratio?: number | null;
+  exposure_weight?: number | null;
+  exposure_tier?: 'core' | 'partial' | 'concept' | string | null;
   reasons?: string[];
 }
 
@@ -537,6 +539,7 @@ export function resolveBacktestBasket(payload: {
   pe_ttm_max?: number | null;
   roe_min?: number | null;
   main_net_ratio_min?: number | null;
+  min_exposure_weight?: number | null;
   max_symbols?: number;
 }): Promise<ApiResponse<ResolveBasketResult>> {
   return postJson<ApiResponse<ResolveBasketResult>>('/api/v2/backtests/resolve-basket', payload);

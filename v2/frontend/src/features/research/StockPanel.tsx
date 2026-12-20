@@ -1,44 +1,53 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { StockQuantReferenceCard } from '../quant/StockQuantReferenceCard';
 import {
   Activity,
   AlertTriangle,
   BarChart3,
+  BookmarkPlus,
+  BookmarkCheck,
   CalendarClock,
   CheckCircle2,
   Database,
+  FilePlus2,
   LineChart,
+  Play,
   RefreshCw,
   Search,
   ShieldAlert,
   ShieldCheck,
   Target,
 } from 'lucide-react';
-import type {
-  DomainListItem,
-  FactCoverageSummary,
-  ScoreEvidenceDetail,
-  StockAlphaData,
-  StockEvidenceData,
-  StockFactScoreData,
-  StockProfileData,
-  StockScoreData,
-  StockSearchItem,
-  ThemeSummary,
-  TradeSignalData,
-  TradeSignalReviewCohort,
-  TradeSignalReviewCohortData,
-  TradeSignalReviewData,
-  TradeSignalSummaryData,
+import {
+  deleteWorkspaceWatchlistItem,
+  fetchWorkspaceWatchlist,
+  quickCreateResearchEvent,
+  upsertWorkspaceWatchlistItem,
+  type DomainListItem,
+  type FactCoverageSummary,
+  type ScoreEvidenceDetail,
+  type StockAlphaData,
+  type StockEvidenceData,
+  type StockFactScoreData,
+  type StockProfileData,
+  type StockScoreData,
+  type StockSearchItem,
+  type ThemeSummary,
+  type TradeSignalData,
+  type TradeSignalReviewCohort,
+  type TradeSignalReviewCohortData,
+  type TradeSignalReviewData,
+  type TradeSignalSummaryData,
 } from '../../api/client';
 import type { StockDailyBarInput } from '../../components/charts/TradingViewKlineChart';
 import { EvidencePanel } from '../../components/EvidencePanel';
 import { FactEvidencePanel } from '../../components/FactEvidencePanel';
-import { ResearchActionBar } from '../../components/ui';
+import { Accordion, AccordionItem, ResearchActionBar, toast } from '../../components/ui';
 import { StockRadarCard } from '../../components/research/StockRadarCard';
 import { StandardObjectImpacts } from '../../components/StandardObjectImpacts';
 import { StandardTargetImpacts } from '../../components/StandardTargetImpacts';
 import { FactCoverageSummaryPanel } from '../domains/DomainPanels';
+import { StockGraphExposureCard } from './StockGraphExposureCard';
 import { signedClass } from './ResearchTrackingPanels';
 import type { StockResearchContext } from './useStockResearchState';
 import { historyDate, numberValue, recordValue, textValue } from '../../utils/display';
@@ -56,8 +65,9 @@ import {
 } from '../shell/navigation';
 
 const TradingViewKlineChart = lazy(() => import('../../components/charts/TradingViewKlineChart'));
+const StockQdcIntelPanel = lazy(() => import('./StockQdcIntelPanel'));
 
-export function StockPanel({ nodeOptions, chainNodeId, onChainNodeChange, symbol, profile, score, factScore, alphaScore, tradeSignal, tradeReview, researchContext, observationDate, observationDateLocked, evidence, evidenceDetail, evidenceSaving, loading, error, searchCandidates, searchLoading, searchError, stockSelected, onSymbolChange, onSelectCandidate, onObservationDateChange, onSearch, onPersistEvidence, onBackToResearch, section }: {
+export interface StockPanelProps {
   nodeOptions: Array<{ node_id: string; name: string }>;
   chainNodeId: string;
   onChainNodeChange: (value: string) => void;
@@ -87,7 +97,9 @@ export function StockPanel({ nodeOptions, chainNodeId, onChainNodeChange, symbol
   onPersistEvidence: () => void;
   onBackToResearch: () => void;
   section: 'profile' | 'signals';
-}) {
+}
+
+export function StockPanel({ nodeOptions, chainNodeId, onChainNodeChange, symbol, profile, score, factScore, alphaScore, tradeSignal, tradeReview, researchContext, observationDate, observationDateLocked, evidence, evidenceDetail, evidenceSaving, loading, error, searchCandidates, searchLoading, searchError, stockSelected, onSymbolChange, onSelectCandidate, onObservationDateChange, onSearch, onPersistEvidence, onBackToResearch, section }: StockPanelProps) {
   const identity = profile?.identity ?? {};
   const quote = profile?.quote ?? {};
   const daily = profile?.daily_summary ?? {};
@@ -119,6 +131,110 @@ export function StockPanel({ nodeOptions, chainNodeId, onChainNodeChange, symbol
     if (status === 'normal') return '正常交易';
     return textValue(status, '-');
   };
+
+  const resolvedCode6 = (() => {
+    const raw = textValue(identity.stock_code, textValue(profile?.symbol, symbol));
+    const m = raw.match(/(\d{6})/);
+    return m ? m[1] : '';
+  })();
+  const resolvedStockName = textValue(identity.stock_name, textValue(quote.stock_name, resolvedCode6 || symbol));
+
+  const [watchlistItemId, setWatchlistItemId] = useState<string | null>(null);
+  const [watchlistBusy, setWatchlistBusy] = useState(false);
+  const [primaryDomainId, setPrimaryDomainId] = useState<string | null>(null);
+  const [hypothesisOpen, setHypothesisOpen] = useState(false);
+  const [hypothesisTitle, setHypothesisTitle] = useState('');
+  const [hypothesisNote, setHypothesisNote] = useState('');
+  const [hypothesisSaving, setHypothesisSaving] = useState(false);
+  const [createdHypothesisId, setCreatedHypothesisId] = useState<string | null>(null);
+
+  const handlePrimaryDomainResolved = useCallback((domId: string | null) => {
+    setPrimaryDomainId(domId);
+  }, []);
+
+  useEffect(() => {
+    setCreatedHypothesisId(null);
+    setHypothesisOpen(false);
+    if (!resolvedCode6) {
+      setWatchlistItemId(null);
+      return;
+    }
+    let active = true;
+    fetchWorkspaceWatchlist()
+      .then((resp) => {
+        if (!active || !resp.ok || !resp.data) return;
+        const found = (resp.data.items ?? []).find((item) => item.stock_code === resolvedCode6);
+        setWatchlistItemId(found?.item_id ?? null);
+      })
+      .catch(() => {
+        if (active) setWatchlistItemId(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [resolvedCode6]);
+
+  async function handleToggleWatchlist() {
+    if (!resolvedCode6 || watchlistBusy) return;
+    setWatchlistBusy(true);
+    try {
+      if (watchlistItemId) {
+        const res = await deleteWorkspaceWatchlistItem(watchlistItemId);
+        if (!res.ok) throw new Error(res.error || '移出自选池失败');
+        setWatchlistItemId(null);
+        toast.info(`已将 ${resolvedStockName} (${resolvedCode6}) 移出个人自选池`);
+      } else {
+        const res = await upsertWorkspaceWatchlistItem({
+          stock_code: resolvedCode6,
+          stock_name: resolvedStockName,
+          group_name: '重点跟踪',
+          note: primaryDomainId ? `所属领域：${primaryDomainId}` : '',
+        });
+        if (!res.ok || !res.data) throw new Error(res.error || '加入自选池失败');
+        setWatchlistItemId(res.data.item.item_id);
+        toast.success(`已将 ${resolvedStockName} (${resolvedCode6}) 加入个人自选池`);
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '自选池操作失败');
+    } finally {
+      setWatchlistBusy(false);
+    }
+  }
+
+  async function handleSubmitHypothesis(event: React.FormEvent) {
+    event.preventDefault();
+    if (!resolvedCode6 || hypothesisSaving) return;
+    const title = hypothesisTitle.trim() || `${resolvedStockName} (${resolvedCode6}) 研究假设`;
+    setHypothesisSaving(true);
+    try {
+      const res = await quickCreateResearchEvent({
+        title,
+        symbols: [resolvedCode6],
+        hypothesis_note: hypothesisNote.trim(),
+        source_surface: 'stock',
+        domain_id: primaryDomainId || researchContext?.domainId || null,
+        theme_id: chainNodeId || researchContext?.themeId || null,
+        entry_date: textValue(factScore?.score?.trade_date ?? quote.trade_date, '') || null,
+      });
+      if (!res.ok || !res.data) throw new Error(res.error || '创建研究假设失败');
+      const eid = res.data.event.research_event_id;
+      setCreatedHypothesisId(eid);
+      setHypothesisOpen(false);
+      toast.success(
+        res.data.already_exists
+          ? `已存在同日同标的假设（${eid}），可直接前往研究跟踪结算`
+          : `已记录研究假设「${title}」（0 LLM），可前往研究跟踪执行 T+5/10/20 结算`,
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '记录研究假设失败');
+    } finally {
+      setHypothesisSaving(false);
+    }
+  }
+
+  const backtestQuickUrl = primaryDomainId
+    ? `/?view=backtest&source_type=domain_theme&domain_id=${encodeURIComponent(primaryDomainId)}&symbols=${encodeURIComponent(resolvedCode6)}`
+    : `/?view=backtest&symbols=${encodeURIComponent(resolvedCode6)}`;
   return (
     <section className="stock-layout">
       <article className="panel stock-search-panel">
@@ -258,30 +374,141 @@ export function StockPanel({ nodeOptions, chainNodeId, onChainNodeChange, symbol
           <div className="stock-header">
             <div>
               <span className="muted">{textValue(profile?.symbol)}</span>
-              <h2>{textValue(identity.stock_name, textValue(quote.stock_name, symbol))}</h2>
+              <h2>{resolvedStockName}</h2>
             </div>
-            <ResearchActionBar
-              compact
-              payload={{
-                kind: 'stock',
-                title: `${textValue(identity.stock_name, symbol)} (${textValue(profile?.symbol, symbol)})`,
-                sourceSurface: '个股研究 · QDC 五维事实',
-                tradeDate: observationDate || undefined,
-                domainId: researchContext?.domainId || undefined,
-                symbols: [textValue(profile?.symbol, symbol)],
-                facts: [
-                  { label: '股票代码', value: textValue(profile?.symbol, symbol) },
-                  { label: '证据观察日', value: observationDate || '最新交易日' },
-                  ...(factScore?.score != null ? [{ label: 'QDC 事实分', value: String(factScore.score) }] : []),
-                ],
-              }}
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              {resolvedCode6 && (
+                <>
+                  <button
+                    type="button"
+                    className="quiet-button"
+                    data-action="stock-toggle-watchlist"
+                    disabled={watchlistBusy}
+                    onClick={() => void handleToggleWatchlist()}
+                  >
+                    {watchlistItemId ? <BookmarkCheck size={14} /> : <BookmarkPlus size={14} />}
+                    <span>{watchlistBusy ? '处理中…' : watchlistItemId ? '已在自选（点击移出）' : '加入自选池'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="quiet-button"
+                    data-action="stock-open-hypothesis"
+                    onClick={() => {
+                      if (!hypothesisTitle.trim()) {
+                        setHypothesisTitle(`${resolvedStockName} (${resolvedCode6}) 深度跟踪假设`);
+                      }
+                      setHypothesisOpen((prev) => !prev);
+                    }}
+                  >
+                    <FilePlus2 size={14} />
+                    <span>记一笔研究假设</span>
+                  </button>
+                  <a
+                    href={backtestQuickUrl}
+                    className="quiet-button"
+                    data-action="stock-jump-chain-backtest"
+                    style={{ textDecoration: 'none' }}
+                  >
+                    <Play size={14} />
+                    <span>{primaryDomainId ? `产业链快检 (${primaryDomainId})` : '拉起标的快检'}</span>
+                  </a>
+                </>
+              )}
+              <ResearchActionBar
+                compact
+                payload={{
+                  kind: 'stock',
+                  title: `${resolvedStockName} (${textValue(profile?.symbol, symbol)})`,
+                  sourceSurface: '个股研究 · QDC 五维事实',
+                  tradeDate: observationDate || undefined,
+                  domainId: primaryDomainId || researchContext?.domainId || undefined,
+                  symbols: [textValue(profile?.symbol, symbol)],
+                  facts: [
+                    { label: '股票代码', value: textValue(profile?.symbol, symbol) },
+                    { label: '证据观察日', value: observationDate || '最新交易日' },
+                    ...(factScore?.score?.total_score != null
+                      ? [{ label: 'QDC 事实分', value: numberValue(factScore.score.total_score, 1) }]
+                      : []),
+                  ],
+                }}
+              />
+            </div>
             <div className="score-large">
               <span>个股事实评分</span>
               <strong>{numberValue(score?.score.total_score, 1)}</strong>
               <em>{score?.score.rating ?? '-'}</em>
             </div>
           </div>
+          {hypothesisOpen && resolvedCode6 && (
+            <form
+              onSubmit={(ev) => void handleSubmitHypothesis(ev)}
+              data-panel="stock-quick-hypothesis-form"
+              className="rounded-xl border p-3 my-3 space-y-2.5 text-xs"
+              style={{ background: 'var(--surface-2)', borderColor: 'var(--border-subtle)' }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <strong style={{ color: 'var(--fg-primary)' }}>
+                  记一笔研究假设（0 LLM · 自动记录当前基准价并接入 T+5/10/20 结算）
+                </strong>
+                <button type="button" className="quiet-button" onClick={() => setHypothesisOpen(false)}>
+                  收起
+                </button>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                <label className="flex flex-col gap-1">
+                  <span style={{ color: 'var(--fg-muted)' }}>假设标题</span>
+                  <input
+                    type="text"
+                    required
+                    maxLength={200}
+                    value={hypothesisTitle}
+                    onChange={(e) => setHypothesisTitle(e.target.value)}
+                    placeholder="如：云端芯片放量催化 20 日超额"
+                    className="rounded-lg border px-2.5 py-1.5"
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span style={{ color: 'var(--fg-muted)' }}>核心逻辑与验证观察点（可选）</span>
+                  <input
+                    type="text"
+                    maxLength={500}
+                    value={hypothesisNote}
+                    onChange={(e) => setHypothesisNote(e.target.value)}
+                    placeholder="如：跟踪主营毛利率与 Q4 业绩预告兑现"
+                    className="rounded-lg border px-2.5 py-1.5"
+                  />
+                </label>
+              </div>
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="submit"
+                  className="quiet-button"
+                  data-action="stock-submit-hypothesis"
+                  disabled={hypothesisSaving}
+                  style={{ background: 'var(--accent)', color: '#ffffff', borderColor: 'var(--accent)' }}
+                >
+                  <CheckCircle2 size={14} />
+                  <span>{hypothesisSaving ? '保存中…' : '确认记录假设'}</span>
+                </button>
+              </div>
+            </form>
+          )}
+          {createdHypothesisId && (
+            <div
+              className="rounded-xl border px-3 py-2 my-2 text-xs flex items-center justify-between gap-2"
+              data-panel="stock-hypothesis-created-banner"
+              style={{ background: 'rgba(16, 185, 129, 0.12)', borderColor: 'rgba(16, 185, 129, 0.35)', color: 'var(--fg-primary)' }}
+            >
+              <span>研究假设已入账（{createdHypothesisId}），可在研究跟踪页执行 T+5/10/20 后复权结算。</span>
+              <a
+                href={`/?view=research&research_event_id=${encodeURIComponent(createdHypothesisId)}`}
+                className="underline font-semibold"
+                style={{ color: 'var(--accent)' }}
+              >
+                前往研究跟踪 →
+              </a>
+            </div>
+          )}
           <div className="metric-grid four">
             <Metric label="最新价" value={numberValue(quote.price, 2)} />
             <Metric label={daily.latest_volume_unit === 'shares' ? '日成交量（股）' : '日成交量（原单位）'} value={numberValue(daily.latest_volume, 0)} />
@@ -375,6 +602,25 @@ export function StockPanel({ nodeOptions, chainNodeId, onChainNodeChange, symbol
             </div>
           </article>
         )}
+        {resolvedCode6 && (
+          <StockGraphExposureCard
+            symbol={resolvedCode6}
+            onPrimaryDomainResolved={handlePrimaryDomainResolved}
+          />
+        )}
+        {resolvedCode6 && (
+          <Suspense
+            fallback={
+              <article className="panel">
+                <p className="text-xs m-0" style={{ color: 'var(--fg-muted)' }}>
+                  正在按需加载 QDC 4 维个股深度情报面板（主营构成 / 公告 / 业绩预告 / 研报 / 30日热度）…
+                </p>
+              </article>
+            }
+          >
+            <StockQdcIntelPanel symbol={resolvedCode6} />
+          </Suspense>
+        )}
         {!qdcDomains && (
           <FactEvidencePanel
             stockCode={textValue(profile?.symbol, symbol)}
@@ -383,81 +629,90 @@ export function StockPanel({ nodeOptions, chainNodeId, onChainNodeChange, symbol
             loadWhenMissing={false}
           />
         )}
-        <details className="panel" data-panel="legacy-rules-reference">
-          <summary className="cursor-pointer font-semibold text-sm py-1" style={{ color: 'var(--fg-secondary)' }}>
-            历史规则兼容参考（事实因子明细 / 保存证据链 / L4 研究适配分）
-          </summary>
-          <div className="space-y-4 mt-3">
-            <article className="panel stock-fact-score-panel">
-              <div className="panel-title split">
-                <span>
-                  <CheckCircle2 size={18} />
-                  <h2>事实融合评分因子明细</h2>
-                </span>
-                <span className="panel-title-note">{factScore?.score.score_version ?? '未计算'}</span>
-              </div>
-              {factScore?.score ? (
-                <>
-                  {factScore.score.formula && <p className="panel-copy"><b>计算公式：</b>{factScore.score.formula}</p>}
-                  {factScore.score.methodology && <p className="panel-copy"><b>口径：</b>{factScore.score.methodology}</p>}
-                  <FactCoverageSummaryPanel
-                    summary={(factScore.score.source_quality?.fact_coverage as FactCoverageSummary | undefined) ?? null}
-                    title="评分使用的事实覆盖"
-                  />
-                  <FactorTable factors={factScore.score.factors ?? []} />
-                  {factScore.score.missing_items?.length ? (
-                    <p className="quality-coverage-note">缺失因子：{factScore.score.missing_items.join('、')}。</p>
-                  ) : null}
-                </>
-              ) : (
-                <p className="muted">事实融合评分明细暂不可用。</p>
-              )}
-            </article>
-            <article className="panel">
-              <div className="panel-title split">
-                <span>
-                  <ShieldCheck size={18} />
-                  <h2>评分解释（保存证据链）</h2>
-                </span>
-                <div className="action-row">
-                  <button type="button" disabled={!score || score.score.total_score == null || evidenceSaving} onClick={onPersistEvidence}>
-                    <Database size={15} />
-                    {evidenceSaving ? '保存中' : '保存证据链'}
-                  </button>
+        <Accordion
+          type="multiple"
+          defaultValue={[]}
+          persistKey="serendipity.stock.accordions.v1"
+          ariaLabel="历史规则兼容参考"
+        >
+          <AccordionItem
+            id="legacy-rules-reference"
+            title="历史规则兼容参考（事实因子明细 / 保存证据链 / L4 研究适配分）"
+            subtitle="默认收纳以聚焦主盘；点击展开查看因子权重、证据保存与 L4 兼容分"
+            icon={<ShieldCheck size={16} />}
+          >
+            <div className="space-y-4">
+              <article className="panel stock-fact-score-panel">
+                <div className="panel-title split">
+                  <span>
+                    <CheckCircle2 size={18} />
+                    <h2>事实融合评分因子明细</h2>
+                  </span>
+                  <span className="panel-title-note">{factScore?.score.score_version ?? '未计算'}</span>
                 </div>
-              </div>
-              <FactorTable factors={score?.score.factors ?? []} />
-              <EvidencePanel
-                summary={evidence}
-                detail={evidenceDetail}
-                title="证据明细"
-                emptyText="保存证据链后可查看每个因子的来源与贡献。"
-              />
-            </article>
-            <article className="panel stock-alpha-panel">
-              <div className="panel-title split">
-                <span>
-                  <Activity size={18} />
-                  <h2>研究适配分（L4 兼容规则）</h2>
-                </span>
-                <span className="panel-title-note">L4 · {alphaScore?.score.score_version ?? '未计算'}</span>
-              </div>
-              {alphaScore ? (
-                <>
-                  <div className="metric-grid four">
-                    <Metric label="研究适配分" value={numberValue(alphaScore.score.total_score, 1)} />
-                    <Metric label="评级" value={textValue(alphaScore.score.rating)} />
-                    <Metric label="质量" value={textValue(alphaScore.score.source_quality?.quality_status, '-')} />
-                    <Metric label="产业链节点" value={textValue(alphaScore.context?.chain_node_name, '未匹配')} />
+                {factScore?.score ? (
+                  <>
+                    {factScore.score.formula && <p className="panel-copy"><b>计算公式：</b>{factScore.score.formula}</p>}
+                    {factScore.score.methodology && <p className="panel-copy"><b>口径：</b>{factScore.score.methodology}</p>}
+                    <FactCoverageSummaryPanel
+                      summary={(factScore.score.source_quality?.fact_coverage as FactCoverageSummary | undefined) ?? null}
+                      title="评分使用的事实覆盖"
+                    />
+                    <FactorTable factors={factScore.score.factors ?? []} />
+                    {factScore.score.missing_items?.length ? (
+                      <p className="quality-coverage-note">缺失因子：{factScore.score.missing_items.join('、')}。</p>
+                    ) : null}
+                  </>
+                ) : (
+                  <p className="muted">事实融合评分明细暂不可用。</p>
+                )}
+              </article>
+              <article className="panel">
+                <div className="panel-title split">
+                  <span>
+                    <ShieldCheck size={18} />
+                    <h2>评分解释（保存证据链）</h2>
+                  </span>
+                  <div className="action-row">
+                    <button type="button" disabled={!score || score.score.total_score == null || evidenceSaving} onClick={onPersistEvidence}>
+                      <Database size={15} />
+                      {evidenceSaving ? '保存中' : '保存证据链'}
+                    </button>
                   </div>
-                  <FactorTable factors={alphaScore.score.factors ?? []} />
-                </>
-              ) : (
-                <p className="muted">请选择已映射的研究节点，且确保当日输入可用。</p>
-              )}
-            </article>
-          </div>
-        </details>
+                </div>
+                <FactorTable factors={score?.score.factors ?? []} />
+                <EvidencePanel
+                  summary={evidence}
+                  detail={evidenceDetail}
+                  title="证据明细"
+                  emptyText="保存证据链后可查看每个因子的来源与贡献。"
+                />
+              </article>
+              <article className="panel stock-alpha-panel">
+                <div className="panel-title split">
+                  <span>
+                    <Activity size={18} />
+                    <h2>研究适配分（L4 兼容规则）</h2>
+                  </span>
+                  <span className="panel-title-note">L4 · {alphaScore?.score.score_version ?? '未计算'}</span>
+                </div>
+                {alphaScore ? (
+                  <>
+                    <div className="metric-grid four">
+                      <Metric label="研究适配分" value={numberValue(alphaScore.score.total_score, 1)} />
+                      <Metric label="评级" value={textValue(alphaScore.score.rating)} />
+                      <Metric label="质量" value={textValue(alphaScore.score.source_quality?.quality_status, '-')} />
+                      <Metric label="产业链节点" value={textValue(alphaScore.context?.chain_node_name, '未匹配')} />
+                    </div>
+                    <FactorTable factors={alphaScore.score.factors ?? []} />
+                  </>
+                ) : (
+                  <p className="muted">请选择已映射的研究节点，且确保当日输入可用。</p>
+                )}
+              </article>
+            </div>
+          </AccordionItem>
+        </Accordion>
         </>}
         {section === 'signals' && <article className="panel stock-signal-panel">
           <div className="panel-title split">
@@ -586,7 +841,7 @@ export function TradeSignalReviewPanel({ review }: { review: TradeSignalReviewDa
   );
 }
 
-export function TradeSignalSummaryPanel({ summary, cohorts, domains, themes, filters, onChangeFilters, onPickStock }: {
+export interface TradeSignalSummaryPanelProps {
   summary: TradeSignalSummaryData | null;
   cohorts: TradeSignalReviewCohortData | null;
   domains: DomainListItem[];
@@ -594,7 +849,9 @@ export function TradeSignalSummaryPanel({ summary, cohorts, domains, themes, fil
   filters: ResearchFilterState;
   onChangeFilters: (patch: Partial<ResearchFilterState>) => void;
   onPickStock: (symbol: string, context?: StockResearchContext) => void;
-}) {
+}
+
+export function TradeSignalSummaryPanel({ summary, cohorts, domains, themes, filters, onChangeFilters, onPickStock }: TradeSignalSummaryPanelProps) {
   const availableHorizons = summary?.horizon_days ?? [];
   const horizon = filters.horizonDays || availableHorizons[0] || 5;
   const data = summary?.by_horizon[String(horizon)];
