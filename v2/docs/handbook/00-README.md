@@ -35,7 +35,7 @@
 3. 然后读 **[01-project-overview.md](01-project-overview.md)** 与 **[03-end-to-end-flows.md](03-end-to-end-flows.md)**（掌握产品目标、架构分层与 6 条端到端链路断点）；
 4. 动工前按需精读 **[02-data-layer-and-apis.md](02-data-layer-and-apis.md)**、**[04-decisions-and-glossary.md](04-decisions-and-glossary.md)** 及对应 **`modules/*.md`**。
 
-### 全套文档结构（四区清晰分层 · 32 份）
+### 全套文档结构（四区清晰分层 · 33 份）
 
 #### 1. 核心活文档（`handbook/` 根目录 · 永远只保留 `00–06`）
 
@@ -87,6 +87,7 @@
 | 18 | [milestones/18-domain-and-object-graph-upgrade-sop.md](milestones/18-domain-and-object-graph-upgrade-sop.md) | 第八阶段施工 SOP（`G0–G4` 已收口 `v2.9-domain-graph-pro`）：领域向导/建图切 DeepSeek 单槽无 fallback + QDC 领域快照刷新/30 日回填 + 产业链实时热力 + 全局对象百科 + 模式 A 三 Tab 与可视化树形编辑 | 归档参考 |
 | 19 | [milestones/19-graph-pruning-purity-and-typed-edges-sop.md](milestones/19-graph-pruning-purity-and-typed-edges-sop.md) | 第九阶段施工 SOP（`K0–K2` 已收口 `v2.10-graph-quant-ready`）：全局建边同领域全保留 + 跨领域 `0.50` 向量预剪枝、领域公司业务纯度权重与加权热力/选股、全局边角色类型与量化扩散邻接矩阵 | 归档参考 |
 | 20 | [milestones/20-news-intelligence-qdc-and-graph-upgrade-sop.md](milestones/20-news-intelligence-qdc-and-graph-upgrade-sop.md) | 第十阶段施工 SOP（`N0–N3` 已收口 `v2.11-news-intel-pro`）：保留完整横/纵向图谱筛选并接入 `rev=4` 边角色、QDC `imai_news` + `news_security_link_scored` 0-LLM 清洗与四桶收件箱（接入 `eod_update`）、一站式深读追问抽屉、失败单篇重试与未入图高频实体反哺线索 | 归档参考 |
+| 21 | [milestones/21-stock-research-tracking-and-backtest-upgrade-sop.md](milestones/21-stock-research-tracking-and-backtest-upgrade-sop.md) | 第十一阶段施工 SOP（`R0–R3` → `v2.12-stock-research-pro`）：个股深度尽调台（QDC 4 座免费富矿 + M2 纯度/`rev=4` 传导）、选项 A 彻底激活研究跟踪与拆解 2,656L/1,028L 单体、题材快检纯度选篮与 M4 旧宇宙脱钩 | 待执行 |
 | 总账 | [milestones/closeout-ledger.md](milestones/closeout-ledger.md) | 十轮 68 个分包（`S0–N3`）完整实测指标与逐包收口详账 | 只增不删归档 |
 
 ---
