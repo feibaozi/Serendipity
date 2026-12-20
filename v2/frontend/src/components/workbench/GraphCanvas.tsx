@@ -4,6 +4,7 @@ import type { GraphNode, GraphEdge } from '../../api/workbench';
 import { useTheme } from '../../features/theme/ThemeProvider';
 import { positionNodes, nodeColor } from './layout';
 import type { ImpactMark } from './semantics';
+import { edgeColor, type EdgeColorMode } from './edgeSemantics';
 
 export default function GraphCanvas({
   nodes,
@@ -14,6 +15,7 @@ export default function GraphCanvas({
   onSelect,
   reset,
   layered = false,
+  edgeColorMode = 'kind',
 }: {
   nodes: GraphNode[];
   edges: GraphEdge[];
@@ -23,6 +25,7 @@ export default function GraphCanvas({
   onSelect: (id: string) => void;
   reset: number;
   layered?: boolean;
+  edgeColorMode?: EdgeColorMode;
 }) {
   const { theme, reducedMotion } = useTheme();
   const isDark = theme === 'dark';
@@ -111,7 +114,7 @@ export default function GraphCanvas({
           || (typeof link.source === 'object' ? link.source?.id : link.source) === selected
           || (typeof link.target === 'object' ? link.target?.id : link.target) === selected
         }
-        linkColor={() => (isDark ? '#64748b88' : '#8394a866')}
+        linkColor={(link) => edgeColor(link as GraphEdge, edgeColorMode, isDark)}
         linkDirectionalArrowLength={2.5}
         linkDirectionalArrowRelPos={1}
         onNodeClick={(node) => onSelect(String(node.id))}

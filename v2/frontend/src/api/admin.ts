@@ -518,14 +518,17 @@ export interface DataBrowserColumn {
   required: boolean;
 }
 
+export type DataBrowserDbTarget = 'app' | 'market';
+
 export interface DataBrowserDataset {
   dataset: string;
   label: string;
   description: string;
   table: string;
-  date_field: string;
+  date_field: string | null;
   entity_field: string;
   category: string;
+  db_target?: DataBrowserDbTarget;
   available: boolean;
   columns: DataBrowserColumn[];
   row_count: number;
@@ -535,18 +538,23 @@ export interface DataBrowserDataset {
 }
 
 export interface DataBrowserCatalog {
+  db_target?: DataBrowserDbTarget;
+  db_label?: string;
+  db_exists?: boolean;
   datasets: DataBrowserDataset[];
   dataset_count: number;
   available_count: number;
   read_only: boolean;
+  writes_performed?: boolean;
   policy: string;
 }
 
 export interface DataBrowserRecords {
+  db_target?: DataBrowserDbTarget;
   dataset: string;
   label: string;
   table: string;
-  date_field: string;
+  date_field: string | null;
   entity_field: string;
   records: Array<Record<string, unknown>>;
   record_count: number;
@@ -555,12 +563,14 @@ export interface DataBrowserRecords {
   limit: number;
   has_more: boolean;
   filters: {
+    db_target?: DataBrowserDbTarget;
     start_date: string | null;
     end_date: string | null;
     domain_id: string | null;
     entity: string | null;
   };
   read_only: boolean;
+  writes_performed?: boolean;
 }
 
 export interface QualityDomainStatus {
@@ -1890,12 +1900,16 @@ export function createSchedulerRun(options: {
   });
 }
 
-export function fetchDataBrowserCatalog(): Promise<ApiResponse<DataBrowserCatalog>> {
-  return getJson<ApiResponse<DataBrowserCatalog>>('/api/v2/data-browser/catalog');
+export function fetchDataBrowserCatalog(
+  dbTarget: DataBrowserDbTarget = 'app',
+): Promise<ApiResponse<DataBrowserCatalog>> {
+  const query = new URLSearchParams({ db_target: dbTarget });
+  return getJson<ApiResponse<DataBrowserCatalog>>(`/api/v2/data-browser/catalog?${query.toString()}`);
 }
 
 export function fetchDataBrowserRecords(params: {
   dataset: string;
+  dbTarget?: DataBrowserDbTarget;
   startDate?: string;
   endDate?: string;
   domainId?: string;
@@ -1905,6 +1919,7 @@ export function fetchDataBrowserRecords(params: {
 }): Promise<ApiResponse<DataBrowserRecords>> {
   const query = new URLSearchParams({
     dataset: params.dataset,
+    db_target: params.dbTarget ?? 'app',
     limit: String(params.limit ?? 100),
     offset: String(params.offset ?? 0),
   });

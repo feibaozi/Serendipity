@@ -1,6 +1,40 @@
-export interface GraphNode {id: string; object_id: string | null; name: string; definition: string; kind: string; terminal: boolean;
-  node_id?: string; layer?: number | null; layer_name?: string; binding_status?: string}
-export interface GraphEdge {id: string; source: string; target: string; kind: string; mechanism: string; condition: string}
+export interface DomainExposureItem {
+  domain_id: string;
+  domain_name: string;
+  node_id: string;
+  node_name: string;
+  exposure_weight: number | null;
+  exposure_tier: 'core' | 'partial' | 'concept' | string | null;
+  basis?: string | null;
+}
+
+export interface GraphNode {
+  id: string;
+  object_id: string | null;
+  name: string;
+  definition: string;
+  kind: string;
+  terminal: boolean;
+  node_id?: string;
+  layer?: number | null;
+  layer_name?: string;
+  binding_status?: string;
+  exposure_weight?: number | null;
+  exposure_tier?: 'core' | 'partial' | 'concept' | string | null;
+  domain_exposures?: DomainExposureItem[];
+}
+
+export interface GraphEdge {
+  id: string;
+  source: string;
+  target: string;
+  kind: string;
+  mechanism: string;
+  condition: string;
+  role_type?: string | null;
+  polarity?: number | null;
+  lag?: string | null;
+}
 export interface ArticleRecord {run_key: string; title: string; published_at: string; screening_status: string; related_count: number; unknown_count: number}
 export interface WorkbenchGraph {
   nodes: GraphNode[]; edges: GraphEdge[];

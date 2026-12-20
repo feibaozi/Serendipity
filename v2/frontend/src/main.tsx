@@ -1,17 +1,6 @@
 import React, { lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import {
-  Activity,
-  BarChart3,
-  CalendarClock,
-  Cpu,
-  Database,
-  LineChart,
-  Network,
-  Newspaper,
-  Target,
-} from 'lucide-react';
-import {
   createSchedulerRun,
   createThemeResearchEvent,
   fetchHealth,
@@ -37,6 +26,7 @@ import { DomainSelector } from './features/domains/DomainPanels';
 import { DomainResearchView, useDomainWorkspaceState } from './features/domains/DomainResearchView';
 import { StockResearchView, useResearchTrackingState } from './features/research/StockResearchView';
 import { useStockResearchState, type StockResearchContext } from './features/research/useStockResearchState';
+import { SideNav } from './features/shell/SideNav';
 import { TerminalHeader, TerminalOverlays } from './features/shell/TerminalHeader';
 import { ThemeProvider } from './features/theme/ThemeProvider';
 import {
@@ -53,7 +43,6 @@ import {
   researchViewFromUrl,
   syncResearchUrl,
   todayDateValue,
-  viewLabels,
   type BriefCatalystTarget,
   type BriefChainTarget,
   type BriefThemeTarget,
@@ -593,33 +582,7 @@ function App() {
     <div className="aurora-stage min-h-screen">
       <SpotlightBackdrop />
       <main className="app-shell">
-        <aside className="side-nav">
-          <div className="brand-mark">
-            <span>S2</span>
-            <strong>Serendipity V2</strong>
-          </div>
-          <nav>
-            {(Object.keys(viewLabels) as ViewKey[]).map((key) => (
-              <button className={view === key ? 'active' : ''} key={key} type="button" onClick={() => changeView(key)}>
-                {key === 'workspace' && <BarChart3 size={18} />}
-                {key === 'discovery' && <Activity size={18} />}
-                {key === 'domain' && <Network size={18} />}
-                {key === 'stock' && <Target size={18} />}
-                {key === 'news' && <Newspaper size={18} />}
-                {key === 'research' && <CalendarClock size={18} />}
-                {key === 'backtest' && <LineChart size={18} />}
-                {key === 'quant' && <Cpu size={18} />}
-                {key === 'admin' && <Database size={18} />}
-                {viewLabels[key]}
-              </button>
-            ))}
-          </nav>
-          <div className="api-state">
-            <span className={health?.ok ? 'status-dot' : 'status-dot muted-dot'} />
-            <strong>{health?.ok ? 'API 已连接' : 'API 未连接'}</strong>
-            <small>{health?.version ?? '-'}</small>
-          </div>
-        </aside>
+        <SideNav view={view} health={health} onChangeView={changeView} />
 
         <section className="content-shell">
           <TerminalHeader
@@ -642,16 +605,11 @@ function App() {
               contextDate={
                 view === 'backtest'
                   ? backtestEndDate
-                  : view === 'stock'
+                  : view === 'stock' || (view === 'research' && (section === 'profile' || section === 'signals'))
                     ? stockState.stockResearchContext?.snapshotDate || stockState.stockObservationDate
                     : view === 'research'
-                      ? section === 'profile' || section === 'signals'
-                        ? stockState.stockResearchContext?.snapshotDate || stockState.stockObservationDate
-                        : stockState.stockResearchContext?.snapshotDate ||
-                          researchFilters.snapshotDate ||
-                        researchState.researchEventDate ||
-                        briefState.dailyBriefDate
-                    : briefState.dailyBriefDate
+                      ? stockState.stockResearchContext?.snapshotDate || researchFilters.snapshotDate || researchState.researchEventDate || briefState.dailyBriefDate
+                      : briefState.dailyBriefDate
               }
               controls={
                 view === 'domain' || view === 'workspace' ? (
@@ -781,17 +739,14 @@ function App() {
   );
 }
 
+const activeTool = new URLSearchParams(window.location.search).get('tool');
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>
     <ThemeProvider>
-      {new URLSearchParams(window.location.search).get('tool') === 'visual-workbench' ? (
-        <React.Suspense fallback={<p>加载工作台…</p>}>
-          <VisualWorkbench />
-        </React.Suspense>
-      ) : new URLSearchParams(window.location.search).get('tool') === 'research-lab' ? (
-        <React.Suspense fallback={<p>加载实验室…</p>}>
-          <ResearchLab />
-        </React.Suspense>
+      {activeTool === 'visual-workbench' ? (
+        <React.Suspense fallback={<p>加载工作台…</p>}><VisualWorkbench /></React.Suspense>
+      ) : activeTool === 'research-lab' ? (
+        <React.Suspense fallback={<p>加载实验室…</p>}><ResearchLab /></React.Suspense>
       ) : (
         <App />
       )}

@@ -6,6 +6,7 @@ import {
   fetchDataBrowserRecords,
   type DataBrowserCatalog,
   type DataBrowserDataset,
+  type DataBrowserDbTarget,
   type DataBrowserRecords,
 } from '../api/client';
 
@@ -49,7 +50,7 @@ function DataBrowserRow({
 }: {
   record: Record<string, unknown>;
   index: number;
-  dateField: string;
+  dateField: string | null;
   entityField: string;
   expanded: boolean;
   onToggle: () => void;
@@ -58,13 +59,14 @@ function DataBrowserRow({
   const domain = valueText(record.domain_id, '');
   const theme = valueText(record.theme_id, '');
   const identity = [domain, theme].filter(Boolean).join(' · ');
+  const dateDisplay = dateField ? shortDate(record[dateField]) : '无日期列';
   return (
     <div className={`data-browser-record ${expanded ? 'expanded' : ''}`}>
       <div className="data-browser-record-head">
         <div className="data-browser-record-index">{index + 1}</div>
         <div className="data-browser-record-main">
           <strong>{valueText(record[entityField])}</strong>
-          <span>{shortDate(record[dateField])}{identity ? ` · ${identity}` : ''}</span>
+          <span>{dateDisplay}{identity ? ` · ${identity}` : ''}</span>
         </div>
         <span className={`data-browser-status ${statusClass(status)}`}>{status}</span>
         <button type="button" className="data-browser-detail-toggle" onClick={onToggle} aria-expanded={expanded}>
@@ -75,7 +77,7 @@ function DataBrowserRow({
       {expanded && (
         <div className="data-browser-record-detail">
           <div className="data-browser-detail-meta">
-            <span>日期字段：{dateField}</span>
+            <span>日期字段：{dateField ?? '无'}</span>
             <span>实体字段：{entityField}</span>
             <span>字段数：{Object.keys(record).length}</span>
           </div>
@@ -87,10 +89,11 @@ function DataBrowserRow({
 }
 
 export function DataBrowserPanel() {
+  const [dbTarget, setDbTarget] = useState<DataBrowserDbTarget>('market');
   const [catalog, setCatalog] = useState<DataBrowserCatalog | null>(null);
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState<string | null>(null);
-  const [selectedDatasetId, setSelectedDatasetId] = useState('market_snapshot');
+  const [selectedDatasetId, setSelectedDatasetId] = useState('stock_daily');
   const [records, setRecords] = useState<DataBrowserRecords | null>(null);
   const [recordsLoading, setRecordsLoading] = useState(false);
   const [recordsError, setRecordsError] = useState<string | null>(null);
@@ -112,8 +115,16 @@ export function DataBrowserPanel() {
   }, [catalog]);
   const supportsDomain = Boolean(selectedDataset?.columns.some((column) => column.name === 'domain_id'));
 
-  const loadRecords = async (datasetId: string, full: boolean, append = false) => {
-    const targetDataset = catalog?.datasets.find((item) => item.dataset === datasetId);
+  const loadRecords = async (
+    datasetId: string,
+    full: boolean,
+    append = false,
+    targetOverride?: DataBrowserDbTarget,
+    catalogOverride?: DataBrowserCatalog,
+  ) => {
+    const activeTarget = targetOverride ?? dbTarget;
+    const activeCatalog = catalogOverride ?? catalog;
+    const targetDataset = activeCatalog?.datasets.find((item) => item.dataset === datasetId);
     const targetSupportsDomain = Boolean(targetDataset?.columns.some((column) => column.name === 'domain_id'));
     const currentOffset = append && records ? records.offset + records.record_count : 0;
     setRecordsLoading(true);
@@ -121,8 +132,9 @@ export function DataBrowserPanel() {
     try {
       const result = await fetchDataBrowserRecords({
         dataset: datasetId,
-        startDate: startDate || undefined,
-        endDate: endDate || undefined,
+        dbTarget: activeTarget,
+        startDate: targetDataset?.date_field && startDate ? startDate : undefined,
+        endDate: targetDataset?.date_field && endDate ? endDate : undefined,
         domainId: targetSupportsDomain && domainId ? domainId : undefined,
         entity: entity || undefined,
         limit: full ? FULL_LIMIT : RECENT_LIMIT,
@@ -148,20 +160,23 @@ export function DataBrowserPanel() {
     }
   };
 
-  const loadCatalog = async () => {
+  const loadCatalog = async (target: DataBrowserDbTarget = dbTarget) => {
     setCatalogLoading(true);
     setCatalogError(null);
+    setRecords(null);
+    setRecordsError(null);
     try {
-      const result = await fetchDataBrowserCatalog();
+      const result = await fetchDataBrowserCatalog(target);
       if (!result.ok || !result.data) throw new Error(result.error || '读取数据集目录失败');
       setCatalog(result.data);
+      const preferredDefault = target === 'market' ? 'stock_daily' : 'matching_network_snapshot';
       const preferred = result.data.datasets.find((item) => item.dataset === selectedDatasetId && item.available)
-        ?? result.data.datasets.find((item) => item.dataset === 'market_snapshot' && item.available)
+        ?? result.data.datasets.find((item) => item.dataset === preferredDefault && item.available)
         ?? result.data.datasets.find((item) => item.available)
         ?? result.data.datasets[0];
       if (preferred) {
         setSelectedDatasetId(preferred.dataset);
-        await loadRecords(preferred.dataset, false);
+        await loadRecords(preferred.dataset, false, false, target, result.data);
       }
     } catch (error) {
       setCatalogError(error instanceof Error ? error.message : '读取数据集目录失败');
@@ -171,8 +186,17 @@ export function DataBrowserPanel() {
   };
 
   useEffect(() => {
-    void loadCatalog();
-  }, []);
+    void loadCatalog(dbTarget);
+  }, [dbTarget]);
+
+  const switchDbTarget = (next: DataBrowserDbTarget) => {
+    if (next === dbTarget) return;
+    setStartDate('');
+    setEndDate('');
+    setDomainId('');
+    setEntity('');
+    setDbTarget(next);
+  };
 
   const selectDataset = (datasetId: string) => {
     setSelectedDatasetId(datasetId);
@@ -208,16 +232,36 @@ export function DataBrowserPanel() {
   };
 
   return (
-    <section className="data-browser-page">
+    <section className="data-browser-page" data-panel="data-browser">
       <div className="data-browser-hero">
         <div>
-          <div className="panel-kicker">V2 FACT STORE</div>
-          <h2><Database size={19} /> 数据浏览</h2>
-          <p>按数据类型查看当前已经落库的事实、覆盖日期和来源字段。此页面只读，不触发更新，也不修改数据库。</p>
+          <div className="panel-kicker">QDC DUAL-DB READ-ONLY BROWSER</div>
+          <h2><Database size={19} /> 双库只读数据浏览</h2>
+          <p>强制 SQLite <code>?mode=ro</code> + <code>PRAGMA query_only=ON</code> 白名单只读浏览，切换查看 QDC 9 域行情参考库与精简业务应用库，绝不写入数据。</p>
+          <div className="flex flex-wrap items-center gap-2 mt-2.5" data-panel="data-browser-db-switch" role="group" aria-label="双库切换">
+            <button
+              type="button"
+              className={dbTarget === 'market' ? 'pill pill-passed cursor-pointer' : 'quiet-button compact'}
+              data-db-target="market"
+              aria-pressed={dbTarget === 'market'}
+              onClick={() => switchDbTarget('market')}
+            >
+              行情参考库（qdc_market）
+            </button>
+            <button
+              type="button"
+              className={dbTarget === 'app' ? 'pill pill-passed cursor-pointer' : 'quiet-button compact'}
+              data-db-target="app"
+              aria-pressed={dbTarget === 'app'}
+              onClick={() => switchDbTarget('app')}
+            >
+              业务应用库（serendipity_app）
+            </button>
+          </div>
         </div>
         <div className="data-browser-hero-meta">
           <strong>{catalog?.available_count ?? 0}<small> / {catalog?.dataset_count ?? 0} 个数据集</small></strong>
-          <span>只读浏览</span>
+          <span>{catalog?.db_label || (dbTarget === 'market' ? 'qdc_market' : 'serendipity_app')} · 只读</span>
         </div>
       </div>
 
@@ -239,7 +283,7 @@ export function DataBrowserPanel() {
             </div>
             <div className="data-browser-groups">
               {datasetGroups.map(([category, datasets]) => {
-                const isAuditGroup = category === '历史审计';
+                const isAuditGroup = category === '历史审计' || category === '历史兼容表';
                 const datasetButtons = datasets.map((dataset) => (
                     <button
                       type="button"
@@ -287,7 +331,7 @@ export function DataBrowserPanel() {
                   <div>
                     <div className="panel-title compact"><Activity size={17} /><h2>{selectedDataset.label}</h2></div>
                     <p>{selectedDataset.description}</p>
-                    <small><code>{selectedDataset.table}</code> · 日期字段 <code>{selectedDataset.date_field}</code> · 实体字段 <code>{selectedDataset.entity_field}</code></small>
+                    <small><code>{selectedDataset.table}</code> · 日期字段 <code>{selectedDataset.date_field ?? '无'}</code> · 实体字段 <code>{selectedDataset.entity_field}</code></small>
                   </div>
                   <div className="data-browser-date-range">
                     <span>{shortDate(selectedDataset.min_date)} → {shortDate(selectedDataset.max_date)}</span>
@@ -296,8 +340,12 @@ export function DataBrowserPanel() {
                 </div>
 
                 <div className="data-browser-filters">
-                  <label>起始日期<input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} /></label>
-                  <label>结束日期<input type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} /></label>
+                  {selectedDataset.date_field && (
+                    <>
+                      <label>起始日期<input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} /></label>
+                      <label>结束日期<input type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} /></label>
+                    </>
+                  )}
                   {supportsDomain && <label>领域<input value={domainId} onChange={(event) => setDomainId(event.target.value)} placeholder="可选" /></label>}
                   <label className="data-browser-entity-filter"><Search size={14} />实体<input value={entity} onChange={(event) => setEntity(event.target.value)} placeholder={selectedDataset.entity_field} /></label>
                   <button type="button" onClick={applyFilters} disabled={recordsLoading}>

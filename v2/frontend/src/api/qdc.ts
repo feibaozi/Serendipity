@@ -32,6 +32,21 @@ export interface QdcWatermarkDomain {
   products?: QdcWatermarkProduct[];
 }
 
+export interface QuantLakeStatus {
+  configured: boolean;
+  exists: boolean;
+  pit_ready: boolean;
+  pit_years: number[];
+  latest_year: number | null;
+  pit_file_count: number;
+  pit_total_mb: number;
+  style_factor_count: number;
+  nlp_factor_count: number;
+  latest_updated_at: string | null;
+  status: 'ready' | 'empty' | 'missing_directory' | 'unconfigured' | string;
+  writes_performed: boolean;
+}
+
 export interface QdcWatermarksOverview {
   configured: boolean;
   store_exists: boolean;
@@ -45,6 +60,9 @@ export interface QdcWatermarksOverview {
   latest_trade_day?: string | null;
   domains: Record<string, QdcWatermarkDomain>;
   domain_list: QdcWatermarkDomain[];
+  quant_lake_status?: QuantLakeStatus | null;
+  universe_snapshot_id?: string | null;
+  scope_status?: string | null;
 }
 
 export function fetchQdcWatermarks(): Promise<ApiResponse<QdcWatermarksOverview>> {
@@ -74,6 +92,8 @@ export interface QdcEodUpdateOptions {
   exclude_reposts?: boolean;
   include_brief_check?: boolean;
   brief_domain_id?: string;
+  include_domain_snapshots?: boolean;
+  include_quant_pit_refresh?: boolean;
 }
 
 export function startQdcEodUpdate(
@@ -81,9 +101,11 @@ export function startQdcEodUpdate(
 ): Promise<ApiResponse<PipelineRun>> {
   const qdcEod: Record<string, unknown> = {
     include_news_import: payload.include_news_import ?? true,
-    news_limit: payload.news_limit ?? 50,
+    news_limit: payload.news_limit ?? 300,
     exclude_reposts: payload.exclude_reposts ?? true,
     include_brief_check: payload.include_brief_check ?? true,
+    include_domain_snapshots: payload.include_domain_snapshots ?? true,
+    include_quant_pit_refresh: payload.include_quant_pit_refresh ?? false,
   };
   if (payload.domains && payload.domains.length > 0) {
     qdcEod.domains = payload.domains;

@@ -456,10 +456,24 @@ export interface LlmSlotHealthItem {
   recent_errors_7d: number;
 }
 
+export interface LlmTaskRoutingSummaryItem {
+  task_id: string;
+  label: string;
+  module: string;
+  primary_provider: string;
+  primary_slot_label: string;
+  fallback_enabled: boolean;
+  confirm_paid_llm_required: boolean;
+  slot_configured: boolean;
+  slot_health_status: LlmSlotHealthItem['health_status'];
+  notes: string;
+}
+
 export interface LlmSlotHealthData {
   generated_at: string;
   window_days: number;
   slots: LlmSlotHealthItem[];
+  task_routing_summary?: LlmTaskRoutingSummaryItem[];
   security_note: string;
 }
 

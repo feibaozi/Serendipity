@@ -8,6 +8,7 @@ import { useTheme } from '../../features/theme/ThemeProvider';
 import type { GraphNode, GraphEdge } from '../../api/workbench';
 import { positionNodes, nodeColor } from './layout';
 import type { ImpactMark } from './semantics';
+import { edgeColor, type EdgeColorMode } from './edgeSemantics';
 
 echarts.use([GraphChart, TooltipComponent, CanvasRenderer]);
 
@@ -20,6 +21,7 @@ export default function GraphCanvas2D({
   onSelect,
   layered,
   focusedEdge,
+  edgeColorMode = 'kind',
 }: {
   nodes: GraphNode[];
   edges: GraphEdge[];
@@ -29,6 +31,7 @@ export default function GraphCanvas2D({
   onSelect: (id: string) => void;
   layered: boolean;
   focusedEdge?: string;
+  edgeColorMode?: EdgeColorMode;
 }) {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
@@ -85,7 +88,9 @@ export default function GraphCanvas2D({
               lineStyle:
                 e.id === focusedEdge
                   ? { color: '#f59e0b', width: 4, opacity: 1 }
-                  : undefined,
+                  : edgeColorMode === 'role_polarity'
+                    ? { color: edgeColor(e, edgeColorMode, isDark), width: 2, opacity: 0.85 }
+                    : undefined,
               name: `${nodes.find((n) => n.id === e.source)?.name} → ${
                 nodes.find((n) => n.id === e.target)?.name
               }`,
@@ -101,7 +106,7 @@ export default function GraphCanvas2D({
         },
       ],
     }),
-    [nodes, edges, selected, highlights, newsMode, layered, focusedEdge, isDark],
+    [nodes, edges, selected, highlights, newsMode, layered, focusedEdge, isDark, edgeColorMode],
   );
 
   const host = useECharts(echarts, option);

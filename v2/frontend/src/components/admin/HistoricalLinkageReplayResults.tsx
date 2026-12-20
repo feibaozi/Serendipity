@@ -43,7 +43,7 @@ export function HistoricalLinkageReplayResults({
       <div className='historical-decision-recompute-summary'>
         <span>状态 <strong>{replay.status === 'succeeded' ? '完成' : replay.status === 'partial' ? '部分完成' : '阻断'}</strong></span>
         <span>区间 {replay.start_date} → {replay.end_date}</span>
-        <span>宇宙快照 {replay.universe_snapshot_id}</span>
+        <span>范围口径 {replay.universe_snapshot_id || 'qdc_native_all_a'}</span>
         <span>交易日 {replay.expected_date_count}</span>
         <span>严格可用 {replay.strict_ready_date_count}</span>
         <span>题材 {replay.theme_count}</span>

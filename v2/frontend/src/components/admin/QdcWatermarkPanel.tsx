@@ -49,11 +49,21 @@ interface EodStepSummary {
       total_unchanged?: number;
       failed_domains?: string[];
     };
+    domain_snapshots?: {
+      status?: string;
+      domain_count?: number;
+      succeeded_domain_count?: number;
+      theme_score_count?: number;
+      error?: string;
+    };
     news_import?: {
       status?: string;
       matched_count?: number;
       inserted?: number;
       reused?: number;
+      skipped_reposts?: number;
+      filtered_noise?: number;
+      bucket_counts?: Record<string, number>;
       error?: string;
     };
     daily_brief_check?: {
@@ -62,6 +72,13 @@ interface EodStepSummary {
       trade_date?: string;
       regime_label?: string;
       sector_observation_count?: number;
+      error?: string;
+    };
+    quant_pit_refresh?: {
+      status?: string;
+      reason?: string;
+      built_years?: number[];
+      total_rows?: number;
       error?: string;
     };
   };
@@ -109,9 +126,11 @@ export function QdcWatermarkPanel({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedDomain, setSelectedDomain] = useState<string>('all');
+  const [eodIncludeDomains, setEodIncludeDomains] = useState<boolean>(true);
   const [eodIncludeNews, setEodIncludeNews] = useState<boolean>(true);
   const [eodIncludeBrief, setEodIncludeBrief] = useState<boolean>(true);
-  const [eodNewsLimit, setEodNewsLimit] = useState<number>(50);
+  const [eodIncludeQuantPit, setEodIncludeQuantPit] = useState<boolean>(false);
+  const [eodNewsLimit, setEodNewsLimit] = useState<number>(300);
   const triggeredInSessionRef = useRef<boolean>(false);
   const lastNotifiedKeyRef = useRef<string>('');
 
@@ -182,17 +201,19 @@ export function QdcWatermarkPanel({
   const triggerEodUpdate = () => {
     if (!onStartQdcEodUpdate) return;
     triggeredInSessionRef.current = true;
-    const boundedLimit = Math.max(1, Math.min(500, Number.isFinite(eodNewsLimit) ? Math.floor(eodNewsLimit) : 50));
+    const boundedLimit = Math.max(1, Math.min(1000, Number.isFinite(eodNewsLimit) ? Math.floor(eodNewsLimit) : 300));
     onStartQdcEodUpdate({
       domains: selectedDomain === 'all' ? undefined : [selectedDomain],
+      include_domain_snapshots: eodIncludeDomains,
       include_news_import: eodIncludeNews,
       news_limit: boundedLimit,
       exclude_reposts: true,
       include_brief_check: eodIncludeBrief,
+      include_quant_pit_refresh: eodIncludeQuantPit,
     });
   };
 
-  // Compute 4-step studio progress states strictly from real pipelineRun & overview
+  // Compute 5-step studio progress states strictly from real pipelineRun & overview
   const marketStepStatus: 'idle' | 'running' | 'done' | 'warn' | 'error' = isRunActive && isEodRun
     ? 'running'
     : eodSummary?.steps?.market_sync?.status === 'succeeded'
@@ -203,11 +224,17 @@ export function QdcWatermarkPanel({
           ? 'error'
           : 'idle';
 
-  const watermarkStepStatus: 'idle' | 'running' | 'done' | 'warn' | 'error' = loading
-    ? 'running'
-    : overview && overview.ready_count > 0
-      ? 'done'
-      : 'idle';
+  const domainStepStatus: 'idle' | 'running' | 'done' | 'warn' | 'error' = !eodIncludeDomains
+    ? 'idle'
+    : isRunActive && isEodRun
+      ? 'running'
+      : eodSummary?.steps?.domain_snapshots?.status === 'succeeded'
+        ? 'done'
+        : eodSummary?.steps?.domain_snapshots?.status === 'skipped'
+          ? 'idle'
+          : eodSummary?.steps?.domain_snapshots?.error || eodSummary?.steps?.domain_snapshots?.status === 'degraded'
+            ? 'warn'
+            : 'idle';
 
   const newsStepStatus: 'idle' | 'running' | 'done' | 'warn' | 'error' = !eodIncludeNews
     ? 'idle'
@@ -235,7 +262,25 @@ export function QdcWatermarkPanel({
             ? 'done'
             : 'idle';
 
-  const fourSteps = [
+  const quantPitStepStatus: 'idle' | 'running' | 'done' | 'warn' | 'error' = !eodIncludeQuantPit
+    ? 'idle'
+    : isRunActive && isEodRun
+      ? 'running'
+      : eodSummary?.steps?.quant_pit_refresh?.status === 'succeeded'
+        ? 'done'
+        : eodSummary?.steps?.quant_pit_refresh?.status === 'skipped'
+          ? 'idle'
+          : eodSummary?.steps?.quant_pit_refresh?.error || eodSummary?.steps?.quant_pit_refresh?.status === 'degraded'
+            ? 'warn'
+            : 'idle';
+
+  const quantLake = overview?.quant_lake_status ?? null;
+  const newsBuckets = eodSummary?.steps?.news_import?.bucket_counts;
+  const newsBucketSummary = newsBuckets
+    ? `直${newsBuckets.direct ?? 0}/图${newsBuckets.graph ?? 0}/宏${newsBuckets.macro ?? 0}/余${newsBuckets.rest ?? 0}`
+    : '';
+
+  const fiveSteps = [
     {
       index: '01',
       title: '9 域增量同步',
@@ -248,20 +293,22 @@ export function QdcWatermarkPanel({
     },
     {
       index: '02',
-      title: '只读水位刷新',
-      status: watermarkStepStatus,
-      detail: overview
-        ? `${overview.ready_count}/${overview.domain_count} 域就绪 · ${overview.latest_trade_day || '-'}`
-        : '读取 qdc_market.sqlite 水位',
+      title: '领域快照刷新（0 LLM）',
+      status: domainStepStatus,
+      detail: !eodIncludeDomains
+        ? '已关闭（跳过领域快照）'
+        : eodSummary?.steps?.domain_snapshots
+          ? `${eodSummary.steps.domain_snapshots.succeeded_domain_count ?? 0}/${eodSummary.steps.domain_snapshots.domain_count ?? 0} 域 · 题材 ${eodSummary.steps.domain_snapshots.theme_score_count ?? 0}`
+          : 'QDC 0-LLM 刷新全领域分数与阶段',
     },
     {
       index: '03',
-      title: '精选 imai_news（0 LLM）',
+      title: 'imai_news 四桶清洗',
       status: newsStepStatus,
       detail: !eodIncludeNews
         ? '已关闭（跳过入库）'
         : eodSummary?.steps?.news_import
-          ? `新 ${eodSummary.steps.news_import.inserted ?? 0} / 复用 ${eodSummary.steps.news_import.reused ?? 0} · 0 LLM`
+          ? `新 ${eodSummary.steps.news_import.inserted ?? 0} / 复用 ${eodSummary.steps.news_import.reused ?? 0}${newsBucketSummary ? ` · ${newsBucketSummary}` : ''}`
           : `cls/em/ths/cctv 去转发 · 上限 ${eodNewsLimit} 条`,
     },
     {
@@ -273,6 +320,16 @@ export function QdcWatermarkPanel({
         : eodSummary?.steps?.daily_brief_check
           ? `${eodSummary.steps.daily_brief_check.regime_label || eodSummary.steps.daily_brief_check.status} · ${eodSummary.steps.daily_brief_check.trade_date || eodSummary.effective_trade_date || '-'}`
           : '只读校验市场环境与板块覆盖',
+    },
+    {
+      index: '05',
+      title: '量化 PIT 面板（可选）',
+      status: quantPitStepStatus,
+      detail: !eodIncludeQuantPit
+        ? `默认关闭（当前湖 ${quantLake?.pit_ready ? `${quantLake.latest_year} 年就绪` : '未建'}）`
+        : eodSummary?.steps?.quant_pit_refresh
+          ? `已建 ${(eodSummary.steps.quant_pit_refresh.built_years ?? []).join(', ') || '-'} · ${formatNumber(eodSummary.steps.quant_pit_refresh.total_rows)} 行`
+          : '已勾选：刷新 quant_lake PIT 分区',
     },
   ];
 
@@ -379,6 +436,22 @@ export function QdcWatermarkPanel({
             {autoEnabled ? '运行中' : '已关闭（手动）'}
           </strong>
         </MagicCard>
+        <MagicCard className="rounded-xl p-3" data-panel="quant-lake-status">
+          <span className="text-[11px] block" style={{ color: 'var(--fg-muted)' }}>量化 PIT 列式湖</span>
+          <strong
+            className="text-sm font-bold block mt-1 tabular"
+            style={{ color: quantLake?.pit_ready ? 'var(--down)' : 'var(--fg-muted)' }}
+          >
+            {quantLake?.pit_ready
+              ? `${quantLake.pit_years.join(',')} 年 (${quantLake.pit_total_mb} MB)`
+              : quantLake?.status === 'missing_directory'
+                ? '目录未配置'
+                : '暂无分区'}
+          </strong>
+          <small className="text-[10.5px] block tabular" style={{ color: 'var(--fg-muted)' }}>
+            风格 {quantLake?.style_factor_count ?? 0} · NLP {quantLake?.nlp_factor_count ?? 0}
+          </small>
+        </MagicCard>
       </div>
 
       {/* BorderBeam EOD Update Studio (0 LLM) */}
@@ -416,19 +489,28 @@ export function QdcWatermarkPanel({
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-2 text-xs" style={{ color: 'var(--fg-secondary)' }}>
                     <label className="inline-flex items-center gap-2 cursor-pointer">
                       <SpringSwitch
+                        checked={eodIncludeDomains}
+                        disabled={pipelineLoading || isRunActive}
+                        onChange={setEodIncludeDomains}
+                        ariaLabel="刷新领域快照"
+                      />
+                      <span>刷新领域快照（默认开）</span>
+                    </label>
+                    <label className="inline-flex items-center gap-2 cursor-pointer">
+                      <SpringSwitch
                         checked={eodIncludeNews}
                         disabled={pipelineLoading || isRunActive}
                         onChange={setEodIncludeNews}
-                        ariaLabel="精选 imai_news 入库"
+                        ariaLabel="导入清洗新闻"
                       />
-                      <span>精选 imai_news 入库（cls/em/ths/cctv 去转发）</span>
+                      <span>导入清洗新闻（默认开）</span>
                     </label>
                     <label className="inline-flex items-center gap-1.5 tabular">
                       <span style={{ color: 'var(--fg-muted)' }}>上限</span>
                       <input
                         type="number"
                         min={1}
-                        max={500}
+                        max={1000}
                         value={eodNewsLimit}
                         disabled={!eodIncludeNews || pipelineLoading || isRunActive}
                         onChange={(event) => setEodNewsLimit(Number(event.target.value))}
@@ -450,6 +532,18 @@ export function QdcWatermarkPanel({
                       />
                       <span>盘后简报只读校验</span>
                     </label>
+                    <label
+                      className="inline-flex items-center gap-2 cursor-pointer"
+                      data-toggle="eod-quant-pit-refresh"
+                    >
+                      <SpringSwitch
+                        checked={eodIncludeQuantPit}
+                        disabled={pipelineLoading || isRunActive}
+                        onChange={setEodIncludeQuantPit}
+                        ariaLabel="刷新量化 PIT 面板"
+                      />
+                      <span>刷新量化 PIT 面板（默认关）</span>
+                    </label>
                   </div>
                 </div>
               </div>
@@ -464,13 +558,13 @@ export function QdcWatermarkPanel({
               </ShimmerButton>
             </div>
 
-            {/* 4-Step Pipeline Progress Cards */}
+            {/* 5-Step Pipeline Progress Cards */}
             <div
               className="grid gap-2.5"
               data-panel="qdc-eod-steps"
-              style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))' }}
+              style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))' }}
             >
-              {fourSteps.map((step) => {
+              {fiveSteps.map((step) => {
                 const color = stepToneColor(step.status);
                 return (
                   <div
