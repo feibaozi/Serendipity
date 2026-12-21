@@ -36,10 +36,10 @@ if (page === 'market' && sourceMode === 'serendipity-v2') metricControl.hidden =
 if (__HAS_QDC__ && (page === 'gold' || page === 'crude')) {
   const products = page === 'gold'
     ? [['gc-qdc','GC 日收盘'], ['au-cont','国内黄金 AU0 连续'], ['au-spot','国内黄金现货参考'],
-       ['gold-month','黄金月均价'], ['gold','V2 GC 归档序列']]
+       ['gold-month','黄金月均价']]
     : [['cl-qdc','CL 日收盘'], ['bz-qdc','BZ 日收盘'], ['brent-month','Brent 月均价'],
        ['sc-cont','国内原油 SC0 连续'],
-       ['wti-month','WTI 月均价'], ['crude','V2 CL 归档序列']];
+       ['wti-month','WTI 月均价']];
   for (const [key, traded] of Object.entries(catalog)) {
     const [, asset, month, side, strike] = key.match(/^(au|sc|sc_tas)-?(\d{4})(?:([cp])(\d+(?:\.\d+)?))?$/);
     const group = side || (asset === 'sc_tas' ? 'tas' : 'future');

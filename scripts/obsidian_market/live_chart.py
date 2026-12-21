@@ -471,6 +471,10 @@ def serve(database, archive, library, port, source_mode='synthetic', qdc_root=No
         raise ValueError('Published daily charts use the explicit platform database selection')
     available_series = PUBLISHED_DAILY_SERIES if source_mode == 'published_daily' else (
         SYNTHETIC_SERIES if source_mode == 'synthetic' else SERENDIPITY_SERIES)
+    if source_mode == 'qdc':
+        if qdc_root is None:
+            raise ValueError('QDC charts require the QDC data root')
+        available_series = set()
     if source_mode == 'published_daily':
         req_col = (published_selection or {}).get('column')
         norm_col = {'volume_shares': 'volume', 'amount': 'amount_yuan'}.get(req_col, req_col)
@@ -487,7 +491,9 @@ def serve(database, archive, library, port, source_mode='synthetic', qdc_root=No
                     body, mime = library.read_bytes(), 'text/javascript'
                 elif route.startswith('/chart/'):
                     series = route.rsplit('/', 1)[1]
-                    if series not in available_series and not (qdc_root and series == 'ascend'):
+                    if series not in available_series and not (
+                        qdc_root and series in ('market', 'gold', 'crude', 'ascend')
+                    ):
                         self.send_error(404)
                         return
                     template = 'market_chart.html' if qdc_root and series == 'market' else 'live_chart.html'

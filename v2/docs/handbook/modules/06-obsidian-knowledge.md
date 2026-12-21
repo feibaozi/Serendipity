@@ -29,7 +29,7 @@
 
 ### 2.2 动态与固定版本图表服务（`scripts/obsidian_market/`）
 - **`start_charts.py` + `live_chart.py`**（仅手动启停，SQLite 全程 `?mode=ro` + `PRAGMA query_only=ON`，QDC Parquet 逐文件校验 `.sku.json` SHA-256）：
-  - **正式模式**：`127.0.0.1:8874`，只读 `D:/数据/SerendipityDATAbase/qdc_market.sqlite`（已于包 S9 从旧 `data/serendipity_v2.db` 切源）+ `D:/数据/QDCData`，归档至 `D:/个人知识库/分区/Serendipity/来源/动态图版本`。
+  - **正式模式**：桌面和库根快捷方式共用 `start_charts.py`，监听 `127.0.0.1:8874`。以 SQLite 只读连接校验 `D:/数据/SerendipityDATAbase/qdc_market.sqlite`，四份核心资料的面板读 `D:/数据/QDCData`。版本归档位于 `D:/个人知识库/分区/Serendipity/来源/动态图版本`，切换前的序列仍由版本索引追溯。
   - **隔离模式**：`--isolation-root <v2/docs/audits/...>` 切至 `8896`，加 `--replay` 使用隔离回放副本。
   - **四套数据绑定**：`SYNTHETIC_SERIES`（合成）、`SERENDIPITY_SERIES`（主库 5 序列，质量过滤断线保原值）、`PUBLISHED_DAILY_SERIES`（对接统一市场库 `qdc_market.sqlite` 固定版 `stock_daily_volume`/`stock_daily_close`/`amount_yuan`）、直读 QDC Parquet（`qdc_charts.py` 含 `cu-cont`/`cu-month`/`robot-output`/`robot-output-yoy` 等 + `market_charts.py` + `ascend_charts.py`）。
   - **不可变归档去重**：对完整历史（剔除 `fetched_at`）求 SHA-256，切窗（`1y/5y/all`）与跨日不重复生成版本，检测手改冲突即停。

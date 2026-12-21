@@ -1,13 +1,15 @@
 """Start the shared chart server for the personal Obsidian vault."""
 import argparse
+from contextlib import closing
 from pathlib import Path
+import sqlite3
 
 from .live_chart import serve
 
 
 def main():
     project = Path(__file__).resolve().parents[2]
-    database = project / "data/serendipity_v2.db"
+    database = Path("D:/数据/SerendipityDATAbase/qdc_market.sqlite")
     library = project / "v2/frontend/node_modules/echarts/dist/echarts.min.js"
     archive = Path("D:/个人知识库/分区/Serendipity/来源/动态图版本")
     parser = argparse.ArgumentParser(description=__doc__)
@@ -31,9 +33,16 @@ def main():
             raise SystemExit(f"找不到文件：{path}")
     if not archive.is_dir():
         raise SystemExit(f"找不到归档目录：{archive}")
+    with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as connection:
+        connection.execute("PRAGMA query_only=ON")
+        if not connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='dataset_publication'"
+        ).fetchone():
+            raise SystemExit("图表要求 QDC 市场库")
+    print(f"QDC 市场库（只读）：{database}")
     print("正在启动知识库图表。请保留本窗口，关闭窗口即可停止服务。", flush=True)
     try:
-        serve(database, archive, library, port, "serendipity-v2", qdc)
+        serve(database, archive, library, port, "qdc", qdc)
     except OSError as error:
         if getattr(error, "winerror", None) == 10048:
             raise SystemExit(f"图表端口 {port} 已被占用，请检查已打开的服务窗口。")
