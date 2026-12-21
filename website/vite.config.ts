@@ -31,6 +31,11 @@ export default defineConfig({
               test: /[\\/]node_modules[\\/]lucide-react[\\/]/,
               priority: 25,
             },
+            {
+              name: 'vendor-three',
+              test: /[\\/]node_modules[\\/]three[\\/]/,
+              priority: 20,
+            },
           ],
         },
       },

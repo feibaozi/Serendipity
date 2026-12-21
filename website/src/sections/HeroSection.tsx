@@ -1,31 +1,15 @@
-import React, { useMemo, useState } from 'react';
+import React, { lazy, Suspense, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowDownRight, CheckCircle2, ShieldCheck, Sparkles, Terminal } from 'lucide-react';
-import CursorWave, { type CursorWaveColor } from '@/components/cursor-wave';
+import CipherReveal from '@/components/cipher-reveal';
 import { ZONES, type Lang, type Theme } from '@/data/content';
+
+const LazySpectralTiles = lazy(() => import('@/components/spectral-tiles'));
 
 interface HeroSectionProps {
   lang: Lang;
   theme: Theme;
 }
-
-const HERO_LIGHT_COLORS: CursorWaveColor[] = [
-  '#14b8a6',
-  '#0ea5e9',
-  '#6366f1',
-  '#8b5cf6',
-  { stops: ['#0d9488', '#0284c7'] },
-  { stops: ['#6366f1', '#0ea5e9'] },
-];
-
-const HERO_DARK_COLORS: CursorWaveColor[] = [
-  '#2dd4bf',
-  '#38bdf8',
-  '#818cf8',
-  '#a78bfa',
-  { stops: ['#14b8a6', '#38bdf8'] },
-  { stops: ['#818cf8', '#2dd4bf'] },
-];
 
 export function HeroSection({ lang, theme }: HeroSectionProps) {
   const [activeId, setActiveId] = useState(ZONES[0].id);
@@ -39,20 +23,32 @@ export function HeroSection({ lang, theme }: HeroSectionProps) {
 
   return (
     <section id="top" className="relative overflow-hidden pb-20 pt-14 sm:pt-20">
-      {/* Restrained CursorWave Hero backdrop */}
-      <div className="pointer-events-none absolute inset-0 z-0 opacity-75">
-        <CursorWave
-          width="100%"
-          height="100%"
-          backgroundColor={isLight ? '#f5f8fc' : '#060b13'}
-          colors={isLight ? HERO_LIGHT_COLORS : HERO_DARK_COLORS}
-          cellSize={46}
-          influenceRadiusVmin={22}
-          idleScale={0.075}
-          minPeakScale={0.7}
-          maxPeakScale={1.7}
-          opacity={isLight ? 0.36 : 0.42}
-          dpr={1.5}
+      {/* React Bits SpectralTiles — frosted 3D glass tiles lit by drifting caustic light (tuned for Light Mode) */}
+      <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+        <Suspense fallback={null}>
+          <LazySpectralTiles
+            backgroundColor={isLight ? '#f5f8fc' : '#060b13'}
+            color={isLight ? '#dceaf6' : '#101d32'}
+            glowColor={isLight ? '#14b8a6' : '#38bdf8'}
+            grid={9}
+            gap={0.07}
+            frost={isLight ? 0.84 : 0.72}
+            lightIntensity={isLight ? 1.15 : 1.0}
+            edgeGlow={isLight ? 0.45 : 0.6}
+            speed={0.55}
+            interactive
+            ripple
+            className="h-full w-full opacity-80"
+          />
+        </Suspense>
+        {/* Soft vignette veil so Light Mode headline stays ultra-crisp */}
+        <div
+          className="absolute inset-0"
+          style={{
+            background: isLight
+              ? 'radial-gradient(ellipse 72% 52% at 50% 24%, rgba(245,248,252,0.82) 0%, rgba(245,248,252,0.34) 68%, rgba(245,248,252,0.92) 100%)'
+              : 'radial-gradient(ellipse 72% 52% at 50% 24%, rgba(6,11,19,0.72) 0%, rgba(6,11,19,0.35) 68%, rgba(6,11,19,0.94) 100%)',
+          }}
         />
         <div
           className="absolute inset-x-0 bottom-0 h-44"
@@ -70,7 +66,7 @@ export function HeroSection({ lang, theme }: HeroSectionProps) {
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45 }}
-            className="mb-5 inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold"
+            className="mb-5 inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-semibold shadow-sm backdrop-blur-md"
             style={{
               background: 'var(--bg-elevated)',
               borderColor: 'var(--border-strong)',
@@ -78,11 +74,22 @@ export function HeroSection({ lang, theme }: HeroSectionProps) {
             }}
           >
             <Sparkles size={13} />
-            <span>
-              {lang === 'zh'
-                ? 'Serendipity OS v3.0 · 面向 A 股的个人投研与量化操作系统'
-                : 'Serendipity OS v3.0 · Personal A-Share Research & Quant OS'}
-            </span>
+            <CipherReveal
+              key={`hero-eyebrow-${lang}`}
+              as="span"
+              text={
+                lang === 'zh'
+                  ? 'SERENDIPITY OS v3.0 · 面向 A 股的个人投研与量化操作系统'
+                  : 'SERENDIPITY OS v3.0 · PERSONAL A-SHARE RESEARCH & QUANT OS'
+              }
+              fontSize={12}
+              fontWeight={700}
+              color="var(--accent)"
+              scrambleColor="#0284c7"
+              trigger="mount"
+              duration={1.0}
+              hover="trail"
+            />
           </motion.div>
 
           <motion.h1
@@ -90,7 +97,7 @@ export function HeroSection({ lang, theme }: HeroSectionProps) {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.55, delay: 0.05 }}
             className="text-4xl font-extrabold tracking-tight sm:text-5xl lg:text-6xl"
-            style={{ lineHeight: 1.12 }}
+            style={{ lineHeight: 1.14 }}
           >
             {lang === 'zh' ? (
               <>
@@ -142,17 +149,21 @@ export function HeroSection({ lang, theme }: HeroSectionProps) {
             transition={{ duration: 0.55, delay: 0.18 }}
             className="mt-7 flex flex-wrap items-center justify-center gap-3"
           >
-            <a
+            <motion.a
               href="#sandbox"
+              whileHover={{ y: -2, scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
               className="inline-flex h-11 items-center gap-2 rounded-full px-6 text-sm font-semibold text-white shadow-lg transition hover:brightness-110"
               style={{ background: 'linear-gradient(135deg, #0d9488, #0284c7)' }}
             >
               <span>{lang === 'zh' ? '把玩图谱 × 量化交互沙箱' : 'Try Interactive Graph × Quant Sandbox'}</span>
               <ArrowDownRight size={16} />
-            </a>
-            <a
+            </motion.a>
+            <motion.a
               href="#quickstart"
-              className="inline-flex h-11 items-center gap-2 rounded-full border px-6 text-sm font-semibold transition hover:opacity-90"
+              whileHover={{ y: -2, scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+              className="inline-flex h-11 items-center gap-2 rounded-full border px-6 text-sm font-semibold shadow-sm backdrop-blur-md transition hover:opacity-95"
               style={{
                 background: 'var(--bg-elevated)',
                 borderColor: 'var(--border-strong)',
@@ -161,7 +172,7 @@ export function HeroSection({ lang, theme }: HeroSectionProps) {
             >
               <Terminal size={15} style={{ color: 'var(--accent)' }} />
               <span>{lang === 'zh' ? '3 步本地启动' : '3-Step Local Start'}</span>
-            </a>
+            </motion.a>
           </motion.div>
 
           <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs font-medium" style={{ color: 'var(--fg-muted)' }}>
@@ -176,7 +187,7 @@ export function HeroSection({ lang, theme }: HeroSectionProps) {
 
         {/* Interactive 6-Screen Product Showcase Frame */}
         <motion.div
-          initial={{ opacity: 0, y: 24 }}
+          initial={{ opacity: 0, y: 26 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.65, delay: 0.24 }}
           className="hero-frame mx-auto mt-12 max-w-6xl overflow-hidden rounded-2xl"
@@ -208,13 +219,20 @@ export function HeroSection({ lang, theme }: HeroSectionProps) {
                     role="tab"
                     aria-selected={isActive}
                     onClick={() => setActiveId(z.id)}
-                    className="cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition"
+                    className="relative cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition"
                     style={{
-                      background: isActive ? z.accent : 'transparent',
                       color: isActive ? '#ffffff' : 'var(--fg-secondary)',
                     }}
                   >
-                    {z.badge[lang]}
+                    {isActive && (
+                      <motion.span
+                        layoutId="hero-preview-active-tab"
+                        className="absolute inset-0 rounded-full"
+                        style={{ background: z.accent }}
+                        transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                      />
+                    )}
+                    <span className="relative z-10">{z.badge[lang]}</span>
                   </button>
                 );
               })}
@@ -228,10 +246,10 @@ export function HeroSection({ lang, theme }: HeroSectionProps) {
                 key={activeZone.id}
                 src={activeZone.screenshot}
                 alt={`${activeZone.name[lang]} — ${activeZone.subtitle[lang]}`}
-                initial={{ opacity: 0, scale: 1.01 }}
+                initial={{ opacity: 0, scale: 1.015 }}
                 animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.99 }}
-                transition={{ duration: 0.25 }}
+                exit={{ opacity: 0, scale: 0.985 }}
+                transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
                 className="h-full w-full object-cover object-top"
               />
             </AnimatePresence>
@@ -240,7 +258,7 @@ export function HeroSection({ lang, theme }: HeroSectionProps) {
             <div
               className="absolute inset-x-3 bottom-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2 backdrop-blur-md"
               style={{
-                background: isLight ? 'rgba(255,255,255,0.88)' : 'rgba(12,20,36,0.88)',
+                background: isLight ? 'rgba(255,255,255,0.9)' : 'rgba(12,20,36,0.88)',
                 borderColor: 'var(--border-subtle)',
               }}
             >

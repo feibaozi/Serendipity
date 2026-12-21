@@ -1,5 +1,8 @@
 import React, { useMemo, useState } from 'react';
+import { motion } from 'motion/react';
 import { BookOpen, Check, Copy, FileCode2, ShieldAlert, ShieldCheck } from 'lucide-react';
+import CipherReveal from '@/components/cipher-reveal';
+import InstrumentDial, { type DialStat } from '@/components/instrument-dial';
 import TerminalReplay, { type TerminalStep } from '@/components/terminal-replay';
 import { BENTO_SPECS, NOT_LIST, RITUAL_STEPS, type Lang, type Theme } from '@/data/content';
 
@@ -19,6 +22,40 @@ export function EngineeringAndQuickStart({
   const [copied, setCopied] = useState(false);
 
   const quickStartCmd = `Copy-Item .env.example .env\npip install -r requirements.txt\ncd v2/frontend; npm ci; cd ../..\n.\\start_v2.ps1`;
+
+  const instrumentStats = useMemo<DialStat[]>(
+    () => [
+      {
+        label: lang === 'zh' ? '全 A 股 PIT 标的' : 'PIT A-SHARES',
+        value: 5781,
+        min: 0,
+        max: 6000,
+        decimals: 0,
+      },
+      {
+        label: lang === 'zh' ? '活跃 API 路由' : 'ACTIVE ROUTES',
+        value: 329,
+        min: 0,
+        max: 400,
+        decimals: 0,
+      },
+      {
+        label: lang === 'zh' ? '核心自动化回归' : 'CORE TESTS',
+        value: 222,
+        min: 0,
+        max: 250,
+        decimals: 0,
+      },
+      {
+        label: lang === 'zh' ? '静动分离手册' : 'HANDBOOK DOCS',
+        value: 35,
+        min: 0,
+        max: 40,
+        decimals: 0,
+      },
+    ],
+    [lang],
+  );
 
   const terminalScript = useMemo<TerminalStep[]>(
     () => [
@@ -58,9 +95,18 @@ export function EngineeringAndQuickStart({
       {/* Section 5: 15-Minute Daily Ritual */}
       <section className="mx-auto max-w-7xl px-5 py-16 sm:px-8 sm:py-24">
         <div className="max-w-2xl">
-          <span className="font-mono text-xs font-bold tracking-widest uppercase" style={{ color: 'var(--accent)' }}>
-            DAILY RESEARCH RITUAL
-          </span>
+          <CipherReveal
+            key={`ritual-eyebrow-${lang}`}
+            as="span"
+            text="DAILY RESEARCH RITUAL"
+            fontSize={12}
+            fontWeight={800}
+            letterSpacing="0.14em"
+            color="var(--accent)"
+            scrambleColor="#0284c7"
+            trigger="view"
+            hover="trail"
+          />
           <h2 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-4xl">
             {lang === 'zh' ? '每天盘后 15 分钟，固定四步闭环' : 'A Repeatable 15-Minute Post-Close Ritual'}
           </h2>
@@ -72,12 +118,20 @@ export function EngineeringAndQuickStart({
         </div>
 
         <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          {RITUAL_STEPS.map((item) => (
-            <div key={item.step} className="glass-panel relative flex flex-col justify-between rounded-2xl p-5">
+          {RITUAL_STEPS.map((item, idx) => (
+            <motion.div
+              key={item.step}
+              initial={{ opacity: 0, y: 18 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.2 }}
+              transition={{ duration: 0.45, delay: idx * 0.08 }}
+              whileHover={{ y: -4 }}
+              className="glass-panel relative flex flex-col justify-between rounded-2xl p-5 transition-shadow hover:shadow-xl"
+            >
               <div>
                 <div className="flex items-center justify-between">
                   <span
-                    className="grid h-8 w-8 place-items-center rounded-xl font-mono text-xs font-black text-white"
+                    className="grid h-8 w-8 place-items-center rounded-xl font-mono text-xs font-black text-white shadow-sm"
                     style={{ background: 'linear-gradient(135deg, #0d9488, #0284c7)' }}
                   >
                     {item.step}
@@ -94,30 +148,69 @@ export function EngineeringAndQuickStart({
                   {item.desc[lang]}
                 </p>
               </div>
-            </div>
+            </motion.div>
           ))}
         </div>
       </section>
 
-      {/* Section 6: Hardcore Engineering Bento Grid */}
+      {/* Section 6: Hardcore Engineering Instrument Dials + Bento Grid */}
       <section id="architecture" className="mx-auto max-w-7xl px-5 py-16 sm:px-8 sm:py-24">
         <div className="max-w-2xl">
-          <span className="font-mono text-xs font-bold tracking-widest uppercase" style={{ color: 'var(--accent)' }}>
-            ENGINEERING DEPTH &amp; GUARDRAILS
-          </span>
+          <CipherReveal
+            key={`arch-eyebrow-${lang}`}
+            as="span"
+            text="ENGINEERING DEPTH & GUARDRAILS"
+            fontSize={12}
+            fontWeight={800}
+            letterSpacing="0.14em"
+            color="var(--accent)"
+            scrambleColor="#0284c7"
+            trigger="view"
+            hover="trail"
+          />
           <h2 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-4xl">
             {lang === 'zh' ? '经得起审视的底层工程底座' : 'Institutional-Grade Architecture, Local-First'}
           </h2>
           <p className="mt-3 text-sm leading-relaxed sm:text-base" style={{ color: 'var(--fg-secondary)' }}>
             {lang === 'zh'
-              ? '每一条指标都对应仓库中真实可验证的表结构、路由、测试与架构决议录（ADR）。'
-              : 'Every number reflects verified schemas, active routes, automated core tests, and Architecture Decision Records.'}
+              ? '每一条指标都对应仓库中真实可验证的表结构、路由、测试与架构决议录（ADR）。点击仪表盘可重放机械指针扫描动效。'
+              : 'Every number reflects verified schemas, active routes, automated core tests, and ADRs. Click any dial to replay the mechanical sweep.'}
           </p>
         </div>
 
-        <div className="mt-10 grid gap-5 lg:grid-cols-3">
-          {BENTO_SPECS.map((card) => (
-            <div key={card.metric} className={`glass-panel flex flex-col justify-between rounded-2xl p-6 ${card.span}`}>
+        {/* React Bits InstrumentDial — Mechanical hairline gauges */}
+        <div
+          className="glass-panel mt-8 overflow-x-auto rounded-3xl px-6 py-7"
+          data-testid="website-instrument-dials"
+        >
+          <div className="flex justify-center">
+            <InstrumentDial
+              key={`dials-${lang}-${theme}`}
+              stats={instrumentStats}
+              variant="gauge"
+              theme={theme === 'dark' ? 'dark' : 'light'}
+              accentColor={theme === 'dark' ? '#2dd4bf' : '#0d9488'}
+              size={185}
+              gap={34}
+              duration={1.35}
+              bounce={0.22}
+              live={false}
+              replayOnClick
+            />
+          </div>
+        </div>
+
+        <div className="mt-6 grid gap-5 lg:grid-cols-3">
+          {BENTO_SPECS.map((card, idx) => (
+            <motion.div
+              key={card.metric}
+              initial={{ opacity: 0, y: 18 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.2 }}
+              transition={{ duration: 0.45, delay: idx * 0.05 }}
+              whileHover={{ y: -4 }}
+              className={`glass-panel flex flex-col justify-between rounded-2xl p-6 transition-shadow hover:shadow-xl ${card.span}`}
+            >
               <div className="flex items-baseline justify-between gap-2">
                 <div className="font-mono text-3xl font-black tracking-tight tabular-nums" style={{ color: card.accent }}>
                   {card.metric}
@@ -135,7 +228,7 @@ export function EngineeringAndQuickStart({
                   {card.desc[lang]}
                 </p>
               </div>
-            </div>
+            </motion.div>
           ))}
         </div>
 
@@ -168,9 +261,18 @@ export function EngineeringAndQuickStart({
       <section id="quickstart" className="mx-auto max-w-7xl px-5 py-16 sm:px-8 sm:py-24">
         <div className="grid items-center gap-8 lg:grid-cols-12">
           <div className="lg:col-span-5">
-            <span className="font-mono text-xs font-bold tracking-widest uppercase" style={{ color: 'var(--accent)' }}>
-              QUICK START
-            </span>
+            <CipherReveal
+              key={`qs-eyebrow-${lang}`}
+              as="span"
+              text="QUICK START"
+              fontSize={12}
+              fontWeight={800}
+              letterSpacing="0.14em"
+              color="var(--accent)"
+              scrambleColor="#0284c7"
+              trigger="view"
+              hover="trail"
+            />
             <h2 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-4xl">
               {lang === 'zh' ? '3 步在本地启动你的投研终端' : 'Boot Your Local Research Terminal in 3 Steps'}
             </h2>
