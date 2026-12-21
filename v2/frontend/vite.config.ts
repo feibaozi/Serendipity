@@ -50,6 +50,11 @@ export default defineConfig({
               test: /[\\/]node_modules[\\/](echarts|zrender)[\\/]/,
               priority: 20,
             },
+            {
+              name: 'vendor-three',
+              test: /[\\/]node_modules[\\/]three[\\/]/,
+              priority: 19,
+            },
           ],
         },
       },
