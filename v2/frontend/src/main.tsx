@@ -64,6 +64,40 @@ const NewsIntelligencePage = lazy(() =>
   })),
 );
 const QuantStudioView = lazy(() => import('./features/quant/QuantStudioView'));
+const CoverLanding = lazy(() => import('./features/shell/CoverLanding'));
+
+function shouldShowCoverInitially(): boolean {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('cover') === '1') return true;
+  if (params.has('view') || params.has('tool') || params.has('object_id') || params.has('symbol')) {
+    return false;
+  }
+  return true;
+}
+
+function RootRouter() {
+  const [showCover, setShowCover] = useState<boolean>(shouldShowCoverInitially);
+
+  const handleEnterWorkbench = useCallback(() => {
+    const params = new URLSearchParams(window.location.search);
+    params.delete('cover');
+    if (!params.get('view')) {
+      params.set('view', 'workspace');
+    }
+    const query = params.toString();
+    window.history.replaceState({}, '', `${window.location.pathname}${query ? `?${query}` : ''}`);
+    setShowCover(false);
+  }, []);
+
+  if (showCover) {
+    return (
+      <React.Suspense fallback={null}>
+        <CoverLanding onEnter={handleEnterWorkbench} />
+      </React.Suspense>
+    );
+  }
+  return <App />;
+}
 
 function App() {
   const [objectResearch] = useState(() => {
@@ -776,7 +810,7 @@ ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
       ) : activeTool === 'research-lab' ? (
         <React.Suspense fallback={<p>加载实验室…</p>}><ResearchLab /></React.Suspense>
       ) : (
-        <App />
+        <RootRouter />
       )}
       <ToastProvider />
     </ThemeProvider>
