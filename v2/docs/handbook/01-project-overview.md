@@ -1,7 +1,7 @@
 # 01 · Serendipity V2 项目整体设计
 
 > **文档角色**：项目级架构总纲（设计初衷、问题定义、预期效果、数据底座总览与九大模块设计方案）  
-> **核对日期**：2026-12-21（`v2.13-workbench-admin-pro`：D 盘统一双库切源 + 代码瘦身 + 双主题终端翻新 + 全站闭环 + 独立量化工作坊 Q1–Q6 全栈 + 今日工作台单页全站总控 + 领域与对象图谱量化就绪及 `rev=4` 全量补标 + 新闻情报 QDC 四桶分流 + M4 个股 QDC 4 座免费富矿尽调台/研究账本激活/题材快检纯度升级 + M7 图谱工作台 `rev=4` 着色/拆解与双库只读运维总控核验）  
+> **核对日期**：2026-12-21（`v3.0-serendipity-os`：Serendipity OS 一体化终端重塑——5 大认知主战区重组 + 100% 旧 URL 兼容 + 首屏减负 + 懒加载 `Ctrl+K` 全局命令/盘后 4 步动线/最近足迹 + 5 个独门开箱 PIT 因子 + 个人资产 WAL 在线冷备 + `quant_lake` 2022–2026 5 年 `1,194` 交易日 PIT 底座全栈核验）  
 > **实时进度与缺口**：不在此文堆叠，统一查阅 [05-status-and-gaps.md](05-status-and-gaps.md)
 
 ---
@@ -66,13 +66,13 @@ flowchart TB
         PARQ["quant_lake/ + QDC Parquet 直读<br/>(DuckDB+Polars PIT面板/8风格/本地NLP因子/回测流水/ML产物)"]
     end
 
-    subgraph CORE["核心引擎与服务层 (FastAPI /api/v2 · 23 活跃模块 / 323 默认路由)"]
-        MKT["① 市场跟踪、机会发现与工作台总控 (含7条workspace路由)<br/>宽度/环境/简报/全站指挥条/9宽基与8风格/因果HMM双印证/自选池/东财1,094板块4切片轮动"]
-        GRP["② 领域配置与标准对象图谱<br/>统一创建/纯度权重/rev=4 边角色/量化扩散矩阵/QDC 0-LLM 快照"]
+    subgraph CORE["核心引擎与服务层 (FastAPI /api/v2 · 23 活跃模块 / 329 默认路由)"]
+        MKT["① 盘面总控、机会发现与全局导航 (含9条workspace路由)<br/>宽度/环境/简报/指挥条/9宽基/HMM双印证/自选池/东财1,094板块/全局跨库检索/盘后4步动线"]
+        GRP["② 产业图谱与标准对象图谱<br/>统一创建/纯度权重/rev=4 边角色/量化扩散矩阵/QDC 0-LLM 快照"]
         NEWS["③ 新闻情报与事件分析<br/>QDC 0-LLM 四桶收件箱/时间守卫/v4解析/DeepSeek&JEV筛选/一站式深读抽屉/未入图实体线索"]
-        STK["④ 个股深度尽调、研究假设账本与题材快检<br/>QDC 5域 v3评价+4座免费富矿+M2纯度/rev=4传导/快捷建档与T+5·10·20结算/纯度选篮与周·月调仓"]
-        QUANT["⑨ 独立量化工作坊 Quant Studio (83路由)<br/>5入口因子/单因子与CAR/CVXPY·BL·Python SDK/双引擎/Lite-Barra·CPCV/ML·CUDA DL/AI副驾·本地NLP·因果HMM·DFL·Bandit/模拟盘"]
-        VIS["⑦ 可视化投影与系统运维<br/>3D·2D图谱/实时光点/QDC 9域水位/盘后一键更新/LLM 槽位健康"]
+        STK["④ 个股验证：深度尽调、假设账本与题材快检<br/>QDC 5域 v3评价+4座免费富矿+M2纯度/rev=4传导/快捷建档与T+5·10·20结算/纯度选篮与周·月调仓"]
+        QUANT["⑨ 独立量化工作坊 Quant Studio (85路由)<br/>5入口因子+5独门开箱PIT因子/单因子与CAR/CVXPY·BL·Python SDK/双引擎/Lite-Barra·CPCV/ML·CUDA DL/AI副驾·本地NLP·因果HMM·DFL·Bandit/模拟盘"]
+        VIS["⑦ 可视化投影、个人冷备与系统运维 (scheduler 33路由)<br/>3D·2D图谱/实时光点/QDC 9域水位/盘后一键更新/个人资产WAL在线冷备/LLM 槽位健康"]
     end
 
     subgraph ISOLATED["独立受控运行环"]

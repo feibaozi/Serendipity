@@ -1,6 +1,6 @@
 # M9 · 独立量化工作坊（`/?view=quant`）设计、契约与边界
 
-> **定位**：Serendipity V2 独立一级模块「量化工作坊」（ADR-16 导航方案 B），与主观研究翼双向解耦、单向清晰融合（ADR-05），承载多因子研究、声明式与 Python SDK 策略构建、向量化/A股高保真双引擎回测、Lite-Barra 8 风格风险与归因、CPCV/PBO/DSR 防过拟合审计、手工盘后模拟盘（Paper Trading）、Q4 防泄漏金融 ML/RTX 5060 CUDA DL/GP/Multi-Pod、Q5 分钟逐笔微观结构/Event Study CAR/ETF·可转债·股指期货对冲与期权 IV 择时，以及 **Q6 受控 LLM 量化副驾四件套（Paper-to-Factor、投委会诊断、Alpha-Evolve 单步演进、冻结情报→BL 草案）、本地 RTX 5060 零费用金融文本 NLP 另类因子工厂与前沿因果数值 AI（因果 HMM / 费后可微组合学习 DFL / Multi-Pod Bandit）** 全栈能力（收官基线 `v2.7-quant-ai`）。  
+> **定位**：Serendipity OS 5 大主战区第 5 入口「量化工作坊」（`/?view=quant`，ADR-16），与主观研究翼双向解耦、单向清晰融合（ADR-05），承载多因子研究（含 **5 个 Serendipity 独门开箱 PIT 因子**：`graph_demand_pull_diffusion_5d` / `graph_cost_substitute_pressure_10d` / `chain_purity_mainflow_consensus_5d` / `earnings_surprise_credibility_pit` / `news_novelty_risk_adjusted_5d`，`quant_studio.py` 共 **`85`** 路由）、声明式与 Python SDK 策略构建、向量化/A股高保真双引擎回测、Lite-Barra 8 风格风险与归因、CPCV/PBO/DSR 防过拟合审计、手工盘后模拟盘、Q4 防泄漏金融 ML/RTX 5060 CUDA DL/GP/Multi-Pod、Q5 分钟逐笔微观结构/Event Study CAR/多资产对冲与期权 IV 择时，以及 Q6 受控 LLM 量化副驾四件套、本地 RTX 5060 零费用金融文本 NLP 因子工厂与前沿因果数值 AI 全栈能力（现行基线 `v3.0-serendipity-os`；`quant_lake/pit_panels/` 已覆盖 `2022–2026` 5 年 `1,194` 交易日 / `6,286,910` 行）。  
 > **阅读边界**：本文为静态架构与接口契约页；实时测试数据、构建体积与施工流水仅记录于 [05-status-and-gaps.md](../05-status-and-gaps.md)；后续改良与拓展构想暂存于 [backlog/quant-studio.md](../backlog/quant-studio.md)。
 
 ---

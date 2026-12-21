@@ -92,12 +92,24 @@ def _is_forbidden_archive_member(arcname: str) -> bool:
     return False
 
 
+_ARCHIVE_SHA256_CACHE: dict[tuple[str, int, int], str] = {}
+
+
 def _sha256_file(path: Path) -> str:
+    st = path.stat()
+    key = (str(path.resolve()), st.st_mtime_ns, st.st_size)
+    cached = _ARCHIVE_SHA256_CACHE.get(key)
+    if cached is not None:
+        return cached
     h = hashlib.sha256()
     with path.open("rb") as fh:
         for chunk in iter(lambda: fh.read(1024 * 1024), b""):
             h.update(chunk)
-    return h.hexdigest()
+    digest = h.hexdigest()
+    if len(_ARCHIVE_SHA256_CACHE) > 64:
+        _ARCHIVE_SHA256_CACHE.clear()
+    _ARCHIVE_SHA256_CACHE[key] = digest
+    return digest
 
 
 def _collect_config_files(project_root: Path) -> list[tuple[Path, str]]:

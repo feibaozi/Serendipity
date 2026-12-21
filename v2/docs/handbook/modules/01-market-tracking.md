@@ -1,7 +1,7 @@
 # 模块 01 · 市场跟踪、机会发现与每日简报
 
-> **前端入口**：`今日工作台`（`/?view=workspace`，单页全站总控驾驶舱，兼容旧 `?section=market|domain` 自动定位手风琴）、`市场发现`（`/?view=discovery`：异动雷达 / 候选协同）  
-> **核对日期**：2026-12-16（`v2.8-workbench-cockpit`：单页总控驾驶舱收敛 + 5 项只读指挥条 + 9 宽基与 Lite-Barra 8 风格纯 SVG + 因果 HMM 双印证 + 个人自选池 + 下半区 5 手风琴矩阵 + 东财 4 切片轮动 + 快查抽屉 + Obsidian 完整日报剪贴板卡片）  
+> **前端入口**：`盘面总控`（`/?view=workspace`，5 大主战区第 1 入口，顶部轻量双切「今日驾驶舱」↔「板块发现雷达」，100% 兼容旧 `?view=discovery` 与 `?view=workspace&section=market|domain`；首屏减负为指挥条 + 市场气候/9 宽基 + 自选池/模拟盘，Lite-Barra 8 风格收入默认折叠手风琴；顶栏集成懒加载 `Ctrl+K` 全局直达、`盘后 4 步动线` 与 `最近足迹`）  
+> **核对日期**：2026-12-21（`v3.0-serendipity-os`：`workspace_cockpit.py` 共 `9` 路由含 `/global-search` 与 `/daily-ritual-status` + 驾驶舱首屏减负 + 5 大主战区合并双切）  
 > **动态进度参考**：[../05-status-and-gaps.md](../05-status-and-gaps.md)
 
 ---

@@ -1,7 +1,7 @@
 # 模块 04 · 个股深度尽调、研究假设账本、对象报告与题材快检（原回测复盘）
 
-> **前端入口**：`个股研究`（`/?view=stock`，一级直达，兼容旧 `?view=research&section=profile|signals`，已挂载 ADR-05 只读 `StockQuantReferenceCard`、`StockGraphExposureCard` M2 纯度/`rev=4` 传导卡与懒加载 `StockQdcIntelPanel` QDC 4 座免费富矿面板）、`研究跟踪`（`/?view=research`：清爽研究假设台账 `ResearchEventLedger` + `ResearchEventDrawer` 复盘抽屉 + 折叠懒加载 `ResearchDeepDiagnostics` 深度统计矩阵）、`题材快检`（`/?view=backtest`，ADR-16 导航方案 B 原「回测复盘」更名保留，支持 M2 业务纯度过滤选篮、一键推送研究事件与一键导入自定义股票池至 [M9 独立量化工作坊](09-quant-studio.md)）  
-> **核对日期**：2026-12-21（`v2.12-stock-research-pro`：QDC 5 域 `stock_fact_rule_v3` + QDC 4 座免费 Parquet 富矿 + M2 纯度/`rev=4` 传导、研究假设快捷建档与 T+5/10/20 `hfq` 结算、403 付费 LLM 门禁与 `slot_health`、题材快检 M2 纯度选篮与周/月调仓、M4 全模块 `qdc_native_all_a` 旧宇宙脱钩及两大历史单体彻底拆解）  
+> **前端入口**：`个股验证`（`/?view=stock`，5 大主战区第 4 入口，顶部 3 Tab 统一收口「个股尽调」↔「假设账本」↔「题材快检」，100% 兼容旧 `?view=research`、`?view=backtest`、`?view=research&section=profile|signals` URL 直达；支持 ADR-05 只读 `StockQuantReferenceCard`、`StockGraphExposureCard`、懒加载 `StockQdcIntelPanel`、`ResearchEventLedger` + `ResearchEventDrawer` 与 M2 纯度选篮回测）  
+> **核对日期**：2026-12-21（`v3.0-serendipity-os`：在 `v2.12-stock-research-pro` 基础上统一整合至「个股验证」主战区三 Tab，100% 保留全部旧 URL 与 M4 全栈能力）  
 > **动态进度参考**：[../05-status-and-gaps.md](../05-status-and-gaps.md)
 
 ---

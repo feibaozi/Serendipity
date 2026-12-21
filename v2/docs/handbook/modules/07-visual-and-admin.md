@@ -1,7 +1,7 @@
 # 模块 07 · 可视化工作台与系统管理 / 调度编排
 
-> **前端入口**：独立工具 `图谱工作台`（`/?tool=visual-workbench`：3D 力导向 / 2D 分层拓扑 / 聚焦子图 + `rev=4` 边角色/极性着色与筛选 + M2 纯度暴露 + 可拖拽三栏 + `MagicCard` + 深链聚焦）、`系统管理`（`/?view=admin&admin_page=...`：QDC 9 域与 `quant_lake` 水位 + 盘后 5 步总控 + 脱敏槽位与全站任务门禁总览 + 真·双库只读数据浏览器 + 折叠历史诊断）  
-> **核对日期**：2026-12-21（`v2.13-workbench-admin-pro`：图谱工作台 `rev=4` 角色着色/筛选/纯度透传与拆解 `1,067L -> 430L` `VisualWorkbench.tsx`、盘后 5 步总控含默认关 `include_quant_pit_refresh=False` 与 `quant_lake_status`、真·双库 `?mode=ro` 数据浏览器、脱敏 `task_routing_summary` 任务门禁一览与 `main.tsx` 守线 `756L < 760L`）  
+> **前端入口**：顶栏「工具与运维」下拉菜单统一收口（100% 保留全部独立 URL 直达）：`图谱工作台`（`/?tool=visual-workbench`）、`单 Agent 研究实验室`（`/?tool=research-lab`）、`系统管理`（`/?view=admin&admin_page=...`：QDC 9 域与 `quant_lake` 5 年 PIT 水位 + 盘后 5 步总控 + 个人数字资产一键冷备 `PersonalBackupCard` + 脱敏槽位与全站任务门禁总览 + 真·双库只读数据浏览器）  
+> **核对日期**：2026-12-21（`v3.0-serendipity-os`：新增 `personal_backup.py` WAL 安全在线冷备引擎 + `scheduler.py` `31 -> 33` 路由 + `PersonalBackupCard` 与顶栏 `ToolsAndOpsMenu` 收口、`main.tsx=784L < 800L`）  
 > **动态进度参考**：[../05-status-and-gaps.md](../05-status-and-gaps.md)
 
 ---

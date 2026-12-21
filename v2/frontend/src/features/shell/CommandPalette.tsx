@@ -428,9 +428,9 @@ export default function CommandPalette({
                       border: isActive ? '1px solid var(--border-strong)' : '1px solid transparent',
                     }}
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="flex items-center gap-2.5 flex-1 min-w-0">
                       <span className="shrink-0">{renderIcon(row.icon)}</span>
-                      <div className="min-w-0">
+                      <div className="flex-1 min-w-0">
                         <div className="text-sm font-semibold truncate" style={{ color: 'var(--fg-primary)' }}>
                           {row.title}
                         </div>

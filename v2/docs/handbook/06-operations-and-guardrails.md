@@ -1,7 +1,7 @@
 # 06 · 运行环境、红线清单与人工授权关口手册
 
 > **文档角色**：接手开工前的**必读防踩坑手册**（环境拓扑、端口分工、环境变量清单、LLM 路由配置、运维脚本、安全红线与人工授权边界）  
-> **核对日期**：2026-12-21（`v2.13-workbench-admin-pro` 源码、`.env.example`、`config/llm_routing.yaml`、`v2/scripts/` 及安全门禁核验；**未读取 `.env` 密钥**）
+> **核对日期**：2026-12-21（`v3.0-serendipity-os` 源码、`.env.example`、`config/llm_routing.yaml`、`v2/scripts/` 及安全门禁核验；**未读取 `.env` 密钥**）
 
 ---
 
@@ -19,7 +19,7 @@ Serendipity V2 实际存在 **3 套独立运行环境**，**严禁混用 Python 
 > **关键运行提示**：
 > - 根目录 V1 遗产（原 `app.py`、`start_serendipity.cmd` 等 470 文件）已于包 D0 物理清除，但启动 V2 后端或单 Agent CLI 仍须将工作目录设为 `v2/backend`（确保 `app.*` 相对导入正确）。
 > - Windows 沙箱下 FastAPI `TestClient` 偶发 `socketpair` 挂起，属已知环境现象；沙箱内只跑纯单测（`pytest -m core --basetemp ../../_tmp/pytest-<tag>`），HTTP/浏览器验收使用隔离本地进程。
-> - 若 Git 写操作在沙箱内遇到 `.git/*.lock` 冲突，仅重跑该单条 Git 写命令；仓库已有完整 Git 历史与 `v2.0-qdc-unified`、`v2.1-slim-clean`、`v2.2-ui-productized`、`v2.3-product-closure`、`v2.4-quant-core`、`v2.5-quant-pro`、`v2.6-quant-frontier`、`v2.7-quant-ai`、`v2.8-workbench-cockpit`、`v2.9-domain-graph-pro`、`v2.10-graph-quant-ready`、`v2.11-news-intel-pro`、`v2.12-stock-research-pro`、`v2.13-workbench-admin-pro` 十四个里程碑标签，**严禁改写或删除既有黄金标签**。
+> - 若 Git 写操作在沙箱内遇到 `.git/*.lock` 冲突，仅重跑该单条 Git 写命令；仓库已有完整 Git 历史与 `v2.0-qdc-unified`、`v2.1-slim-clean`、`v2.2-ui-productized`、`v2.3-product-closure`、`v2.4-quant-core`、`v2.5-quant-pro`、`v2.6-quant-frontier`、`v2.7-quant-ai`、`v2.8-workbench-cockpit`、`v2.9-domain-graph-pro`、`v2.10-graph-quant-ready`、`v2.11-news-intel-pro`、`v2.12-stock-research-pro`、`v2.13-workbench-admin-pro`、`v3.0-serendipity-os` 十五个里程碑标签，**严禁改写或删除既有黄金标签**。
 
 ---
 
@@ -59,7 +59,7 @@ Serendipity V2 实际存在 **3 套独立运行环境**，**严禁混用 Python 
 
 ## 四、环境变量清单（仅变量名与用途，不含任何值）
 
-- **统一双库、只读源与量化列式湖（核心）**：`SERENDIPITY_QDC_ROOT`（默认 `D:/数据/QDCData`）、`SERENDIPITY_MARKET_DB`（指向 `D:\数据\SerendipityDATAbase\qdc_market.sqlite`）、`SERENDIPITY_APP_DB`（指向 `D:\数据\SerendipityDATAbase\serendipity_app.sqlite`）、`SERENDIPITY_QUANT_LAKE_ROOT`（已正式生效，默认 `D:\数据\SerendipityDATAbase\quant_lake`，严禁指向 `QDCData` 内）、`SERENDIPITY_INCLUDE_LEGACY_SCHEMA`（仅建库兼容开关）。
+- **统一双库、只读源与量化列式湖（核心）**：`SERENDIPITY_QDC_ROOT`（默认 `D:/数据/QDCData`）、`SERENDIPITY_MARKET_DB`（指向 `D:\数据\SerendipityDATAbase\qdc_market.sqlite`）、`SERENDIPITY_APP_DB`（指向 `D:\数据\SerendipityDATAbase\serendipity_app.sqlite`）、`SERENDIPITY_QUANT_LAKE_ROOT`（已正式生效，默认 `D:\数据\SerendipityDATAbase\quant_lake`，严禁指向 `QDCData` 内）、`SERENDIPITY_BACKUP_DIR`（可选覆盖个人资产冷备目录，默认 `D:\数据\SerendipityDATAbase\backups`，严禁指向 `QDCData` 或 `D:\个人知识库`）、`SERENDIPITY_INCLUDE_LEGACY_SCHEMA`（仅建库兼容开关）。
 - **封存隔离与研究沙箱**：`SERENDIPITY_ENABLE_SEALED_MULTI_AGENT`（默认 `0`）、`SERENDIPITY_RESEARCH_VENV_PYTHON`（可选覆盖方案 A 桥接 `.venv` Python 路径）、`SERENDIPITY_SINGLE_AGENT_ROOT`、`DOCKER_HOST`（拒绝非本机）、`SERENDIPITY_SANDBOX_TEST_IMAGE`、`LANGSMITH_TRACING` / `LANGCHAIN_TRACING_V2`（由 `runtime.py` 强制置 `false`）。
 - **LLM 供应商与多槽位**：`DEEPSEEK_API_KEY`（支持 `_2/_3/_4` 编号轮询）、`ZHIPU_API_KEY`、`DASHSCOPE_API_KEY`、`NVIDIA_API_KEY`、`VOLCENGINE_API_KEY`、`MISTRAL_API_KEY`、`UPSTAGE_API_KEY`、`JEV_API_KEY`（支持 `_2/_3/_4`）、`TYPESAFE_API_KEY`（支持 `_2/_3/_4`）、`ARK_READING_API_KEY`、`ARK_READING_MESSAGES_URL`、`ARK_READING_MODEL`、`AGNES_API_KEY`、`XFYUN_API_KEY`。
 - **外部行情/新闻网关与 Choice（可选辅助）**：`TUSHARE_TOKEN`、`TUSHARE_PROXY_TOKEN`、`TUSHARE_OFFICIAL_TOKEN`、`TUSHARE_API_URL`、`TUSHARE_FALLBACK_API_URL`、`TUSHARE_TIMEOUT_SECONDS`、`TUSHARE_POINTS`、`TUSHARE_RATE_LIMIT_PER_MINUTE`；`DATAHUBCO_NEWS_BASE_URL`、`DATAHUBCO_NEWS_API_KEY`、`DATAHUBCO_NEWS_TIMEOUT_SECONDS`；`TUSHARE_RELAY_BASE_URL`、`TUSHARE_RELAY_KEY`、`TUSHARE_RELAY_TIMEOUT_SECONDS`；`FRED_API_KEY`、`NEWSAPI_KEY`；`CHOICE_QUANTAPI_USERNAME`、`CHOICE_QUANTAPI_PASSWORD`、`CHOICE_QUANTAPI_PYTHON3`。

@@ -519,6 +519,46 @@ def api_serendipity_templates() -> dict[str, Any]:
     return {"count": len(items), "templates": items}
 
 
+# ---------------------------------------------------------------------------
+# Package O1: 5 Serendipity Out-of-the-Box PIT Builtin Factors (0 LLM)
+# Must be registered BEFORE /factors/{factor_id} to avoid path-param shadowing.
+# ---------------------------------------------------------------------------
+
+
+class SerendipityBuiltinRegisterRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    factor_ids: list[str] | None = Field(default=None, max_length=10)
+    start_date: str | None = Field(default=None, max_length=10)
+    end_date: str | None = Field(default=None, max_length=10)
+    auto_promote_if_passed: bool = True
+
+
+@router.get("/factors/serendipity-builtin")
+def api_list_serendipity_builtin_factors() -> dict[str, Any]:
+    return list_serendipity_builtin_factors()
+
+
+@router.post("/factors/serendipity-builtin/register")
+def api_register_serendipity_builtin_factors(
+    payload: SerendipityBuiltinRegisterRequest | None = None,
+) -> dict[str, Any]:
+    req = payload or SerendipityBuiltinRegisterRequest()
+    try:
+        return register_serendipity_builtin_factors(
+            factor_ids=req.factor_ids,
+            start_date=req.start_date,
+            end_date=req.end_date,
+            auto_promote_if_passed=req.auto_promote_if_passed,
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
 @router.post("/factors/seed-lite-barra")
 def api_seed_lite_barra() -> dict[str, Any]:
     prov = QdcDuckDbPanelProvider()
@@ -1812,45 +1852,6 @@ def api_ml_train_dfl(payload: DflTrainConfig) -> dict[str, Any]:
         return train_dfl_portfolio(payload)
     except DataLeakageError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except FileNotFoundError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except RuntimeError as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
-
-
-# ---------------------------------------------------------------------------
-# Package O1: 5 Serendipity Out-of-the-Box PIT Builtin Factors (0 LLM)
-# ---------------------------------------------------------------------------
-
-
-class SerendipityBuiltinRegisterRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    factor_ids: list[str] | None = Field(default=None, max_length=10)
-    start_date: str | None = Field(default=None, max_length=10)
-    end_date: str | None = Field(default=None, max_length=10)
-    auto_promote_if_passed: bool = True
-
-
-@router.get("/factors/serendipity-builtin")
-def api_list_serendipity_builtin_factors() -> dict[str, Any]:
-    return list_serendipity_builtin_factors()
-
-
-@router.post("/factors/serendipity-builtin/register")
-def api_register_serendipity_builtin_factors(
-    payload: SerendipityBuiltinRegisterRequest | None = None,
-) -> dict[str, Any]:
-    req = payload or SerendipityBuiltinRegisterRequest()
-    try:
-        return register_serendipity_builtin_factors(
-            factor_ids=req.factor_ids,
-            start_date=req.start_date,
-            end_date=req.end_date,
-            auto_promote_if_passed=req.auto_promote_if_passed,
-        )
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:

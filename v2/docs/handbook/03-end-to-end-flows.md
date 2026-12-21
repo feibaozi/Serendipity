@@ -1,7 +1,7 @@
 # 03 · 跨模块核心端到端链路与当前边界图集
 
 > **文档角色**：串联 Serendipity V2 六条核心跨模块业务闭环，并在图上直接标明**当前已贯通环节与受控/待验边界**  
-> **核对日期**：2026-12-21（`v2.13-workbench-admin-pro` 源码与 Q1–Q6 / W0–W4 / G0–G4 / K0–K2 / N0–N3 / R0–R3 / A0–A2 收口回执核实；独立量化工作坊、单页工作台总控、领域/对象图谱、新闻情报、M4 个股深度尽调/研究账本/题材快检及 M7 可视化图谱与双库运维总控升级详见 [modules/09-quant-studio.md](modules/09-quant-studio.md)、[modules/01-market-tracking.md](modules/01-market-tracking.md)、[modules/02-domain-and-graph.md](modules/02-domain-and-graph.md)、[modules/03-news-and-events.md](modules/03-news-and-events.md)、[modules/04-stock-research-backtest.md](modules/04-stock-research-backtest.md) 与 [modules/07-visual-and-admin.md](modules/07-visual-and-admin.md)）
+> **核对日期**：2026-12-21（`v3.0-serendipity-os` 源码与 Q1–Q6 / W0–W4 / G0–G4 / K0–K2 / N0–N3 / R0–R3 / A0–A2 / O0–O3 收口回执核实；5 大认知主战区一体化终端、5 个独门开箱 PIT 因子与个人资产在线冷备详见 [modules/01-market-tracking.md](modules/01-market-tracking.md)、[modules/04-stock-research-backtest.md](modules/04-stock-research-backtest.md)、[modules/07-visual-and-admin.md](modules/07-visual-and-admin.md) 与 [modules/09-quant-studio.md](modules/09-quant-studio.md)）
 
 ---
 

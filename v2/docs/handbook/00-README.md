@@ -1,7 +1,7 @@
 # Serendipity V2 系统设计与接手手册（Handbook）
 
 > **状态**：当前权威基线（静动分离版）  
-> **建立与核对日期**：2026-12-09 建立 · **2026-12-21 同步至 `v2.13-workbench-admin-pro`**  
+> **建立与核对日期**：2026-12-09 建立 · **2026-12-21 同步至 `v3.0-serendipity-os`**  
 > **核对方式**：全仓源码静态审计（`v2/backend/`、`v2/frontend/`、`v2/db/schema_app_core.sql`、`scripts/obsidian_market/`、`config/`）+ 既有权威设计/SOP/合同/进度页交叉核验；**未读取 `.env` 密钥、未修改业务代码/数据库、未发起外部请求或模型调用**。  
 > **适用边界**：本套文档是面向后续接手开发与架构演进的**单一事实清晰视图**；不替代用户的具体授权审批，也不改写 `v2/docs/audits/` 与 `v2/docs/evidence/` 中的原始审计证据。
 
@@ -43,7 +43,7 @@
 |---|---|---|---|
 | 00 | [00-README.md](00-README.md) | 总导航、阅读路径与维护约定 | 仅结构变动时 |
 | 01 | [01-project-overview.md](01-project-overview.md) | 项目设计初衷、解决的问题、预期效果、总架构、数据层总览与九大模块全景 | 架构演进时 |
-| 02 | [02-data-layer-and-apis.md](02-data-layer-and-apis.md) | 数据层架构（D 盘统一双库 `qdc_market.sqlite` 9 域 + `serendipity_app.sqlite` `84` 核心表/`74` 兼容表 + `quant_lake/` 列式湖）、铺设标准、默认 `323` 活跃 API 清单与异常处理标准 | Schema/合同/接口变更时 |
+| 02 | [02-data-layer-and-apis.md](02-data-layer-and-apis.md) | 数据层架构（D 盘统一双库 `qdc_market.sqlite` 9 域 + `serendipity_app.sqlite` `84` 核心表/`74` 兼容表 + `quant_lake/` 5 年 PIT 列式湖）、铺设标准、默认 `329` 活跃 API 清单与异常处理标准 | Schema/合同/接口变更时 |
 | 03 | [03-end-to-end-flows.md](03-end-to-end-flows.md) | 6 条跨模块核心端到端业务链路时序/流程图，明确标出当前真实断点 | 链路打通或改道时 |
 | 04 | [04-decisions-and-glossary.md](04-decisions-and-glossary.md) | 已拍板架构决议录（ADR-01~ADR-20）与核心术语表（三时间、局部缺失、评分、权限与量化口径） | 新拍板口径时 |
 | 05 | [05-status-and-gaps.md](05-status-and-gaps.md) | **唯一动态台账（精简版）**：全模块实现度矩阵、正式启用边界、真实缺口清单、旧文档冲突修正与黄金里程碑索引 | **每次施工后更新** |
@@ -89,8 +89,8 @@
 | 20 | [milestones/20-news-intelligence-qdc-and-graph-upgrade-sop.md](milestones/20-news-intelligence-qdc-and-graph-upgrade-sop.md) | 第十阶段施工 SOP（`N0–N3` 已收口 `v2.11-news-intel-pro`）：保留完整横/纵向图谱筛选并接入 `rev=4` 边角色、QDC `imai_news` + `news_security_link_scored` 0-LLM 清洗与四桶收件箱（接入 `eod_update`）、一站式深读追问抽屉、失败单篇重试与未入图高频实体反哺线索 | 归档参考 |
 | 21 | [milestones/21-stock-research-tracking-and-backtest-upgrade-sop.md](milestones/21-stock-research-tracking-and-backtest-upgrade-sop.md) | 第十一阶段施工 SOP（`R0–R3` 已收口 `v2.12-stock-research-pro`）：个股深度尽调台（QDC 4 座免费富矿 + M2 纯度/`rev=4` 传导）、选项 A 彻底激活研究跟踪与拆解 2,656L/1,028L 单体、题材快检纯度选篮与 M4 旧宇宙脱钩 | 归档参考 |
 | 22 | [milestones/22-visual-workbench-and-admin-upgrade-sop.md](milestones/22-visual-workbench-and-admin-upgrade-sop.md) | 第十二阶段施工 SOP（`A0–A2` 已收口 `v2.13-workbench-admin-pro`）：图谱工作台 `rev=4` 边角色着色/纯度透传与拆解 `1,067L` 单体、双库只读数据浏览器、盘后 5 步总控（量化 PIT 默认关）、脱敏任务路由总览与 `main.tsx < 800L` | 归档参考 |
-| 23 | [milestones/23-serendipity-os-unified-terminal-and-alpha-sop.md](milestones/23-serendipity-os-unified-terminal-and-alpha-sop.md) | 第十三阶段施工 SOP（`O0–O3` → `v3.0-serendipity-os`）：5 大认知主战区一体化重组（100% 旧 URL 兼容）+ 驾驶舱首屏减负 + `Ctrl+K` 命令面板/盘后 4 步动线/足迹条 + 5 个独门开箱 PIT 因子 + 个人数字资产一键冷备 | 待执行 |
-| 总账 | [milestones/closeout-ledger.md](milestones/closeout-ledger.md) | 十二轮 75 个分包（`S0–A2`）完整实测指标与逐包收口详账 | 只增不删归档 |
+| 23 | [milestones/23-serendipity-os-unified-terminal-and-alpha-sop.md](milestones/23-serendipity-os-unified-terminal-and-alpha-sop.md) | 第十三阶段施工 SOP（`O0–O3` 已收口 `v3.0-serendipity-os`）：5 大认知主战区一体化重组（100% 旧 URL 兼容）+ 驾驶舱首屏减负 + 懒加载 `Ctrl+K` 命令面板/盘后 4 步动线/足迹条 + 5 个独门开箱 PIT 因子 + 个人数字资产一键冷备 | 归档参考 |
+| 总账 | [milestones/closeout-ledger.md](milestones/closeout-ledger.md) | 十三轮 79 个分包（`S0–O3`）完整实测指标与逐包收口详账 | 只增不删归档 |
 
 ---
 
