@@ -1,6 +1,6 @@
 """Workbench Command Center & Personal Watchlist REST API (/api/v2/workspace/*).
 
-Exposes exactly 7 routes (total active routes 299 -> 306):
+Exposes exactly 9 routes (SOP 17 W0 7 routes + SOP 23 O0 2 routes):
 - GET  /api/v2/workspace/command-strip
 - GET  /api/v2/workspace/market-pulse
 - GET  /api/v2/workspace/cross-domain-pulse
@@ -8,6 +8,8 @@ Exposes exactly 7 routes (total active routes 299 -> 306):
 - GET  /api/v2/workspace/watchlist
 - POST /api/v2/workspace/watchlist
 - DELETE /api/v2/workspace/watchlist/{item_id}
+- GET  /api/v2/workspace/global-search
+- GET  /api/v2/workspace/daily-ritual-status
 """
 from __future__ import annotations
 
@@ -21,6 +23,10 @@ from app.workspace.cockpit_service import (
     get_command_strip,
     get_cross_domain_pulse,
     get_quant_pulse,
+)
+from app.workspace.global_search import (
+    get_daily_ritual_status,
+    search_global_entities,
 )
 from app.workspace.watchlist_service import (
     DEFAULT_WATCHLIST_GROUP,
@@ -127,6 +133,29 @@ def workspace_watchlist_delete(item_id: str) -> WorkspaceResponse:
         data = delete_watchlist_item(item_id)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return WorkspaceResponse(ok=True, data=data, error=None)
+
+
+@router.get("/global-search", response_model=WorkspaceResponse)
+def workspace_global_search(
+    q: str = Query(default="", max_length=120),
+    limit: int = Query(default=20, ge=1, le=100),
+) -> WorkspaceResponse:
+    try:
+        data = search_global_entities(q, limit=limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return WorkspaceResponse(ok=True, data=data, error=None)
+
+
+@router.get("/daily-ritual-status", response_model=WorkspaceResponse)
+def workspace_daily_ritual_status(
+    trade_date: str | None = Query(default=None, max_length=10),
+) -> WorkspaceResponse:
+    try:
+        data = get_daily_ritual_status(trade_date=trade_date)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return WorkspaceResponse(ok=True, data=data, error=None)

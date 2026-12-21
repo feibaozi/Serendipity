@@ -5,6 +5,7 @@ from typing import Any
 from fastapi import APIRouter, BackgroundTasks, Query
 from pydantic import BaseModel, Field
 from app.platform_data.eod_update import QdcEodUpdateSettings
+from app.platform_data.personal_backup import create_personal_backup, list_personal_backups
 from app.platform_data.sync_engine import QdcMarketSyncSettings
 
 from app.scheduler.runs import (
@@ -680,3 +681,21 @@ def get_historical_replay_results(run_id: str, limit: int = Query(default=5000, 
             "results": list_historical_signal_replay_results(run_id, limit=limit),
         },
     )
+
+
+@router.get("/personal-backups", response_model=SchedulerResponse)
+def get_personal_backups() -> SchedulerResponse:
+    try:
+        data = list_personal_backups()
+    except ValueError as exc:
+        return SchedulerResponse(ok=False, error=str(exc))
+    return SchedulerResponse(ok=True, data=data)
+
+
+@router.post("/personal-backups/create", response_model=SchedulerResponse)
+def trigger_personal_backup() -> SchedulerResponse:
+    try:
+        data = create_personal_backup()
+    except (ValueError, RuntimeError, OSError) as exc:
+        return SchedulerResponse(ok=False, error=str(exc))
+    return SchedulerResponse(ok=True, data=data)
