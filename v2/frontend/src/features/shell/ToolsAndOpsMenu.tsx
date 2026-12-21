@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Archive,
   ChevronDown,
@@ -54,29 +55,48 @@ export function ToolsAndOpsMenu({ onNavigateView }: ToolsAndOpsMenuProps) {
 
   return (
     <div ref={wrapRef} className="relative" data-testid="tools-and-ops-menu">
-      <button
+      <motion.button
         type="button"
-        className="terminal-icon-toggle"
+        className="terminal-icon-toggle terminal-kinetic-pill"
         data-active={String(open)}
+        whileHover={reducedMotion ? undefined : { y: -1.5, scale: 1.02 }}
+        whileTap={reducedMotion ? undefined : { scale: 0.97 }}
+        onMouseMove={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          e.currentTarget.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+          e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`);
+        }}
         onClick={() => setOpen((prev) => !prev)}
         data-testid="tools-and-ops-trigger"
         title="工具与运维（单 Agent 实验室 / 图谱工作台 / 系统管理 / 一键冷备）"
       >
-        <Wrench size={14} />
+        <span aria-hidden="true" className="terminal-pill-spot" />
+        <Wrench size={14} className="terminal-pill-icon" />
         <span>工具与运维</span>
-        <ChevronDown size={13} />
-      </button>
-
-      {open && (
-        <div
-          className="absolute right-0 mt-2 w-64 rounded-2xl border p-2 shadow-2xl z-50 space-y-1"
-          style={{
-            background: 'var(--surface-1-solid)',
-            borderColor: 'var(--border-strong)',
-            color: 'var(--fg-primary)',
-          }}
-          data-testid="tools-and-ops-dropdown"
+        <motion.span
+          className="inline-flex"
+          animate={{ rotate: open ? 180 : 0 }}
+          transition={{ duration: reducedMotion ? 0.05 : 0.22 }}
         >
+          <ChevronDown size={13} />
+        </motion.span>
+      </motion.button>
+
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={reducedMotion ? false : { opacity: 0, y: -6, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={reducedMotion ? undefined : { opacity: 0, y: -6, scale: 0.97 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            className="absolute right-0 mt-2 w-64 rounded-2xl border p-2 shadow-2xl z-50 space-y-1"
+            style={{
+              background: 'var(--surface-1-solid)',
+              borderColor: 'var(--border-strong)',
+              color: 'var(--fg-primary)',
+            }}
+            data-testid="tools-and-ops-dropdown"
+          >
           <a
             href="/?tool=research-lab"
             className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium hover:opacity-90"
@@ -156,8 +176,9 @@ export function ToolsAndOpsMenu({ onNavigateView }: ToolsAndOpsMenuProps) {
             </span>
             <span>{soundEnabled ? '开' : '关'}</span>
           </button>
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
     </div>
   );
 }

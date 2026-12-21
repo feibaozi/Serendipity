@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, CheckCircle2, Circle, ClipboardCheck, RefreshCw } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { ArrowRight, CheckCircle2, Circle, RefreshCw } from 'lucide-react';
 import { fetchDailyRitualStatus, type DailyRitualStatusData } from '../../api/client';
+import { useTheme } from '../theme/ThemeProvider';
 import type { ViewKey } from './navigation';
 
 interface DailyRitualGuideProps {
@@ -29,6 +31,7 @@ function writeManualChecks(day: string, map: Record<string, boolean>): void {
 }
 
 export function DailyRitualGuide({ onNavigateView }: DailyRitualGuideProps) {
+  const { reducedMotion } = useTheme();
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<DailyRitualStatusData | null>(null);
   const [loading, setLoading] = useState(false);
@@ -76,12 +79,24 @@ export function DailyRitualGuide({ onNavigateView }: DailyRitualGuideProps) {
     writeManualChecks(data.trade_date, next);
   }
 
+  const progressRatio = totalCount > 0 ? Math.min(1, doneCount / totalCount) : 0;
+  const ringR = 6.5;
+  const ringC = 2 * Math.PI * ringR;
+  const allDone = doneCount === totalCount && totalCount > 0;
+
   return (
     <div ref={wrapRef} className="relative" data-testid="daily-ritual-guide">
-      <button
+      <motion.button
         type="button"
-        className="terminal-icon-toggle"
-        data-active={String(open || (doneCount === totalCount && totalCount > 0))}
+        className="terminal-icon-toggle terminal-kinetic-pill"
+        data-active={String(open || allDone)}
+        whileHover={reducedMotion ? undefined : { y: -1.5, scale: 1.02 }}
+        whileTap={reducedMotion ? undefined : { scale: 0.97 }}
+        onMouseMove={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          e.currentTarget.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+          e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`);
+        }}
         onClick={() => {
           const next = !open;
           setOpen(next);
@@ -90,22 +105,45 @@ export function DailyRitualGuide({ onNavigateView }: DailyRitualGuideProps) {
         title="盘后 4 步固定动线打卡（只读水位自动点亮 · 0 LLM）"
         data-testid="daily-ritual-trigger"
       >
-        <ClipboardCheck size={14} />
-        <span>
-          盘后动线 {doneCount}/{totalCount}
+        <span aria-hidden="true" className="terminal-pill-spot" />
+        <svg width="16" height="16" viewBox="0 0 18 18" className="terminal-ritual-ring" aria-hidden="true">
+          <circle cx="9" cy="9" r={ringR} fill="none" stroke="currentColor" strokeOpacity="0.22" strokeWidth="2.2" />
+          <motion.circle
+            cx="9"
+            cy="9"
+            r={ringR}
+            fill="none"
+            stroke={allDone ? '#10b981' : 'var(--accent)'}
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeDasharray={ringC}
+            initial={false}
+            animate={{ strokeDashoffset: ringC * (1 - progressRatio) }}
+            transition={{ duration: reducedMotion ? 0.05 : 0.45, ease: [0.22, 1, 0.36, 1] }}
+            transform="rotate(-90 9 9)"
+          />
+        </svg>
+        <span>盘后动线</span>
+        <span className="terminal-ritual-badge">
+          {doneCount}/{totalCount}
         </span>
-      </button>
+      </motion.button>
 
-      {open && (
-        <div
-          className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl border p-3 shadow-2xl z-50"
-          style={{
-            background: 'var(--surface-1-solid)',
-            borderColor: 'var(--border-strong)',
-            color: 'var(--fg-primary)',
-          }}
-          data-testid="daily-ritual-popover"
-        >
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={reducedMotion ? false : { opacity: 0, y: -6, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={reducedMotion ? undefined : { opacity: 0, y: -6, scale: 0.97 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl border p-3 shadow-2xl z-50"
+            style={{
+              background: 'var(--surface-1-solid)',
+              borderColor: 'var(--border-strong)',
+              color: 'var(--fg-primary)',
+            }}
+            data-testid="daily-ritual-popover"
+          >
           <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
             <div>
               <div className="text-xs font-bold" style={{ color: 'var(--fg-primary)' }}>
@@ -186,8 +224,9 @@ export function DailyRitualGuide({ onNavigateView }: DailyRitualGuideProps) {
               );
             })}
           </div>
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
     </div>
   );
 }

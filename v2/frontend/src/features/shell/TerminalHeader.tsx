@@ -1,4 +1,5 @@
-import React, { lazy, useEffect, useMemo } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo } from 'react';
+import { motion } from 'motion/react';
 import {
   AlertTriangle,
   BarChart3,
@@ -7,6 +8,7 @@ import {
   Network,
   Newspaper,
   Search,
+  Sparkles,
   Sun,
   Target,
 } from 'lucide-react';
@@ -30,6 +32,19 @@ import { ToolsAndOpsMenu } from './ToolsAndOpsMenu';
 import { primaryZoneForView, viewLabels, type ViewKey } from './navigation';
 
 const LazyCommandPalette = lazy(() => import('./CommandPalette'));
+const LazyRibbonTitleBanner = lazy(() => import('./RibbonTitleBanner'));
+
+const HEADER_ZONE_COLOR: Record<string, string> = {
+  workspace: '#0d9488',
+  discovery: '#0d9488',
+  domain: '#0284c7',
+  news: '#d97706',
+  stock: '#4f46e5',
+  research: '#4f46e5',
+  backtest: '#4f46e5',
+  quant: '#7c3aed',
+  admin: '#334155',
+};
 
 interface TerminalHeaderProps {
   view: ViewKey;
@@ -73,7 +88,16 @@ export function TerminalHeader({
   onOpenDiscovery,
   onNavigateView,
 }: TerminalHeaderProps) {
-  const { theme, setTheme } = useTheme();
+  const { theme, setTheme, reducedMotion } = useTheme();
+  const displayTitle = isObjectResearch ? '标准对象研究' : viewLabels[view];
+  const titleAccent = HEADER_ZONE_COLOR[view] ?? '#0d9488';
+
+  const handleSpotMove = useCallback((e: React.MouseEvent<HTMLElement>) => {
+    const el = e.currentTarget;
+    const rect = el.getBoundingClientRect();
+    el.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+    el.style.setProperty('--my', `${e.clientY - rect.top}px`);
+  }, []);
 
   const marqueeItems = useMemo<MarqueeTickerItem[]>(() => {
     const items: MarqueeTickerItem[] = [];
@@ -161,47 +185,87 @@ export function TerminalHeader({
 
   const themeOptions = useMemo<Array<{ id: ThemeMode; label: string; icon: React.ReactNode }>>(
     () => [
-      { id: 'dark', label: '暗夜', icon: <Moon size={13} /> },
-      { id: 'light', label: '浅色', icon: <Sun size={13} /> },
+      {
+        id: 'dark',
+        label: '暗夜',
+        icon: (
+          <motion.span
+            className="inline-flex"
+            animate={theme === 'dark' && !reducedMotion ? { rotate: [0, -14, 0] } : { rotate: 0 }}
+            transition={{ duration: 0.45 }}
+          >
+            <Moon size={13} />
+          </motion.span>
+        ),
+      },
+      {
+        id: 'light',
+        label: '浅色',
+        icon: (
+          <motion.span
+            className="inline-flex"
+            animate={theme === 'light' && !reducedMotion ? { rotate: [0, 35, 0] } : { rotate: 0 }}
+            transition={{ duration: 0.5 }}
+          >
+            <Sun size={13} />
+          </motion.span>
+        ),
+      },
     ],
-    [],
+    [theme, reducedMotion],
   );
 
   return (
     <header className="terminal-topbar-wrap">
       <div className="terminal-topbar-inner">
         <div className="terminal-topbar-title">
-          <h1>{isObjectResearch ? '标准对象研究' : viewLabels[view]}</h1>
+          <h1 className="sr-only">{displayTitle}</h1>
+          <Suspense
+            fallback={
+              <div className="terminal-ribbon-fallback">
+                <Sparkles size={15} style={{ color: titleAccent }} />
+                <span>{displayTitle}</span>
+              </div>
+            }
+          >
+            <LazyRibbonTitleBanner title={displayTitle} accentHex={titleAccent} />
+          </Suspense>
         </div>
 
         <div className="terminal-topbar-actions">
-          <button
+          <motion.button
             type="button"
-            className="terminal-cmd-trigger"
+            className="terminal-cmd-trigger terminal-kinetic-pill"
             onClick={onOpenCommandPalette}
+            onMouseMove={handleSpotMove}
+            whileHover={reducedMotion ? undefined : { y: -1.5, scale: 1.02 }}
+            whileTap={reducedMotion ? undefined : { scale: 0.97 }}
             aria-label="打开全局命令搜索面板"
             title="全局命令与实体检索（Ctrl+K）"
             data-testid="terminal-cmd-trigger"
           >
-            <Search size={14} />
+            <span aria-hidden="true" className="terminal-pill-spot" />
+            <Search size={14} className="terminal-pill-icon" />
             <span>全局直达</span>
-            <kbd>Ctrl+K</kbd>
-          </button>
+            <kbd className="terminal-keycap">Ctrl+K</kbd>
+          </motion.button>
 
           <DailyRitualGuide onNavigateView={onNavigateView} />
 
           <ToolsAndOpsMenu onNavigateView={onNavigateView} />
 
-          <FluidTabs<ThemeMode>
-            options={themeOptions}
-            value={theme}
-            onChange={(next) => {
-              setTheme(next);
-              toast.success(next === 'dark' ? '已切换至暗夜金融终端主题' : '已切换至浅色专业研报主题');
-            }}
-            ariaLabel="切换界面主题"
-            layoutId="terminal-theme-tabs"
-          />
+          <div className="terminal-theme-shell" data-theme-mode={theme}>
+            <FluidTabs<ThemeMode>
+              options={themeOptions}
+              value={theme}
+              onChange={(next) => {
+                setTheme(next);
+                toast.success(next === 'dark' ? '已切换至暗夜金融终端主题' : '已切换至浅色专业研报主题');
+              }}
+              ariaLabel="切换界面主题"
+              layoutId="terminal-theme-tabs"
+            />
+          </div>
         </div>
 
         {error && (
