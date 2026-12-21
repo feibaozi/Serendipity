@@ -235,7 +235,17 @@ def _compute_by_mode(
         panel = provider.get_panel(
             start_date=start_date,
             end_date=end_date,
-            columns=["trade_day", "instrument_id", "hfq_close", "ret_1d", "sw_l1_code", "is_tradable"],
+            columns=[
+                "trade_day",
+                "instrument_id",
+                "hfq_close",
+                "ret_1d",
+                "amount_yuan",
+                "main_net_inflow",
+                "main_net_inflow_ratio",
+                "sw_l1_code",
+                "is_tradable",
+            ],
         )
         df, tmpl_meta = compute_serendipity_template_factor(
             template_id,
