@@ -1,0 +1,22 @@
+{
+  "$schema": "https://ui.shadcn.com/schema.json",
+  "style": "new-york",
+  "rsc": false,
+  "tsx": true,
+  "tailwind": {
+    "config": "",
+    "css": "src/styles.css",
+    "baseColor": "slate",
+    "cssVariables": true
+  },
+  "aliases": {
+    "components": "@/components",
+    "utils": "@/lib/cn",
+    "ui": "@/components/ui"
+  },
+  "iconLibrary": "lucide",
+  "registries": {
+    "@reactbits-starter": "https://react.supplyui.cc/api/r/starter/{name}.json?license_key=${SUPPLYUI_REACTBITS_KEY}",
+    "@reactbits-pro": "https://react.supplyui.cc/api/r/pro/{name}.json?license_key=${SUPPLYUI_REACTBITS_KEY}"
+  }
+}

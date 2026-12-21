@@ -13,6 +13,8 @@ node_modules/
 v2/frontend/node_modules/
 v2/frontend/dist/
 v2/frontend/.npm-cache/
+website/node_modules/
+website/dist/
 *.tsbuildinfo
 
 # 环境变量与凭据（严禁入库）
