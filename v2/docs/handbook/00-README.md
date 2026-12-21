@@ -35,7 +35,7 @@
 3. 然后读 **[01-project-overview.md](01-project-overview.md)** 与 **[03-end-to-end-flows.md](03-end-to-end-flows.md)**（掌握产品目标、架构分层与 6 条端到端链路断点）；
 4. 动工前按需精读 **[02-data-layer-and-apis.md](02-data-layer-and-apis.md)**、**[04-decisions-and-glossary.md](04-decisions-and-glossary.md)** 及对应 **`modules/*.md`**。
 
-### 全套文档结构（四区清晰分层 · 34 份）
+### 全套文档结构（四区清晰分层 · 35 份）
 
 #### 1. 核心活文档（`handbook/` 根目录 · 永远只保留 `00–06`）
 
@@ -89,6 +89,7 @@
 | 20 | [milestones/20-news-intelligence-qdc-and-graph-upgrade-sop.md](milestones/20-news-intelligence-qdc-and-graph-upgrade-sop.md) | 第十阶段施工 SOP（`N0–N3` 已收口 `v2.11-news-intel-pro`）：保留完整横/纵向图谱筛选并接入 `rev=4` 边角色、QDC `imai_news` + `news_security_link_scored` 0-LLM 清洗与四桶收件箱（接入 `eod_update`）、一站式深读追问抽屉、失败单篇重试与未入图高频实体反哺线索 | 归档参考 |
 | 21 | [milestones/21-stock-research-tracking-and-backtest-upgrade-sop.md](milestones/21-stock-research-tracking-and-backtest-upgrade-sop.md) | 第十一阶段施工 SOP（`R0–R3` 已收口 `v2.12-stock-research-pro`）：个股深度尽调台（QDC 4 座免费富矿 + M2 纯度/`rev=4` 传导）、选项 A 彻底激活研究跟踪与拆解 2,656L/1,028L 单体、题材快检纯度选篮与 M4 旧宇宙脱钩 | 归档参考 |
 | 22 | [milestones/22-visual-workbench-and-admin-upgrade-sop.md](milestones/22-visual-workbench-and-admin-upgrade-sop.md) | 第十二阶段施工 SOP（`A0–A2` 已收口 `v2.13-workbench-admin-pro`）：图谱工作台 `rev=4` 边角色着色/纯度透传与拆解 `1,067L` 单体、双库只读数据浏览器、盘后 5 步总控（量化 PIT 默认关）、脱敏任务路由总览与 `main.tsx < 800L` | 归档参考 |
+| 23 | [milestones/23-serendipity-os-unified-terminal-and-alpha-sop.md](milestones/23-serendipity-os-unified-terminal-and-alpha-sop.md) | 第十三阶段施工 SOP（`O0–O3` → `v3.0-serendipity-os`）：5 大认知主战区一体化重组（100% 旧 URL 兼容）+ 驾驶舱首屏减负 + `Ctrl+K` 命令面板/盘后 4 步动线/足迹条 + 5 个独门开箱 PIT 因子 + 个人数字资产一键冷备 | 待执行 |
 | 总账 | [milestones/closeout-ledger.md](milestones/closeout-ledger.md) | 十二轮 75 个分包（`S0–A2`）完整实测指标与逐包收口详账 | 只增不删归档 |
 
 ---
