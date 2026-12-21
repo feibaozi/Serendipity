@@ -9,7 +9,7 @@
 ## 2. Data, Secrets & Isolation Red Lines
 - **Secrets**: Never read, print, or modify `.env` secrets (only update `.env.example` comments when introducing new env keys). Telemetry endpoints such as `slot_health.py` must return only sanitized slot labels/booleans/statuses — never key values or prefixes.
 - **Read-only & formal stores**:
-  - `D:\数据\QDCData` and `data/serendipity_v2.db` are strictly read-only (`?mode=ro`).
+  - `D:\数据\QDCData` is strictly read-only (`?mode=ro`); legacy `data/serendipity_v2.db` was retired and removed on 2026-12-22 (superseded by formal D-drive dual DBs + `D:\数据\SerendipityDATAbase\backups\`).
   - Never write test data or run destructive DDL (`DROP TABLE`) against D-drive formal dual DBs (`D:\数据\SerendipityDATAbase\{qdc_market,serendipity_app}.sqlite`). Always use isolated copies under `_tmp/<tag>/` and delete `_tmp/<tag>/` before committing.
 - **Obsidian personal vault**: `D:\个人知识库` (especially `private`, permanently forbidden) is operated exclusively via `scripts/obsidian_market/`. Never reintroduce backend-managed vault patchers; frontend Obsidian cards (`obsidianCard.ts`) must remain pure clipboard-only with zero disk writes.
 - **Sealed multi-agent isolation (ADR-15)**: Keep all sealed multi-agent source files (`v2/backend/app/research_lab/` non-`single_agent*`, `v2/backend/app/api/research_*`, `v2/backend/tests/sealed_multi_agent/`, `v2/frontend/src/pages/Research*.tsx`) intact with zero deletion, lazily imported only when `SERENDIPITY_ENABLE_SEALED_MULTI_AGENT=1` (default `0`).

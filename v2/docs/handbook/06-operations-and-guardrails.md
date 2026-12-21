@@ -26,7 +26,7 @@ Serendipity V2 实际存在 **3 套独立运行环境**，**严禁混用 Python 
 ## 二、安全红线清单（严禁触碰）
 
 1. **绝不写入 D 盘只读源与正式库**：
-   - `D:\数据\QDCData` 与原 `data/serendipity_v2.db`（40.1 GB）全程只读（`?mode=ro`）；
+   - `D:\数据\QDCData` 全程只读（`?mode=ro`）；早期 `data/serendipity_v2.db`（37.35 GB）已于 2026-12-22 经用户授权退役删除，现由 D 盘 `backups/2026-12-10-pre-g2` 与 `v3.0` 一键个人资产冷备承接容灾；
    - 严禁向 D 盘正式双库（`D:\数据\SerendipityDATAbase\{qdc_market,serendipity_app}.sqlite`）写入测试数据或执行 `DROP TABLE`；所有测试/浏览器写验收必须在 `_tmp/<tag>/` 副本执行并在提交前删净。
 2. **绝不读取或泄露密钥与隐私区**：
    - 不读取、打印或向文档/回执/API 抄录 `.env` 中的任何 API Key / Token / 密码（`slot_health.py` 仅允许返回脱敏槽位号、配置布尔值与状态）；

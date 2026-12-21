@@ -25,6 +25,11 @@ data/
 data_cache/
 archives/
 v2/output/
+v2/data/
+v2/.tmp/
+v2/tmp/
+v2/.pytest_basetemp/
+v2/pytest-v2-*/
 *.sqlite
 *.sqlite3
 *.sqlite-*
@@ -67,7 +72,6 @@ v2/docs/audits/**/*.gz
 v2/docs/audits/**/*.js
 v2/docs/audits/**/*.py
 v2/docs/test-baselines/**/*.zip
-docs/git-storage-audit/*.csv
 
 # IDE & OS & Jupyter
 .vscode/
