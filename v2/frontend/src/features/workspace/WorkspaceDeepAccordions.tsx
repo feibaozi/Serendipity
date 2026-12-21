@@ -54,6 +54,7 @@ export interface WorkspaceDeepAccordionsProps {
   marketPulseLoading: boolean;
   deepLinkAccordionIds: string[];
   publicEnvironmentSlot: ReactNode;
+  stylesSlot?: ReactNode;
   regimeLabel?: string;
   comment: DailyBriefComment | null;
   commentLoading: boolean;
@@ -233,6 +234,7 @@ export default function WorkspaceDeepAccordions({
   marketPulseLoading,
   deepLinkAccordionIds,
   publicEnvironmentSlot,
+  stylesSlot,
   regimeLabel,
   comment,
   commentLoading,
@@ -378,11 +380,24 @@ export default function WorkspaceDeepAccordions({
     <section className="space-y-3" aria-label="工作台五手风琴深度折叠矩阵" data-panel="workspace-deep-accordions">
       <Accordion
         type="multiple"
-        persistKey="serendipity.workspace.accordions.v1"
-        defaultValue={['cross-domain-signals']}
+        persistKey="serendipity.workspace.accordions.v2"
+        defaultValue={[]}
         forceOpenIds={deepLinkAccordionIds}
         ariaLabel="工作台深度折叠分区"
       >
+        {/* Accordion 0 (Default Collapsed): Lite-Barra 8 Styles (moved from first screen for visual clarity) */}
+        {stylesSlot && (
+          <AccordionItem
+            id="lite-barra-styles"
+            domId="workspace-accordion-styles"
+            icon={<Activity size={16} />}
+            title="Lite-Barra 8 风格风口明细"
+            subtitle="市值 / 贝塔 / 动量 / 残差波动 / 估值 BP / 流动性 / 成长 / 盈利收益 Top20%-Bottom20% 分位差"
+            badge="8 风格 · 0 LLM"
+          >
+            {stylesSlot}
+          </AccordionItem>
+        )}
         {/* Accordion 1 (Default Open): Cross-Domain Pulse & Current Domain Signals */}
         <AccordionItem
           id="cross-domain-signals"

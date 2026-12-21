@@ -33,7 +33,7 @@ import {
 } from '../shell/navigation';
 import type { MarketEnvironmentPanel, MarketSnapshotPanel } from './WorkspacePanels';
 import { CommandStripBar } from './CommandStripBar';
-import { MarketIndicesAndStylesBar } from './MarketIndicesAndStylesBar';
+import { LiteBarraStylesCard, MarketIndicesAndStylesBar } from './MarketIndicesAndStylesBar';
 import { PersonalWatchlistCard } from './PersonalWatchlistCard';
 import { QuantPaperPulseCard } from './QuantPaperPulseCard';
 import {
@@ -334,6 +334,15 @@ export function WorkspacePage({
       stylesPulse={cockpit.quantPulse.data?.styles ?? null}
       stylesLoading={cockpit.quantPulse.loading}
       stylesError={cockpit.quantPulse.error}
+      showStyles={false}
+    />
+  );
+
+  const liteBarraStylesSlot = (
+    <LiteBarraStylesCard
+      stylesPulse={cockpit.quantPulse.data?.styles ?? null}
+      stylesLoading={cockpit.quantPulse.loading}
+      stylesError={cockpit.quantPulse.error}
     />
   );
 
@@ -406,6 +415,7 @@ export function WorkspacePage({
         marketPulseLoading={cockpit.marketPulse.loading}
         deepLinkAccordionIds={deepLinkAccordionIds}
         publicEnvironmentSlot={publicEnvironmentContent}
+        stylesSlot={liteBarraStylesSlot}
         regimeLabel={marketEnvironment?.latest?.regime_label || undefined}
         comment={dailyBriefComment}
         commentLoading={dailyBriefCommentLoading}

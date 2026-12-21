@@ -2014,3 +2014,72 @@ export function trainQuantDflPortfolio(payload: {
 }) {
   return postJson<QuantDflTrainResponse>('/api/v2/quant/ml/train-dfl', payload);
 }
+
+// ---------------------------------------------------------------------------
+// SOP 23 Package O1: 5 Serendipity Out-of-the-Box PIT Builtin Factors (0 LLM)
+// ---------------------------------------------------------------------------
+
+export interface SerendipityBuiltinFactorItem {
+  factor_id: string;
+  name: string;
+  category: string;
+  direction: number;
+  intraday_usable: boolean;
+  hypothesis: string;
+  data_sources: string[];
+  adr_notes: string;
+  data_ready: boolean;
+  readiness_detail: string;
+  registered: boolean;
+  registered_status: string | null;
+  active_version: string | null;
+  updated_at: string | null;
+}
+
+export interface SerendipityBuiltinFactorsCatalogResponse {
+  count: number;
+  registered_count: number;
+  ready_count: number;
+  pit_ready: boolean;
+  network_revision: number | null;
+  items: SerendipityBuiltinFactorItem[];
+  writes_performed: boolean;
+  llm_calls: number;
+  as_of: string;
+}
+
+export interface SerendipityBuiltinRegisterResultItem {
+  factor_id: string;
+  name: string;
+  version: string | null;
+  status: string | null;
+  parquet_rel_path: string | null;
+  lookahead_passed: boolean;
+  audit_status: string | null;
+  row_count: number | null;
+  valid_rows: number | null;
+}
+
+export interface SerendipityBuiltinRegisterResponse {
+  requested_count: number;
+  registered_count: number;
+  results: SerendipityBuiltinRegisterResultItem[];
+  llm_calls: number;
+  as_of: string;
+}
+
+export function fetchSerendipityBuiltinFactors() {
+  return getJson<SerendipityBuiltinFactorsCatalogResponse>('/api/v2/quant/factors/serendipity-builtin');
+}
+
+export function registerSerendipityBuiltinFactors(payload?: {
+  factor_ids?: string[];
+  start_date?: string;
+  end_date?: string;
+  auto_promote_if_passed?: boolean;
+}) {
+  return postJson<SerendipityBuiltinRegisterResponse>(
+    '/api/v2/quant/factors/serendipity-builtin/register',
+    payload ?? {},
+  );
+}

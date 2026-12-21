@@ -1,22 +1,14 @@
-import { useMemo } from 'react';
+import React, { lazy, useEffect, useMemo } from 'react';
 import {
-  Activity,
   AlertTriangle,
   BarChart3,
-  CalendarClock,
   Cpu,
-  Database,
-  FlaskConical,
-  LineChart,
   Moon,
   Network,
   Newspaper,
   Search,
-  Sparkles,
   Sun,
   Target,
-  Volume2,
-  VolumeX,
 } from 'lucide-react';
 import type {
   DailyResearchBrief,
@@ -25,17 +17,19 @@ import type {
   MarketSnapshot,
 } from '../../api/client';
 import {
-  CommandPalette,
   FloatingDock,
   FluidTabs,
   MarketMarquee,
   toast,
-  type CommandPaletteStockShortcut,
   type FloatingDockItem,
   type MarqueeTickerItem,
 } from '../../components/ui';
 import { useTheme, type ThemeMode } from '../theme/ThemeProvider';
-import { viewLabels, type ViewKey } from './navigation';
+import { DailyRitualGuide } from './DailyRitualGuide';
+import { ToolsAndOpsMenu } from './ToolsAndOpsMenu';
+import { primaryZoneForView, viewLabels, type ViewKey } from './navigation';
+
+const LazyCommandPalette = lazy(() => import('./CommandPalette'));
 
 interface TerminalHeaderProps {
   view: ViewKey;
@@ -47,6 +41,7 @@ interface TerminalHeaderProps {
   onOpenCommandPalette: () => void;
   onPickStock: (symbol: string) => void;
   onOpenDiscovery: () => void;
+  onNavigateView: (view: ViewKey) => void;
 }
 
 function formatYuanBillion(value: unknown): string | null {
@@ -76,15 +71,9 @@ export function TerminalHeader({
   onOpenCommandPalette,
   onPickStock,
   onOpenDiscovery,
+  onNavigateView,
 }: TerminalHeaderProps) {
-  const {
-    theme,
-    setTheme,
-    reducedMotion,
-    toggleReducedMotion,
-    soundEnabled,
-    toggleSound,
-  } = useTheme();
+  const { theme, setTheme } = useTheme();
 
   const marqueeItems = useMemo<MarqueeTickerItem[]>(() => {
     const items: MarqueeTickerItem[] = [];
@@ -172,8 +161,8 @@ export function TerminalHeader({
 
   const themeOptions = useMemo<Array<{ id: ThemeMode; label: string; icon: React.ReactNode }>>(
     () => [
-      { id: 'dark', label: '暗夜终端', icon: <Moon size={13} /> },
-      { id: 'light', label: '浅色研报', icon: <Sun size={13} /> },
+      { id: 'dark', label: '暗夜', icon: <Moon size={13} /> },
+      { id: 'light', label: '浅色', icon: <Sun size={13} /> },
     ],
     [],
   );
@@ -183,16 +172,6 @@ export function TerminalHeader({
       <div className="terminal-topbar-inner">
         <div className="terminal-topbar-title">
           <h1>{isObjectResearch ? '标准对象研究' : viewLabels[view]}</h1>
-          <div className="terminal-tool-links">
-            <a className="terminal-tool-link" href="/?tool=visual-workbench" title="图谱工作台">
-              <Network size={14} />
-              <span>图谱工作台</span>
-            </a>
-            <a className="terminal-tool-link" href="/?tool=research-lab" title="量化研究实验室">
-              <BarChart3 size={14} />
-              <span>单 Agent 实验室</span>
-            </a>
-          </div>
         </div>
 
         <div className="terminal-topbar-actions">
@@ -201,44 +180,17 @@ export function TerminalHeader({
             className="terminal-cmd-trigger"
             onClick={onOpenCommandPalette}
             aria-label="打开全局命令搜索面板"
-            title="全局命令搜索（Ctrl+K）"
+            title="全局命令与实体检索（Ctrl+K）"
+            data-testid="terminal-cmd-trigger"
           >
             <Search size={14} />
-            <span>搜索个股 / 视图</span>
+            <span>全局直达</span>
             <kbd>Ctrl+K</kbd>
           </button>
 
-          <button
-            type="button"
-            className="terminal-icon-toggle"
-            data-active={String(reducedMotion)}
-            aria-pressed={reducedMotion}
-            onClick={() => {
-              const next = !reducedMotion;
-              toggleReducedMotion();
-              toast.info(next ? '已开启「减弱动效」模式' : '已恢复标准动效');
-            }}
-            title={reducedMotion ? '点击恢复标准物理动效' : '点击开启减弱动效（无障碍）'}
-          >
-            <Sparkles size={14} />
-            <span>{reducedMotion ? '动效已减弱' : '减弱动效'}</span>
-          </button>
+          <DailyRitualGuide onNavigateView={onNavigateView} />
 
-          <button
-            type="button"
-            className="terminal-icon-toggle"
-            data-active={String(soundEnabled)}
-            aria-pressed={soundEnabled}
-            onClick={() => {
-              const next = !soundEnabled;
-              toggleSound();
-              toast.info(next ? '交互提示音已开启（Web Audio）' : '交互提示音已静音');
-            }}
-            title="切换极轻 Web Audio 合成交互音效（默认关闭）"
-          >
-            {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
-            <span>{soundEnabled ? '音效: 开' : '音效: 关'}</span>
-          </button>
+          <ToolsAndOpsMenu onNavigateView={onNavigateView} />
 
           <FluidTabs<ThemeMode>
             options={themeOptions}
@@ -271,8 +223,6 @@ interface TerminalOverlaysProps {
   onCommandOpenChange: (open: boolean) => void;
   domains: DomainListItem[];
   selectedDomain: string;
-  dailyBrief: DailyResearchBrief | null;
-  snapshot: MarketSnapshot | null;
   onNavigateView: (view: ViewKey) => void;
   onSelectDomain: (domainId: string) => void;
   onPickStock: (symbol: string) => void;
@@ -284,61 +234,62 @@ export function TerminalOverlays({
   onCommandOpenChange,
   domains,
   selectedDomain,
-  dailyBrief,
-  snapshot,
   onNavigateView,
   onSelectDomain,
   onPickStock,
 }: TerminalOverlaysProps) {
-  const stockShortcuts = useMemo<CommandPaletteStockShortcut[]>(() => {
-    const list: CommandPaletteStockShortcut[] = [];
-    for (const sig of dailyBrief?.priority_signals ?? []) {
-      list.push({ code: sig.stock_code, name: sig.stock_name, note: `简报动作 · ${sig.action_label}` });
+  // Global Ctrl+K / Cmd+K shortcut
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        onCommandOpenChange(!commandOpen);
+      }
     }
-    for (const quote of snapshot?.watch_quotes ?? []) {
-      const code = String(quote.stock_code || '').trim();
-      if (code) list.push({ code, name: String(quote.stock_name || ''), note: '关注标的' });
-    }
-    return list;
-  }, [dailyBrief?.priority_signals, snapshot?.watch_quotes]);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [commandOpen, onCommandOpenChange]);
 
-  const dockItems = useMemo<FloatingDockItem[]>(() => [
-    { id: 'workspace', label: '今日工作台', icon: <BarChart3 size={17} />, active: view === 'workspace', onClick: () => onNavigateView('workspace') },
-    { id: 'discovery', label: '市场发现', icon: <Activity size={17} />, active: view === 'discovery', onClick: () => onNavigateView('discovery') },
-    { id: 'domain', label: '领域研究', icon: <Network size={17} />, active: view === 'domain', onClick: () => onNavigateView('domain') },
-    { id: 'stock', label: '个股研究', icon: <Target size={17} />, active: view === 'stock', onClick: () => onNavigateView('stock') },
-    { id: 'news', label: '新闻情报', icon: <Newspaper size={17} />, active: view === 'news', onClick: () => onNavigateView('news') },
-    { id: 'research', label: '研究跟踪', icon: <CalendarClock size={17} />, active: view === 'research', onClick: () => onNavigateView('research') },
-    { id: 'backtest', label: '题材快检', icon: <LineChart size={17} />, active: view === 'backtest', onClick: () => onNavigateView('backtest') },
-    { id: 'quant', label: '量化工作坊', icon: <Cpu size={17} />, active: view === 'quant', onClick: () => onNavigateView('quant') },
-    { id: 'admin', label: '系统管理', icon: <Database size={17} />, active: view === 'admin', onClick: () => onNavigateView('admin') },
-    { id: 'lab', label: '单 Agent 实验室', icon: <FlaskConical size={17} />, dividerBefore: true, onClick: () => { window.location.href = '/?tool=research-lab'; } },
-    { id: 'cmd', label: 'Ctrl+K 命令搜索', icon: <Search size={17} />, onClick: () => onCommandOpenChange(true) },
-  ], [view, onNavigateView, onCommandOpenChange]);
+  const activeZone = primaryZoneForView(view);
+
+  const dockItems = useMemo<FloatingDockItem[]>(
+    () => [
+      { id: 'workspace', label: '盘面总控', icon: <BarChart3 size={17} />, active: activeZone === 'workspace', onClick: () => onNavigateView('workspace') },
+      { id: 'domain', label: '产业图谱', icon: <Network size={17} />, active: activeZone === 'domain', onClick: () => onNavigateView('domain') },
+      { id: 'news', label: '新闻情报', icon: <Newspaper size={17} />, active: activeZone === 'news', onClick: () => onNavigateView('news') },
+      { id: 'stock', label: '个股验证', icon: <Target size={17} />, active: activeZone === 'stock', onClick: () => onNavigateView('stock') },
+      { id: 'quant', label: '量化工作坊', icon: <Cpu size={17} />, active: activeZone === 'quant', onClick: () => onNavigateView('quant') },
+      { id: 'cmd', label: 'Ctrl+K 全局直达', icon: <Search size={17} />, dividerBefore: true, onClick: () => onCommandOpenChange(true) },
+    ],
+    [activeZone, onNavigateView, onCommandOpenChange],
+  );
 
   return (
     <>
       <FloatingDock items={dockItems} />
-      <CommandPalette
-        open={commandOpen}
-        onOpenChange={onCommandOpenChange}
-        domains={domains}
-        selectedDomain={selectedDomain}
-        stockShortcuts={stockShortcuts}
-        onNavigateView={onNavigateView}
-        onSelectDomain={(domainId) => {
-          onSelectDomain(domainId);
-          const found = domains.find((d) => d.domain_id === domainId);
-          toast.success(`已切换研究领域：${found?.name || domainId}`);
-        }}
-        onPickStock={(symbol) => {
-          onPickStock(symbol);
-          toast.info(`正在载入个股研究：${symbol}`);
-        }}
-        onOpenTool={(tool) => {
-          window.location.href = `/?tool=${tool}`;
-        }}
-      />
+      {commandOpen && (
+        <React.Suspense fallback={null}>
+          <LazyCommandPalette
+            open={commandOpen}
+            onOpenChange={onCommandOpenChange}
+            domains={domains}
+            selectedDomain={selectedDomain}
+            onNavigateView={onNavigateView}
+            onSelectDomain={(domainId) => {
+              onSelectDomain(domainId);
+              const found = domains.find((d) => d.domain_id === domainId);
+              toast.success(`已切换研究领域：${found?.name || domainId}`);
+            }}
+            onPickStock={(symbol) => {
+              onPickStock(symbol);
+              toast.info(`正在载入个股尽调：${symbol}`);
+            }}
+            onOpenTool={(tool) => {
+              window.location.href = `/?tool=${tool}`;
+            }}
+          />
+        </React.Suspense>
+      )}
     </>
   );
 }

@@ -20,6 +20,73 @@ import { FluidTabs } from '../../components/ui/FluidTabs';
 import { numberValue, textValue } from '../../utils/display';
 
 export type ViewKey = 'workspace' | 'discovery' | 'domain' | 'stock' | 'news' | 'research' | 'backtest' | 'quant' | 'admin';
+export type PrimaryZoneKey = 'workspace' | 'domain' | 'news' | 'stock' | 'quant';
+
+export const PRIMARY_ZONES: ReadonlyArray<{ id: PrimaryZoneKey; label: string; shortDesc: string }> = [
+  { id: 'workspace', label: '盘面总控', shortDesc: '驾驶舱 · 板块雷达' },
+  { id: 'domain', label: '产业图谱', shortDesc: '作战图 · 对象百科' },
+  { id: 'news', label: '新闻情报', shortDesc: '四桶收件箱 · 线索' },
+  { id: 'stock', label: '个股验证', shortDesc: '尽调 · 假设 · 快检' },
+  { id: 'quant', label: '量化工作坊', shortDesc: '独门因子 · 模拟盘' },
+];
+
+export function primaryZoneForView(view: ViewKey): PrimaryZoneKey | null {
+  if (view === 'workspace' || view === 'discovery') return 'workspace';
+  if (view === 'domain') return 'domain';
+  if (view === 'news') return 'news';
+  if (view === 'stock' || view === 'research' || view === 'backtest') return 'stock';
+  if (view === 'quant') return 'quant';
+  return null;
+}
+
+export function ZoneSubNav({
+  view,
+  onChangeView,
+}: {
+  view: ViewKey;
+  onChangeView: (next: ViewKey) => void;
+}) {
+  if (view === 'workspace' || view === 'discovery') {
+    const opts: Array<{ id: 'workspace' | 'discovery'; label: string; icon: React.ReactNode }> = [
+      { id: 'workspace', label: '今日驾驶舱', icon: <BarChart3 size={14} /> },
+      { id: 'discovery', label: '板块发现雷达', icon: <Activity size={14} /> },
+    ];
+    return (
+      <div className="section-nav" data-testid="zone-subnav-workspace" aria-label="盘面总控子视图切换">
+        <span className="section-nav-caption">盘面总控</span>
+        <FluidTabs<'workspace' | 'discovery'>
+          options={opts}
+          value={view}
+          onChange={onChangeView}
+          ariaLabel="盘面总控视图切换"
+          layoutId="zone-subnav-workspace"
+          size="md"
+        />
+      </div>
+    );
+  }
+  if (view === 'stock' || view === 'research' || view === 'backtest') {
+    const opts: Array<{ id: 'stock' | 'research' | 'backtest'; label: string; icon: React.ReactNode }> = [
+      { id: 'stock', label: '个股尽调', icon: <Target size={14} /> },
+      { id: 'research', label: '假设账本', icon: <CalendarClock size={14} /> },
+      { id: 'backtest', label: '题材快检', icon: <LineChart size={14} /> },
+    ];
+    return (
+      <div className="section-nav" data-testid="zone-subnav-stock" aria-label="个股验证子视图切换">
+        <span className="section-nav-caption">个股验证</span>
+        <FluidTabs<'stock' | 'research' | 'backtest'>
+          options={opts}
+          value={view}
+          onChange={onChangeView}
+          ariaLabel="个股验证视图切换"
+          layoutId="zone-subnav-stock"
+          size="md"
+        />
+      </div>
+    );
+  }
+  return null;
+}
 export type SectionKey =
   | 'overview'
   | 'market'

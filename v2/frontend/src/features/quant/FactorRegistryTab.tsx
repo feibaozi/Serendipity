@@ -40,6 +40,7 @@ import { GpCandidatesPanel } from './GpCandidatesPanel';
 import { CopilotPaperFactorDrawer, type CompiledFactorPrefill } from './CopilotPaperFactorDrawer';
 import { AlphaEvolvePanel } from './AlphaEvolvePanel';
 import { NlpAlphaPanel } from './NlpAlphaPanel';
+import { SerendipityBuiltinFactorsCard } from './SerendipityBuiltinFactorsCard';
 
 interface FactorRegistryTabProps {
   universes: { builtins: QuantUniverseItem[]; customs: QuantUniverseItem[] };
@@ -454,6 +455,12 @@ export function FactorRegistryTab({
 
       {subView === 'registered' ? (
         <>
+          <SerendipityBuiltinFactorsCard
+            onRegistered={() => {
+              onFactorChanged();
+              void loadRegistered();
+            }}
+          />
           <div className="quant-toolbar" style={{ marginBottom: 12 }}>
             <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
               <Search size={13} style={{ position: 'absolute', left: 9, color: 'var(--fg-muted)' }} />

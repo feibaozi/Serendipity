@@ -1962,3 +1962,73 @@ export function fetchFactEvidence(tradeDate?: string, stockCode?: string, stockL
   const query = params.toString();
   return getJson<ApiResponse<FactEvidenceData>>(`/api/v2/evidence/facts${query ? `?${query}` : ''}`);
 }
+
+// ---------------------------------------------------------------------------
+// SOP 23 Package O0: Personal Digital Asset Online Cold Backup (0 LLM)
+// ---------------------------------------------------------------------------
+
+export interface PersonalBackupSummaryItem {
+  archive_name: string;
+  archive_path: string;
+  size_bytes: number;
+  archive_sha256: string;
+  created_at: string | null;
+  sqlite_quick_check: string | null;
+  table_row_counts: Record<string, number | null>;
+  file_count: number;
+  total_uncompressed_bytes: number;
+  contains_env: boolean;
+  valid_zip: boolean;
+}
+
+export interface PersonalBackupListData {
+  backup_dir: string;
+  directory_exists: boolean;
+  max_backups: number;
+  count: number;
+  latest_archive: PersonalBackupSummaryItem | null;
+  items: PersonalBackupSummaryItem[];
+  writes_performed: boolean;
+  llm_calls: number;
+  as_of: string;
+}
+
+export interface PersonalBackupManifestFile {
+  arcname: string;
+  size_bytes: number;
+  sha256: string;
+}
+
+export interface PersonalBackupCreateData {
+  archive_name: string;
+  archive_path: string;
+  backup_dir: string;
+  size_bytes: number;
+  archive_sha256: string;
+  sqlite_quick_check: string;
+  contains_env: boolean;
+  manifest: {
+    schema_version: string;
+    archive_name: string;
+    created_at: string;
+    sqlite_quick_check: string;
+    table_row_counts: Record<string, number | null>;
+    table_labels: Record<string, string>;
+    excluded_patterns: string[];
+    total_files: number;
+    total_uncompressed_bytes: number;
+    files: PersonalBackupManifestFile[];
+  };
+  pruned_archives: string[];
+  retained_count: number;
+  max_backups: number;
+  llm_calls: number;
+}
+
+export function fetchPersonalBackups(): Promise<ApiResponse<PersonalBackupListData>> {
+  return getJson<ApiResponse<PersonalBackupListData>>('/api/v2/scheduler/personal-backups');
+}
+
+export function createPersonalBackup(): Promise<ApiResponse<PersonalBackupCreateData>> {
+  return postJson<ApiResponse<PersonalBackupCreateData>>('/api/v2/scheduler/personal-backups/create', {});
+}

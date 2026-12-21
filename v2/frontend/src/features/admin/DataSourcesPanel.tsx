@@ -4,6 +4,7 @@ import { AdminWorkspaceNav } from '../../components/admin/AdminWorkspaceNav';
 import { DailyWorkflowLinks } from '../../components/admin/DailyWorkflowLinks';
 import { EvidenceWorkspace } from '../../components/admin/EvidenceWorkspace';
 import { OverseasFactsPanel } from '../../components/admin/OverseasFactsPanel';
+import { PersonalBackupCard } from '../../components/admin/PersonalBackupCard';
 import { QdcWatermarkPanel } from '../../components/admin/QdcWatermarkPanel';
 import { useAdminNavigation } from '../../hooks/useAdminNavigation';
 import { ResearchRoutesPanel } from './ResearchRoutesPanel';
@@ -58,13 +59,16 @@ export function DataSourcesPanel({
       >
         {(sourcePage === 'operations' || sourcePage === 'evidence') && <DailyWorkflowLinks />}
         {sourcePage === 'operations' && (
-          <QdcWatermarkPanel
-            pipelineRun={pipelineRun}
-            pipelineLoading={pipelineLoading}
-            runtime={runtime}
-            onStartQdcSync={onStartQdcSync}
-            onStartQdcEodUpdate={onStartQdcEodUpdate}
-          />
+          <div className="space-y-4">
+            <QdcWatermarkPanel
+              pipelineRun={pipelineRun}
+              pipelineLoading={pipelineLoading}
+              runtime={runtime}
+              onStartQdcSync={onStartQdcSync}
+              onStartQdcEodUpdate={onStartQdcEodUpdate}
+            />
+            <PersonalBackupCard />
+          </div>
         )}
         {sourcePage === 'routes' && <ResearchRoutesPanel />}
         {sourcePage === 'evidence' && (

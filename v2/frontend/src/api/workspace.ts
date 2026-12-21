@@ -376,3 +376,77 @@ export function deleteWorkspaceWatchlistItem(
     `/api/v2/workspace/watchlist/${encodeURIComponent(itemId)}`,
   );
 }
+
+// ---------------------------------------------------------------------------
+// SOP 23 Package O0: Global Entity Search & 4-Step Daily Ritual Status (0 LLM)
+// ---------------------------------------------------------------------------
+
+export type GlobalSearchEntityType = 'watchlist' | 'stock' | 'object' | 'domain' | 'board';
+
+export interface GlobalSearchCandidate {
+  entity_type: GlobalSearchEntityType;
+  id: string;
+  title: string;
+  subtitle: string;
+  badge: string;
+  url: string;
+  target_view: string;
+  target_params: Record<string, string>;
+  score: number;
+}
+
+export interface GlobalSearchData {
+  query: string;
+  total: number;
+  groups: {
+    watchlist: GlobalSearchCandidate[];
+    stocks: GlobalSearchCandidate[];
+    objects: GlobalSearchCandidate[];
+    domains: GlobalSearchCandidate[];
+    boards: GlobalSearchCandidate[];
+  };
+  items: GlobalSearchCandidate[];
+  elapsed_ms: number;
+  writes_performed: boolean;
+  llm_calls: number;
+}
+
+export interface DailyRitualStepItem {
+  step: number;
+  id: 'eod_sync' | 'market_and_watchlist' | 'news_and_domain' | 'stock_and_hypothesis' | string;
+  title: string;
+  completed: boolean;
+  status: 'done' | 'pending' | string;
+  summary: string;
+  target_view: string;
+  url: string;
+  metrics: Record<string, string | number | boolean | null>;
+}
+
+export interface DailyRitualStatusData {
+  trade_date: string;
+  completed_steps: number;
+  total_steps: number;
+  steps: DailyRitualStepItem[];
+  writes_performed: boolean;
+  llm_calls: number;
+  as_of: string;
+}
+
+export function fetchGlobalSearch(
+  q: string,
+  limit = 20,
+): Promise<ApiResponse<GlobalSearchData>> {
+  const qs = new URLSearchParams({ q, limit: String(limit) });
+  return getJson<ApiResponse<GlobalSearchData>>(
+    `/api/v2/workspace/global-search?${qs.toString()}`,
+  );
+}
+
+export function fetchDailyRitualStatus(
+  tradeDate?: string,
+): Promise<ApiResponse<DailyRitualStatusData>> {
+  return getJson<ApiResponse<DailyRitualStatusData>>(
+    `/api/v2/workspace/daily-ritual-status${buildQuery({ trade_date: tradeDate })}`,
+  );
+}

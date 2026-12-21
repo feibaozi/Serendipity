@@ -27,6 +27,7 @@ import { DomainResearchView, useDomainWorkspaceState } from './features/domains/
 import { StockResearchView, useResearchTrackingState } from './features/research/StockResearchView';
 import { useStockResearchState, type StockResearchContext } from './features/research/useStockResearchState';
 import { SideNav } from './features/shell/SideNav';
+import { RecentFootprintsBar, recordFootprint } from './features/shell/RecentFootprintsBar';
 import { TerminalHeader, TerminalOverlays } from './features/shell/TerminalHeader';
 import { ThemeProvider } from './features/theme/ThemeProvider';
 import {
@@ -34,6 +35,7 @@ import {
   PageContextBar,
   ResearchScopeBar,
   SectionNav,
+  ZoneSubNav,
   defaultSections,
   normalizeSection,
   readResearchFiltersFromUrl,
@@ -593,9 +595,30 @@ function App() {
             snapshot={domainState.snapshot}
             marketEnvironment={domainState.marketEnvironment}
             onOpenCommandPalette={() => setCommandOpen(true)}
-            onPickStock={(code) => pickStock(code)}
+            onPickStock={(code) => {
+              recordFootprint({ id: code, kind: 'stock', label: code, target: code });
+              pickStock(code);
+            }}
             onOpenDiscovery={() => changeView('discovery')}
+            onNavigateView={changeView}
           />
+
+          {!isObjectResearch && (
+            <RecentFootprintsBar
+              onPickStock={(code) => {
+                recordFootprint({ id: code, kind: 'stock', label: code, target: code });
+                pickStock(code);
+              }}
+              onSelectDomain={(did) => {
+                const found = domains.find((d) => d.domain_id === did);
+                recordFootprint({ id: did, kind: 'domain', label: found?.name || did, target: did });
+                setSelectedDomain(did);
+              }}
+              onNavigateView={changeView}
+            />
+          )}
+
+          {!isObjectResearch && <ZoneSubNav view={view} onChangeView={changeView} />}
 
           {!isObjectResearch && (
             <PageContextBar
@@ -729,11 +752,16 @@ function App() {
         onCommandOpenChange={setCommandOpen}
         domains={domains}
         selectedDomain={selectedDomain}
-        dailyBrief={briefState.dailyBrief}
-        snapshot={domainState.snapshot}
         onNavigateView={changeView}
-        onSelectDomain={setSelectedDomain}
-        onPickStock={(symbol) => pickStock(symbol)}
+        onSelectDomain={(did) => {
+          const found = domains.find((d) => d.domain_id === did);
+          recordFootprint({ id: did, kind: 'domain', label: found?.name || did, target: did });
+          setSelectedDomain(did);
+        }}
+        onPickStock={(symbol) => {
+          recordFootprint({ id: symbol, kind: 'stock', label: symbol, target: symbol });
+          pickStock(symbol);
+        }}
       />
     </div>
   );

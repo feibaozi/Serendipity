@@ -16,6 +16,7 @@ export interface MarketIndicesAndStylesBarProps {
   stylesPulse: QuantStylesPulse | null;
   stylesLoading: boolean;
   stylesError: string | null;
+  showStyles?: boolean;
 }
 
 function fmtSignedPct(value: number | null | undefined, digits = 2): string {
@@ -116,17 +117,18 @@ function StyleDivergingBarSvg({ value, maxAbs }: { value: number | null; maxAbs:
   );
 }
 
-export function MarketIndicesAndStylesBar({
-  marketPulse,
-  marketPulseLoading,
-  marketPulseError,
+export function LiteBarraStylesCard({
   stylesPulse,
   stylesLoading,
   stylesError,
-}: MarketIndicesAndStylesBarProps) {
+  className = '',
+}: {
+  stylesPulse: QuantStylesPulse | null;
+  stylesLoading: boolean;
+  stylesError: string | null;
+  className?: string;
+}) {
   const [styleHorizon, setStyleHorizon] = useState<'1d' | '5d'>('1d');
-
-  const indices: BroadIndexPulseItem[] = marketPulse?.broad_indices ?? [];
   const styleItems = stylesPulse?.items ?? [];
   const styleValues = styleItems
     .map((item) => (styleHorizon === '1d' ? item.spread_1d_pct : item.spread_5d_pct))
@@ -134,13 +136,95 @@ export function MarketIndicesAndStylesBar({
   const maxAbsStyle = styleValues.length > 0 ? Math.max(0.5, ...styleValues.map((v) => Math.abs(v))) : 1.0;
 
   return (
+    <MagicCard className={`p-4 flex flex-col justify-between gap-3 ${className}`} data-panel="lite-barra-styles-card">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Layers size={15} style={{ color: 'var(--accent)' }} />
+          <h3 className="text-sm font-bold m-0" style={{ color: 'var(--fg-primary)' }}>
+            Lite-Barra 8 风格风口
+          </h3>
+        </div>
+        <FluidTabs<'1d' | '5d'>
+          size="sm"
+          layoutId="workspace-style-horizon"
+          ariaLabel="风格周期切换"
+          value={styleHorizon}
+          onChange={setStyleHorizon}
+          options={[
+            { id: '1d', label: '当日' },
+            { id: '5d', label: '近5日' },
+          ]}
+        />
+      </div>
+
+      {stylesError ? (
+        <p className="text-xs m-0" style={{ color: 'var(--fg-muted)' }}>
+          风格因子读取降级：{stylesError}
+        </p>
+      ) : stylesPulse && stylesPulse.status !== 'unavailable' && styleItems.length > 0 ? (
+        <div className="space-y-1.5">
+          {styleItems.map((st) => {
+            const val = styleHorizon === '1d' ? st.spread_1d_pct : st.spread_5d_pct;
+            return (
+              <div
+                key={st.factor_id}
+                className="grid grid-cols-[64px_1fr_56px] items-center gap-2 text-xs"
+                title={`${st.name} · Top20%-Bottom20% · 有效样本 ${st.sample_count} 股`}
+              >
+                <span className="font-semibold truncate" style={{ color: 'var(--fg-secondary)' }}>
+                  {st.short_label}
+                </span>
+                <StyleDivergingBarSvg value={val} maxAbs={maxAbsStyle} />
+                <span
+                  className="text-right font-bold tabular text-[11px]"
+                  style={{ color: pctColor(val) }}
+                >
+                  {fmtSignedPct(val)}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div
+          className="surface-2-card rounded-xl p-3 text-xs leading-relaxed"
+          style={{ color: 'var(--fg-muted)' }}
+        >
+          {stylesLoading
+            ? '正在读取量化湖 8 风格 Top-Bottom 分位强弱…'
+            : '量化列式湖风格缓存暂未就绪（可在量化工作坊生成 PIT 与 8 风格缓存后自动显示）。'}
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] tabular" style={{ color: 'var(--fg-muted)' }}>
+        <span>Top20% - Bottom20% 等权分位差</span>
+        <span>
+          {stylesPulse?.as_of_trade_day ? `湖水位 ${stylesPulse.as_of_trade_day}` : '单向只读 · ADR-05/16'}
+        </span>
+      </div>
+    </MagicCard>
+  );
+}
+
+export function MarketIndicesAndStylesBar({
+  marketPulse,
+  marketPulseLoading,
+  marketPulseError,
+  stylesPulse,
+  stylesLoading,
+  stylesError,
+  showStyles = true,
+}: MarketIndicesAndStylesBarProps) {
+  const indices: BroadIndexPulseItem[] = marketPulse?.broad_indices ?? [];
+
+  return (
     <section
       className="grid grid-cols-1 lg:grid-cols-12 gap-4"
-      aria-label="核心宽基指数与 Lite-Barra 八风格风口"
+      aria-label="核心宽基指数脉搏"
       data-panel="market-indices-and-styles"
     >
-      {/* Left 7 cols: 9 Core Broad Indices + Scissor Spreads */}
-      <MagicCard className="p-4 lg:col-span-7 flex flex-col justify-between gap-3">
+      {/* Core Broad Indices + Scissor Spreads */}
+      <MagicCard className={`p-4 ${showStyles ? 'lg:col-span-7' : 'lg:col-span-12'} flex flex-col justify-between gap-3`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <BarChart2 size={15} style={{ color: 'var(--accent)' }} />
@@ -204,74 +288,15 @@ export function MarketIndicesAndStylesBar({
         )}
       </MagicCard>
 
-      {/* Right 5 cols: Lite-Barra 8 Style Factor Wind (1D / 5D) */}
-      <MagicCard className="p-4 lg:col-span-5 flex flex-col justify-between gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Layers size={15} style={{ color: 'var(--accent)' }} />
-            <h3 className="text-sm font-bold m-0" style={{ color: 'var(--fg-primary)' }}>
-              Lite-Barra 8 风格风口
-            </h3>
-          </div>
-          <FluidTabs<'1d' | '5d'>
-            size="sm"
-            layoutId="workspace-style-horizon"
-            ariaLabel="风格周期切换"
-            value={styleHorizon}
-            onChange={setStyleHorizon}
-            options={[
-              { id: '1d', label: '当日' },
-              { id: '5d', label: '近5日' },
-            ]}
-          />
-        </div>
-
-        {stylesError ? (
-          <p className="text-xs m-0" style={{ color: 'var(--fg-muted)' }}>
-            风格因子读取降级：{stylesError}
-          </p>
-        ) : stylesPulse && stylesPulse.status !== 'unavailable' && styleItems.length > 0 ? (
-          <div className="space-y-1.5">
-            {styleItems.map((st) => {
-              const val = styleHorizon === '1d' ? st.spread_1d_pct : st.spread_5d_pct;
-              return (
-                <div
-                  key={st.factor_id}
-                  className="grid grid-cols-[64px_1fr_56px] items-center gap-2 text-xs"
-                  title={`${st.name} · Top20%-Bottom20% · 有效样本 ${st.sample_count} 股`}
-                >
-                  <span className="font-semibold truncate" style={{ color: 'var(--fg-secondary)' }}>
-                    {st.short_label}
-                  </span>
-                  <StyleDivergingBarSvg value={val} maxAbs={maxAbsStyle} />
-                  <span
-                    className="text-right font-bold tabular text-[11px]"
-                    style={{ color: pctColor(val) }}
-                  >
-                    {fmtSignedPct(val)}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div
-            className="surface-2-card rounded-xl p-3 text-xs leading-relaxed"
-            style={{ color: 'var(--fg-muted)' }}
-          >
-            {stylesLoading
-              ? '正在读取量化湖 8 风格 Top-Bottom 分位强弱…'
-              : '量化列式湖风格缓存暂未就绪（可在量化工作坊生成 PIT 与 8 风格缓存后自动显示）。'}
-          </div>
-        )}
-
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] tabular" style={{ color: 'var(--fg-muted)' }}>
-          <span>Top20% - Bottom20% 等权分位差</span>
-          <span>
-            {stylesPulse?.as_of_trade_day ? `湖水位 ${stylesPulse.as_of_trade_day}` : '单向只读 · ADR-05/16'}
-          </span>
-        </div>
-      </MagicCard>
+      {/* Right 5 cols: Lite-Barra 8 Style Factor Wind (only when showStyles=true) */}
+      {showStyles && (
+        <LiteBarraStylesCard
+          stylesPulse={stylesPulse}
+          stylesLoading={stylesLoading}
+          stylesError={stylesError}
+          className="lg:col-span-5"
+        />
+      )}
     </section>
   );
 }

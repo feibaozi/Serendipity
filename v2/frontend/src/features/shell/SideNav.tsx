@@ -1,16 +1,12 @@
 import {
-  Activity,
   BarChart3,
-  CalendarClock,
   Cpu,
-  Database,
-  LineChart,
   Network,
   Newspaper,
   Target,
 } from 'lucide-react';
 import type { HealthResponse } from '../../api/client';
-import { viewLabels, type ViewKey } from './navigation';
+import { PRIMARY_ZONES, primaryZoneForView, type PrimaryZoneKey, type ViewKey } from './navigation';
 
 interface SideNavProps {
   view: ViewKey;
@@ -18,31 +14,42 @@ interface SideNavProps {
   onChangeView: (next: ViewKey) => void;
 }
 
+function zoneIcon(id: PrimaryZoneKey) {
+  switch (id) {
+    case 'workspace':
+      return <BarChart3 size={18} />;
+    case 'domain':
+      return <Network size={18} />;
+    case 'news':
+      return <Newspaper size={18} />;
+    case 'stock':
+      return <Target size={18} />;
+    case 'quant':
+      return <Cpu size={18} />;
+  }
+}
+
 export function SideNav({ view, health, onChangeView }: SideNavProps) {
+  const activeZone = primaryZoneForView(view);
+
   return (
-    <aside className="side-nav">
+    <aside className="side-nav" data-testid="os-side-nav">
       <div className="brand-mark">
-        <span>S2</span>
-        <strong>Serendipity V2</strong>
+        <span>OS</span>
+        <strong>Serendipity OS</strong>
       </div>
-      <nav>
-        {(Object.keys(viewLabels) as ViewKey[]).map((key) => (
+      <nav aria-label="五大认知主战区" data-testid="os-primary-nav">
+        {PRIMARY_ZONES.map((zone) => (
           <button
-            className={view === key ? 'active' : ''}
-            key={key}
+            className={activeZone === zone.id ? 'active' : ''}
+            key={zone.id}
             type="button"
-            onClick={() => onChangeView(key)}
+            data-nav-zone={zone.id}
+            onClick={() => onChangeView(zone.id)}
+            title={zone.shortDesc}
           >
-            {key === 'workspace' && <BarChart3 size={18} />}
-            {key === 'discovery' && <Activity size={18} />}
-            {key === 'domain' && <Network size={18} />}
-            {key === 'stock' && <Target size={18} />}
-            {key === 'news' && <Newspaper size={18} />}
-            {key === 'research' && <CalendarClock size={18} />}
-            {key === 'backtest' && <LineChart size={18} />}
-            {key === 'quant' && <Cpu size={18} />}
-            {key === 'admin' && <Database size={18} />}
-            {viewLabels[key]}
+            {zoneIcon(zone.id)}
+            <span>{zone.label}</span>
           </button>
         ))}
       </nav>
