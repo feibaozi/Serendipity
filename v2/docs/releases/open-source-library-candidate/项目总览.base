@@ -3,6 +3,12 @@ filters:
     - file.inFolder("分区/开源项目与工具/项目档案")
     - file.ext == "md"
 properties:
+  note.project_domain:
+    displayName: 领域
+  note.stars:
+    displayName: GitHub Stars
+  note.stars_as_of:
+    displayName: Stars 快照日
   note.project_type:
     displayName: 项目类型
   note.primary_function:
@@ -13,14 +19,26 @@ properties:
     displayName: 能力
 views:
   - type: table
+    name: 按领域
+    groupBy:
+      property: note.project_domain
+      direction: ASC
+    order: [file.name, note.project_type, note.primary_function, note.stars, note.stars_as_of]
+  - type: table
     name: 按项目类型
     groupBy:
       property: note.project_type
       direction: ASC
-    order: [file.name, note.primary_function, note.functions, note.capabilities]
+    order: [file.name, note.primary_function, note.functions, note.capabilities, note.stars]
   - type: table
     name: 按主要功能
     groupBy:
       property: note.primary_function
       direction: ASC
-    order: [file.name, note.project_type, note.functions, note.capabilities]
+    order: [file.name, note.project_type, note.functions, note.capabilities, note.stars]
+  - type: table
+    name: 前端与 UI
+    filters:
+      and:
+        - note.project_domain == "前端与 UI 组件"
+    order: [file.name, note.primary_function, note.capabilities, note.stars]
