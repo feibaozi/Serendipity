@@ -74,8 +74,8 @@ ALLOWED_PROVIDERS = frozenset(PROVIDER_PRESETS.keys())
 RECOMMENDED_NODE_HINTS: dict[str, dict[str, str]] = {
     "source": {
         "model": "DeepSeek Flash",
-        "mode": "Thinking 开（低推理） · max_tokens ≥ 16384",
-        "reason": "新闻原文结构化事件解析，兼顾实体抽取召回率与单篇速度。",
+        "mode": "Thinking 关 · max_tokens ≥ 16384",
+        "reason": "高频新闻原文结构化事实抽取（禁止外推），关闭思考更快更稳且不易发散。",
     },
     "screening": {
         "model": "DeepSeek Flash / Typesafe JEV",
@@ -114,23 +114,23 @@ RECOMMENDED_NODE_HINTS: dict[str, dict[str, str]] = {
     },
     "object_profile_extract_v1": {
         "model": "DeepSeek Flash",
-        "mode": "Thinking 开 · max_tokens ≥ 16384",
-        "reason": "提取版本化母画像与客观业务边界，推荐推理模型。",
+        "mode": "Thinking 关 · max_tokens ≥ 16384",
+        "reason": "忠实于给定资料原文的结构化画像抽取（单领域 60+ 次），关闭思考配合 16 并发提速 5 倍且不易过度脑补。",
     },
     "card": {
         "model": "DeepSeek Flash",
-        "mode": "Thinking 关或低推理 · max_tokens ≥ 8192",
-        "reason": "由母画像压缩生成对象简卡，结构固定、轻量快速即可。",
+        "mode": "Thinking 关 · max_tokens ≥ 8192",
+        "reason": "由母画像压缩生成对象简卡，结构固定、关闭思考配合 16 并发极速完成。",
     },
     "object_relation_proposal_v1": {
         "model": "DeepSeek Flash",
-        "mode": "Thinking 开 · max_tokens ≥ 32768",
-        "reason": "批量对象对产业链关系判边，需充足输出额度覆盖完整 JSON。",
+        "mode": "Thinking 关 · max_tokens ≥ 16384",
+        "reason": "高频批量对象对产业链关系判边（单领域 150+ 批），关闭思考配合 16 并发可将耗时从 1 小时压至 1–2 分钟，且有严格证据引用校验兜底。",
     },
     "object_edge_role_classify_v1": {
         "model": "DeepSeek Flash",
-        "mode": "Thinking 开 · max_tokens ≥ 32768",
-        "reason": "rev=4 有向业务边角色与正负极性补标，实测 32768 下 196/196 全量通过。",
+        "mode": "Thinking 关 · max_tokens ≥ 16384",
+        "reason": "rev=4 固定枚举三字段（role_type/polarity/lag）批量补标，关闭思考配合 16 并发吞吐提升 4–5 倍且质量稳健。",
     },
     "L0b_preview_chat": {
         "model": "DeepSeek Flash / Qwen",
