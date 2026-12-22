@@ -1,7 +1,7 @@
 # 06 · 运行环境、红线清单与人工授权关口手册
 
 > **文档角色**：接手开工前的**必读防踩坑手册**（环境拓扑、端口分工、环境变量清单、LLM 路由配置、运维脚本、安全红线与人工授权边界）  
-> **核对日期**：2026-12-21（`v3.0-serendipity-os` 源码、`.env.example`、`config/llm_routing.yaml`、`v2/scripts/` 及安全门禁核验；**未读取 `.env` 密钥**）
+> **核对日期**：2026-12-23（`v3.0-serendipity-os` 及后续统一 DPAPI LLM 凭证、M1–M8 清理与 16 线程并行建图源码、`.env.example`、`config/llm_routing.yaml`、`v2/scripts/` 及安全门禁核验；**未读取 `.env` 与 `.secrets` 密钥明文**）
 
 ---
 
@@ -48,7 +48,7 @@ Serendipity V2 实际存在 **3 套独立运行环境**，**严禁混用 Python 
 | 授权关口 | 必须明确的范围要素 | 严禁的越权行为 |
 |---|---|---|
 | **1. QDC 正式双库建库/切源与正式库变更** | 目标库路径、一致性备份留证、验证回执 | 未经授权直接切换正式 `.env` 或修改 D 盘正式库 |
-| **2. 付费 LLM 外发与模型路由变更** | 具体任务、样本范围/条数、选用模型通道（如 `manual-navigate` 勾选 1–5 篇、`retry-failed` 单篇断点重试、`/text-research/ask` 按需精读、`/research/events/{id}/ai-report` 事件 AI 复盘与 `/research/daily-brief-comment` AI 简评、`single-agent` 发起对话、量化副驾 `confirm_paid_llm=true` 写端点） | 擅自触发全量历史新闻匹配、动作总线自动提交单 Agent 提问、绕过 `confirm_paid_llm=true` 调起按需精读/重试/AI 复盘/AI 简评/量化副驾、重跑已完成模型调用、自动化测试中 `llm_calls > 0` |
+| **2. 付费 LLM 外发与模型路由变更** | 具体任务、样本范围/条数、选用模型通道（如 `manual-navigate` 勾选 1–50 篇、`retry-failed` 单篇断点重试、`/text-research/ask` 按需精读、`/text-research/llm-profiles/{id}/test` 凭证实测、`/llm/theme-preview-chat`、`/domains/config/chat` 与 `/initialization`、`/object-graph/{identity-decisions,initialize,resolutions,edges/classify-roles}`、`/research/events/{id}/ai-report` 与 `/research/daily-brief-comment`、`single-agent` 对话、量化副驾写端点，全部强制 `confirm_paid_llm=true` 否则 403） | 擅自触发全量历史新闻匹配、动作总线自动提交单 Agent 提问、绕过 `confirm_paid_llm=true` 调起任意付费端点、重跑已完成模型调用、自动化测试中 `llm_calls > 0` |
 | **3. 单 Agent 正式研究计算启动** | 具体 `plan_id`、代码快照、输入选择与预算 | 代用户提交 `approved=True, start=True` 或绕过 `submit_plan` 直接物化真实副本 |
 | **4. 单 Agent 研究结项** | 明确会话 ID 与最终交付审阅结果 | 未经用户确认自动置 `closed=True` |
 | **5. Obsidian 正式主库写入 / 核心页采纳** | 精确来源/日期/条数，或精确提案 ID + 页面基线 | 不经审核修改 `更新需审核: true` 正文、自动写入 `D:/个人知识库` |
@@ -59,22 +59,24 @@ Serendipity V2 实际存在 **3 套独立运行环境**，**严禁混用 Python 
 
 ## 四、环境变量清单（仅变量名与用途，不含任何值）
 
-- **统一双库、只读源与量化列式湖（核心）**：`SERENDIPITY_QDC_ROOT`（默认 `D:/数据/QDCData`）、`SERENDIPITY_MARKET_DB`（指向 `D:\数据\SerendipityDATAbase\qdc_market.sqlite`）、`SERENDIPITY_APP_DB`（指向 `D:\数据\SerendipityDATAbase\serendipity_app.sqlite`）、`SERENDIPITY_QUANT_LAKE_ROOT`（已正式生效，默认 `D:\数据\SerendipityDATAbase\quant_lake`，严禁指向 `QDCData` 内）、`SERENDIPITY_BACKUP_DIR`（可选覆盖个人资产冷备目录，默认 `D:\数据\SerendipityDATAbase\backups`，严禁指向 `QDCData` 或 `D:\个人知识库`）、`SERENDIPITY_INCLUDE_LEGACY_SCHEMA`（仅建库兼容开关）。
+- **统一双库、只读源、量化列式湖与凭证存储（核心）**：`SERENDIPITY_QDC_ROOT`（默认 `D:/数据/QDCData`）、`SERENDIPITY_MARKET_DB`（指向 `D:\数据\SerendipityDATAbase\qdc_market.sqlite`）、`SERENDIPITY_APP_DB`（指向 `D:\数据\SerendipityDATAbase\serendipity_app.sqlite`）、`SERENDIPITY_QUANT_LAKE_ROOT`（已正式生效，默认 `D:\数据\SerendipityDATAbase\quant_lake`，严禁指向 `QDCData` 内）、`SERENDIPITY_BACKUP_DIR`（可选覆盖个人资产冷备目录，默认 `D:\数据\SerendipityDATAbase\backups`，严禁指向 `QDCData` 或 `D:\个人知识库`）、`SERENDIPITY_LLM_PROFILES_PATH`（统一 DPAPI 加密 LLM 凭证库路径，默认 `D:\数据\SerendipityDATAbase\.secrets\llm_profiles.dpapi.json`，测试由 `conftest.py` 自动隔离）、`SERENDIPITY_INCLUDE_LEGACY_SCHEMA`（仅建库兼容开关）。
 - **封存隔离与研究沙箱**：`SERENDIPITY_ENABLE_SEALED_MULTI_AGENT`（默认 `0`）、`SERENDIPITY_RESEARCH_VENV_PYTHON`（可选覆盖方案 A 桥接 `.venv` Python 路径）、`SERENDIPITY_SINGLE_AGENT_ROOT`、`DOCKER_HOST`（拒绝非本机）、`SERENDIPITY_SANDBOX_TEST_IMAGE`、`LANGSMITH_TRACING` / `LANGCHAIN_TRACING_V2`（由 `runtime.py` 强制置 `false`）。
-- **LLM 供应商与多槽位**：`DEEPSEEK_API_KEY`（支持 `_2/_3/_4` 编号轮询）、`ZHIPU_API_KEY`、`DASHSCOPE_API_KEY`、`NVIDIA_API_KEY`、`VOLCENGINE_API_KEY`、`MISTRAL_API_KEY`、`UPSTAGE_API_KEY`、`JEV_API_KEY`（支持 `_2/_3/_4`）、`TYPESAFE_API_KEY`（支持 `_2/_3/_4`）、`ARK_READING_API_KEY`、`ARK_READING_MESSAGES_URL`、`ARK_READING_MODEL`、`AGNES_API_KEY`、`XFYUN_API_KEY`。
+- **LLM 供应商（历史兼容兜底，正式统一由管理页 DPAPI 凭证池管理，`.env` 中不再维护 LLM API Key）**：`DEEPSEEK_API_KEY`、`ZHIPU_API_KEY`、`DASHSCOPE_API_KEY`、`NVIDIA_API_KEY`、`VOLCENGINE_API_KEY`、`MISTRAL_API_KEY`、`UPSTAGE_API_KEY`、`JEV_API_KEY`、`TYPESAFE_API_KEY`、`ARK_READING_API_KEY`、`ARK_READING_MESSAGES_URL`、`ARK_READING_MODEL`、`XFYUN_API_KEY`（仅在未配置 UI DPAPI 凭证时作只读兜底；原 `AGNES_API_KEY` 已清理）。
 - **外部行情/新闻网关与 Choice（可选辅助）**：`TUSHARE_TOKEN`、`TUSHARE_PROXY_TOKEN`、`TUSHARE_OFFICIAL_TOKEN`、`TUSHARE_API_URL`、`TUSHARE_FALLBACK_API_URL`、`TUSHARE_TIMEOUT_SECONDS`、`TUSHARE_POINTS`、`TUSHARE_RATE_LIMIT_PER_MINUTE`；`DATAHUBCO_NEWS_BASE_URL`、`DATAHUBCO_NEWS_API_KEY`、`DATAHUBCO_NEWS_TIMEOUT_SECONDS`；`TUSHARE_RELAY_BASE_URL`、`TUSHARE_RELAY_KEY`、`TUSHARE_RELAY_TIMEOUT_SECONDS`；`FRED_API_KEY`、`NEWSAPI_KEY`；`CHOICE_QUANTAPI_USERNAME`、`CHOICE_QUANTAPI_PASSWORD`、`CHOICE_QUANTAPI_PYTHON3`。
 - **个人知识库隔离门控**：`SERENDIPITY_PERSONAL_VAULT_ROOT`、`SERENDIPITY_PERSONAL_VAULT_SYNTHETIC`（非 `'1'` 时阻断工作流自动投递）。
 
 ---
 
-## 五、LLM 路由配置结构（`config/llm_routing.yaml` 与专用通道）
+## 五、统一 LLM 凭证与路由架构（DPAPI UI 凭证池 + `config/llm_routing.yaml`）
 
-1. **模型注册与预算**：共注册 **19 个模型（9 个 `active: true`、10 个 `active: false`）**；月度预算配置 `monthly_budget_cny: 30`、`over_budget_policy: degrade_to_free`。
-2. **三套规则链**：`r_default`（默认，领域向导与对象建图 5 任务 `L0a_domain_wizard`、`object_identity_resolve_v1`、`object_profile_extract_v1`、`object_relation_proposal_v1`、`object_edge_role_classify_v1` 统一走 DeepSeek 官方单槽 `deepseek-flash`/`deepseek_flash` 且禁用其他模型 fallback）、`r_budget_saver`（免费降级）、`r_premium`（顶配），覆盖 `L0a`–`L11` 与 8 个 V2 语义任务。
-3. **通用槽位、缓存与脱敏健康看板**：4 个通用 `key_slots`、`16` 个 `task_preferences`、默认缓存 TTL `900s`、全量持久化 `llm_task_run_v2`；`app/llm/slot_health.py` 汇总 7 日 DB 统计 + 运行时内存态（`deepseek_screening.py` 命中 402/401&403/429/成功时实时回写）对外提供脱敏健康状态。
-4. **新闻与研究专用直连通道（绕过通用 fallback）**：
-   - `news_policy/model_transport.py` 与 `research_lab/model_channel.py` 使用独立 `AccountPool`（DeepSeek 每账户上限 16 并发、Typesafe 每账户 8 并发/4 RPS/80K TPM、Ark 全局 `BoundedSemaphore(8)`）；
-   - **思考模式硬编码边界**：单 Agent（`thinking=enabled, reasoning_effort='high'`）；新闻源解析（`thinking=enabled, reasoning_effort='low'`）；新闻 DeepSeek 筛选（`thinking=disabled`）；新闻 Qwen 按需精读（`enable_thinking=false`）。
+1. **统一 DPAPI 加密凭证池（ADR-21 · `app/llm/profile_store.py`）**：
+   - 全站 **6 条外部 LLM 通道**（`llm_gateway.py`、`news_policy/model_transport.py`、`news_policy/deepseek_screening.py`、`news_policy/research_routes.py`、`quant_studio/copilot_gateway.py`、`research_lab/model_channel.py`）已全部收敛至 UI 凭证池，经 Windows DPAPI 加密存储于 `D:\数据\SerendipityDATAbase\.secrets\llm_profiles.dpapi.json`（API 与前端永不返回明文 Key，仅返回掩码与连通性状态）；
+   - 管理页 `ResearchRoutesPanel.tsx` 以 **4-Tab 图谱式节点路线图**展示全部 **22 个业务节点**，每个节点独立选择**主凭证**与**备选凭证**（命中 `402/429` 自动切换备选凭证），并在旁附带 `💡 推荐` 提示（`RECOMMENDED_NODE_HINTS`：**9 个深度推理节点推荐 `Thinking 开`**，**13 个高频抽取/批量判别/轻量问答节点推荐 `Thinking 关`**）；
+   - 用户可在每份凭证中自由设置 `max_tokens` 与 `thinking` 模式（代码取消人为 `min(...)` 钳位），`config/llm_routing.yaml` 同步放宽至 `monthly_budget_cny: 10000`、`over_budget_policy: continue`。
+2. **YAML 基础注册表与三套规则链（`config/llm_routing.yaml`）**：保留 19 个静态模型定义与 `r_default` / `r_budget_saver` / `r_premium` 三套规则链作为未绑定 UI 凭证时的默认回落；全量调用审计落 `llm_task_run_v2`。
+3. **脱敏健康看板与并发控制**：
+   - `app/llm/slot_health.py` 汇总 7 日 DB 统计 + 运行时内存态（各通道命中 402/401&403/429/成功时经 `record_runtime_slot_status` 实时回写）对外提供零密钥泄露体检，已覆盖 `deepseek` / `qwen` / `zhipu` / `ark` / `typesafe` / `jev` 等主流供应商别名；
+   - `news_policy/model_transport.py` 与 `research_lab/model_channel.py` 使用独立 `AccountPool`（DeepSeek 每账户上限 16 并发、Typesafe 每账户 8 并发、Ark 全局 `BoundedSemaphore(8)`），且完整尊重 UI 凭证配置的 `max_tokens`、`thinking` 与非 DeepSeek 供应商参数。
 
 ---
 

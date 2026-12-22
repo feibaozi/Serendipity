@@ -1,7 +1,7 @@
 # 模块 05 · 单 Agent 量化研究实验室（含多 Agent 封存边界）
 
 > **前端入口**：主平台工具页 `/?tool=research-lab`（方案 A 受控 `.venv` 桥接，10 个 `/api/v2/single-agent/*` 端点）；独立 CLI `python -m app.research_lab.single_agent`（工作目录 `v2/backend`，使用 `.venv`）与 `single_agent_web.py`  
-> **核对日期**：2026-12-11（`v2.3-product-closure`：S8 QDC 正式容器实算 + D0 多 Agent 懒加载隔离 + P0 方案 A `.venv` 桥接新建/多轮/人工结项）  
+> **核对日期**：2026-12-23（在 `v2.3-product-closure` 基础上完成：`model_channel.py` 接入统一 DPAPI UI LLM 凭证池，完整尊重用户配置的 `max_tokens`/`thinking` 与主/备 402/429 自动容灾，并清理 `ResearchLab.tsx` 过时 `8704 独立进程` 提示文案）  
 > **权威 SOP 与进度**：[../../research-lab/single-agent/approval-compute-sop.md](../../research-lab/single-agent/approval-compute-sop.md) · [../../research-lab/single-agent/approval-compute-progress.md](../../research-lab/single-agent/approval-compute-progress.md)
 
 ---
@@ -21,7 +21,7 @@
 ### 2.1 单 Agent 审批计算隔离主链
 - **核心源码**：`v2/backend/app/research_lab/{single_agent,single_agent_web,single_agent_tools,single_agent_dataset,single_agent_project,single_agent_execution,method_harness,method_sandbox,library_metadata,runtime}.py`
 - **Harness 与 10 个研究工具 + 原生文件/Shell 工具**：
-  - `method_harness.py`（`RESEARCH_PROFILE='research_lab:single_agent_runtime'`）禁用 `general_purpose_subagent`、`SummarizationMiddleware` 与 `task` 工具，保留 `TodoListMiddleware`，在 `langsmith.tracing_context(enabled=False)` 下强制走受控模型传输（默认 `deepseek-flash` / `deepseek-v4-pro` 思考模式 `thinking=enabled, reasoning_effort='high'`，强校验 `reasoning_content`）。
+  - `method_harness.py`（`RESEARCH_PROFILE='research_lab:single_agent_runtime'`）禁用 `general_purpose_subagent`、`SummarizationMiddleware` 与 `task` 工具，保留 `TodoListMiddleware`，在 `langsmith.tracing_context(enabled=False)` 下经 `model_channel.py` 走受控模型传输（已接入统一 DPAPI UI 凭证池 `single_agent_lab` 节点，支持主/备 402/429 切换并完整尊重用户配置的 `max_tokens` 与 `thinking` 模式；默认推荐 `Thinking 开 · max_tokens ≥ 32768`）。
   - 10 个自定义研究工具：`catalogue`（只读分页查 QDC 目录，首页自动附带 `published_products`）、`published_daily_catalogue`（只读查平台日线产品元数据，不返回数值）、`check_coverage`（PyArrow 仅投影标的与日期列统计命中行数，前后校验源文件未变）、`prepare_dataset`（**仅落盘逻辑选材与推断 schema，绝不复制真实行情**）、`method_capabilities`、`trial_method`、`submit_plan`、`review_execution`、`remember`、`recall`。
 - **三类 Docker 容器的严格物理隔离**（镜像 `python:3.12-slim-bookworm`，uid/gid `1000:1000`，`read_only=True`、`network_mode='none'`、`cap_drop=['ALL']`、`no-new-privileges`、2GiB 内存 / 2 vCPU / 120s 超时 / 128 pids，超限即杀）：
   1. **开发/对话容器**（`single_agent_project.py:113-115`）：挂载 `/workspace`（tmpfs 768MiB, rw）、`/tmp`（tmpfs 128MiB, rw）、`/context`（会话上下文，**ro**）、`/results`（批准后产出，**ro**）、`/library`（共享普通经验 `data-notes/` 与 `methods/`，**rw**）。**绝不挂载 `/inputs` 或 QDC 源库**。

@@ -1,7 +1,7 @@
 # 模块 02 · 领域配置、全局标准对象与产业链研究图谱
 
 > **前端入口**：`领域研究`（`/?view=domain` · 模式 A 三 Tab：**领域作战图** / **全局对象百科** / **领域配置与编辑**，100% 兼容旧 URL `?view=domain&section=themes`）；只读图谱浏览见 `/?tool=visual-workbench`  
-> **核对日期**：2026-12-18（`v2.10-graph-quant-ready`：在 `v2.9` 全栈能力上补齐全局建边分治预剪枝、节点公司业务纯度权重 `stock_weights` 与加权热力/Diff/选股过滤、`NetworkEdge` `role_type/polarity/lag` 继承与独立补标引擎 `/edges/classify-roles`、只读量化扩散邻接矩阵 `/diffusion-matrix` 及前端全链路联动）  
+> **核对日期**：2026-12-23（在 `v2.10-graph-quant-ready` 全栈能力上进一步完成：`domains/initialization.py` 切齐只读 QDC 覆盖核验、向导长对话放宽与自动 `chain_quality_repair`、非 A 股/海外参考节点自动规范化为 `structural_group` 与一键 UI 放行、`has_business_materials` 防占位符假绿、跨领域 `validate_current` 按已发布快照域隔离、6 阶段建图 16 线程并行 + CNInfo 8 线程并行 + SQLite 30s `busy_timeout`、以及统一 DPAPI 凭证路由与 403 门禁补齐）  
 > **动态进度参考**：[../05-status-and-gaps.md](../05-status-and-gaps.md)
 
 ---
@@ -24,18 +24,18 @@
 - **双路径共用契约**：
   - 正向创建（`origin_type="direct_creation"`）：通过 `POST /api/v2/domains/config/chat`（LLM 向导，复用 `core/llm/prompts/domain_wizard.py`）交互生成草稿；
   - 反向创建（`origin_type="reverse_discovery"`）：承接[模块 01](01-market-tracking.md) 经 `approved` 治理通过的异动候选（`source_candidate_id`）。
-- **配置闸门（`validate_domain_draft`）**：预览与保存共用同一套强校验——检查 `domain_id`、`history` 三字段、仅允许 `scoring_overrides_v2`（拒旧 `scoring_overrides`）、树形规模（1 根、≥5 一级子链、≥25 总节点、≥15 细分节点、≥15 去重六位代码、A 股细分映射 ≥60%、供给覆盖率 ≥70% 且代理数据必须标 `evidence_status="proxy"`）、唯一主定义（`proposal.definition`）防冲突、以及 `stock_profiles` 全覆盖且与本地 `stock_basic_v2` 代码/交易所/名称逐一核对。
+- **配置闸门（`validate_domain_draft`）与防护栏**：预览与保存共用同一套强校验——检查 `domain_id`、`history` 三字段、仅允许 `scoring_overrides_v2`（拒旧 `scoring_overrides`）、树形规模（1 根、≥5 一级子链、≥25 总节点、≥15 细分节点、≥15 去重六位代码、A 股细分映射 ≥60%、供给覆盖率 ≥70% 且代理数据必须标 `evidence_status="proxy"`）、唯一主定义（`proposal.definition`）防冲突、以及 `stock_profiles` 全覆盖且与本地证券主数据核对；同时 `wizard.py` 内置 `chain_quality_repair` 自动补齐缺失的 `object_identity` 并自动将无 `proposal` 的海外/非 A 股参考节点规范化为 `structural_group`，`has_business_materials()` 主动拦截 `【资料缺口】` 等占位文本假绿，`domains/initialization.py` 已对齐只读 QDC（`get_domain_qdc_market_coverage`）。
 - **异步后处理解耦**：配置原子写盘（`config/domains/*.yaml`、`config/chains/*.json`）后，自动派发异步 `profile="domain_creation"` 构建任务，**保存配置不等于图谱已就绪**。
 
 ### 2.2 全局标准对象图谱、母画像、简卡与 Revision 发布
 - **核心源码**：`v2/backend/app/object_graph/{models,identity,repository,creation,resolution,service,manual,stock_preparation,company_materials,profiles,building,views,cards,relations,market_drivers,network,workflow}.py`
 - **六类标准对象**：`industry_segment`、`product_technology`、`organization`、`commodity`、`financial_asset`、`economic_variable`（规范化身份哈希防重；有限宏观/市场权重节点独立注册在 `market_drivers.py`，禁止混入定向对象图）。
 - **完整构建流水**：
-  1. **身份解析与显式绑定**（`resolution.py`、`service.py`、`manual.py`）：解析节点本质身份，整域修订时对未变化节点安全复用原绑定并创建新版本；结构组节点标记 `is_structural_group` 保持空绑定；歧义节点进入人工澄清（`GET /identity-review` → `POST /identity-decisions`，仅选复用或新建，带 `config_hash` 与 `expected_binding_id` 乐观锁保护）。
-  2. **个股末端锚定与资料补齐**（`stock_preparation.py`、`company_materials.py`）：按 `6位代码+交易所` 锚定稳定证券身份，按需经 CNInfo 受控公开读取补齐主营业务/经营范围资料。
-  3. **版本化母画像与分面向量索引**（`profiles.py`、`building.py`、`views.py`）：提取带来源/观测时间/有效状态的不可变母画像（支持跨领域增量视角保留），检测冲突，并用本地 embedding 构建分面检索向量。
-  4. **对象专属简卡**（`cards.py`，`object_only_card_v3`）：绑定 `(object_id, profile_version, content_hash, contract_version, prompt)` 持久化至 `object_navigation_card_v2`；仅描述对象自身业务与边界，**不含传播推演**。
-  5. **对象对业务关系、分治预剪枝、结构化边角色与图谱发布**（`relations.py`、`network.py`、`edge_enrichment.py`）：`propose_relations` 引入分治预剪枝——同领域对 100% 放行，跨领域/未绑定对基于 `object_facet_embedding_v2` 归一化分面向量计算 `max_cos < 0.50` 时直接跳过（缺向量保守放行）且**绝不写入永久负缓存**（严守 `object_relation_proposal_v1.json` 零改动保护历史 3,539 条单对缓存）；`NetworkEdge` 扩展可选字段 `role_type / polarity / lag`，发布新快照时按 `edge['id']` 继承上一版标注；独立轻量补标服务 `edge_enrichment.py` 支持 `mode="heuristic"`（0 LLM 基线）与 `mode="llm"`（`object_edge_role_classify_v1` DeepSeek 单槽、强制 `confirm_paid_llm=true` 否则 403），并提供只读 `/diffusion-matrix` 供量化侧直接消费。
+  1. **身份解析与显式绑定**（`resolution.py`、`service.py`、`manual.py`）：解析节点本质身份，整域修订时对未变化节点安全复用原绑定并创建新版本；结构组节点标记 `is_structural_group` 保持空绑定；歧义节点进入人工澄清（`GET /identity-review` → `POST /identity-decisions`，含 `confirm_paid_llm=true` 403 门禁与乐观锁保护，支持将误标参考节点一键转为结构参考分组继续发布）。
+  2. **个股末端锚定与资料补齐**（`stock_preparation.py`、`company_materials.py`）：按 `6位代码+交易所` 锚定 QDC `instrument_identity` 稳定证券身份（16 线程并行），按需经 CNInfo 受控公开读取补齐主营业务/经营范围资料（8 线程并行）。
+  3. **版本化母画像与分面向量索引**（`profiles.py`、`building.py`、`views.py`）：16 线程并行提取带来源/观测时间/有效状态的不可变母画像（支持跨领域增量视角保留），检测冲突，并用本地 embedding 构建分面检索向量。
+  4. **对象专属简卡**（`cards.py`，`object_only_card_v3`）：16 线程并行生成并绑定 `(object_id, profile_version, content_hash, contract_version, prompt)` 持久化至 `object_navigation_card_v2`；仅描述对象自身业务与边界，**不含传播推演**。
+  5. **对象对业务关系、分治预剪枝、结构化边角色与图谱发布**（`relations.py`、`network.py`、`edge_enrichment.py`）：`propose_relations` 与 `edge_enrichment` 均已升级为 **16 线程并发**（配合 SQLite `timeout=30.0` & `PRAGMA busy_timeout=30000`）；同领域对 100% 放行，跨领域/未绑定对基于 `object_facet_embedding_v2` 归一化分面向量计算 `max_cos < 0.50` 时直接跳过（缺向量保守放行）且绝不写入永久负缓存；`validate_current` 严格限定仅校验已发布快照所属域，防止未发布草稿破坏既有已上线域与 M4 新闻导航；`NetworkEdge` 扩展 `role_type / polarity / lag`，独立补标支持 `mode="heuristic"`（0 LLM）与 `mode="llm"`（`batch_limit <= 500`、强制 `confirm_paid_llm=true` 否则 403），并提供只读 `/diffusion-matrix` 供量化侧直接消费。
 - **领域公司业务纯度权重（`catalog.py`、`editor_service.py`、`chain_heatmap.py`）**：产业链节点支持可选 `stock_weights: dict[code6, {tier: 'core'|'partial'|'concept', weight: 0.05..1.0, basis?}]`（缺省默认 `1.0 / core` 向后兼容），热力矩阵同步输出等权中位与纯度加权指标（`weighted_pct_1d/5d/20d`、`weighted_net_inflow_1d/5d`），量化股池导出与扩散矩阵均支持 `min_exposure_weight` 过滤低纯度概念股。
 
 ### 2.3 领域题材评分、阶段与产业链机会
@@ -71,7 +71,7 @@
 
 - **磁盘配置文件**：`config/domains/*.yaml`（当前含 `ai_server.yaml`、`data_center_infrastructure.yaml`、`_template.yaml`）与 `config/chains/*.json`。
 - **主库核心表**：`standard_object_v2`、`domain_node_binding_v2`、`object_identity_resolution_v2`、`object_profile_snapshot_v2`、`object_profile_build_v2`、`object_relation_build_v2`、`object_facet_embedding_v2`、`object_navigation_card_v2`、`matching_network_snapshot_v2`、`theme_score_snapshot_v2`、`theme_stage_snapshot_v2`、`chain_opportunity_snapshot_v2`，以及只读锚定 `stock_basic_v2`。
-- **LLM 路由依赖**：领域向导、对象建图与边角色补标 5 任务（`L0a_domain_wizard`、`object_identity_resolve_v1`、`object_profile_extract_v1`、`object_relation_proposal_v1`、`object_edge_role_classify_v1`）在 `config/llm_routing.yaml` 中统一指向 **DeepSeek 官方槽位（`deepseek-flash` / `deepseek_flash`）且禁用其他模型 fallback**，接入 `slot_health` 脱敏回写与 DeepSeek 多编号 Key 402 自动轮转；`POST /config/chat`、`POST /{id}/initialization` 与 `POST /object-graph/edges/classify-roles`（`mode="llm"`）强制 `confirm_paid_llm=true` 否则返回 `HTTP 403`。
+- **LLM 路由依赖**：领域向导与对象建图全节点已接入管理页 **DPAPI 加密统一凭证池（ADR-21）**，支持逐节点选择主/备凭证（402/429 自动切备选）并实时回写 `slot_health`；`RECOMMENDED_NODE_HINTS` 推荐 `L0a_domain_wizard`、`object_identity_resolve_v1` 开启思考模式，`object_profile_extract_v1`、`card`、`object_relation_proposal_v1`、`object_edge_role_classify_v1` 关闭思考以匹配 16 线程高吞吐；`POST /domains/config/chat`、`POST /domains/{id}/initialization`、`POST /object-graph/{identity-decisions,initialize,resolutions,edges/classify-roles}` 均强制 `confirm_paid_llm=true` 否则返回 `HTTP 403`。
 - **核心 API**：
   - `/api/v2/domains/*`（**24** 个端点：配置对话/预览/保存/结构化 Diff（含 `weight_changes`）/原始配置读取（含 `stock_weights`）、东财种子股 `GET /eastmoney-seed-stocks`、QDC 产业链实时热力 `GET /{id}/chain-market-heatmap`（含等权与纯度加权指标及 `min_exposure_weight`）、0 LLM 领域快照批量刷新 `POST /{id}/snapshots/refresh` & `POST /snapshots/refresh-all`、QDC 只读覆盖核验 `GET /{id}/qdc-coverage`、初始化检查、概览、题材、产业链机会、分数/阶段历史）；
   - `/api/v2/object-graph/*`（**26** 个端点：全局标准对象百科 `GET /catalog`、对象全景 `GET /objects/{id}/panorama`（邻居透传 `role_type/polarity/lag`）、边角色补标 `POST /edges/classify-roles`、量化扩散邻接矩阵 `GET /diffusion-matrix`、身份审核与决策、对象/画像/简卡/分面/向量/绑定、图谱发布与就绪、只读影响投影）。

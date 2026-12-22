@@ -1,7 +1,7 @@
 # 模块 04 · 个股深度尽调、研究假设账本、对象报告与题材快检（原回测复盘）
 
-> **前端入口**：`个股验证`（`/?view=stock`，5 大主战区第 4 入口，顶部 3 Tab 统一收口「个股尽调」↔「假设账本」↔「题材快检」，100% 兼容旧 `?view=research`、`?view=backtest`、`?view=research&section=profile|signals` URL 直达；支持 ADR-05 只读 `StockQuantReferenceCard`、`StockGraphExposureCard`、懒加载 `StockQdcIntelPanel`、`ResearchEventLedger` + `ResearchEventDrawer` 与 M2 纯度选篮回测）  
-> **核对日期**：2026-12-21（`v3.0-serendipity-os`：在 `v2.12-stock-research-pro` 基础上统一整合至「个股验证」主战区三 Tab，100% 保留全部旧 URL 与 M4 全栈能力）  
+> **前端入口**：`个股验证`（`/?view=stock`，5 大主战区第 4 入口，顶部 3 Tab 统一收口「个股尽调」↔「假设账本」↔「题材快检」，100% 兼容旧 `?view=research`、`?view=backtest`、`?view=research&section=profile` URL 直达，已清理退役 `signals` 冗余子页；支持 ADR-05 只读 `StockQuantReferenceCard`、`StockGraphExposureCard`、懒加载 `StockQdcIntelPanel`、`ResearchEventLedger` + `ResearchEventDrawer` 与 M2 纯度选篮回测）  
+> **核对日期**：2026-12-23（在 `v3.0-serendipity-os` 基础上完成：`backtests/industry_curve.py` 与 `themes/{service,opportunities}.py` / `scoring/snapshots.py` 全面对齐只读 QDC 双库 `qdc_native:all_a`、退役冗余 `signals` 子页并清理旧 `BacktestView.tsx` 死代码）  
 > **动态进度参考**：[../05-status-and-gaps.md](../05-status-and-gaps.md)
 
 ---

@@ -1,7 +1,7 @@
 # Serendipity V2 系统设计与接手手册（Handbook）
 
 > **状态**：当前权威基线（静动分离版）  
-> **建立与核对日期**：2026-12-09 建立 · **2026-12-21 同步至 `v3.0-serendipity-os`**  
+> **建立与核对日期**：2026-12-09 建立 · **2026-12-23 同步至 `v3.0-serendipity-os` 及后续稳固基线**  
 > **核对方式**：全仓源码静态审计（`v2/backend/`、`v2/frontend/`、`v2/db/schema_app_core.sql`、`scripts/obsidian_market/`、`config/`）+ 既有权威设计/SOP/合同/进度页交叉核验；**未读取 `.env` 密钥、未修改业务代码/数据库、未发起外部请求或模型调用**。  
 > **适用边界**：本套文档是面向后续接手开发与架构演进的**单一事实清晰视图**；不替代用户的具体授权审批，也不改写 `v2/docs/audits/` 与 `v2/docs/evidence/` 中的原始审计证据。
 
@@ -43,9 +43,9 @@
 |---|---|---|---|
 | 00 | [00-README.md](00-README.md) | 总导航、阅读路径与维护约定 | 仅结构变动时 |
 | 01 | [01-project-overview.md](01-project-overview.md) | 项目设计初衷、解决的问题、预期效果、总架构、数据层总览与九大模块全景 | 架构演进时 |
-| 02 | [02-data-layer-and-apis.md](02-data-layer-and-apis.md) | 数据层架构（D 盘统一双库 `qdc_market.sqlite` 9 域 + `serendipity_app.sqlite` `84` 核心表/`74` 兼容表 + `quant_lake/` 5 年 PIT 列式湖）、铺设标准、默认 `329` 活跃 API 清单与异常处理标准 | Schema/合同/接口变更时 |
+| 02 | [02-data-layer-and-apis.md](02-data-layer-and-apis.md) | 数据层架构（D 盘统一双库 `qdc_market.sqlite` 9 域 + `serendipity_app.sqlite` `84` 核心表/`74` 兼容表 + `quant_lake/` 5 年 PIT 列式湖）、铺设标准、默认 `336` 活跃 API 清单与异常处理标准 | Schema/合同/接口变更时 |
 | 03 | [03-end-to-end-flows.md](03-end-to-end-flows.md) | 6 条跨模块核心端到端业务链路时序/流程图，明确标出当前真实断点 | 链路打通或改道时 |
-| 04 | [04-decisions-and-glossary.md](04-decisions-and-glossary.md) | 已拍板架构决议录（ADR-01~ADR-20）与核心术语表（三时间、局部缺失、评分、权限与量化口径） | 新拍板口径时 |
+| 04 | [04-decisions-and-glossary.md](04-decisions-and-glossary.md) | 已拍板架构决议录（ADR-01~ADR-21）与核心术语表（三时间、局部缺失、评分、权限、统一 LLM 凭证与量化口径） | 新拍板口径时 |
 | 05 | [05-status-and-gaps.md](05-status-and-gaps.md) | **唯一动态台账（精简版）**：全模块实现度矩阵、正式启用边界、真实缺口清单、旧文档冲突修正与黄金里程碑索引 | **每次施工后更新** |
 | 06 | [06-operations-and-guardrails.md](06-operations-and-guardrails.md) | 三大隔离运行环境与多端口拓扑、环境变量清单、LLM 路由配置、运维脚本、安全红线与人工授权关口 | 环境或权限变化时 |
 

@@ -1,7 +1,7 @@
 # 模块 03 · 新闻与事件分析
 
 > **前端入口**：独立一级业务入口 `新闻情报`（`/?view=news`：四桶收件箱 & 深读抽屉 / 懒加载未入图实体线索 / 对象影响与传导 / 处理记录与按需精读）及跨页投影（工作台抽屉 / 领域 `AnimatedBeam` / 个股 / 图谱，全站联动 `rev=4` 边角色与时滞徽标）；路由与槽位健康见 `系统管理 → 任务路由`；流水线观察见 `/?tool=visual-workbench`  
-> **核对日期**：2026-12-18（`v2.11-news-intel-pro`：QDC 0-LLM 清洗与四桶收件箱 + `eod_update` 联动、`rev=4` 边角色透传轻导航与只读投影、一站式 `NewsDetailDrawer`、`/text-research/ask` & `/retry-failed` 403 门禁与脱敏 `slot_health`、四道质量机制未入图高频实体线索反哺 M2）  
+> **核对日期**：2026-12-23（在 `v2.11-news-intel-pro` 基础上完成：全通道接入统一 DPAPI LLM 凭证与主/备 402/429 切换、`manual-navigate` 单批放宽至 1–50 篇、`/text-research/ask` 追问放宽至 `32,000` 字符、`qdc_triage.py` 对齐 QDC `instrument_identity`、`lifecycle.py` 补齐 `_table_exists` 守卫及 `text_research.py` 扩展至 13 路由）  
 > **动态进度参考**：[../05-status-and-gaps.md](../05-status-and-gaps.md)
 
 ---
@@ -35,7 +35,7 @@
      - **DeepSeek 筛选（当前默认）**（`deepseek_screening.py`）：官方 `deepseek-flash` + `thinking=disabled`，同 ready 前沿按 `(边类型, target_id, event_id)` 对象相邻装包并共享相同视图；
      - **JEV 筛选（保留可切回）**（`screening_executor.py`）：单包 ≤32 题且受 `CONTEXT_BUDGET=28000` 约束，超预算拒不截断。
 4. **文章级轻导航**（`navigation.py`，`article_navigation_v1`）：消费匹配当前画像版本的对象简卡（`require_card` 缺失即报错不偷生）与命中机制，单次文章级调用输出 `groups(direction, path, condition, objects) / excluded / unknown` 并永久冻结；不含 A/B 与数值分。
-5. **按需多轮问答与强一致缓存**（`research.py`，`navigation_research_v1`；`api/text_research.py`）：用户对可见且非 `excluded` 导航对主动提问（支持最多 20 轮追问，默认 `qwen` 非思考、可选 `deepseek`），按输入哈希 `navresearch_<sha256>` 持久化缓存，并可发起受控知识补丁。
+5. **按需多轮问答与强一致缓存**（`research.py`，`navigation_research_v1`；`api/text_research.py`）：用户对可见且非 `excluded` 导航对主动提问（支持最多 20 轮追问、单轮上限 `32,000` 字符，默认 `qwen` 非思考、可切 `deepseek` 或任意 DPAPI UI 凭证），按输入哈希 `navresearch_<sha256>` 持久化缓存。
 6. **零模型只读投影**（`projections.py`）：`target_impacts` / `shared_impacts` / `brief_impacts` 均 `llm_calls=0, writes_performed=False, formal_score_impact=False`，仅沿显式绑定投影并去重，个股严格按 `stock_basic_v2` 身份匹配。
 
 ---
@@ -71,13 +71,13 @@
 - **独立传输层**：`news_policy/model_transport.py` + `account_pool.py`（DeepSeek 16 并发/key，Typesafe 8 并发/key，Ark 8 并发全局）。
 - **核心 API**：
   - `/api/v2/news-policy/*`（19 端点：含四桶 `GET /inbox`、`POST /qdc-import`、`GET /inbox/{news_id}/detail`、`GET /unmapped-entity-clues`、`POST /manual-navigate`、`POST /retry-failed`、处理记录、新闻流、窗口、归档、个人库收藏触发、Relay 公告全文）；
-  - `/api/v2/text-research/*`（6 端点：`routes`、`slot-health`、`workflow-routes`、`POST /ask` 含 `confirm_paid_llm=true` 403 门禁与 `slot_health` 回写、`answers`）；
+  - `/api/v2/text-research/*`（**13** 端点：`routes`、`slot-health`、`workflow-routes`、`POST /ask` 含 `confirm_paid_llm=true` 403 门禁与 `slot_health` 回写、`answers`，外加 7 条 DPAPI 统一 LLM 凭证与节点路由端点 `/llm-profiles*`、`/llm-task-routing/{task_id}`）；
   - `/api/v2/object-graph/{target-impacts,shared-impacts,node-impacts}`（只读投影，透传 `rev=4` `edge_roles`）。
 
 ---
 
 ## 六、当前保留的演进边界
 
-1. **外部上游密钥余额与权限**：`DEEPSEEK_API_KEY_2` 余额耗尽（`-¥0.01`）且方舟返回 403；目前由 402 自动切槽 + `LlmSlotHealthCard` 告警兜底，建议用户在 `.env` 清理或充值槽位 2。
-2. **全量历史新闻与自动化成本守卫**：保持全量历史补匹配与自动定时调用关闭，日常仅在 `?view=news` 手动勾选 1–5 篇高价值新闻触发盘后轻导航。
+1. **外部上游密钥与主备容灾**：全站新闻通道（`model_transport` / `deepseek_screening` / `research_routes`）已统一收敛至管理页 DPAPI 加密凭证池（ADR-21），支持逐节点主/备凭证 402/429 自动故障切换与 `slot_health` 实时脱敏体检，不再依赖手工维护 `.env` 密钥。
+2. **全量历史新闻与自动化成本守卫**：保持全量历史补匹配与自动定时调用关闭，日常在 `?view=news` 手动勾选 1–50 篇高价值新闻并经 `confirm_paid_llm=true` 触发盘后轻导航。
 3. **跨报道事件去重与单篇失败精细重试**：按按需演进路线保留为未来增强项。

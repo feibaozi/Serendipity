@@ -1,7 +1,7 @@
 # 模块 08 · 本地多运行环境与个人云端部署规划
 
 > **入口与规划文档**：[../../2026-11-07-personal-cloud-data-and-deployment-plan.md](../../2026-11-07-personal-cloud-data-and-deployment-plan.md) · 本地运行红线见 [../06-operations-and-guardrails.md](../06-operations-and-guardrails.md)  
-> **核对日期**：2026-12-11（`v2.3-product-closure`：V1 根目录遗产已清除、统一双库约 3.3 GB、方案 A `.venv` 桥接落地）
+> **核对日期**：2026-12-23（`v3.0-serendipity-os` 及后续稳固演进：统一双库 + `quant_lake` 5 年 PIT 底座、方案 A `.venv` 桥接、DPAPI 加密凭证路径、独立官网 `website/` 与十五个黄金里程碑标签就绪）
 
 ---
 
@@ -31,7 +31,7 @@
 
 | 能力项 | 证据等级 | 真实核实状态与源码依据 |
 |---|---|---|
-| 本地宿主环境（8703/5173）+ 独立研究 `.venv`（8704）+ Docker 3.12 镜像 | `代码与配置已实现` | `requirements.txt`、`requirements-research.txt`、`start_research_lab.ps1`、`Dockerfile` 均齐备；当前进程存活状态`未核实` |
+| 本地宿主环境（8703/5173）+ 独立研究 `.venv`（方案 A 桥接为主、旧 `8704` 可选备用）+ Docker 3.12 镜像 | `代码与配置已实现` | `requirements.txt`、`requirements-research.txt`、`start_research_lab.ps1`、`Dockerfile` 均齐备；当前进程存活状态`未核实` |
 | 35 个 V2/Choice 运维脚本 | `代码已实现` | 分布于 `v2/scripts/`（16）与 `v2/backend/scripts/`（19），具体已运行历史见各专项审计 |
 | 个人云端部署（C0–C8） | **`仅设计规划（未施工）`** | 未开通云资源、未迁移主库、未改云端代码；方案中拟新建的 `v2/deploy/personal-cloud/` 与 `test_cloud_runtime_paths.py` 均尚未创建 |
 
@@ -49,12 +49,12 @@
 
 ## 五、与数据层的交互
 
-- 本模块直接管理核心路径环境变量：`SERENDIPITY_QDC_ROOT`、`SERENDIPITY_MARKET_DB`、`SERENDIPITY_APP_DB`、`SERENDIPITY_QUANT_LAKE_ROOT`、`SERENDIPITY_RESEARCH_VENV_PYTHON`、`SERENDIPITY_ENABLE_SEALED_MULTI_AGENT`、`SERENDIPITY_PERSONAL_VAULT_ROOT`；
+- 本模块直接管理核心路径环境变量：`SERENDIPITY_QDC_ROOT`、`SERENDIPITY_MARKET_DB`、`SERENDIPITY_APP_DB`、`SERENDIPITY_QUANT_LAKE_ROOT`、`SERENDIPITY_BACKUP_DIR`、`SERENDIPITY_LLM_PROFILES_PATH`、`SERENDIPITY_RESEARCH_VENV_PYTHON`、`SERENDIPITY_ENABLE_SEALED_MULTI_AGENT`、`SERENDIPITY_PERSONAL_VAULT_ROOT`；
 - 强约束：**本地与云端绝不可长期同时写同一套业务库、同时推进同一新闻水位或同时执行日闭环调度**；迁移切换严格采用“停本地写 → SQLite 一致性备份校验 → 云端先只读后单写 → 本地副本置只读离线”。
 
 ---
 
 ## 六、当前保留的演进边界
 
-1. **Git 黄金基线已建立**：仓库已在 `main` 建立完整历史与 `v2.0-qdc-unified`、`v2.1-slim-clean`、`v2.2-ui-productized`、`v2.3-product-closure`、`v2.4-quant-core`、`v2.5-quant-pro`、`v2.6-quant-frontier` 七个里程碑标签；本地已提供 `start_v2.ps1` 与无弹窗 WinForms 桌面启动器 `scripts/launch_serendipity_ui.ps1`（`.NET IPGlobalProperties` 端口检测）。
+1. **Git 黄金基线已建立**：仓库已在 `main` 建立完整历史与 `v2.0-qdc-unified` 至 `v3.0-serendipity-os` 共 **15 个**黄金里程碑标签；本地已提供 `start_v2.ps1` 与无弹窗 WinForms 桌面启动器 `scripts/launch_serendipity_ui.ps1`（`.NET IPGlobalProperties` 端口检测），另配套独立产品官网 `website/` 与双语 `README.md`/`README.zh-CN.md`。
 2. **云端前置依赖尚未验证（C0–C8 暂缓施工）**：数据商云端许可、Choice 无桌面 Linux 可行性及 CPU 向量冻结样本对照在有跨设备刚需时再启动。

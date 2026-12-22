@@ -1,7 +1,7 @@
 # 模块 01 · 市场跟踪、机会发现与每日简报
 
 > **前端入口**：`盘面总控`（`/?view=workspace`，5 大主战区第 1 入口，顶部轻量双切「今日驾驶舱」↔「板块发现雷达」，100% 兼容旧 `?view=discovery` 与 `?view=workspace&section=market|domain`；首屏减负为指挥条 + 市场气候/9 宽基 + 自选池/模拟盘，Lite-Barra 8 风格收入默认折叠手风琴；顶栏集成懒加载 `Ctrl+K` 全局直达、`盘后 4 步动线` 与 `最近足迹`）  
-> **核对日期**：2026-12-21（`v3.0-serendipity-os`：`workspace_cockpit.py` 共 `9` 路由含 `/global-search` 与 `/daily-ritual-status` + 驾驶舱首屏减负 + 5 大主战区合并双切）  
+> **核对日期**：2026-12-23（`v3.0-serendipity-os` 及后续稳固演进：`workspace_cockpit.py` 共 `9` 路由含 `/global-search` 与 `/daily-ritual-status` + 驾驶舱首屏减负 + 5 大主战区合并双切 + `useDailyBriefState` 补齐 `confirm_paid_llm` 门禁）  
 > **动态进度参考**：[../05-status-and-gaps.md](../05-status-and-gaps.md)
 
 ---
@@ -32,7 +32,7 @@
 
 ### 2.3 今日工作台单页总控驾驶舱（30 秒首屏 + 5 手风琴深度矩阵 + Obsidian 完整日报）
 - **后端总控聚合与自选池（`v2/backend/app/workspace/{cockpit_service,watchlist_service}.py`、`platform_data/queries/market_pulse.py`、`api/workspace_cockpit.py`）**：
-  - 7 条 `/api/v2/workspace/*` 接口中，5 路脉搏端点全量只读（`writes_performed=False`、`llm_calls=0`）且子块独立容错：
+  - **9 条** `/api/v2/workspace/*` 接口中，7 路脉搏/检索/动线端点全量只读（`writes_performed=False`、`llm_calls=0`）且子块独立容错（另含 `GET /global-search` 跨库毫秒检索与 `GET /daily-ritual-status` 盘后 4 步动线状态）：
     - `GET /command-strip`：5 项只读待办脉冲（QDC 日线水位比对 `<50ms`、近 7 日新闻待导航条数、到期未结算研究篮子数、量化模拟盘活跃与待推进 EOD 记账数、单 Agent `awaiting_approval` 待审批与未结项数，0 启 `.venv`）；
     - `GET /market-pulse`：直连 `qdc_market.sqlite`（`?mode=ro`）读取 9 大核心宽基当日/1D/5D/近 10 日序列与大小盘/价值科创剪刀差，以及 `overseas_market_daily` 外盘股指（`GSPC/IXIC/DJI/HSI/N225/GDAXI`）与商品期货（`GC/CL/BZ/HG/NG`），缺失保持 `null` 不填 0，外盘逐项附带 `trade_day` 与 `formal_score_impact=False`；
     - `GET /cross-domain-pulse`：枚举全部已建领域并汇总当前 `config_hash` 下头部题材分、升温/降温题材数、优先动作数与近 7 日冻结文本引用；
@@ -78,7 +78,7 @@
 - **QDC 平台库（只读单轨 `SERENDIPITY_MARKET_DB`）**：`query_facade.py`（`queries/{boards,sector_rotation,market_cross_section,market_pulse}.py`）与 `QdcMarketBoardReader` 只读 `qdc_market.sqlite` 的 `board_{directory,daily,member_set,member}`、`stock_daily`、`stock_mainflow`、`index_daily`、`overseas_market_daily`（已下线旧 `PublishedBoardReader` 与 `SERENDIPITY_BOARD_FACTS_DB`）；另通过 ADR-05/16/19/20 单向只读读取 `quant_lake` 8 风格与因果 HMM 摘要。
 - **应用库读/写（`serendipity_app.sqlite`）**：`user_watchlist_item_v1`、`market_environment_snapshot_v2`、`sector_anomaly_snapshot_v2`、`market_discovery_candidate{_message,_revision}_v2`、`candidate_governance_event_v2`、`theme_{score,stage}_snapshot_v2`、`chain_opportunity_snapshot_v2`、`daily_brief_comment_v2`（以及可选 Choice 诊断表）。
 - **核心 API 清单**：
-  - `GET /api/v2/workspace/{command-strip,market-pulse,cross-domain-pulse,quant-pulse,watchlist}`、`POST /api/v2/workspace/watchlist`、`DELETE /api/v2/workspace/watchlist/{item_id}`；
+  - `GET /api/v2/workspace/{command-strip,market-pulse,cross-domain-pulse,quant-pulse,watchlist,global-search,daily-ritual-status}`、`POST /api/v2/workspace/watchlist`、`DELETE /api/v2/workspace/watchlist/{item_id}`；
   - `GET /api/v2/market-discovery/{readiness,qdc-sector-rotation,anomalies,anomaly-snapshots*,historical-evaluation*,candidates*}`、`POST /api/v2/market-discovery/{qdc-candidates,anomaly-runs,candidates*}`；
   - `GET/POST /api/v2/scores/market-environment`、`GET /api/v2/market/snapshot`；
   - `GET /api/v2/research/daily-brief`、`GET/POST /api/v2/research/daily-brief-comment`。

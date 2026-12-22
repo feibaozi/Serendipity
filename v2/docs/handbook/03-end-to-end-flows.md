@@ -1,7 +1,7 @@
 # 03 · 跨模块核心端到端链路与当前边界图集
 
 > **文档角色**：串联 Serendipity V2 六条核心跨模块业务闭环，并在图上直接标明**当前已贯通环节与受控/待验边界**  
-> **核对日期**：2026-12-21（`v3.0-serendipity-os` 源码与 Q1–Q6 / W0–W4 / G0–G4 / K0–K2 / N0–N3 / R0–R3 / A0–A2 / O0–O3 收口回执核实；5 大认知主战区一体化终端、5 个独门开箱 PIT 因子与个人资产在线冷备详见 [modules/01-market-tracking.md](modules/01-market-tracking.md)、[modules/04-stock-research-backtest.md](modules/04-stock-research-backtest.md)、[modules/07-visual-and-admin.md](modules/07-visual-and-admin.md) 与 [modules/09-quant-studio.md](modules/09-quant-studio.md)）
+> **核对日期**：2026-12-23（`v3.0-serendipity-os` 及后续稳固演进核实：5 大认知主战区一体化终端、统一 DPAPI LLM 凭证与 6 通道收敛、M1–M8 QDC 对齐清理、16 线程并行图谱构建、5 个独门开箱 PIT 因子与个人资产在线冷备详见 [modules/01-market-tracking.md](modules/01-market-tracking.md)、[modules/02-domain-and-graph.md](modules/02-domain-and-graph.md)、[modules/04-stock-research-backtest.md](modules/04-stock-research-backtest.md)、[modules/07-visual-and-admin.md](modules/07-visual-and-admin.md) 与 [modules/09-quant-studio.md](modules/09-quant-studio.md)）
 
 ---
 
@@ -46,8 +46,8 @@ flowchart LR
 ```
 
 **已通与边界核实**：
-- **已通**：正向两域（`ai_server`、`data_center_infrastructure`）`revision 4`（90 对象、57 绑定、196 条全量补标 `role_type/polarity/lag` 业务边）正式运行；领域配置已移除旧 Tushare 补数按钮，改为 QDC 只读覆盖核验；图谱工作台 `/?tool=visual-workbench` 已升级支持 `rev=4` 边角色/极性着色与过滤、M2 纯度透传、可拖拽三栏、`MagicCard` 与 `domain_id/object_id` 深链定位。
-- **边界**：隔离库已验证东财板块直出反向发现候选，但正式库尚未从零实跑第三新领域全自动建图与真实人工身份澄清实例。
+- **已通**：正向两域（`ai_server`、`data_center_infrastructure`）`revision 4`（90 对象、57 绑定、196 条全量补标 `role_type/polarity/lag` 业务边）正式运行；`domains/initialization.py` 已对齐只读 QDC 覆盖核验；`validate_current` 按已发布快照域隔离，未发布新域草稿绝不破坏既有领域与 M4 新闻导航；6 个建图阶段已升级为 16 线程并发（CNInfo 资料拉取 8 线程并发）并配 SQLite 30s `busy_timeout`；图谱工作台 `/?tool=visual-workbench` 已升级支持 `rev=4` 边角色/极性着色与过滤、M2 纯度透传、可拖拽三栏、`MagicCard` 与 `domain_id/object_id` 深链定位。
+- **边界**：隔离库已验证东财板块直出反向发现候选，正式库新领域建图（含参考节点自动规范化与人工身份澄清）按需持续实战观测。
 
 ---
 
@@ -56,7 +56,7 @@ flowchart LR
 ```mermaid
 flowchart LR
     S1["盘后一键更新 qdc_eod_update / POST /news-policy/qdc-import<br/>(imai_news 0-LLM 硬清洗 + 四桶分流 · limit=300)"] --> T["双分支时间精度守卫<br/>intraday_strict=True 硬阻断<br/>mode='eod_research' 盘后放行(intraday_usable=False)"]
-    S2["独立入口 ?view=news 四桶收件箱<br/>勾选 1–5 篇 / 单篇失败重试 + 显式确认<br/>(POST /manual-navigate · /retry-failed)"] --> T
+    S2["独立入口 ?view=news 四桶收件箱<br/>勾选 1–50 篇 / 单篇失败重试 + 显式确认<br/>(POST /manual-navigate · /retry-failed)"] --> T
     T -->|"通过守卫"| EP["源解析 v4 (source_low)<br/>news_event_profile_v2 → 0-LLM 未入图实体线索反哺 M2"]
     EP -->|"并行分支A"| MD["宏观/市场共享驱动<br/>driver_eligibility → market_driver_reading_v2"]
     EP -->|"并行分支B"| SC["四通道召回 + 有限遍历筛选<br/>(DeepSeek 402自动切槽+slot_health实时上报 / JEV保留)"]
@@ -71,8 +71,8 @@ flowchart LR
 ```
 
 **已通与边界核实**：
-- **已通**：单篇真实 `imai_news`（`cls_2552569`）已跑通 100% 真模型闭环（`source_low` → `driver_eligibility` → 138 次筛选 → 47 对象 5 组正负因果轻导航 → 跨两域去重投影 → 二次重复 0 调用，实耗 `¥1.07`）；独立「新闻情报」页 `?view=news`、收件箱勾选 1–5 篇手动轻导航、Relay 404 诊断透传及 `DeepSeekScreeningClient` 402 自动切槽 + `slot_health` 实时上报均已落地。
-- **边界**：`DEEPSEEK_API_KEY_2`（槽位 2）外部余额耗尽；默认关闭全量历史补处理与自动定时调用，必须由用户按需勾选或显式批准触发。
+- **已通**：单篇真实 `imai_news`（`cls_2552569`）已跑通 100% 真模型闭环（`source_low` → `driver_eligibility` → 138 次筛选 → 47 对象 5 组正负因果轻导航 → 跨两域去重投影 → 二次重复 0 调用，实耗 `¥1.07`）；独立「新闻情报」页 `?view=news`、收件箱勾选 1–50 篇手动轻导航、Relay 404 诊断透传及统一 DPAPI 凭证主/备 402/429 自动切槽 + `slot_health` 实时上报均已落地。
+- **边界**：默认关闭全量历史补处理与自动定时调用，必须由用户按需勾选并显式 `confirm_paid_llm=true` 触发；外部模型额度与主/备切换统一在管理页 DPAPI LLM 凭证中心维护。
 
 ---
 
@@ -134,7 +134,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    QDC["D盘 QDCData (109 SKUs)<br/>+ 5m/cn_tick + 本地 Qwen3-Embedding-0.6B"] -->|"DuckDB ASOF JOIN + RTX 5060 离线 NLP"| LAKE["quant_lake/ PIT 面板与缓存<br/>(5,609 股 × 225 日 + 8 Lite-Barra + 本地 NLP 因子)"]
+    QDC["D盘 QDCData (109 SKUs)<br/>+ 5m/cn_tick + 本地 Qwen3-Embedding-0.6B"] -->|"DuckDB ASOF JOIN + RTX 5060 离线 NLP"| LAKE["quant_lake/ PIT 面板与缓存<br/>(2022–2026 5年 1,194日 / 628万行 + 8 Lite-Barra + 5独门因子 + 本地NLP)"]
     LEFT["左翼主观投研与单页工作台<br/>(自选池/题材快检/领域/东财板块/冻结情报)"] -.->|"一键导池 + 冻结情报→BL 草案(人工审批)"| QS1["Tab 1-2 · 5 入口因子中心与单因子检验<br/>(Paper-to-Factor/Alpha-Evolve/本地 NLP/未来函数安检门/CAR)"]
     LAKE --> QS1
     QS1 -->|"因果合成 + 血缘 DAG"| QS2["Tab 3 · 策略构建器<br/>(声明式/CVXPY/HRP/BL/SDK/ML·CUDA DL·DFL/因果 HMM/Multi-Pod Bandit)"]
@@ -145,5 +145,5 @@ flowchart LR
 ```
 
 **已通与边界核实**：
-- **已通**：`Q1A–Q6F` 全部 27 包已完成后端（57 模块 / 83 路由 / 20 张 `quant_*` 表）与前端全 6 Tab（全 SVG `0 <canvas>`）闭环，并经本机 RTX 5060 CUDA 实测（`Qwen3-Embedding-0.6B` / DFL / GRU / GAT，退出显存均归零 `0.0 MB`）与真实 `stocks_5m` / `cn_tick` 流式聚合冒烟；在 `v2.8-workbench-cockpit` 进一步经 `/api/v2/workspace/quant-pulse` 单向只读桥接至单页工作台首屏（8 风格、因果 HMM 双印证、模拟盘快览）；与单 Agent 实验室保持 0 耦合，严守零自动下单、自动调度关闭与 ADR-05 主观总分零污染。
-- **边界**：当前日频本地卷为 2026 年 225 交易日，受 ADR-19 `Sample-Adequacy Guard` 门禁保护（短样本 ML/DL/DFL 禁直上模拟盘），补拉多年年卷后点击刷新 PIT 面板即可热解锁跨周期评级；QG8 真模型副驾单次冒烟保持默认 `llm_calls=0` 未触发；重启 `8703/5173` 后实盘目视待确认（`未核实`）。
+- **已通**：`Q1A–Q6F` + `O1`（5 独门开箱 PIT 因子）全部完成后端（57 模块 / **85** 路由 / 20 张 `quant_*` 表）与前端全 6 Tab（全 SVG `0 <canvas>`）闭环，并经本机 RTX 5060 CUDA 实测（`Qwen3-Embedding-0.6B` / DFL / GRU / GAT，退出显存均归零 `0.0 MB`）与真实 `stocks_5m` / `cn_tick` 流式聚合冒烟；`quant_lake/pit_panels/` 已覆盖 `2022–2026` 5 年 `1,194` 交易日（`6,286,910` 行）；统一副驾网关支持 5 供应商并接入 DPAPI UI 凭证；与单 Agent 实验室保持 0 耦合，严守零自动下单、自动调度关闭与 ADR-05 主观总分零污染。
+- **边界**：任意 `< 250` 交易日的窄窗口实验仍受 ADR-19 `Sample-Adequacy Guard` 门禁保护（禁短样本 ML/DL/DFL 直上模拟盘）；真模型副驾调用必须由用户显式勾选 `confirm_paid_llm=true` 触发。
