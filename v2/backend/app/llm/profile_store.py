@@ -295,7 +295,7 @@ def create_profile(
     clean_key = str(api_key or "").strip()
     if not clean_key:
         raise ValueError("api_key is required when creating a profile")
-    clamped_tokens = max(256, min(int(max_tokens or 16384), 131072))
+    clamped_tokens = max(1, int(max_tokens or 16384))
     now_iso = datetime.now(timezone.utc).isoformat()
     profile_id = f"prof_{uuid.uuid4().hex[:10]}"
 
@@ -363,7 +363,7 @@ def update_profile(
         if thinking_enabled is not None:
             target["thinking_enabled"] = bool(thinking_enabled)
         if max_tokens is not None:
-            target["max_tokens"] = max(256, min(int(max_tokens), 131072))
+            target["max_tokens"] = max(1, int(max_tokens))
         if notes is not None:
             target["notes"] = str(notes).strip()[:240]
         target["updated_at"] = datetime.now(timezone.utc).isoformat()
@@ -438,7 +438,7 @@ def set_task_route(
             "profile_id": clean_profile_id,
             "fallback_enabled": bool(fallback_enabled),
             "max_tokens_override": (
-                max(256, min(int(max_tokens_override), 131072))
+                max(1, int(max_tokens_override))
                 if max_tokens_override is not None
                 else None
             ),

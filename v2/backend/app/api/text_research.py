@@ -64,7 +64,7 @@ class LlmProfileCreateRequest(StrictModel):
     model_name: str = Field(min_length=1, max_length=120)
     api_key: str = Field(min_length=1, max_length=512)
     thinking_enabled: bool = False
-    max_tokens: int = Field(default=16384, ge=256, le=131072)
+    max_tokens: int = Field(default=16384, ge=1)
     activate: bool = True
     notes: str = Field(default='', max_length=240)
 
@@ -76,7 +76,7 @@ class LlmProfileUpdateRequest(StrictModel):
     model_name: str | None = Field(default=None, min_length=1, max_length=120)
     api_key: str | None = Field(default=None, max_length=512)
     thinking_enabled: bool | None = None
-    max_tokens: int | None = Field(default=None, ge=256, le=131072)
+    max_tokens: int | None = Field(default=None, ge=1)
     notes: str | None = Field(default=None, max_length=240)
 
 
@@ -87,7 +87,7 @@ class LlmProfileTestRequest(StrictModel):
 class LlmTaskRouteUpdateRequest(StrictModel):
     profile_id: str | None = Field(default=None, max_length=64)
     fallback_enabled: bool = False
-    max_tokens_override: int | None = Field(default=None, ge=256, le=131072)
+    max_tokens_override: int | None = Field(default=None, ge=1)
     thinking_override: bool | None = None
 
 

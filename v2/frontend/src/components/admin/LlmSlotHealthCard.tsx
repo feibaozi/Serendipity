@@ -413,10 +413,9 @@ export function LlmSlotHealthCard() {
               <span style={{ color: 'var(--fg-muted)' }}>最大输出 Token (max_tokens)</span>
               <input
                 type="number"
-                min={256}
-                max={131072}
+                min={1}
                 value={form.max_tokens}
-                onChange={(e) => setForm((p) => ({ ...p, max_tokens: Number(e.target.value) || 16384 }))}
+                onChange={(e) => setForm((p) => ({ ...p, max_tokens: Math.max(1, Number(e.target.value) || 16384) }))}
                 className="w-full rounded-lg border px-2.5 py-1.5 font-mono"
                 style={{ background: 'var(--surface-1-solid)', borderColor: 'var(--border-subtle)', color: 'var(--fg-primary)' }}
               />
