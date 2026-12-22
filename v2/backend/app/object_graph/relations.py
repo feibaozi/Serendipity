@@ -1,4 +1,5 @@
 """Incremental pair proposals with durable extraction reuse and claim admission."""
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 import json
 from uuid import uuid4
@@ -19,6 +20,7 @@ from app.object_graph.views import active_sources
 
 CONTRACT = 'object_relation_proposal_v1'
 MAX_PAIRS_PER_BATCH = 16
+MAX_RELATION_WORKERS = 16
 VALIDATION_ERRORS = {'relation_pair_not_allowed', 'relation_terminal_mismatch',
     'network_edge_reference_invalid', 'network_edge_two_endpoint_support_required', 'network_vertical_kind_mismatch'}
 
@@ -229,6 +231,7 @@ def propose_relations(
     domain_members=None,
     object_vectors=None,
     cross_domain_min_cosine=0.50,
+    max_workers=MAX_RELATION_WORKERS,
 ):
     terminals = {node['id']: node['terminal'] for node in nodes}
     profiles = {oid: {key: value[key] for key in ('identity', 'claims', 'source_status')}
@@ -282,18 +285,13 @@ def propose_relations(
                 count += 1
         return size
 
-    def flush():
-        nonlocal calls, pending, pending_ids, pending_size
+    batches = []
+
+    def queue_batch():
+        nonlocal pending, pending_ids, pending_size
         if not pending:
             return
-        packet = _packet(pending, profiles, terminals, fingerprints)
-        answer, count, error = _extract(packet)
-        calls += count
-        if error:
-            diagnostics.append({'stage': 'relations', 'code': error})
-        else:
-            _admit(answer, packet)
-            collect(answer)
+        batches.append(_packet(pending, profiles, terminals, fingerprints))
         pending, pending_ids, pending_size = [], set(), base_size
 
     for i, left in enumerate(eligible):
@@ -319,7 +317,7 @@ def propose_relations(
                         pruning_stats['cross_domain_kept'] += 1
             size = added_size(pair)
             if len(pending) >= MAX_PAIRS_PER_BATCH or pending_size + size > limit:
-                flush()
+                queue_batch()
                 size = added_size(pair)
                 if pending_size + size > limit:
                     diagnostics.append({'stage': 'relations', 'code': 'relation_material_budget_exceeded', 'objects': list(pair)})
@@ -327,7 +325,30 @@ def propose_relations(
             pending.append(pair)
             pending_ids.update(pair)
             pending_size += size
-    flush()
+    queue_batch()
+
+    worker_count = max(1, min(int(max_workers or 1), len(batches))) if batches else 1
+    if worker_count <= 1:
+        for packet in batches:
+            answer, count, error = _extract(packet)
+            calls += count
+            if error:
+                diagnostics.append({'stage': 'relations', 'code': error})
+            else:
+                _admit(answer, packet)
+                collect(answer)
+    else:
+        with ThreadPoolExecutor(max_workers=worker_count, thread_name_prefix='obj-rel') as pool:
+            futures = {pool.submit(_extract, packet): packet for packet in batches}
+            for fut in as_completed(futures):
+                packet = futures[fut]
+                answer, count, error = fut.result()
+                calls += count
+                if error:
+                    diagnostics.append({'stage': 'relations', 'code': error})
+                else:
+                    _admit(answer, packet)
+                    collect(answer)
     return {
         'status': 'partial' if diagnostics else 'passed',
         'edges': sorted(edges.values(), key=lambda e: e['id']),
