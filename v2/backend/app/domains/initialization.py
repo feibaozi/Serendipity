@@ -348,7 +348,7 @@ def get_domain_initialization_status(domain_id: str) -> dict[str, Any]:
         financial_quality = _domain_financial_quality(a_share_codes)
 
     graph_dir = get_project_root() / "config" / "graphs" / normalized_domain_id
-    graph_ready = (graph_dir / "global_graph.json").exists() and (graph_dir / "subchains.json").exists()
+    legacy_graph_ready = (graph_dir / "global_graph.json").exists() and (graph_dir / "subchains.json").exists()
     theme_rows = _count_domain_rows("theme_score_snapshot_v2", normalized_domain_id)
     chain_rows = _count_domain_rows("chain_opportunity_snapshot_v2", normalized_domain_id)
     catalyst_quality = get_catalyst_event_quality(domain_id=normalized_domain_id)
@@ -360,6 +360,7 @@ def get_domain_initialization_status(domain_id: str) -> dict[str, Any]:
         "status": "blocked", "network_id": None,
         "error_code": "domain_configuration_invalid", "llm_calls": 0,
     }
+    graph_ready = config_ready and (matching_network["status"] == "ready" or legacy_graph_ready)
     no_stock_needed = len(a_share_codes) == 0
     theme_ready = config_ready and theme_rows > 0
     stock_daily_ready = config_ready and (
@@ -409,7 +410,11 @@ def get_domain_initialization_status(domain_id: str) -> dict[str, Any]:
         ),
         "graph": (
             graph_ready,
-            "全局图谱与子产业链已生成" if graph_ready else "尚未生成图谱产物",
+            "已纳入全局标准对象与产业链研究图谱"
+            if matching_network["status"] == "ready"
+            else "全局图谱与子产业链已生成"
+            if legacy_graph_ready
+            else "待完成标准对象建图与新闻匹配网络发布",
         ),
         "matching_network": (
             matching_network["status"] == "ready",
@@ -514,10 +519,7 @@ def get_domain_initialization_status(domain_id: str) -> dict[str, Any]:
     steps = []
     for key in INITIALIZATION_STEP_ORDER:
         completed, detail = step_state[key]
-        if key == "graph":
-            status = "completed" if completed else "deferred"
-            detail = "完整图谱为后置专项，当前使用产业链机会评分视图"
-        elif completed:
+        if completed:
             status = "completed"
         elif key == "stock_daily" and daily_covered == len(a_share_codes) and not completed:
             status = "partial"

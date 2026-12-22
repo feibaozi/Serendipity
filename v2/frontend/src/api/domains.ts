@@ -70,7 +70,7 @@ export interface DomainInitializationStep {
 
 export interface DomainInitializationStatus {
   domain_id: string;
-  object_identity?: { status: 'not_initialized' | 'ready' | 'pending'; expected_nodes: number; bound_nodes: number; pending_nodes: number } | null;
+  object_identity?: { status: 'not_initialized' | 'ready' | 'pending'; expected_nodes: number; bound_nodes: number; pending_nodes: number; structural_nodes?: number } | null;
   matching_network: { status: 'ready'; network_id: string } | { status: 'blocked'; error_code: string };
   status: 'ready' | 'in_progress' | 'blocked';
   progress_pct: number;

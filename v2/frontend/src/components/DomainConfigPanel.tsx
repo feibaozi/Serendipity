@@ -588,7 +588,7 @@ export function DomainConfigPanel({ selectedDomain, onSaved, mode = 'direct', in
             <div>
               <span className="domain-initialization-kicker">创建后流程</span>
               <h3>初始化验收进度</h3>
-              <small>保存配置后需完成数据、评分和催化事件初始化；完整图谱属于后置专项。</small>
+              <small>保存配置后需完成标准对象建图、数据覆盖、评分与匹配网络初始化。</small>
             </div>
             <button
               type="button"
@@ -630,7 +630,18 @@ export function DomainConfigPanel({ selectedDomain, onSaved, mode = 'direct', in
                   {initializationStatus.status === 'ready' ? '已就绪' : initializationStatus.status === 'blocked' ? '配置阻断' : '进行中'}
                 </span>
               </div>
-              {initializationStatus.object_identity && <small role="status">标准对象身份：{initializationStatus.object_identity.bound_nodes} / {initializationStatus.object_identity.expected_nodes} 个已绑定{initializationStatus.object_identity.pending_nodes > 0 ? ` · ${initializationStatus.object_identity.pending_nodes} 个待处理` : ''}</small>}
+              {initializationStatus.object_identity && (() => {
+                const oi = initializationStatus.object_identity;
+                const structural = oi.structural_nodes ?? 0;
+                const businessExpected = Math.max(0, oi.expected_nodes - structural);
+                return (
+                  <small role="status">
+                    标准对象身份：{oi.bound_nodes} / {businessExpected} 个业务节点已绑定
+                    {structural > 0 ? `（另含 ${structural} 个结构分组无需绑定）` : ''}
+                    {oi.pending_nodes > 0 ? ` · ${oi.pending_nodes} 个待处理` : ''}
+                  </small>
+                );
+              })()}
               <ObjectIdentityReview domainId={effectiveDomainId} onSubmitted={runId=>{
                 const scope=initializationScope.current;
                 refreshInitializationStatus();
