@@ -100,6 +100,9 @@ export function useDailyBriefState({
 
   function generateDailyBriefComment() {
     if (!dailyBrief || dailyBriefCommentLoading) return;
+    if (!window.confirm('确认消耗少量付费 LLM 额度，基于当前简报事实生成 AI 辅助短评？')) {
+      return;
+    }
     const requestSeq = ++dailyBriefCommentRequestSeq.current;
     setDailyBriefCommentLoading(true);
     setDailyBriefCommentError(null);
@@ -107,6 +110,7 @@ export function useDailyBriefState({
       tradeDate: dailyBrief.trade_date,
       domainId: dailyBrief.domain_id || selectedDomain || undefined,
       limit: 8,
+      confirmPaidLlm: true,
     })
       .then((result) => {
         if (requestSeq !== dailyBriefCommentRequestSeq.current) return;

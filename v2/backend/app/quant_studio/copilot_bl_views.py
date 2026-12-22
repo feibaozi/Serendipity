@@ -36,7 +36,7 @@ class CopilotBlViewsDraftRequest(BaseModel):
     domain_ids: list[str] = Field(default_factory=list, max_length=20)
     max_views: int = Field(default=5, ge=1, le=10)
     as_of_date: str | None = Field(default=None, description="Optional YYYY-MM-DD anchor date")
-    provider: Literal["deepseek", "qwen"] = "deepseek"
+    provider: Literal["deepseek", "qwen", "volcengine_ark", "zhipu", "custom"] = "deepseek"
     model: str | None = None
     confirm_paid_llm: bool = False
 

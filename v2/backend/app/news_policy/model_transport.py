@@ -268,7 +268,10 @@ class GenerativeTransport:
         if model['api_endpoint'].rstrip('/') != 'https://api.deepseek.com/v1':
             raise ValueError('deepseek_official_endpoint_required')
         has_env_key = bool(config.get(model['api_key_env']))
-        has_ui_profile = bool(resolve_runtime_candidates(provider_hint='deepseek'))
+        has_ui_profile = any(
+            resolve_runtime_candidates(task_id=tid, provider_hint='deepseek')
+            for tid in ('source', 'navigation', 'eligibility', 'shared', 'card')
+        )
         if not has_env_key and not has_ui_profile:
             raise ValueError('deepseek_api_key_missing')
         keys = numbered_keys(config, model['api_key_env']) if has_env_key else []
@@ -288,6 +291,8 @@ class GenerativeTransport:
             task_id = task.get('task_type') or ('source' if mode == 'source_low' else 'navigation')
             ui_candidates = resolve_runtime_candidates(task_id=task_id, provider_hint='deepseek')
             if ui_candidates:
+                from app.llm.slot_health import record_runtime_slot_status
+
                 for idx, cand in enumerate(ui_candidates):
                     extra_ui = build_extra_body_for_profile(cand)
                     try:
@@ -304,11 +309,18 @@ class GenerativeTransport:
                             result = send(client.chat.completions.create, **call_kw)
                     except Exception as error:
                         status = _http_status(error)
+                        if status == 402:
+                            record_runtime_slot_status(cand['provider'], idx + 1, 'quota_exhausted_402')
+                        elif status in {401, 403}:
+                            record_runtime_slot_status(cand['provider'], idx + 1, 'auth_forbidden_403')
+                        elif status == 429:
+                            record_runtime_slot_status(cand['provider'], idx + 1, 'rate_limited_429')
                         if status in {402, 429} and idx + 1 < len(ui_candidates):
                             continue
                         error.news_account_id = cand['profile_id']
                         error.news_account_wait_seconds = 0
                         raise
+                    record_runtime_slot_status(cand['provider'], idx + 1, 'healthy')
                     choice = result.choices[0]
                     if choice.finish_reason != 'stop' or not isinstance(choice.message.content, str) or not choice.message.content.strip():
                         raise ValueError('incomplete_response')

@@ -94,11 +94,13 @@ def _classify_error_text(text: str) -> str:
 
 def _discover_slot_defs(config: dict[str, str]) -> list[tuple[str, int, str, str]]:
     """Return list of (provider, slot_index, env_key_name, display_label) using ONLY env key names."""
+    ark_key = "ARK_READING_API_KEY" if (config.get("ARK_READING_API_KEY") or "").strip() else "VOLCENGINE_API_KEY"
     defs: list[tuple[str, int, str, str]] = [
         ("deepseek", 1, "DEEPSEEK_API_KEY", "DeepSeek 官方 #1"),
         ("deepseek", 2, "DEEPSEEK_API_KEY_2", "DeepSeek 官方 #2"),
         ("qwen", 1, "DASHSCOPE_API_KEY", "百炼 Qwen #1"),
-        ("volcengine_ark", 1, "VOLCENGINE_API_KEY", "火山方舟 Ark #1"),
+        ("volcengine_ark", 1, ark_key, "火山方舟 Ark #1"),
+        ("zhipu", 1, "ZHIPU_API_KEY", "智谱 GLM #1"),
         ("typesafe_jev", 1, "TYPESAFE_API_KEY", "Typesafe / JEV #1"),
     ]
     # Also surface any additional numbered DeepSeek slots (e.g. _3, _4) if present in config keys
@@ -136,6 +138,8 @@ def get_llm_slot_health(conn: sqlite3.Connection | None = None) -> dict[str, Any
                 provider = "qwen"
             elif "ark" in slot_raw or "volc" in slot_raw:
                 provider = "volcengine_ark"
+            elif "zhipu" in slot_raw or "glm" in slot_raw:
+                provider = "zhipu"
             elif "jev" in slot_raw or "typesafe" in slot_raw:
                 provider = "typesafe_jev"
             else:
@@ -211,6 +215,13 @@ def get_llm_slot_health(conn: sqlite3.Connection | None = None) -> dict[str, Any
     }
     ui_task_routes = ui_payload.get("task_routes") or {}
 
+    _TASK_ALIASES: dict[str, tuple[str, ...]] = {
+        "object_graph_build": ("object_identity_resolve_v1", "object_profile_extract_v1", "object_relation_proposal_v1"),
+        "news_screening": ("screening", "navigation", "source"),
+        "text_research_ask": ("research",),
+        "research_event_ai_report": ("L5_research_event_report", "L5_daily_brief_comment"),
+    }
+
     def _task_entry(
         task_id: str,
         label: str,
@@ -222,6 +233,11 @@ def get_llm_slot_health(conn: sqlite3.Connection | None = None) -> dict[str, Any
         notes: str,
     ) -> dict[str, Any]:
         route_ov = ui_task_routes.get(task_id) if isinstance(ui_task_routes, dict) else None
+        if not route_ov and isinstance(ui_task_routes, dict):
+            for alias in _TASK_ALIASES.get(task_id, ()):
+                if ui_task_routes.get(alias):
+                    route_ov = ui_task_routes.get(alias)
+                    break
         bound_profile = ui_by_id.get(str(route_ov.get("profile_id") or "")) if isinstance(route_ov, dict) else None
         active_prov_profile = ui_active_by_provider.get(primary_provider)
         effective_profile = bound_profile or active_prov_profile

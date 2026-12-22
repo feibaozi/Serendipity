@@ -36,7 +36,7 @@ class CopilotPostmortemRequest(BaseModel):
     run_id: str | None = Field(default=None, max_length=128)
     paper_portfolio_id: str | None = Field(default=None, max_length=128)
     extra_context: dict[str, Any] = Field(default_factory=dict)
-    provider: Literal["deepseek", "qwen"] = "deepseek"
+    provider: Literal["deepseek", "qwen", "volcengine_ark", "zhipu", "custom"] = "deepseek"
     model: str | None = None
     confirm_paid_llm: bool = False
 

@@ -28,7 +28,7 @@ from app.news_policy.model_transport import account_pool, settings
 from app.quant_studio.config import utc_now_iso
 
 
-ALLOWED_PROVIDERS = ("deepseek", "qwen")
+ALLOWED_PROVIDERS = ("deepseek", "qwen", "volcengine_ark", "zhipu", "custom")
 ALLOWED_TASK_TYPES = ("paper_to_factor", "postmortem", "bl_views_draft", "alpha_evolve")
 
 _PROVIDER_CONFIG: dict[str, dict[str, Any]] = {
@@ -43,6 +43,24 @@ _PROVIDER_CONFIG: dict[str, dict[str, Any]] = {
         "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
         "default_model": "qwen-plus",
         "extra_body": {"enable_thinking": False},
+    },
+    "volcengine_ark": {
+        "env_base": "ARK_READING_API_KEY",
+        "base_url": "https://ark.cn-beijing.volces.com/api/v3",
+        "default_model": "deepseek-v3-250324",
+        "extra_body": {},
+    },
+    "zhipu": {
+        "env_base": "ZHIPU_API_KEY",
+        "base_url": "https://open.bigmodel.cn/api/paas/v4",
+        "default_model": "glm-4.7-flash",
+        "extra_body": {},
+    },
+    "custom": {
+        "env_base": "DEEPSEEK_API_KEY",
+        "base_url": "https://api.deepseek.com/v1",
+        "default_model": "gpt-4o-mini",
+        "extra_body": {},
     },
 }
 

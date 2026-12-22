@@ -87,7 +87,7 @@ class PaperToFactorRequest(BaseModel):
     year: int | None = Field(default=None, ge=1900, le=2100)
     source_kind: Literal["academic_paper", "broker_report", "in_house", "paid_vendor"] = "academic_paper"
     preferred_mode: Literal["auto", "dsl", "python_panel"] = "auto"
-    provider: Literal["deepseek", "qwen"] = "deepseek"
+    provider: Literal["deepseek", "qwen", "volcengine_ark", "zhipu", "custom"] = "deepseek"
     model: str | None = None
     confirm_paid_llm: bool = False
     max_repair_rounds: int = Field(default=2, ge=0, le=MAX_REPAIR_ROUNDS_HARD_CAP)

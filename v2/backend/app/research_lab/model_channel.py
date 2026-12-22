@@ -90,7 +90,10 @@ def send_once(route, packet, output_tokens, *, before_send, build_messages=messa
             raise ValueError('native method provider output boundary changed')
 
     ui_candidates = resolve_runtime_candidates(task_id='single_agent_lab', provider_hint='deepseek')
+    ui_thinking_used = None
     if ui_candidates:
+        from app.llm.slot_health import record_runtime_slot_status
+
         before_called = False
         raw = None
         response = None
@@ -99,11 +102,19 @@ def send_once(route, packet, output_tokens, *, before_send, build_messages=messa
                 before_send()
                 before_called = True
             extra_ui = build_extra_body_for_profile(cand)
+            ui_thinking_used = bool(cand.get('thinking_enabled', False))
             try:
                 with OpenAI(api_key=cand['api_key'], base_url=cand['base_url'], timeout=120, max_retries=0) as client:
                     output = {} if output_tokens is None else dict(max_tokens=int(cand['max_tokens']))
                     if native_request:
-                        parameters = dict(payload, extra_body={**extra_ui, **payload['extra_body']})
+                        parameters = dict(payload)
+                        parameters['max_tokens'] = int(cand['max_tokens'])
+                        if extra_ui:
+                            parameters['extra_body'] = {**(payload.get('extra_body') or {}), **extra_ui}
+                        else:
+                            parameters.pop('extra_body', None)
+                        if not ui_thinking_used:
+                            parameters.pop('reasoning_effort', None)
                         output = {}
                     else:
                         parameters = dict(messages=payload, response_format={'type': 'json_object'})
@@ -113,9 +124,16 @@ def send_once(route, packet, output_tokens, *, before_send, build_messages=messa
                         model=cand['model_name'], temperature=0, **parameters, **output
                     )
                     response = raw.parse()
+                record_runtime_slot_status(cand['provider'], idx + 1, 'healthy')
                 break
             except Exception as exc:
                 status = getattr(exc, 'status_code', None) or getattr(getattr(exc, 'response', None), 'status_code', None)
+                if status == 402:
+                    record_runtime_slot_status(cand['provider'], idx + 1, 'quota_exhausted_402')
+                elif status in {401, 403}:
+                    record_runtime_slot_status(cand['provider'], idx + 1, 'auth_forbidden_403')
+                elif status == 429:
+                    record_runtime_slot_status(cand['provider'], idx + 1, 'rate_limited_429')
                 if status in {402, 429} and idx + 1 < len(ui_candidates):
                     continue
                 raise
@@ -151,4 +169,6 @@ def send_once(route, packet, output_tokens, *, before_send, build_messages=messa
     if native_request:
         result['provider_message'] = choice.message.model_dump(mode='json') if choice else None
         result['tool_calls'] = result['provider_message'].get('tool_calls') if choice else None
+        if ui_thinking_used is not None:
+            result['ui_thinking_enabled'] = ui_thinking_used
     return result

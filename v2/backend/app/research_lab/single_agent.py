@@ -353,7 +353,7 @@ def run(directory, text=None, *, event=None, model=None):
         while True:
             reply = send_packet(packet)
             reasoning = reply.get('provider_message', {}).get('reasoning_content')
-            if not isinstance(reasoning, str):
+            if reply.get('ui_thinking_enabled', True) and not isinstance(reasoning, str):
                 raise ValueError('Thinking response missing reasoning_content')
             try:
                 parsed = normalize_response(dict(content=reply['content'],

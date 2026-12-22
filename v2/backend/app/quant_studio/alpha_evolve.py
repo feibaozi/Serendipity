@@ -78,7 +78,7 @@ class AlphaEvolveStepRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     confirm_paid_llm: bool = False
-    provider: Literal["deepseek", "qwen"] = "deepseek"
+    provider: Literal["deepseek", "qwen", "volcengine_ark", "zhipu", "custom"] = "deepseek"
     model: str | None = None
     user_guidance: str = Field(default="", max_length=32000)
 
