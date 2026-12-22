@@ -852,7 +852,7 @@ export default function ResearchLab() {
                         </label>
                         <span className="rl-llm-notice">
                           <AlertTriangle size={13} />
-                          将调用外部模型（显式人工确认）
+                          将调用外部模型（显式人工确认；若已在「任务路由」绑定 single_agent_lab 凭证则优先按 UI 凭证池执行）
                         </span>
                       </div>
 

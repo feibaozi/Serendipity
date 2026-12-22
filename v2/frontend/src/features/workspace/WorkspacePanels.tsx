@@ -28,7 +28,7 @@ export function MarketSnapshotPanel({ snapshot, evidence, evidenceDetail, eviden
   const breadthSourceFlags = Array.isArray(breadthSource?.['quality_flags'])
     ? breadthSource['quality_flags'] as unknown[]
     : [];
-  const sectorSourceId = snapshot?.sector_source_id === 'choice/sector' ? 'Choice 固定目录' : '系统默认口径';
+  const sectorSourceId = snapshot?.sector_source_id ? 'QDC 板块观察' : '系统默认口径';
   return (
     <section className="work-grid">
       <MagicCard as="article" className="panel hero-panel">
@@ -235,7 +235,7 @@ export function MarketEnvironmentPanel({ data }: { data: MarketEnvironmentData |
         </div>
       </div>
       {!latest ? (
-        <p className="muted">完成一次每日分析快照后，这里会显示市场风险偏好、可交易环境和缺失数据。</p>
+        <p className="muted">完成今日 QDC 盘后同步后，这里会显示市场风险偏好、可交易环境和缺失数据。</p>
       ) : (
         <>
           <div className="market-environment-summary">

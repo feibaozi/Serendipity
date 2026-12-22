@@ -31,6 +31,7 @@ class ResolutionRequest(StrictModel):
     node_id: Key
     proposal: ObjectDraft
     research_profile: ResearchProfile
+    confirm_paid_llm: bool = False
 
 
 class NodeProposal(StrictModel):
@@ -42,6 +43,7 @@ class NodeProposal(StrictModel):
 class DomainResolutionRequest(StrictModel):
     domain_id: Key
     nodes: list[NodeProposal] = Field(min_length=1, max_length=2000)
+    confirm_paid_llm: bool = False
 
     @model_validator(mode='after')
     def unique_nodes(self):

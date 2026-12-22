@@ -148,7 +148,11 @@ def prepare_domain_stocks(domain_id, *, expected_config_hash):
                 definition=f'Listed company identified by {symbol}',
                 identity=stock_identity(symbol),
                 evidence=[{'source_kind': 'registry',
-                           'source_ref': 'stock_basic_v2/' + row['stock_code'] + '/' + row['source_id'],
+                           'source_ref': (
+                               f"qdc/instrument_identity/{row['stock_code']}"
+                               if str(row.get('source_id') or '') == 'qdc/instrument_identity'
+                               else 'stock_basic_v2/' + row['stock_code'] + '/' + row['source_id']
+                           ),
                            'statement': json_value(row)} for row in records])
             conn = get_conn()
             try:

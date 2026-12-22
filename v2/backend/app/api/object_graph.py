@@ -35,6 +35,11 @@ def read_identity_review(domain_id: str = Query(min_length=1,max_length=160)):
 
 @router.post('/identity-decisions')
 def save_identity_decision(payload: Decision, background_tasks: BackgroundTasks):
+    if not payload.confirm:
+        raise HTTPException(
+            status_code=403,
+            detail='付费 LLM 确认闸门未开启：请显式确认（confirm=true）以保存身份决策并触发后续图谱构建。',
+        )
     try:
         result = decide_identity(payload)
     except (ValueError,FileNotFoundError) as exc:
@@ -197,6 +202,11 @@ def build_profile_index(object_id: str, version: int | None = Query(default=None
 
 @router.post('/initialize')
 def initialize_objects(payload: DomainResolutionRequest):
+    if not payload.confirm_paid_llm:
+        raise HTTPException(
+            status_code=403,
+            detail='付费 LLM 确认闸门未开启：请显式传入 confirm_paid_llm=true 以执行领域标准对象初始化。',
+        )
     try:
         return initialize_domain_objects(payload)
     except FileNotFoundError as exc:
@@ -217,6 +227,11 @@ def identity_readiness(domain_id: str = Query(min_length=1, max_length=160)):
 
 @router.post('/resolutions')
 def resolve_identity(payload: ResolutionRequest):
+    if not payload.confirm_paid_llm:
+        raise HTTPException(
+            status_code=403,
+            detail='付费 LLM 确认闸门未开启：请显式传入 confirm_paid_llm=true 以执行节点对象身份消歧。',
+        )
     try:
         return resolve_node(payload)
     except FileNotFoundError as exc:

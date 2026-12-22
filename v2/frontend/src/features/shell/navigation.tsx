@@ -135,7 +135,6 @@ export const sectionOptions: Record<ViewKey, SectionOption[]> = {
   ],
   stock: [
     { id: 'profile', label: '个股画像与K线', icon: <Target size={15} /> },
-    { id: 'signals', label: '信号可执行性', icon: <Activity size={15} /> },
   ],
   news: [],
   research: [

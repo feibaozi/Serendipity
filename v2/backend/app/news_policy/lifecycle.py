@@ -11,18 +11,49 @@ from app.news_policy.traversal import Network, CONTRACT, digest
 from app.object_graph.market_drivers import load_catalog
 
 
+def _table_exists(conn, table_name: str) -> bool:
+    return bool(
+        conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+            (table_name,),
+        ).fetchone()
+    )
+
+
 def _referenced(conn, news_id):
-    return bool(conn.execute('''SELECT 1 FROM raw_evidence_v2 WHERE
-        json_extract(CASE WHEN json_valid(llm_extract_json) THEN llm_extract_json ELSE '{}' END,
-                     '$.source_news_id')=?
-        UNION ALL SELECT 1 FROM catalyst_event_v2 WHERE news_id=?
-        UNION ALL SELECT 1 FROM news_archive_index_v2 WHERE news_id=?
-        UNION ALL SELECT 1 FROM news_object_reading_v2 WHERE news_id=? AND relation_level<>'unrelated'
-        UNION ALL SELECT 1 FROM standard_text_relation_v2 r
-            JOIN news_standard_reading_v2 n USING(reading_id) WHERE n.news_id=?
-        UNION ALL SELECT 1 FROM news_navigation_job_v2 WHERE news_id=? AND status='succeeded'
-            AND (json_array_length(raw_answer,'$.groups')>0 OR json_array_length(raw_answer,'$.unknown')>0) LIMIT 1''',
-        (news_id,)*6).fetchone())
+    clauses: list[str] = []
+    params: list[str] = []
+    if _table_exists(conn, 'raw_evidence_v2'):
+        clauses.append(
+            "SELECT 1 FROM raw_evidence_v2 WHERE "
+            "json_extract(CASE WHEN json_valid(llm_extract_json) THEN llm_extract_json ELSE '{}' END, "
+            "'$.source_news_id')=?"
+        )
+        params.append(news_id)
+    if _table_exists(conn, 'catalyst_event_v2'):
+        clauses.append('SELECT 1 FROM catalyst_event_v2 WHERE news_id=?')
+        params.append(news_id)
+    if _table_exists(conn, 'news_archive_index_v2'):
+        clauses.append('SELECT 1 FROM news_archive_index_v2 WHERE news_id=?')
+        params.append(news_id)
+    if _table_exists(conn, 'news_object_reading_v2'):
+        clauses.append("SELECT 1 FROM news_object_reading_v2 WHERE news_id=? AND relation_level<>'unrelated'")
+        params.append(news_id)
+    if _table_exists(conn, 'standard_text_relation_v2') and _table_exists(conn, 'news_standard_reading_v2'):
+        clauses.append(
+            'SELECT 1 FROM standard_text_relation_v2 r '
+            'JOIN news_standard_reading_v2 n USING(reading_id) WHERE n.news_id=?'
+        )
+        params.append(news_id)
+    if _table_exists(conn, 'news_navigation_job_v2'):
+        clauses.append(
+            "SELECT 1 FROM news_navigation_job_v2 WHERE news_id=? AND status='succeeded' "
+            "AND (json_array_length(raw_answer,'$.groups')>0 OR json_array_length(raw_answer,'$.unknown')>0)"
+        )
+        params.append(news_id)
+    if not clauses:
+        return False
+    return bool(conn.execute(' UNION ALL '.join(clauses) + ' LIMIT 1', tuple(params)).fetchone())
 
 
 def assess_news(conn, *, news_id, graph, profiles, index_hash, driver_object_ids, as_of,

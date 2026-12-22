@@ -135,7 +135,7 @@ const workflows: Workflow[] = [
           { title: '研究需求与审批闸门', detail: '人工审阅计划后启动隔离沙盒' },
           {
             title: '单 Agent 规划与实验',
-            detail: '8704 独立进程 · 共享本机 DPAPI 凭证池',
+            detail: '.venv 隔离桥接 · 共享本机 DPAPI 凭证池',
             task: 'single_agent_lab',
           },
         ],
@@ -148,7 +148,6 @@ const modelNames: Record<string, string> = {
   'qwen3.7-flash': 'Qwen3.7-Flash',
   'deepseek-flash': 'DeepSeek Flash',
   'ark-deepseek': 'DeepSeek（方舟）',
-  'agnes-2.5-flash': 'Agnes 2.5 Flash',
   'glm-4.7-flash': 'GLM-4.7-Flash',
 };
 const modelName = (id: string) => modelNames[id] || id;

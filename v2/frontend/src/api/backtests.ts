@@ -471,16 +471,6 @@ export function fetchBacktestLimitFactCoverage(params: {
   return getJson<ApiResponse<BacktestLimitFactCoverage>>('/api/v2/backtests/execution-facts/limits/coverage?' + query.toString());
 }
 
-export function refreshBacktestLimitFacts(params: {
-  startDate: string;
-  endDate: string;
-}): Promise<ApiResponse<BacktestLimitFactRefreshResult>> {
-  return postJson<ApiResponse<BacktestLimitFactRefreshResult>>(
-    '/api/v2/backtests/execution-facts/limits/refresh',
-    { start_date: params.startDate, end_date: params.endDate },
-  );
-}
-
 export function fetchBacktestOrderFacts(runId: string): Promise<ApiResponse<BacktestOrderFactCollection>> {
   return getJson<ApiResponse<BacktestOrderFactCollection>>(
     '/api/v2/backtests/static/' + encodeURIComponent(runId) + '/execution-facts/orders',
@@ -561,19 +551,6 @@ export function executeStaticBacktest(payload: {
   execution_constraint_model?: 'valuation_only' | 'a_share_fact_check_v1' | 'a_share_fact_check_v2';
 }): Promise<ApiResponse<BacktestRun>> {
   return postJson<ApiResponse<BacktestRun>>('/api/v2/backtests/static', payload);
-}
-
-export function startBacktestBulkDailyBackfill(payload: {
-  universe_snapshot_id: string;
-  start_date?: string | null;
-  end_date?: string | null;
-  max_retries?: number;
-}): Promise<ApiResponse<BacktestBulkDailyBackfillJob>> {
-  return postJson<ApiResponse<BacktestBulkDailyBackfillJob>>('/api/v2/backtests/daily-backfill/bulk', payload);
-}
-
-export function fetchBacktestBulkDailyBackfill(jobId: string): Promise<ApiResponse<BacktestBulkDailyBackfillJob>> {
-  return getJson<ApiResponse<BacktestBulkDailyBackfillJob>>('/api/v2/backtests/daily-backfill/bulk/' + encodeURIComponent(jobId));
 }
 
 export function fetchStaticBacktests(params: {

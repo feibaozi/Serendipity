@@ -118,7 +118,7 @@ export function useStockResearchState({
           const evidence = await fetchStockScoreEvidence(context);
           if (requestSeq === stockRequestSeq.current) setStockEvidenceDetail(evidence.ok ? evidence.data : null);
         }
-        if (data.research_fit?.evaluation_context) {
+        if (data.signal && data.research_fit?.evaluation_context) {
           const scope = data.research_fit.evaluation_context;
           const review = await fetchStockTradeSignalReview(
             normalizedSymbol,

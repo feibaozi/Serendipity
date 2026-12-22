@@ -551,12 +551,14 @@ export function sendThemePreviewChat(
   themeId: string,
   userMessage: string,
   conversationHistory: ThemePreviewMessage[] = [],
+  confirmPaidLlm = true,
 ): Promise<ApiResponse<ThemePreviewChatResult>> {
   return postJson<ApiResponse<ThemePreviewChatResult>>('/api/v2/llm/theme-preview-chat', {
     domain_id: domainId,
     theme_id: themeId,
     user_message: userMessage,
-    conversation_history: conversationHistory.slice(-8),
+    conversation_history: conversationHistory.slice(-30),
+    confirm_paid_llm: confirmPaidLlm,
   });
 }
 

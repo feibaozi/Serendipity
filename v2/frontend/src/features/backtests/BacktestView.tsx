@@ -13,7 +13,6 @@ import {
   fetchBacktestReadiness,
   fetchStaticBacktest,
   fetchStaticBacktests,
-  refreshBacktestLimitFacts as refreshBacktestLimitFactsApi,
   type BacktestAnalytics,
   type BacktestBenchmarkCoverage,
   type BacktestBulkDailyBackfillJob,
@@ -72,8 +71,10 @@ export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null) {
   const [backtestLoading, setBacktestLoading] = useState(false);
   const [backtestError, setBacktestError] = useState<string | null>(null);
   const initialParams = new URLSearchParams(window.location.search);
-  const [backtestEntryDate, setBacktestEntryDate] = useState(initialParams.get('entry_date') || '2026-06-15');
-  const [backtestEndDate, setBacktestEndDate] = useState(initialParams.get('end_date') || '2026-07-15');
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const thirtyDaysAgoIso = new Date(Date.now() - 30 * 86400 * 1000).toISOString().slice(0, 10);
+  const [backtestEntryDate, setBacktestEntryDate] = useState(initialParams.get('entry_date') || thirtyDaysAgoIso);
+  const [backtestEndDate, setBacktestEndDate] = useState(initialParams.get('end_date') || todayIso);
   const [backtestPricingMode, setBacktestPricingMode] = useState<'hfq' | 'raw'>('hfq');
   const [backtestBenchmarkCode, setBacktestBenchmarkCode] = useState('000300.XSHG');
   const [backtestSymbolsText, setBacktestSymbolsText] = useState(initialParams.get('symbols') || '600519,000001');
@@ -145,14 +146,10 @@ export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null) {
     if (!startDate || !resolvedEndDate) return;
     setBacktestLimitFactLoading(true);
     setBacktestLimitFactError(null);
-    refreshBacktestLimitFactsApi({ startDate, endDate: resolvedEndDate })
-      .then((refreshResult) => {
-        if (!refreshResult.ok) throw new Error(refreshResult.error || '抓取涨跌停事实失败');
-        return fetchBacktestLimitFactCoverage({ startDate, endDate: resolvedEndDate });
-      })
+    fetchBacktestLimitFactCoverage({ startDate, endDate: resolvedEndDate })
       .then((coverageResult) => {
         if (!coverageResult.ok || !coverageResult.data) {
-          throw new Error(coverageResult.error || '读取涨跌停事实覆盖失败');
+          throw new Error(coverageResult.error || '读取 QDC 涨跌停事实覆盖失败');
         }
         setBacktestLimitFactCoverage(coverageResult.data);
       })

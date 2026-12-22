@@ -25,7 +25,7 @@ def friendly_error(category: str) -> str:
     messages = {
         "policy_rejected": "当前请求未通过模型安全校验，请改为请求事实整理、风险边界或后续观察点。",
         "parameter_unsupported": "当前模型不支持本次调用参数，已记录模型兼容性问题。",
-        "account_unavailable": "当前模型账户或订阅不可用，请检查 Agnes/DeepSeek 的账户状态。",
+        "account_unavailable": "当前模型账户或订阅不可用，请在「系统管理 → 任务路由与槽位体检」检查 LLM 凭证状态。",
         "authentication_failed": "当前模型凭证不可用，请检查 LLM 配置。",
         "rate_limited": "当前模型请求频率受限，请稍后重试。",
         "timeout": "当前模型响应超时，请稍后重试。",

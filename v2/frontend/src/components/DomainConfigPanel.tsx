@@ -143,7 +143,7 @@ export function DomainConfigPanel({ selectedDomain, onSaved, mode = 'direct', in
     fetchLlmSlotHealth()
       .then((res) => {
         if (!active) return;
-        const ds = (res.slots ?? []).filter((s) => s.provider === 'deepseek');
+        const ds = (res.slots ?? []).filter((s) => s.configured);
         setDeepseekSlots(ds);
       })
       .catch(() => undefined);
