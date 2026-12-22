@@ -661,3 +661,131 @@ def get_backtest_price_grid(
     finally:
         conn.close()
 
+
+def get_domain_qdc_market_coverage(
+    stock_codes: list[str],
+    *,
+    store_path: str | Path | None = None,
+) -> dict[str, Any] | None:
+    """Strictly read-only QDC market & financial coverage check for a domain's A-share codes.
+
+    Returns ``None`` if ``qdc_market.sqlite`` is unavailable or has no published ``stock_daily``
+    rows (e.g., isolated offline unit tests without a QDC market store).
+    """
+    try:
+        resolved = _resolve_store(store_path)
+    except Exception:
+        return None
+    if not resolved.exists():
+        return None
+
+    clean_codes = sorted({str(c).strip() for c in (stock_codes or []) if str(c).strip()})
+    try:
+        conn = connect_ro(resolved)
+    except Exception:
+        return None
+    try:
+        has_daily = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='stock_daily'"
+        ).fetchone()
+        if not has_daily:
+            return None
+        any_row = conn.execute("SELECT 1 FROM stock_daily LIMIT 1").fetchone()
+        if not any_row:
+            return None
+
+        if not clean_codes:
+            return {
+                "source": "qdc_market",
+                "expected_codes": 0,
+                "daily_covered": 0,
+                "daily_rows": 0,
+                "daily_coverage_pct": 100.0,
+                "daily_missing_codes": [],
+                "financial_covered": 0,
+                "financial_rows": 0,
+                "financial_coverage_pct": 100.0,
+                "financial_missing_codes": [],
+                "valuation_covered": 0,
+            }
+
+        ph = ",".join("?" for _ in clean_codes)
+        id_rows = conn.execute(
+            f"""
+            SELECT code6, instrument_id
+            FROM (
+                SELECT code6, instrument_id,
+                       ROW_NUMBER() OVER (PARTITION BY code6 ORDER BY publication_id DESC) AS rn
+                FROM instrument_identity
+                WHERE code6 IN ({ph})
+            ) WHERE rn = 1
+            """,
+            clean_codes,
+        ).fetchall()
+        code_to_iid = {str(r["code6"]): str(r["instrument_id"]) for r in id_rows}
+        iid_to_code = {v: k for k, v in code_to_iid.items()}
+        iids = sorted(code_to_iid.values())
+
+        daily_covered_codes: set[str] = set()
+        daily_rows = 0
+        fin_covered_codes: set[str] = set()
+        fin_rows = 0
+        val_covered_codes: set[str] = set()
+
+        if iids:
+            iph = ",".join("?" for _ in iids)
+            for r in conn.execute(
+                f"SELECT instrument_id, COUNT(*) AS cnt FROM stock_daily "
+                f"WHERE instrument_id IN ({iph}) AND close IS NOT NULL GROUP BY instrument_id",
+                iids,
+            ).fetchall():
+                code6 = iid_to_code.get(str(r["instrument_id"]))
+                if code6:
+                    daily_covered_codes.add(code6)
+                    daily_rows += int(r["cnt"] or 0)
+
+            has_fin = conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='stock_financial_current'"
+            ).fetchone()
+            if has_fin:
+                for r in conn.execute(
+                    f"SELECT instrument_id, COUNT(*) AS cnt FROM stock_financial_current "
+                    f"WHERE instrument_id IN ({iph}) GROUP BY instrument_id",
+                    iids,
+                ).fetchall():
+                    code6 = iid_to_code.get(str(r["instrument_id"]))
+                    if code6:
+                        fin_covered_codes.add(code6)
+                        fin_rows += int(r["cnt"] or 0)
+
+            has_val = conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='stock_valuation_daily'"
+            ).fetchone()
+            if has_val:
+                for r in conn.execute(
+                    f"SELECT DISTINCT instrument_id FROM stock_valuation_daily "
+                    f"WHERE instrument_id IN ({iph})",
+                    iids,
+                ).fetchall():
+                    code6 = iid_to_code.get(str(r["instrument_id"]))
+                    if code6:
+                        val_covered_codes.add(code6)
+
+        total = len(clean_codes)
+        return {
+            "source": "qdc_market",
+            "expected_codes": total,
+            "daily_covered": len(daily_covered_codes),
+            "daily_rows": daily_rows,
+            "daily_coverage_pct": round(len(daily_covered_codes) / total * 100, 2),
+            "daily_missing_codes": [c for c in clean_codes if c not in daily_covered_codes],
+            "financial_covered": len(fin_covered_codes),
+            "financial_rows": fin_rows,
+            "financial_coverage_pct": round(len(fin_covered_codes) / total * 100, 2),
+            "financial_missing_codes": [c for c in clean_codes if c not in fin_covered_codes],
+            "valuation_covered": len(val_covered_codes),
+        }
+    finally:
+        conn.close()
+
+

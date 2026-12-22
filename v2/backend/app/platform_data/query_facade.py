@@ -44,6 +44,7 @@ from app.platform_data.queries.sector_rotation import (
 )
 from app.platform_data.queries.stock_series import (
     get_backtest_price_grid,
+    get_domain_qdc_market_coverage,
     get_stock_daily,
     get_stock_qdc_five_domains,
 )
@@ -60,6 +61,7 @@ from app.platform_data.queries.watermarks import (
 __all__ = [
     "DOMAIN_LABELS",
     "get_backtest_price_grid",
+    "get_domain_qdc_market_coverage",
     "get_board_daily_history",
     "get_board_date_range",
     "get_board_member_observations",

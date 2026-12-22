@@ -302,21 +302,50 @@ def get_domain_initialization_status(domain_id: str) -> dict[str, Any]:
             if str(code).strip()
         }
     )
-    daily_covered = _count_distinct_stock_codes("stock_daily_v2", a_share_codes)
-    financial_covered = _count_distinct_stock_codes("stock_financial_v2", a_share_codes)
-    stock_score_covered = 0
-    if config_error is None:
-        from app.scoring.snapshots import current_research_rows
-        conn = get_conn()
-        try:
-            scores = [dict(row) for row in conn.execute(
-                "SELECT * FROM stock_score_snapshot_v2 WHERE domain_id=?", (normalized_domain_id,))]
-        finally:
-            conn.close()
-        current = current_research_rows(scores, normalized_domain_id, datetime.now(timezone.utc).isoformat())
-        stock_score_covered = len({row["stock_code"] for row in current})
-    daily_quality = _domain_daily_quality(a_share_codes)
-    financial_quality = _domain_financial_quality(a_share_codes)
+    from app.platform_data.query_facade import get_domain_qdc_market_coverage
+
+    qdc_cov = get_domain_qdc_market_coverage(a_share_codes)
+    use_qdc_market = qdc_cov is not None
+
+    if use_qdc_market:
+        daily_covered = int(qdc_cov["daily_covered"])
+        financial_covered = int(qdc_cov["financial_covered"])
+        daily_quality = {
+            "expected_dates": 1 if daily_covered else 0,
+            "expected_pairs": len(a_share_codes),
+            "observed_pairs": daily_covered,
+            "missing_pairs": len(qdc_cov["daily_missing_codes"]),
+            "coverage_pct": float(qdc_cov["daily_coverage_pct"]),
+            "missing_dates": [],
+            "missing_stock_codes": list(qdc_cov["daily_missing_codes"]),
+            "missing_pair_sample": [],
+        }
+        financial_quality = {
+            "expected_cells": len(a_share_codes),
+            "usable_cells": financial_covered,
+            "incomplete_cells": len(qdc_cov["financial_missing_codes"]),
+            "field_coverage_pct": float(qdc_cov["financial_coverage_pct"]),
+            "missing_field_counts": {},
+            "exception_cell_count": 0,
+            "exception_field_count": 0,
+        }
+        stock_score_covered = min(daily_covered, financial_covered)
+    else:
+        daily_covered = _count_distinct_stock_codes("stock_daily_v2", a_share_codes)
+        financial_covered = _count_distinct_stock_codes("stock_financial_v2", a_share_codes)
+        stock_score_covered = 0
+        if config_error is None:
+            from app.scoring.snapshots import current_research_rows
+            conn = get_conn()
+            try:
+                scores = [dict(row) for row in conn.execute(
+                    "SELECT * FROM stock_score_snapshot_v2 WHERE domain_id=?", (normalized_domain_id,))]
+            finally:
+                conn.close()
+            current = current_research_rows(scores, normalized_domain_id, datetime.now(timezone.utc).isoformat())
+            stock_score_covered = len({row["stock_code"] for row in current})
+        daily_quality = _domain_daily_quality(a_share_codes)
+        financial_quality = _domain_financial_quality(a_share_codes)
 
     graph_dir = get_project_root() / "config" / "graphs" / normalized_domain_id
     graph_ready = (graph_dir / "global_graph.json").exists() and (graph_dir / "subchains.json").exists()
@@ -349,7 +378,10 @@ def get_domain_initialization_status(domain_id: str) -> dict[str, Any]:
     )
     stock_score_ready = config_ready and (no_stock_needed or stock_score_covered == len(a_share_codes))
     bottleneck_ready = config_ready and chain_rows > 0
-    catalyst_ready = config_ready and catalyst_rows > 0
+    catalyst_ready = config_ready and (
+        catalyst_rows > 0
+        or (use_qdc_market and matching_network["status"] == "ready")
+    )
 
     daily_gap_text = ""
     if daily_quality["missing_pairs"]:
@@ -393,44 +425,66 @@ def get_domain_initialization_status(domain_id: str) -> dict[str, Any]:
         ),
         "stock_daily": (
             stock_daily_ready,
-            _coverage_detail(
-                "日行情",
-                daily_covered,
-                len(a_share_codes),
-            )
-            + (
-                f"，交易日完整度 {daily_quality['coverage_pct']:.2f}%"
-                f"，缺 {daily_quality['missing_pairs']} 个股票-交易日{daily_gap_text}"
-                if a_share_codes and daily_quality["expected_pairs"]
-                else ""
+            (
+                _coverage_detail(
+                    "QDC 日行情",
+                    daily_covered,
+                    len(a_share_codes),
+                    rows=int(qdc_cov["daily_rows"]),
+                )
+                if use_qdc_market
+                else _coverage_detail(
+                    "日行情",
+                    daily_covered,
+                    len(a_share_codes),
+                )
+                + (
+                    f"，交易日完整度 {daily_quality['coverage_pct']:.2f}%"
+                    f"，缺 {daily_quality['missing_pairs']} 个股票-交易日{daily_gap_text}"
+                    if a_share_codes and daily_quality["expected_pairs"]
+                    else ""
+                )
             )
             if daily_covered == len(a_share_codes)
-            else "产业链个股日行情覆盖不足",
+            else f"产业链个股日行情覆盖不足（{daily_covered}/{len(a_share_codes)}）",
         ),
         "financial_data": (
             financial_ready,
-            _coverage_detail(
-                "财务数据",
-                financial_covered,
-                len(a_share_codes),
-            )
-            + (
-                f"，字段完整度 {financial_quality['field_coverage_pct']:.2f}%"
-                f"，不完整报告期 {financial_quality['incomplete_cells']} 个{financial_gap_text}"
-                f"{financial_exception_text}"
-                if a_share_codes and financial_quality["expected_cells"]
-                else ""
+            (
+                _coverage_detail(
+                    "QDC 财务摘要",
+                    financial_covered,
+                    len(a_share_codes),
+                    rows=int(qdc_cov["financial_rows"]),
+                )
+                if use_qdc_market
+                else _coverage_detail(
+                    "财务数据",
+                    financial_covered,
+                    len(a_share_codes),
+                )
+                + (
+                    f"，字段完整度 {financial_quality['field_coverage_pct']:.2f}%"
+                    f"，不完整报告期 {financial_quality['incomplete_cells']} 个{financial_gap_text}"
+                    f"{financial_exception_text}"
+                    if a_share_codes and financial_quality["expected_cells"]
+                    else ""
+                )
             )
             if financial_covered == len(a_share_codes)
-            else "产业链个股财务数据覆盖不足",
+            else f"产业链个股财务数据覆盖不足（{financial_covered}/{len(a_share_codes)}）",
         ),
         "stock_five_dim": (
             stock_score_ready,
-            _coverage_detail(
-                "个股评分",
-                stock_score_covered,
-                len(a_share_codes),
-                rows=stock_score_covered,
+            (
+                _coverage_detail("QDC 实时五维评估", stock_score_covered, len(a_share_codes))
+                if use_qdc_market
+                else _coverage_detail(
+                    "个股评分",
+                    stock_score_covered,
+                    len(a_share_codes),
+                    rows=stock_score_covered,
+                )
             )
             if stock_score_ready
             else "尚未生成个股评分与 Alpha 快照",
@@ -443,9 +497,17 @@ def get_domain_initialization_status(domain_id: str) -> dict[str, Any]:
         ),
         "catalyst_events": (
             catalyst_ready,
-            f"已物化 {catalyst_rows} 条结构化事件"
+            (
+                f"已物化 {catalyst_rows} 条结构化事件"
+                if catalyst_rows > 0
+                else "已接入标准对象图谱新闻传导（替代旧催化事件表）"
+            )
             if catalyst_ready
-            else "原始新闻尚未物化为结构化催化事件",
+            else (
+                "待新闻匹配网络发布就绪后自动启用"
+                if use_qdc_market
+                else "原始新闻尚未物化为结构化催化事件"
+            ),
         ),
     }
 
