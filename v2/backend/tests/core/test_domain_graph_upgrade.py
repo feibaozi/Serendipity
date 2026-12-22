@@ -328,6 +328,11 @@ def test_domain_wizard_accepts_long_history_and_identity_repair_prompt() -> None
     assert "object_identity" in repair_prompt
     assert "stock_profiles" in repair_prompt
 
+    from app.object_graph.creation import has_business_materials
+
+    assert has_business_materials(["【资料缺口】本轮生成未提供该公司自身业务、产品与适用条件的公开资料；待服务端公开资料补充。"]) is False
+    assert has_business_materials(["公司主营商用密码芯片与安全模组研发销售，应用于金融与政务信息安全领域。"]) is True
+
 
 def test_qdc_snapshot_refresh_and_plan_a_decoupling_idempotent(
     tmp_path: Path,

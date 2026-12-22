@@ -106,9 +106,24 @@ class StockProfileInput(StrictModel):
 def has_business_materials(materials):
     """Reject explicit placeholders, not business statements containing qualifications."""
     placeholders = {'待补充', '资料待补充', '暂无资料', '无资料', '未知', 'unknown', 'n/a', '待核实'}
-    return any(isinstance(text, str) and bool(text.strip()) and text.strip().rstrip('。.!！;；').lower() not in placeholders
-               and not text.strip().startswith(('资料缺口：', '资料缺口:', '缺少公司自身业务资料'))
-               for text in materials)
+    gap_prefixes = ('资料缺口', '【资料缺口】', '[资料缺口]', '缺少公司自身业务资料', '缺少公开业务资料')
+    gap_markers = ('待服务端公开资料补充', '未提供该公司自身业务', '配置层不作推断填写')
+
+    def _is_valid(text: object) -> bool:
+        if not isinstance(text, str):
+            return False
+        cleaned = text.strip()
+        if not cleaned:
+            return False
+        if cleaned.rstrip('。.!！;；').lower() in placeholders:
+            return False
+        if cleaned.startswith(gap_prefixes):
+            return False
+        if any(marker in cleaned for marker in gap_markers):
+            return False
+        return True
+
+    return any(_is_valid(text) for text in materials)
 
 
 def initialize_saved_domain_objects(domain_id: str, *, expected_config_hash: str | None = None):
