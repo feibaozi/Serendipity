@@ -1,10 +1,8 @@
-import React, { lazy, Suspense, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowDownRight, CheckCircle2, ShieldCheck, Sparkles, Terminal } from 'lucide-react';
 import CipherReveal from '@/components/cipher-reveal';
 import { ZONES, type Lang, type Theme } from '@/data/content';
-
-const LazySpectralTiles = lazy(() => import('@/components/spectral-tiles'));
 
 interface HeroSectionProps {
   lang: Lang;
@@ -23,43 +21,6 @@ export function HeroSection({ lang, theme }: HeroSectionProps) {
 
   return (
     <section id="top" className="relative overflow-hidden pb-20 pt-14 sm:pt-20">
-      {/* React Bits SpectralTiles — frosted 3D glass tiles lit by drifting caustic light (tuned for Light Mode) */}
-      <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
-        <Suspense fallback={null}>
-          <LazySpectralTiles
-            backgroundColor={isLight ? '#f5f8fc' : '#060b13'}
-            color={isLight ? '#dceaf6' : '#101d32'}
-            glowColor={isLight ? '#14b8a6' : '#38bdf8'}
-            grid={9}
-            gap={0.07}
-            frost={isLight ? 0.84 : 0.72}
-            lightIntensity={isLight ? 1.15 : 1.0}
-            edgeGlow={isLight ? 0.45 : 0.6}
-            speed={0.55}
-            interactive
-            ripple
-            className="h-full w-full opacity-80"
-          />
-        </Suspense>
-        {/* Soft vignette veil so Light Mode headline stays ultra-crisp */}
-        <div
-          className="absolute inset-0"
-          style={{
-            background: isLight
-              ? 'radial-gradient(ellipse 72% 52% at 50% 24%, rgba(245,248,252,0.82) 0%, rgba(245,248,252,0.34) 68%, rgba(245,248,252,0.92) 100%)'
-              : 'radial-gradient(ellipse 72% 52% at 50% 24%, rgba(6,11,19,0.72) 0%, rgba(6,11,19,0.35) 68%, rgba(6,11,19,0.94) 100%)',
-          }}
-        />
-        <div
-          className="absolute inset-x-0 bottom-0 h-44"
-          style={{
-            background: isLight
-              ? 'linear-gradient(180deg, rgba(245,248,252,0) 0%, #f5f8fc 100%)'
-              : 'linear-gradient(180deg, rgba(6,11,19,0) 0%, #060b13 100%)',
-          }}
-        />
-      </div>
-
       <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8">
         <div className="mx-auto max-w-3xl text-center">
           <motion.div
