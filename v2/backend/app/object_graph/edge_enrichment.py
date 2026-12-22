@@ -51,7 +51,7 @@ class EdgeRoleItem(StrictModel):
 
 
 class EdgeRoleBatchAnswer(StrictModel):
-    classifications: list[EdgeRoleItem] = Field(max_length=100)
+    classifications: list[EdgeRoleItem] = Field(max_length=500)
 
 
 def classify_edge_heuristic(edge: dict[str, Any]) -> dict[str, Any]:

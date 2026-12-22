@@ -87,8 +87,8 @@ def list_research(conn, *, news_id, object_id, as_of):
 
 def ask(conn, *, news_id, object_id, question, as_of, parent_id=None, route=None, transport=None):
     question = question.strip()
-    if not question or len(question) > 2000:
-        raise ValueError('research_question_required_max_2000')
+    if not question or len(question) > 32000:
+        raise ValueError('research_question_required_max_32000')
     ctx = context(conn, news_id, object_id, as_of)
     if route is not None and route not in ROUTES:
         raise ValueError('research_route_invalid')

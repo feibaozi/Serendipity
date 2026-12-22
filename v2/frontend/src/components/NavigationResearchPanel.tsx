@@ -84,7 +84,7 @@ export function NavigationResearchPanel({ newsId, objectId }: { newsId: string; 
           {routes.routes.map(item => <option key={item.id} value={item.id} disabled={!item.configured}>{researchRouteNames[item.id]}{!item.configured ? '（未配置）' : ''}</option>)}
         </select></label>}
       {routes && activeRoute && !routeReady && <p role="status">所选路线未配置。</p>}
-      <label>{parent ? '追问' : '新问题'}<textarea value={question} maxLength={2000} rows={3} onChange={e => setQuestion(e.target.value)} /></label>
+      <label>{parent ? '追问' : '新问题'}<textarea value={question} maxLength={32000} rows={3} onChange={e => setQuestion(e.target.value)} /></label>
       <label className="inline-flex items-center gap-2 text-xs">
         <input
           type="checkbox"

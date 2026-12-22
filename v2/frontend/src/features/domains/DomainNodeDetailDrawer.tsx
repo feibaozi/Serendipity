@@ -191,7 +191,7 @@ export function ThemeDetailPanel({
         const res = await upsertWorkspaceWatchlistItem({
           stock_code: stock.stock_code,
           stock_name: stock.stock_name || stock.stock_code,
-          group_name: `${domainId}:${theme?.theme_name || theme?.theme_id}`,
+          group_name: `${domainId}:${theme?.theme_name || theme?.theme_id}`.slice(0, 40),
           note: `从领域作战图一键加入（${domainId}）`,
         });
         if (res.ok) added += 1;

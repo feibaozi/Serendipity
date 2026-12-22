@@ -62,7 +62,7 @@ export function AlphaEvolvePanel({
         research_goal: researchGoal.trim(),
         initial_hypothesis: initialHypothesis.trim(),
         universe_id: universeId,
-        max_rounds: Math.min(5, Math.max(1, maxRounds)),
+        max_rounds: Math.min(100, Math.max(1, maxRounds)),
         candidates_per_round: 2,
       });
       toast.success(`已创建假设演进会话 ${created.session_id}（上限 ${created.max_rounds} 轮）`);
@@ -130,7 +130,7 @@ export function AlphaEvolvePanel({
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
           <div style={{ fontWeight: 600, fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
             <Bot size={14} />
-            <span>假设驱动 LLM 因子演进闭环（Alpha-Evolve · 硬上限 ≤ 5 轮 · 人工单步确认）</span>
+            <span>假设驱动 LLM 因子演进闭环（Alpha-Evolve · 最多 100 轮 · 人工单步确认）</span>
           </div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
             {status?.mock_transport_active && (
@@ -158,7 +158,7 @@ export function AlphaEvolvePanel({
             />
           </label>
           <label className="quant-field">
-            <span>目标股票池 / 最大轮次（硬顶 5）</span>
+            <span>目标股票池 / 最大轮次（1–100）</span>
             <div style={{ display: 'flex', gap: 6 }}>
               <select className="quant-select" value={universeId} onChange={(e) => setUniverseId(e.target.value)}>
                 {universes.builtins.map((u) => (
@@ -172,9 +172,9 @@ export function AlphaEvolvePanel({
                 className="quant-input"
                 style={{ width: 72 }}
                 min={1}
-                max={5}
+                max={100}
                 value={maxRounds}
-                onChange={(e) => setMaxRounds(Math.min(5, Math.max(1, Number(e.target.value) || 1)))}
+                onChange={(e) => setMaxRounds(Math.min(100, Math.max(1, Number(e.target.value) || 1)))}
               />
             </div>
           </label>

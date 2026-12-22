@@ -17,7 +17,7 @@ from typing import Any, Callable
 from app.platform_data.news_import import EOD_RESEARCH_NOTICE, news_qdc_time_metadata
 
 _manual_nav_lock = Lock()
-MAX_MANUAL_NAVIGATE_BATCH = 5
+MAX_MANUAL_NAVIGATE_BATCH = 50
 
 
 class ManualNavigateBusyError(RuntimeError):

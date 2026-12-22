@@ -25,7 +25,7 @@ import {
 import { MagicCard, ResearchActionBar, ShimmerButton, toast } from '../ui';
 import { NewsDetailDrawer } from './NewsDetailDrawer';
 
-const MAX_SELECT = 5;
+const MAX_SELECT = 50;
 
 const statusBadges: Record<string, { label: string; color: string; bg: string }> = {
   navigated: { label: '已轻导航', color: 'var(--down)', bg: 'rgba(16, 185, 129, 0.14)' },
@@ -163,7 +163,7 @@ export function NewsInboxPanel() {
               四桶情报收件箱与精选盘后轻导航
             </h3>
             <p className="text-xs mt-1 mb-0" style={{ color: 'var(--fg-muted)' }}>
-              0-LLM 自动清洗分桶保留全部有效原文；点击任意新闻打开右侧一站式深读抽屉，勾选 1–5 篇并显式确认后按 <code>mode=&quot;eod_research&quot;</code> 轻导航。
+              0-LLM 自动清洗分桶保留全部有效原文；点击任意新闻打开右侧一站式深读抽屉，勾选 1–50 篇并显式确认后按 <code>mode=&quot;eod_research&quot;</code> 轻导航。
             </p>
           </div>
 

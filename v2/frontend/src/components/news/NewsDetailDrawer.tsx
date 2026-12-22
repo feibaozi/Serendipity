@@ -597,7 +597,7 @@ export function NewsDetailDrawer({ newsId, onClose, onUpdated }: NewsDetailDrawe
 
                   <textarea
                     rows={2}
-                    maxLength={2000}
+                    maxLength={32000}
                     data-control="drawer-research-question"
                     value={question}
                     disabled={asking}

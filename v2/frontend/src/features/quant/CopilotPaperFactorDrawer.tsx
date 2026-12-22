@@ -72,7 +72,7 @@ export function CopilotPaperFactorDrawer({
         preferred_mode: preferredMode,
         provider,
         confirm_paid_llm: true,
-        max_repair_rounds: 2,
+        max_repair_rounds: 5,
       });
       setResult(res);
       if (res.lookahead_passed) {
@@ -94,7 +94,7 @@ export function CopilotPaperFactorDrawer({
       open={open}
       onClose={onClose}
       title="Paper-to-Factor 自动编译器 · 受控量化副驾"
-      subtitle="注入 60+ DSL 算子表与 414 列 QDC 字段字典 → 强制串过 AST + 未来函数截断安检门（最多自修复 2 轮）"
+      subtitle="注入 60+ DSL 算子表与 414 列 QDC 字段字典 → 强制串过 AST + 未来函数截断安检门（最多自修复 5 轮）"
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }} data-testid="quant-paper-copilot-drawer">
         {/* Sanitized slot_health badges */}
@@ -251,7 +251,7 @@ export function CopilotPaperFactorDrawer({
                 </span>
               )}
               <span className="quant-badge quant-badge-neutral">状态: {result.lifecycle_status}</span>
-              <span className="quant-badge quant-badge-neutral">自修复轮数: {result.repair_rounds}/2</span>
+              <span className="quant-badge quant-badge-neutral">自修复轮数: {result.repair_rounds}/5</span>
               <span className="quant-badge quant-badge-neutral">
                 字典: {result.dictionary_meta.dsl_operator_count} 算子 / {result.dictionary_meta.pit_panel_column_count} 列
               </span>

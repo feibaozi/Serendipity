@@ -675,11 +675,19 @@ _LEGACY_COMPAT_TABLES: frozenset[str] = frozenset(
         "stock_limit_event_v2",
         "stock_moneyflow_daily_v2",
         "capital_event_v2",
-        "overseas_commodity_daily_v2",
-        "macro_series_daily_v2",
         "stock_adjustment_factor_daily_v2",
         "stock_corporate_action_v2",
         "benchmark_daily_v2",
+        "evidence_relation_v2",
+        "raw_evidence_v2",
+        "score_evidence_link_v2",
+        "stock_score_snapshot_v2",
+        "catalyst_event_v2",
+        "market_snapshot_daily_v2",
+        "market_environment_snapshot_v2",
+        "trade_signal_snapshot_v2",
+        "trade_signal_review_v2",
+        "historical_signal_replay_v2",
     }
 )
 
