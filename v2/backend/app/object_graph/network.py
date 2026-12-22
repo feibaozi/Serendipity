@@ -93,11 +93,13 @@ def read_network(conn, network_id=None):
             'created_at': row['created_at'], **payload, 'profiles': profiles}
 
 
-def _bindings(conn, profiles):
+def _bindings(conn, profiles, *, scoped_domains: set[str] | None = None):
     contexts = {}
     bindings = []
     for row in conn.execute('SELECT binding_id,domain_id,node_id,object_id,config_hash FROM domain_node_binding_v2 '
                             'WHERE ended_at IS NULL ORDER BY binding_id'):
+        if scoped_domains is not None and row['domain_id'] not in scoped_domains:
+            continue
         if row['domain_id'] not in contexts:
             try:
                 nodes, fingerprint = domain_context(row['domain_id'])
@@ -181,7 +183,9 @@ def validate_current(conn, snapshot):
         content, version = _profile(conn, object_id)
         if version != expected or content != snapshot['profiles'][object_id]:
             raise ValueError('network_profile_stale: ' + object_id)
-    if _bindings(conn, snapshot['profiles']) != snapshot['bindings']:
+    snapshot_domains = {row['domain_id'] for row in snapshot.get('bindings') or []}
+    scoped = snapshot_domains if snapshot_domains else None
+    if _bindings(conn, snapshot['profiles'], scoped_domains=scoped) != snapshot['bindings']:
         raise ValueError('network_bindings_changed')
     validate_cards(conn, snapshot['profiles'], snapshot['profile_versions'])
 
