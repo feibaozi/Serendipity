@@ -291,6 +291,34 @@ def test_confirm_paid_llm_gate_blocks_with_403(monkeypatch: pytest.MonkeyPatch) 
     assert called["init"] == 0
 
 
+def test_domain_wizard_accepts_long_history_and_identity_repair_prompt() -> None:
+    from app.api.domains import DomainWizardMessage
+    from app.domains.wizard import _build_chain_quality_repair_request, _normalize_history
+
+    long_assistant_draft = "```yaml\ndomain:\n  id: data_security_quantum\n```\n" + ("x" * 24000)
+    req = DomainWizardChatRequest(
+        user_message="请帮我修复缺失的 object_identity",
+        conversation_history=[
+            DomainWizardMessage(role="user", content="帮我做数据安全与量子安全领域"),
+            DomainWizardMessage(role="assistant", content=long_assistant_draft),
+        ],
+        confirm_paid_llm=True,
+    )
+    assert len(req.conversation_history) == 2
+    normalized = _normalize_history([m.model_dump() for m in req.conversation_history])
+    assert len(normalized) == 2
+    assert len(normalized[1]["content"]) <= 16000
+
+    repair_prompt = _build_chain_quality_repair_request(
+        '{"chain_id":"data_security_quantum","layers":[]}',
+        "data_security_quantum",
+        [{"code": "OBJECT_IDENTITY_INPUT_INVALID", "message": "missing object_identity", "detail": "ds_root"}],
+    )
+    assert "OBJECT_IDENTITY_INPUT_INVALID" in repair_prompt
+    assert "object_identity" in repair_prompt
+    assert "stock_profiles" in repair_prompt
+
+
 def test_qdc_snapshot_refresh_and_plan_a_decoupling_idempotent(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

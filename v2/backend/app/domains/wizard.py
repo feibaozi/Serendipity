@@ -238,6 +238,16 @@ def _build_chain_quality_repair_request(
     )
     yaml_context = f"\n当前领域 YAML（用于确定产业范围，不得输出 YAML）：\n```yaml\n{domain_yaml}\n```\n" if domain_yaml else ""
     securities_context = _security_candidate_context(chain_json)
+    has_identity_issue = any(
+        str(issue.get("code") or "") == "OBJECT_IDENTITY_INPUT_INVALID" for issue in issues
+    )
+    identity_reminder = (
+        "\n【重点修复】上述阻断项包含 OBJECT_IDENTITY_INPUT_INVALID：每个节点（包括 layer 0 根节点和所有 layer 1/2 节点）"
+        "都必须包含完整的字典字段 `object_identity`（含 `role`、`research_profile`、`proposal`、`unresolved_reason`、`profile_materials`），"
+        "绝不可省略或写为 null/字符串；顶层也必须包含 `stock_profiles` 数组。\n"
+        if has_identity_issue
+        else ""
+    )
     return f"""当前产业链 JSON 已能解析，但没有通过正式创建质量闸门。请基于原 JSON 修订，并输出完整的新 JSON。
 
 领域 ID 与 chain_id 必须保持：{domain_id}
@@ -246,7 +256,7 @@ def _build_chain_quality_repair_request(
 
 当前阻断项：
 {issue_text}
-
+{identity_reminder}
 当前 JSON：
 ```json
 {chain_json}
@@ -325,6 +335,24 @@ def _should_generate_chain_separately(user_message: str) -> bool:
             "完整",
             "开始",
             "确认",
+            "方案",
+            "框架",
+            "搭建",
+            "创建",
+            "构建",
+            "输出",
+            "梳理",
+            "映射",
+            "板块",
+            "修复",
+            "修改",
+            "调整",
+            "补充",
+            "完善",
+            "重生成",
+            "object_identity",
+            "yaml",
+            "json",
             "start",
             "draft",
             "chain",
@@ -418,7 +446,7 @@ def run_domain_wizard_chat(
                 "服务端会在下一步单独生成标准产业链 JSON。"
             )
     messages = build_messages(**message_kwargs)
-    if generation_requested:
+    if generation_requested or current_chain_json:
         messages.insert(0, {"role": "system", "content": IDENTITY_GENERATION_RULES})
     router = build_router()
     result = router.run_task(
@@ -500,8 +528,10 @@ def run_domain_wizard_chat(
             creation_context,
         )
         if chain_quality_issues:
-            generation_requested = _should_generate_chain_separately(normalized_message)
-            if chain_stage_used or generation_requested:
+            # Whenever a structurally valid chain JSON draft was produced (even on a conversational turn),
+            # or when generation/repair was requested, run automatic quality repair so missing
+            # object_identity / schema gaps are fixed before returning the draft to the editor.
+            if chain_stage_used or generation_requested or bool(chain_json):
                 chain_stage_used = True
                 repair_input = quality_base_json
                 remaining_issues = chain_quality_issues

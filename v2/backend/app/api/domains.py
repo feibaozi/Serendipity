@@ -46,12 +46,12 @@ class DomainConfigDraftRequest(BaseModel):
 
 class DomainWizardMessage(BaseModel):
     role: str = Field(min_length=1, max_length=20)
-    content: str = Field(min_length=1, max_length=16000)
+    content: str = Field(min_length=1, max_length=180000)
 
 
 class DomainWizardChatRequest(BaseModel):
-    user_message: str = Field(min_length=1, max_length=2000)
-    conversation_history: list[DomainWizardMessage] = Field(default_factory=list, max_length=12)
+    user_message: str = Field(min_length=1, max_length=4000)
+    conversation_history: list[DomainWizardMessage] = Field(default_factory=list, max_length=40)
     domain_id: str = Field(default="", max_length=64)
     preferences: dict[str, Any] = Field(default_factory=dict)
     origin_type: Literal["direct_creation", "reverse_discovery"] = "direct_creation"
