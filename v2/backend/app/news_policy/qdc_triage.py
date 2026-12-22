@@ -216,17 +216,31 @@ def _load_tracked_stocks(conn: sqlite3.Connection) -> dict[str, dict[str, Any]]:
                 if domain_id not in entry["domain_ids"]:
                     entry["domain_ids"].append(domain_id)
 
-    # Enrich missing stock names from stock_basic_v2 if available
+    # Enrich missing stock names from QDC instrument_identity (strictly read-only), falling back to legacy stock_basic_v2
+    missing_names = [c for c, info in tracked.items() if not info["stock_name"]]
+    if missing_names:
+        try:
+            from app.platform_data.query_facade import resolve_instrument
+
+            for code in list(missing_names):
+                try:
+                    inst = resolve_instrument(code)
+                    if inst and inst.get("name"):
+                        tracked[code]["stock_name"] = str(inst["name"]).strip()
+                except Exception:
+                    continue
+        except Exception:
+            pass
     missing_names = [c for c, info in tracked.items() if not info["stock_name"]]
     if missing_names and _table_exists(conn, "stock_basic_v2"):
         placeholders = ",".join("?" for _ in missing_names)
         for row in conn.execute(
-            f"SELECT stock_code, name FROM stock_basic_v2 WHERE stock_code IN ({placeholders})",
+            f"SELECT stock_code, stock_name FROM stock_basic_v2 WHERE stock_code IN ({placeholders})",
             missing_names,
         ).fetchall():
             code = _normalize_code6(row["stock_code"])
-            if code and code in tracked and row["name"]:
-                tracked[code]["stock_name"] = str(row["name"]).strip()
+            if code and code in tracked and row["stock_name"]:
+                tracked[code]["stock_name"] = str(row["stock_name"]).strip()
 
     return tracked
 

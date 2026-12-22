@@ -943,6 +943,24 @@ def list_domain_themes(domain_id: str, stock_limit: int = 8) -> dict[str, Any]:
 
 def _default_fact_score_reader(symbol: str, fact_date: str | None) -> dict[str, Any]:
     code = normalize_stock_code(symbol)
+    from app.db.connection import get_market_db_path
+
+    if get_market_db_path(configured_only=True) is not None:
+        from app.platform_data.query_facade import get_latest_market_trade_day
+        from app.scoring.stock_fact_v3 import compute_stock_fact_v3
+
+        effective_date = str(fact_date or get_latest_market_trade_day() or "").strip()[:10]
+        if effective_date:
+            v3 = compute_stock_fact_v3(code, effective_date)
+            return {
+                "ok": True,
+                "data": {
+                    "profile": {"identity": {"stock_code": code, "stock_name": v3.get("stock_name")}},
+                    "score": v3,
+                    "fact_evidence": {"status": v3.get("quality_status"), "trade_date": effective_date},
+                },
+                "error": None,
+            }
     profile_result = build_stock_profile(symbol=code, lookback_days=180, as_of_date=fact_date)
     if not profile_result.get("ok"):
         return {"ok": False, "data": {"profile": profile_result.get("data")}, "error": profile_result.get("error")}

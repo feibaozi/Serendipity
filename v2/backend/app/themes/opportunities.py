@@ -534,10 +534,30 @@ def get_chain_opportunity_fact_coverage(
     )
     if opportunity is None:
         return {"ok": False, "data": None, "error": f"Chain opportunity not found: {node_id}"}
-    summary = get_fact_coverage_summary(
-        trade_date=str(opportunity.get("snapshot_date") or trade_date or "")[:10],
-        stock_codes=list(opportunity.get("a_share_tickers") or []),
-    )
+    tickers = list(opportunity.get("a_share_tickers") or [])
+    effective_date = str(opportunity.get("snapshot_date") or trade_date or "")[:10]
+    from app.platform_data.query_facade import get_domain_qdc_market_coverage, get_latest_market_trade_day
+
+    qdc_cov = get_domain_qdc_market_coverage(tickers)
+    if qdc_cov is not None:
+        qdc_date = effective_date or get_latest_market_trade_day() or ""
+        summary = {
+            "trade_date": qdc_date,
+            "status": "passed" if (qdc_date and qdc_cov["daily_covered"] == len(tickers)) else ("partial" if qdc_cov["daily_covered"] else "unavailable"),
+            "stock_count": len(tickers),
+            "total_mapped_count": len(tickers),
+            "complete_stock_count": int(qdc_cov["daily_covered"]),
+            "coverage_pct": float(qdc_cov["daily_coverage_pct"]),
+            "truncated": False,
+            "layers": [],
+            "incomplete_layers": [],
+            "source_policy": "QDC 5 域事实源（qdc_market.sqlite，stock_fact_rule_v3）。",
+        }
+    else:
+        summary = get_fact_coverage_summary(
+            trade_date=effective_date,
+            stock_codes=tickers,
+        )
     return {
         "ok": True,
         "data": {

@@ -435,6 +435,87 @@ def get_static_backtest_industry_curve(
         }
 
     stock_codes = sorted({str(row.get("stock_code") or "") for row in positions if row.get("stock_code")})
+    from app.db.connection import get_market_db_path
+
+    if get_market_db_path(configured_only=True) is not None:
+        from app.platform_data.query_facade import get_backtest_price_grid
+
+        grid = get_backtest_price_grid(
+            stock_codes,
+            start_date,
+            end_date,
+            pricing_mode=str(run.get("pricing_mode") or "hfq"),
+        )
+        open_dates = list(grid.get("open_dates") or [])
+        prices_map = grid.get("prices") or {}
+        industries_map = grid.get("industries") or {}
+        qdc_intervals: dict[str, list[dict[str, Any]]] = {}
+        for code in stock_codes:
+            ind = industries_map.get(code)
+            if not isinstance(ind, dict):
+                continue
+            rows_for_code: list[dict[str, Any]] = []
+            for lvl, name_key in (("l1", "l1_name"), ("l2", "l2_name"), ("l3", "l3_name")):
+                sec_name = str(ind.get(name_key) or "").strip()
+                if sec_name:
+                    rows_for_code.append(
+                        {
+                            "stock_code": code,
+                            "sector_code": f"qdc_sw_{lvl}_{sec_name}",
+                            "sector_name": sec_name,
+                            "in_date": "1990-01-01",
+                            "out_date": None,
+                            "source_id": "qdc/stock_industry",
+                            "quality_status": "verified",
+                            "raw_json": json.dumps({"membership_level": lvl}, ensure_ascii=False),
+                        }
+                    )
+            if rows_for_code:
+                qdc_intervals[code] = rows_for_code
+
+        def _qdc_price_iter() -> Iterator[tuple[str, dict[str, dict[str, Any]]]]:
+            for td in open_dates:
+                day_map: dict[str, dict[str, Any]] = {}
+                for code in stock_codes:
+                    bar = (prices_map.get(code) or {}).get(td)
+                    if bar is not None:
+                        day_map[code] = {
+                            "stock_code": code,
+                            "trade_date": td,
+                            "open": bar.get("open"),
+                            "close": bar.get("close"),
+                            "quality_status": "verified",
+                            "source_id": "qdc/stock_daily",
+                        }
+                yield td, day_map
+
+        qdc_evidence = {
+            "strict_ready": len(qdc_intervals) == len(stock_codes),
+            "source_ids": ["qdc/stock_daily", "qdc/stock_industry"],
+            "mode": "qdc_native",
+        }
+        result = build_daily_industry_curve(
+            positions=[dict(row) for row in positions],
+            open_dates=open_dates,
+            daily_prices=_qdc_price_iter(),
+            intervals_by_stock=qdc_intervals,
+            level=normalized_level,
+            mode=normalized_mode,
+        )
+        result.update(
+            {
+                "run_id": run_id,
+                "curve_version": INDUSTRY_CURVE_VERSION,
+                "level": normalized_level,
+                "mode": normalized_mode,
+                "entry_date": start_date,
+                "exit_date": end_date,
+                "quality_gate": qdc_evidence,
+                "source_ids": qdc_evidence["source_ids"],
+            }
+        )
+        return result
+
     evidence = get_choice_industry_membership_evidence(
         start_date=start_date,
         end_date=end_date,

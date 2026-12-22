@@ -27,6 +27,14 @@ def _json_load(value: str | None, default: Any) -> Any:
 
 
 def validate_context_scope(context: StockEvaluationContext) -> dict:
+    snap_id = str(context.universe_snapshot_id or "").strip()
+    if snap_id in {"qdc_native:all_a", "qdc_native_all_a"}:
+        return {
+            "status": "resolved",
+            "universe_snapshot_id": snap_id,
+            "trade_date": context.trade_date,
+            "source": "qdc_market",
+        }
     scope = resolve_universe_scope(context.universe_snapshot_id)
     if scope.get("status") != "resolved" or scope.get("trade_date") != context.trade_date:
         raise ValueError("universe scope must resolve to the evaluation trade_date")

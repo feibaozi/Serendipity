@@ -179,7 +179,7 @@ class SchedulerRuntime:
                 symbols=[],
                 full_market=True,
                 task_names=None,
-                profile="daily_closeout",
+                profile="qdc_eod_update",
             )
             execute_daily_run(run["run_id"])
             next_run = _next_scheduled_at(now + timedelta(minutes=1))
