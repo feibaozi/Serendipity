@@ -5,8 +5,8 @@ from typing import Any
 from app.themes.service import get_theme_detail, list_domain_themes
 from app.llm.runtime import friendly_error, load_shared_router
 
-MAX_HISTORY_MESSAGES = 8
-MAX_MESSAGE_CHARS = 4000
+MAX_HISTORY_MESSAGES = 30
+MAX_MESSAGE_CHARS = 32000
 
 
 def _normalize_history(history: list[dict[str, Any]] | None) -> list[dict[str, str]]:
@@ -121,7 +121,7 @@ def build_theme_preview_messages(
 - 默认控制在 150-300 字，结论先行。"""
     messages = [{"role": "system", "content": system}]
     messages.extend(_normalize_history(conversation_history))
-    messages.append({"role": "user", "content": str(user_message or "").strip()[:2000]})
+    messages.append({"role": "user", "content": str(user_message or "").strip()[:32000]})
     return messages
 
 
@@ -166,6 +166,7 @@ def run_theme_preview_chat(
             task_type="L0b_preview_chat",
             domain_id=domain_id,
             messages=messages,
+            max_tokens=16384,
             metadata={"surface": "v2_theme_preview", "theme_id": theme_id},
         )
     )

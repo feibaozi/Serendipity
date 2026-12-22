@@ -16,9 +16,9 @@ from app.market_discovery.candidate_validation import validate_candidate, valida
 
 
 COLLABORATION_RULE_VERSION = "candidate_collaboration_rule_v1"
-MAX_USER_MESSAGE_CHARS = 2000
-MAX_CONVERSATION_MESSAGES = 12
-MAX_CONVERSATION_CHARS = 28000
+MAX_USER_MESSAGE_CHARS = 32000
+MAX_CONVERSATION_MESSAGES = 30
+MAX_CONVERSATION_CHARS = 160000
 GOVERNANCE_ACTIONS = {"approve", "reject", "keep"}
 EDITABLE_STATUSES = {"draft", "in_review"}
 IMMUTABLE_CANDIDATE_KEYS = {

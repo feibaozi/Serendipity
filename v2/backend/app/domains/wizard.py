@@ -15,10 +15,10 @@ from app.object_graph.creation import IDENTITY_GENERATION_RULES
 from app.shared.graph.standards import CHAIN_INPUT_RULES
 
 
-MAX_HISTORY_MESSAGES = 12
-MAX_MESSAGE_CHARS = 16000
-MAX_HISTORY_CHARS = 28000
-MAX_DRAFT_CHARS = 180000
+MAX_HISTORY_MESSAGES = 30
+MAX_MESSAGE_CHARS = 64000
+MAX_HISTORY_CHARS = 160000
+MAX_DRAFT_CHARS = 1000000
 
 CHAIN_QUALITY_CODES = frozenset(
     {
@@ -420,7 +420,7 @@ def run_domain_wizard_chat(
             "error": friendly_error(category),
         }
 
-    normalized_message = str(user_message or "").strip()[:2000]
+    normalized_message = str(user_message or "").strip()[:32000]
     requested_id = str(requested_domain_id or "").strip()[:64]
     generation_requested = _should_generate_chain_separately(normalized_message)
     current_domain_yaml = str(draft_domain_yaml or "").strip()[:MAX_DRAFT_CHARS]
@@ -536,7 +536,7 @@ def run_domain_wizard_chat(
                 repair_input = quality_base_json
                 remaining_issues = chain_quality_issues
                 repair_error = ""
-                for repair_attempt in range(2):
+                for repair_attempt in range(4):
                     repaired_chain_json, repair_error, _ = _run_chain_json_stage(
                         router,
                         LLMTask,

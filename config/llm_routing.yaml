@@ -285,8 +285,8 @@ available_models:
     provider: 讯飞
     supports_json_mode: true
     supports_reasoning: false
-monthly_budget_cny: 30
-over_budget_policy: degrade_to_free
+monthly_budget_cny: 10000
+over_budget_policy: continue
 routing:
 - label: 默认方案（agnes优先）
   llm_chain:

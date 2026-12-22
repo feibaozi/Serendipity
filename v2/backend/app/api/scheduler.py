@@ -64,9 +64,9 @@ class PipelineRunRequest(BaseModel):
     tasks: list[str] = Field(default_factory=lambda: list(DEFAULT_TASKS), max_length=12)
     theme_domain_ids: list[str] = Field(default_factory=list, max_length=100)
     text_observation_mode: str | None = Field(default=None, pattern="^(daily|historical)$")
-    theme_limit: int = Field(default=100, ge=1, le=100)
-    theme_workers: int = Field(default=2, ge=1, le=5)
-    chain_node_limit: int = Field(default=200, ge=1, le=500)
+    theme_limit: int = Field(default=100, ge=1, le=500)
+    theme_workers: int = Field(default=2, ge=1, le=10)
+    chain_node_limit: int = Field(default=200, ge=1, le=2000)
     financial_as_of: str | None = None
     financial_start_period: str | None = None
     financial_end_period: str | None = None
@@ -88,7 +88,7 @@ class PipelineRunRequest(BaseModel):
     # ``None`` lets the core_daily profile apply its controlled default. An
     # explicit false remains available for compatibility and dry-run flows.
     formal_market_breadth_write: bool | None = None
-    analysis_stock_limit: int = Field(default=20, ge=1, le=100)
+    analysis_stock_limit: int = Field(default=20, ge=1, le=500)
     analysis_universe_snapshot_id: str | None = Field(default=None, max_length=120)
     replay_mode: str = Field(default="strict", pattern="^(strict|partial)$")
     replay_horizons: list[int] = Field(default_factory=lambda: [5, 10, 20], min_length=1, max_length=5)

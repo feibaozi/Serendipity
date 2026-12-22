@@ -46,8 +46,8 @@ from app.quant_studio.overfit_basic import get_trial_ledger_summary, record_back
 from app.quant_studio.python_runner import compute_code_sha256
 
 
-MAX_EVOLVE_ROUNDS_HARD_CAP = 5
-MAX_CANDIDATES_PER_ROUND = 3
+MAX_EVOLVE_ROUNDS_HARD_CAP = 100
+MAX_CANDIDATES_PER_ROUND = 10
 
 
 class AlphaEvolveLimitError(ValueError):
@@ -62,8 +62,8 @@ class AlphaEvolveSessionCreateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str = Field(..., min_length=1, max_length=200)
-    research_goal: str = Field(..., min_length=3, max_length=4000)
-    initial_hypothesis: str = Field(default="", max_length=4000)
+    research_goal: str = Field(..., min_length=3, max_length=100000)
+    initial_hypothesis: str = Field(default="", max_length=100000)
     universe_id: str = Field(default="ALL_A", max_length=64)
     strategy_family_id: str | None = Field(default=None, max_length=128)
     max_rounds: int = Field(default=5)
@@ -80,7 +80,7 @@ class AlphaEvolveStepRequest(BaseModel):
     confirm_paid_llm: bool = False
     provider: Literal["deepseek", "qwen"] = "deepseek"
     model: str | None = None
-    user_guidance: str = Field(default="", max_length=2000)
+    user_guidance: str = Field(default="", max_length=32000)
 
 
 class AlphaEvolveAdoptRequest(BaseModel):

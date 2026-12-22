@@ -46,27 +46,27 @@ class DomainConfigDraftRequest(BaseModel):
 
 class DomainWizardMessage(BaseModel):
     role: str = Field(min_length=1, max_length=20)
-    content: str = Field(min_length=1, max_length=180000)
+    content: str = Field(min_length=1, max_length=1000000)
 
 
 class DomainWizardChatRequest(BaseModel):
-    user_message: str = Field(min_length=1, max_length=4000)
-    conversation_history: list[DomainWizardMessage] = Field(default_factory=list, max_length=40)
+    user_message: str = Field(min_length=1, max_length=100000)
+    conversation_history: list[DomainWizardMessage] = Field(default_factory=list, max_length=200)
     domain_id: str = Field(default="", max_length=64)
     preferences: dict[str, Any] = Field(default_factory=dict)
     origin_type: Literal["direct_creation", "reverse_discovery"] = "direct_creation"
     source_candidate_id: str = Field(default="", max_length=120)
-    domain_yaml: str = Field(default="", max_length=180000)
-    chain_json: str = Field(default="", max_length=180000)
+    domain_yaml: str = Field(default="", max_length=1000000)
+    chain_json: str = Field(default="", max_length=1000000)
     confirm_paid_llm: bool = False
 
 
 class DomainInitializationRequest(BaseModel):
     universe_snapshot_id: str | None = Field(default=None, max_length=120)
-    theme_limit: int = Field(default=100, ge=1, le=100)
-    theme_workers: int = Field(default=2, ge=1, le=5)
-    chain_node_limit: int = Field(default=200, ge=1, le=500)
-    analysis_stock_limit: int = Field(default=20, ge=1, le=100)
+    theme_limit: int = Field(default=100, ge=1, le=500)
+    theme_workers: int = Field(default=2, ge=1, le=10)
+    chain_node_limit: int = Field(default=200, ge=1, le=2000)
+    analysis_stock_limit: int = Field(default=20, ge=1, le=500)
     confirm_paid_llm: bool = False
 
 

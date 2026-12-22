@@ -10,14 +10,14 @@ from app.llm.preview import run_theme_preview_chat
 
 class PreviewMessage(BaseModel):
     role: str = Field(min_length=1, max_length=20)
-    content: str = Field(min_length=1, max_length=4000)
+    content: str = Field(min_length=1, max_length=1000000)
 
 
 class ThemePreviewChatRequest(BaseModel):
     domain_id: str = Field(min_length=1, max_length=120)
     theme_id: str = Field(min_length=1, max_length=120)
-    user_message: str = Field(min_length=1, max_length=2000)
-    conversation_history: list[PreviewMessage] = Field(default_factory=list, max_length=8)
+    user_message: str = Field(min_length=1, max_length=100000)
+    conversation_history: list[PreviewMessage] = Field(default_factory=list, max_length=200)
 
 
 class LLMResponse(BaseModel):

@@ -54,7 +54,7 @@ from app.quant_studio.python_runner import (
 )
 
 
-MAX_REPAIR_ROUNDS_HARD_CAP = 2
+MAX_REPAIR_ROUNDS_HARD_CAP = 5
 
 _FALLBACK_PIT_COLUMNS = [
     "open",
@@ -81,7 +81,7 @@ _FALLBACK_PIT_COLUMNS = [
 class PaperToFactorRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    paper_text: str = Field(..., min_length=5, max_length=20000)
+    paper_text: str = Field(..., min_length=5, max_length=500000)
     paper_title: str = Field(default="", max_length=300)
     authors: str = Field(default="", max_length=300)
     year: int | None = Field(default=None, ge=1900, le=2100)

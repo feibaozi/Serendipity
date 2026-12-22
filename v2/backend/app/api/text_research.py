@@ -28,7 +28,7 @@ router = APIRouter(prefix='/text-research', tags=['text-research'])
 class Question(StrictModel):
     news_id: str = Field(pattern=r'^[0-9a-f]{64}$')
     object_id: str = Field(min_length=1, max_length=160)
-    question: str = Field(min_length=1, max_length=2000)
+    question: str = Field(min_length=1, max_length=32000)
     as_of: datetime
     parent_id: str | None = Field(default=None, pattern=r'^navresearch_[0-9a-f]{64}$')
     route: Literal['qwen', 'deepseek'] | None = None

@@ -81,11 +81,11 @@ def _isolated_quant_cfg(tmp_path) -> QuantStudioConfig:
 def test_evolve_max_rounds_hard_cap_400_and_confirm_403() -> None:
     init_db()
 
-    # max_rounds > 5 must return HTTP 400
+    # max_rounds > 100 must return HTTP 400
     bad_req = AlphaEvolveSessionCreateRequest(
         name="Too Many Rounds",
         research_goal="Test hard round cap",
-        max_rounds=6,
+        max_rounds=101,
     )
     with pytest.raises(AlphaEvolveLimitError):
         create_evolve_session(bad_req)

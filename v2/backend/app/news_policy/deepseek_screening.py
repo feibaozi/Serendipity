@@ -95,7 +95,7 @@ class DeepSeekScreeningClient:
         if ui_candidates:
             for idx, cand in enumerate(ui_candidates):
                 extra_ui = build_extra_body_for_profile(cand)
-                req_max = min(int(cand['max_tokens']), max(256, 32 * len(body['questions'])))
+                req_max = max(1, int(cand['max_tokens']))
                 try:
                     with OpenAI(api_key=cand['api_key'], base_url=cand['base_url'],
                                 max_retries=0, timeout=120) as client:

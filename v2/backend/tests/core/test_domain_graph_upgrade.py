@@ -293,9 +293,10 @@ def test_confirm_paid_llm_gate_blocks_with_403(monkeypatch: pytest.MonkeyPatch) 
 
 def test_domain_wizard_accepts_long_history_and_identity_repair_prompt() -> None:
     from app.api.domains import DomainWizardMessage
-    from app.domains.wizard import _build_chain_quality_repair_request, _normalize_history
+    from app.api.llm import PreviewMessage, ThemePreviewChatRequest
+    from app.domains.wizard import MAX_MESSAGE_CHARS, _build_chain_quality_repair_request, _normalize_history
 
-    long_assistant_draft = "```yaml\ndomain:\n  id: data_security_quantum\n```\n" + ("x" * 24000)
+    long_assistant_draft = "```yaml\ndomain:\n  id: data_security_quantum\n```\n" + ("x" * 70000)
     req = DomainWizardChatRequest(
         user_message="请帮我修复缺失的 object_identity",
         conversation_history=[
@@ -307,7 +308,16 @@ def test_domain_wizard_accepts_long_history_and_identity_repair_prompt() -> None
     assert len(req.conversation_history) == 2
     normalized = _normalize_history([m.model_dump() for m in req.conversation_history])
     assert len(normalized) == 2
-    assert len(normalized[1]["content"]) <= 16000
+    assert len(normalized[1]["content"]) <= MAX_MESSAGE_CHARS
+
+    # Theme preview chat also accepts long assistant replies without 422
+    preview_req = ThemePreviewChatRequest(
+        domain_id="data_security_quantum",
+        theme_id="ds_root",
+        user_message="继续展开分析",
+        conversation_history=[PreviewMessage(role="assistant", content="y" * 20000)],
+    )
+    assert len(preview_req.conversation_history) == 1
 
     repair_prompt = _build_chain_quality_repair_request(
         '{"chain_id":"data_security_quantum","layers":[]}',

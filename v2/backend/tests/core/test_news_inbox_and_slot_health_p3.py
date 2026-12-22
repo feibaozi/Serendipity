@@ -92,10 +92,10 @@ def test_manual_navigate_guards_and_idempotent_mock(isolated_app_db: Path) -> No
         )
     assert unconfirmed.value.status_code == 403
 
-    # 2. > 5 news_ids -> ValidationError (422 at FastAPI boundary)
+    # 2. > 50 news_ids -> ValidationError (422 at FastAPI boundary)
     with pytest.raises(ValidationError):
         news_policy_api.ManualNavigateRequest(
-            news_ids=["n1", "n2", "n3", "n4", "n5", "n6"],
+            news_ids=[f"n{i}" for i in range(51)],
             mode="eod_research",
             confirm_paid_llm=True,
         )

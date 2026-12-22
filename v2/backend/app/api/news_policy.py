@@ -29,7 +29,7 @@ router = APIRouter(prefix="/news-policy", tags=["news-policy"])
 
 
 class ManualNavigateRequest(BaseModel):
-    news_ids: list[str] = Field(min_length=1, max_length=5)
+    news_ids: list[str] = Field(min_length=1, max_length=50)
     mode: Literal["eod_research"] = "eod_research"
     confirm_paid_llm: bool = False
 

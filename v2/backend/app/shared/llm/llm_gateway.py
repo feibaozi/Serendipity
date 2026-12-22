@@ -31,8 +31,8 @@ class LLMGateway:
         self.config_path = cfg
         self.routing = []
         self.models = {}
-        self.monthly_budget = 30
-        self.over_budget_policy = "degrade_to_free"
+        self.monthly_budget = 10000
+        self.over_budget_policy = "continue"
         self._cost_month = 0.0
         self.cost_tracker = CostTracker(monthly_budget_cny=self.monthly_budget)
         self.project_env_path = get_project_root() / ".env"
@@ -44,8 +44,8 @@ class LLMGateway:
             raw = yaml.safe_load(self.config_path.read_text(encoding="utf-8"))
             self.routing = raw.get("routing", [])
             self.models = raw.get("available_models", {})
-            self.monthly_budget = raw.get("monthly_budget_cny", 30)
-            self.over_budget_policy = raw.get("over_budget_policy", "degrade_to_free")
+            self.monthly_budget = raw.get("monthly_budget_cny", 10000)
+            self.over_budget_policy = raw.get("over_budget_policy", "continue")
 
     # ── 活跃模型筛选 ──
 
@@ -261,8 +261,8 @@ class LLMGateway:
         dispatch_candidates: list[tuple[int, str, str, str, int, dict | None, str, bool]] = []
         if ui_candidates:
             for idx, cand in enumerate(ui_candidates, start=1):
-                cand_max = int(cand.get('max_tokens') or 16384)
-                budget = min(kwargs.get('max_tokens', cand_max), cand_max)
+                # Honor user-configured UI profile max_tokens directly; never clamp downward by legacy caller defaults.
+                budget = max(1, int(cand.get('max_tokens') or 16384))
                 extra = build_extra_body_for_profile(cand) or None
                 dispatch_candidates.append((
                     idx,

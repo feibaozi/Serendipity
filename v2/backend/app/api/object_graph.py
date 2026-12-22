@@ -243,7 +243,7 @@ class EdgeRoleClassifyRequest(StrictModel):
     confirm_paid_llm: bool = False
     dry_run: bool = True
     only_unclassified: bool = True
-    batch_size: int = Field(default=20, ge=1, le=50)
+    batch_size: int = Field(default=20, ge=1, le=500)
 
 
 @router.post('/edges/classify-roles')
