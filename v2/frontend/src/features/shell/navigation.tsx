@@ -23,7 +23,7 @@ export type ViewKey = 'workspace' | 'discovery' | 'domain' | 'stock' | 'news' | 
 export type PrimaryZoneKey = 'workspace' | 'domain' | 'news' | 'stock' | 'quant';
 
 export const PRIMARY_ZONES: ReadonlyArray<{ id: PrimaryZoneKey; label: string; shortDesc: string }> = [
-  { id: 'workspace', label: '盘面总控', shortDesc: '驾驶舱 · 板块雷达' },
+  { id: 'workspace', label: '盘面总控', shortDesc: '驾驶舱 · 行情资金 · 情绪 · 雷达' },
   { id: 'domain', label: '产业图谱', shortDesc: '作战图 · 对象百科' },
   { id: 'news', label: '新闻情报', shortDesc: '四桶收件箱 · 线索' },
   { id: 'stock', label: '个股验证', shortDesc: '尽调 · 假设 · 快检' },
@@ -41,23 +41,48 @@ export function primaryZoneForView(view: ViewKey): PrimaryZoneKey | null {
 
 export function ZoneSubNav({
   view,
+  section,
   onChangeView,
+  onChangeSection,
 }: {
   view: ViewKey;
+  section?: SectionKey;
   onChangeView: (next: ViewKey) => void;
+  onChangeSection?: (next: SectionKey) => void;
 }) {
   if (view === 'workspace' || view === 'discovery') {
-    const opts: Array<{ id: 'workspace' | 'discovery'; label: string; icon: React.ReactNode }> = [
-      { id: 'workspace', label: '今日驾驶舱', icon: <BarChart3 size={14} /> },
+    type WorkspaceTabId = 'overview' | 'terminal' | 'sentiment' | 'discovery';
+    const activeTab: WorkspaceTabId =
+      view === 'discovery'
+        ? 'discovery'
+        : section === 'terminal'
+          ? 'terminal'
+          : section === 'sentiment'
+            ? 'sentiment'
+            : 'overview';
+    const opts: Array<{ id: WorkspaceTabId; label: string; icon: React.ReactNode }> = [
+      { id: 'overview', label: '今日驾驶舱', icon: <BarChart3 size={14} /> },
+      { id: 'terminal', label: '行情与资金深度', icon: <LineChart size={14} /> },
+      { id: 'sentiment', label: '情绪、连板与龙虎榜', icon: <Target size={14} /> },
       { id: 'discovery', label: '板块发现雷达', icon: <Activity size={14} /> },
     ];
+    const handleTab = (next: WorkspaceTabId) => {
+      if (next === 'discovery') {
+        onChangeView('discovery');
+        return;
+      }
+      if (view !== 'workspace') {
+        onChangeView('workspace');
+      }
+      onChangeSection?.(next);
+    };
     return (
       <div className="section-nav" data-testid="zone-subnav-workspace" aria-label="盘面总控子视图切换">
         <span className="section-nav-caption">盘面总控</span>
-        <FluidTabs<'workspace' | 'discovery'>
+        <FluidTabs<WorkspaceTabId>
           options={opts}
-          value={view}
-          onChange={onChangeView}
+          value={activeTab}
+          onChange={handleTab}
           ariaLabel="盘面总控视图切换"
           layoutId="zone-subnav-workspace"
           size="md"
@@ -89,6 +114,8 @@ export function ZoneSubNav({
 }
 export type SectionKey =
   | 'overview'
+  | 'terminal'
+  | 'sentiment'
   | 'market'
   | 'domain'
   | 'monitor'
@@ -165,7 +192,11 @@ export const defaultSections: Record<ViewKey, SectionKey> = {
 
 export function normalizeSection(view: ViewKey, value: string | null | undefined): SectionKey {
   // Preserve backward compatibility with legacy ?view=workspace&section=market|domain deep links
-  if (view === 'workspace' && (value === 'overview' || value === 'market' || value === 'domain')) {
+  // and Scheme A sub-views (?view=workspace&section=terminal|sentiment)
+  if (
+    view === 'workspace' &&
+    (value === 'overview' || value === 'terminal' || value === 'sentiment' || value === 'market' || value === 'domain')
+  ) {
     return value;
   }
   // Preserve 100% backward compatibility with legacy ?view=research&section=profile|signals URLs

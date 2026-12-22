@@ -1,0 +1,1186 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import * as echarts from 'echarts';
+import {
+  ArrowLeft,
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Layers,
+  LineChart as LineChartIcon,
+  RefreshCw,
+  Search,
+  Sparkles,
+} from 'lucide-react';
+import {
+  fetchCockpitBars,
+  fetchCockpitInstruments,
+  fetchCockpitIntraday,
+  fetchCockpitMacroSeries,
+  fetchCockpitStatus,
+  type CockpitBarsData,
+  type CockpitInstrumentCatalog,
+  type CockpitInstrumentItem,
+  type CockpitIntradayData,
+  type CockpitMacroDay,
+  type CockpitStatusData,
+} from '../../api/workspace';
+import { FluidTabs, MagicCard } from '../../components/ui';
+import { useTheme } from '../theme/ThemeProvider';
+
+export interface MarketTerminalViewProps {
+  initialSymbol?: string;
+  tradeDate?: string;
+  onSelectTradeDate?: (nextDate: string) => void;
+}
+
+type ChartMode = '1d' | '1w' | '1M' | '1m' | '5m';
+type MainOverlay = 'ma' | 'boll' | 'none';
+type TechPane = 'vol' | 'macd' | 'kdj';
+
+function fmtYuan(val: number | null | undefined): string {
+  if (val == null || !Number.isFinite(val)) return '--';
+  const abs = Math.abs(val);
+  const sign = val > 0 ? '+' : '';
+  if (abs >= 1e12) return `${sign}${(val / 1e12).toFixed(2)}万亿`;
+  if (abs >= 1e8) return `${sign}${(val / 1e8).toFixed(2)}亿`;
+  if (abs >= 1e4) return `${sign}${(val / 1e4).toFixed(1)}万`;
+  return `${sign}${val.toFixed(0)}`;
+}
+
+function fmtAmountPlain(val: number | null | undefined): string {
+  if (val == null || !Number.isFinite(val)) return '--';
+  const abs = Math.abs(val);
+  if (abs >= 1e12) return `${(val / 1e12).toFixed(2)}万亿`;
+  if (abs >= 1e8) return `${(val / 1e8).toFixed(2)}亿`;
+  if (abs >= 1e4) return `${(val / 1e4).toFixed(1)}万`;
+  return val.toFixed(0);
+}
+
+function fmtPct(val: number | null | undefined, signed = true): string {
+  if (val == null || !Number.isFinite(val)) return '--';
+  return `${signed && val > 0 ? '+' : ''}${val.toFixed(2)}%`;
+}
+
+export default function MarketTerminalView({
+  initialSymbol = '000001.XSHG',
+  tradeDate,
+  onSelectTradeDate,
+}: MarketTerminalViewProps) {
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
+
+  const [symbol, setSymbol] = useState<string>(initialSymbol);
+  const [assetType, setAssetType] = useState<'auto' | 'index' | 'etf'>('auto');
+  const [mode, setMode] = useState<ChartMode>('1d');
+  const [mainOverlay, setMainOverlay] = useState<MainOverlay>('ma');
+  const [techPane, setTechPane] = useState<TechPane>('macd');
+  const [macroOverlay, setMacroOverlay] = useState<string>('avg_winner_rate');
+  const [replayDate, setReplayDate] = useState<string>(tradeDate || '');
+  const [intradayDate, setIntradayDate] = useState<string>(tradeDate || '');
+  const [drilledFromDaily, setDrilledFromDaily] = useState<boolean>(false);
+
+  const [statusData, setStatusData] = useState<CockpitStatusData | null>(null);
+  const [catalog, setCatalog] = useState<CockpitInstrumentCatalog | null>(null);
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [barsData, setBarsData] = useState<CockpitBarsData | null>(null);
+  const [intradayData, setIntradayData] = useState<CockpitIntradayData | null>(null);
+  const [macroRecent, setMacroRecent] = useState<CockpitMacroDay[]>([]);
+  const [loading, setLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const chartHostRef = useRef<HTMLDivElement | null>(null);
+  const chartInstanceRef = useRef<echarts.ECharts | null>(null);
+
+  // Sync external initialSymbol changes (e.g. clicking an index card on Overview Cockpit)
+  useEffect(() => {
+    if (initialSymbol) {
+      setSymbol(initialSymbol);
+      setAssetType('auto');
+    }
+  }, [initialSymbol]);
+
+  // Sync external tradeDate if changed from top-level brief
+  useEffect(() => {
+    if (tradeDate && !drilledFromDaily) {
+      setReplayDate(tradeDate);
+      setIntradayDate(tradeDate);
+    }
+  }, [tradeDate, drilledFromDaily]);
+
+  // Load status + catalog on mount
+  useEffect(() => {
+    let active = true;
+    fetchCockpitStatus()
+      .then((res) => {
+        if (!active || !res.data) return;
+        setStatusData(res.data);
+        if (!replayDate && res.data.latest_trade_day) {
+          setReplayDate(res.data.latest_trade_day);
+          setIntradayDate(res.data.latest_trade_day);
+        }
+      })
+      .catch(() => {});
+    fetchCockpitInstruments()
+      .then((res) => {
+        if (active && res.data) setCatalog(res.data);
+      })
+      .catch(() => {});
+    const macroLatest = macroRecent.length ? macroRecent[macroRecent.length - 1] : null;
+  const latestMarginDay = [...macroRecent].reverse().find((d) => d.margin_balance != null) ?? null;
+  const latestChipsDay = [...macroRecent].reverse().find((d) => d.avg_winner_rate != null) ?? null;
+
+  return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Debounced instrument search
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      fetchCockpitInstruments(searchQuery || undefined)
+        .then((res) => {
+          if (res.data) setCatalog(res.data);
+        })
+        .catch(() => {});
+    }, 180);
+    const macroLatest = macroRecent.length ? macroRecent[macroRecent.length - 1] : null;
+  const latestMarginDay = [...macroRecent].reverse().find((d) => d.margin_balance != null) ?? null;
+  const latestChipsDay = [...macroRecent].reverse().find((d) => d.avg_winner_rate != null) ?? null;
+
+  return () => window.clearTimeout(timer);
+  }, [searchQuery]);
+
+  // Fetch macro snapshot for active replay date
+  useEffect(() => {
+    let active = true;
+    const effectiveEnd = (mode === '1m' || mode === '5m' ? intradayDate : replayDate) || undefined;
+    fetchCockpitMacroSeries({ endDate: effectiveEnd, limit: 5 })
+      .then((res) => {
+        if (active && res.data) setMacroRecent(res.data.items);
+      })
+      .catch(() => {});
+    const macroLatest = macroRecent.length ? macroRecent[macroRecent.length - 1] : null;
+  const latestMarginDay = [...macroRecent].reverse().find((d) => d.margin_balance != null) ?? null;
+  const latestChipsDay = [...macroRecent].reverse().find((d) => d.avg_winner_rate != null) ?? null;
+
+  return () => {
+      active = false;
+    };
+  }, [replayDate, intradayDate, mode]);
+
+  // Fetch K-line or Intraday data
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError(null);
+    if (mode === '1m' || mode === '5m') {
+      fetchCockpitIntraday({
+        symbol,
+        tradeDate: intradayDate || replayDate || undefined,
+        freq: mode,
+        assetType,
+      })
+        .then((res) => {
+          if (!active) return;
+          if (!res.ok || !res.data) {
+            setError(res.error || '分时数据加载失败');
+          } else {
+            setIntradayData(res.data);
+            if (res.data.trade_date && !intradayDate) {
+              setIntradayDate(res.data.trade_date);
+            }
+          }
+        })
+        .catch((err: Error) => {
+          if (active) setError(err.message);
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    } else {
+      fetchCockpitBars({
+        symbol,
+        period: mode,
+        endDate: replayDate || undefined,
+        limit: mode === '1d' ? 240 : 180,
+        assetType,
+        overlay: macroOverlay || undefined,
+      })
+        .then((res) => {
+          if (!active) return;
+          if (!res.ok || !res.data) {
+            setError(res.error || 'K线数据加载失败');
+          } else {
+            setBarsData(res.data);
+          }
+        })
+        .catch((err: Error) => {
+          if (active) setError(err.message);
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    }
+    const macroLatest = macroRecent.length ? macroRecent[macroRecent.length - 1] : null;
+  const latestMarginDay = [...macroRecent].reverse().find((d) => d.margin_balance != null) ?? null;
+  const latestChipsDay = [...macroRecent].reverse().find((d) => d.avg_winner_rate != null) ?? null;
+
+  return () => {
+      active = false;
+    };
+  }, [symbol, assetType, mode, replayDate, intradayDate, macroOverlay]);
+
+  const isIntraday = mode === '1m' || mode === '5m';
+
+  const recentDates = statusData?.recent_dates ?? [];
+  const activeDateIdx = recentDates.indexOf(replayDate);
+  const canStepPrevDay = activeDateIdx >= 0 && activeDateIdx + 1 < recentDates.length;
+  const canStepNextDay = activeDateIdx > 0;
+
+  const handleStepGlobalDate = (delta: -1 | 1) => {
+    if (delta === -1 && canStepPrevDay) {
+      const next = recentDates[activeDateIdx + 1];
+      setReplayDate(next);
+      setIntradayDate(next);
+      onSelectTradeDate?.(next);
+    } else if (delta === 1 && canStepNextDay) {
+      const next = recentDates[activeDateIdx - 1];
+      setReplayDate(next);
+      setIntradayDate(next);
+      onSelectTradeDate?.(next);
+    }
+  };
+
+  const handleSelectInstrument = (item: CockpitInstrumentItem) => {
+    setSymbol(item.symbol);
+    setAssetType(item.asset_type);
+  };
+
+  const handleDrillIntoIntraday = (clickedDay: string) => {
+    if (!clickedDay) return;
+    setIntradayDate(clickedDay);
+    setDrilledFromDaily(true);
+    setMode('1m');
+  };
+
+  const handleBackToDaily = () => {
+    setDrilledFromDaily(false);
+    setMode('1d');
+  };
+
+  // Build ECharts SVG option
+  const chartOption = useMemo<echarts.EChartsOption | null>(() => {
+    const upColor = isDark ? '#f87171' : '#dc2626';
+    const downColor = isDark ? '#34d399' : '#059669';
+    const textMuted = isDark ? '#94a3b8' : '#64748b';
+    const gridLine = isDark ? 'rgba(148,163,184,0.12)' : 'rgba(15,23,42,0.08)';
+    const tooltipBg = isDark ? 'rgba(15,23,42,0.95)' : 'rgba(255,255,255,0.97)';
+    const tooltipText = isDark ? '#f8fafc' : '#0f172a';
+    const accentLine = isDark ? '#38bdf8' : '#0284c7';
+    const avgLineColor = '#f59e0b';
+
+    if (isIntraday) {
+      const pts = intradayData?.points ?? [];
+      if (!pts.length) return null;
+      const times = pts.map((p) => p.time);
+      const closes = pts.map((p) => p.close);
+      const avgs = pts.map((p) => p.avg_price);
+      const preClose = intradayData?.pre_close ?? pts[0].close ?? 0;
+      const vols = pts.map((p, idx) => {
+        const prev = idx > 0 ? (pts[idx - 1].close ?? preClose) : preClose;
+        const c = p.close ?? prev;
+        return {
+          value: p.amount ?? p.volume ?? 0,
+          itemStyle: { color: c >= prev ? upColor : downColor },
+        };
+      });
+
+      // Symmetrical y-axis bounds around preClose for authentic brokerage look
+      const validPrices = closes.filter((v): v is number => v != null);
+      const maxDiff = Math.max(
+        ...validPrices.map((v) => Math.abs(v - preClose)),
+        preClose * 0.004,
+      );
+      const yMin = Number((preClose - maxDiff * 1.12).toFixed(3));
+      const yMax = Number((preClose + maxDiff * 1.12).toFixed(3));
+
+      return {
+        animation: false,
+        tooltip: {
+          trigger: 'axis',
+          axisPointer: { type: 'cross' },
+          backgroundColor: tooltipBg,
+          borderColor: gridLine,
+          textStyle: { color: tooltipText, fontSize: 12 },
+          formatter: (params: unknown) => {
+            const list = Array.isArray(params) ? params : [];
+            if (!list.length) return '';
+            const idx = (list[0] as { dataIndex?: number }).dataIndex ?? 0;
+            const pt = pts[idx];
+            if (!pt) return '';
+            const pctStr = fmtPct(pt.pct_chg);
+            const pctClr = (pt.pct_chg ?? 0) >= 0 ? upColor : downColor;
+            return [
+              `<div style="font-weight:700;margin-bottom:4px">${intradayData?.trade_date || ''} ${pt.time}</div>`,
+              `<div>现价：<b>${pt.close?.toFixed(3) ?? '--'}</b> <span style="color:${pctClr};font-weight:700">${pctStr}</span></div>`,
+              `<div>均价：<b style="color:${avgLineColor}">${pt.avg_price?.toFixed(3) ?? '--'}</b></div>`,
+              `<div>区间成交额：<b>${fmtAmountPlain(pt.amount)}</b></div>`,
+            ].join('');
+          },
+        },
+        axisPointer: { link: [{ xAxisIndex: 'all' }] },
+        grid: [
+          { left: 62, right: 56, top: 18, height: '62%' },
+          { left: 62, right: 56, top: '72%', height: '20%' },
+        ],
+        xAxis: [
+          {
+            type: 'category',
+            data: times,
+            boundaryGap: false,
+            axisLine: { lineStyle: { color: gridLine } },
+            axisLabel: { color: textMuted, fontSize: 11 },
+          },
+          {
+            type: 'category',
+            gridIndex: 1,
+            data: times,
+            boundaryGap: false,
+            axisLine: { lineStyle: { color: gridLine } },
+            axisLabel: { show: false },
+          },
+        ],
+        yAxis: [
+          {
+            type: 'value',
+            min: yMin,
+            max: yMax,
+            splitLine: { lineStyle: { color: gridLine } },
+            axisLabel: {
+              color: textMuted,
+              fontSize: 11,
+              formatter: (v: number) => v.toFixed(2),
+            },
+          },
+          {
+            type: 'value',
+            min: yMin,
+            max: yMax,
+            position: 'right',
+            splitLine: { show: false },
+            axisLabel: {
+              fontSize: 11,
+              color: (v?: string | number) => {
+                const n = Number(v);
+                return n > preClose ? upColor : n < preClose ? downColor : textMuted;
+              },
+              formatter: (v: number) =>
+                preClose > 0 ? `${(((v - preClose) / preClose) * 100).toFixed(2)}%` : '',
+            },
+          },
+          {
+            type: 'value',
+            gridIndex: 1,
+            splitNumber: 2,
+            splitLine: { lineStyle: { color: gridLine } },
+            axisLabel: {
+              color: textMuted,
+              fontSize: 10,
+              formatter: (v: number) => fmtAmountPlain(v),
+            },
+          },
+        ],
+        series: [
+          {
+            name: '分时价',
+            type: 'line',
+            data: closes,
+            showSymbol: false,
+            lineStyle: { color: accentLine, width: 1.8 },
+            areaStyle: {
+              color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                { offset: 0, color: isDark ? 'rgba(56,189,248,0.22)' : 'rgba(2,132,199,0.16)' },
+                { offset: 1, color: 'rgba(56,189,248,0.0)' },
+              ]),
+            },
+            markLine: {
+              silent: true,
+              symbol: 'none',
+              lineStyle: { type: 'dashed', color: textMuted, width: 1 },
+              label: {
+                formatter: `昨收 ${preClose.toFixed(2)}`,
+                color: textMuted,
+                fontSize: 10,
+              },
+              data: [{ yAxis: preClose }],
+            },
+          },
+          {
+            name: '均价线',
+            type: 'line',
+            data: avgs,
+            showSymbol: false,
+            lineStyle: { color: avgLineColor, width: 1.3 },
+          },
+          {
+            name: '成交额',
+            type: 'bar',
+            xAxisIndex: 1,
+            yAxisIndex: 2,
+            data: vols,
+          },
+        ],
+      };
+    }
+
+    // Multi-timeframe K-line mode (1d / 1w / 1M)
+    const bars = barsData?.bars ?? [];
+    if (!bars.length) return null;
+    const days = bars.map((b) => b.trade_day);
+    const ohlc = bars.map((b) => [b.open, b.close, b.low, b.high]);
+    const hasOverlay = Boolean(barsData?.overlay && (barsData?.overlay_series?.length ?? 0) > 0);
+    const overlayByDay = new Map<string, number | null>(
+      (barsData?.overlay_series ?? []).map((p) => [p.trade_day, p.value]),
+    );
+    const overlayValues = days.map((d) => overlayByDay.get(d) ?? null);
+
+    const grids = hasOverlay
+      ? [
+          { left: 62, right: 24, top: 18, height: '44%' },
+          { left: 62, right: 24, top: '53%', height: '16%' },
+          { left: 62, right: 24, top: '74%', height: '16%' },
+        ]
+      : [
+          { left: 62, right: 24, top: 18, height: '58%' },
+          { left: 62, right: 24, top: '69%', height: '20%' },
+        ];
+
+    const xAxes: echarts.XAXisComponentOption[] = [
+      {
+        type: 'category',
+        data: days,
+        axisLine: { lineStyle: { color: gridLine } },
+        axisLabel: { color: textMuted, fontSize: 11 },
+      },
+      {
+        type: 'category',
+        gridIndex: 1,
+        data: days,
+        axisLine: { lineStyle: { color: gridLine } },
+        axisLabel: { show: !hasOverlay, color: textMuted, fontSize: 10 },
+      },
+    ];
+    if (hasOverlay) {
+      xAxes.push({
+        type: 'category',
+        gridIndex: 2,
+        data: days,
+        axisLine: { lineStyle: { color: gridLine } },
+        axisLabel: { color: textMuted, fontSize: 10 },
+      });
+    }
+
+    const yAxes: echarts.YAXisComponentOption[] = [
+      {
+        type: 'value',
+        scale: true,
+        splitLine: { lineStyle: { color: gridLine } },
+        axisLabel: { color: textMuted, fontSize: 11 },
+      },
+      {
+        type: 'value',
+        gridIndex: 1,
+        scale: techPane !== 'vol',
+        splitNumber: 2,
+        splitLine: { lineStyle: { color: gridLine } },
+        axisLabel: {
+          color: textMuted,
+          fontSize: 10,
+          formatter: (v: number) => (techPane === 'vol' ? fmtAmountPlain(v) : v.toFixed(1)),
+        },
+      },
+    ];
+    if (hasOverlay) {
+      const ovUnit = barsData?.overlay?.unit;
+      yAxes.push({
+        type: 'value',
+        gridIndex: 2,
+        scale: true,
+        splitNumber: 2,
+        splitLine: { lineStyle: { color: gridLine } },
+        axisLabel: {
+          color: textMuted,
+          fontSize: 10,
+          formatter: (v: number) =>
+            ovUnit === 'yuan' ? fmtYuan(v) : ovUnit === '%' ? `${v.toFixed(0)}%` : String(v),
+        },
+      });
+    }
+
+    const series: echarts.SeriesOption[] = [
+      {
+        name: 'K线',
+        type: 'candlestick',
+        data: ohlc,
+        itemStyle: {
+          color: upColor,
+          color0: downColor,
+          borderColor: upColor,
+          borderColor0: downColor,
+        },
+      },
+    ];
+
+    if (mainOverlay === 'ma') {
+      series.push(
+        { name: 'MA5', type: 'line', data: bars.map((b) => b.ma5), showSymbol: false, lineStyle: { width: 1.2, color: '#f59e0b' } },
+        { name: 'MA10', type: 'line', data: bars.map((b) => b.ma10), showSymbol: false, lineStyle: { width: 1.2, color: '#38bdf8' } },
+        { name: 'MA20', type: 'line', data: bars.map((b) => b.ma20), showSymbol: false, lineStyle: { width: 1.2, color: '#a855f7' } },
+        { name: 'MA60', type: 'line', data: bars.map((b) => b.ma60), showSymbol: false, lineStyle: { width: 1.2, color: '#ec4899' } },
+      );
+    } else if (mainOverlay === 'boll') {
+      series.push(
+        { name: 'BOLL中轨', type: 'line', data: bars.map((b) => b.boll_mid), showSymbol: false, lineStyle: { width: 1.2, color: '#f59e0b' } },
+        { name: 'BOLL上轨', type: 'line', data: bars.map((b) => b.boll_up), showSymbol: false, lineStyle: { width: 1.1, type: 'dashed', color: '#38bdf8' } },
+        { name: 'BOLL下轨', type: 'line', data: bars.map((b) => b.boll_dn), showSymbol: false, lineStyle: { width: 1.1, type: 'dashed', color: '#a855f7' } },
+      );
+    }
+
+    if (techPane === 'vol') {
+      series.push({
+        name: '成交额',
+        type: 'bar',
+        xAxisIndex: 1,
+        yAxisIndex: 1,
+        data: bars.map((b) => ({
+          value: b.amount ?? b.volume ?? 0,
+          itemStyle: { color: (b.close ?? 0) >= (b.open ?? 0) ? upColor : downColor },
+        })),
+      });
+    } else if (techPane === 'macd') {
+      series.push(
+        {
+          name: 'MACD柱',
+          type: 'bar',
+          xAxisIndex: 1,
+          yAxisIndex: 1,
+          data: bars.map((b) => ({
+            value: b.macd_hist ?? 0,
+            itemStyle: { color: (b.macd_hist ?? 0) >= 0 ? upColor : downColor },
+          })),
+        },
+        { name: 'DIF', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: bars.map((b) => b.macd_dif), showSymbol: false, lineStyle: { width: 1.2, color: '#f59e0b' } },
+        { name: 'DEA', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: bars.map((b) => b.macd_dea), showSymbol: false, lineStyle: { width: 1.2, color: '#38bdf8' } },
+      );
+    } else if (techPane === 'kdj') {
+      series.push(
+        { name: 'K', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: bars.map((b) => b.kdj_k), showSymbol: false, lineStyle: { width: 1.2, color: '#f59e0b' } },
+        { name: 'D', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: bars.map((b) => b.kdj_d), showSymbol: false, lineStyle: { width: 1.2, color: '#38bdf8' } },
+        { name: 'J', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: bars.map((b) => b.kdj_j), showSymbol: false, lineStyle: { width: 1.2, color: '#a855f7' } },
+      );
+    }
+
+    if (hasOverlay) {
+      const ovUnit = barsData?.overlay?.unit;
+      const isBarMetric = ovUnit === 'yuan' && (barsData?.overlay?.id?.includes('net') || barsData?.overlay?.id?.includes('inflow'));
+      series.push(
+        isBarMetric
+          ? {
+              name: barsData?.overlay?.label || '市场底盘',
+              type: 'bar',
+              xAxisIndex: 2,
+              yAxisIndex: 2,
+              data: overlayValues.map((v) => ({
+                value: v,
+                itemStyle: { color: (v ?? 0) >= 0 ? upColor : downColor },
+              })),
+            }
+          : {
+              name: barsData?.overlay?.label || '市场底盘',
+              type: 'line',
+              xAxisIndex: 2,
+              yAxisIndex: 2,
+              data: overlayValues,
+              showSymbol: false,
+              lineStyle: { width: 1.6, color: '#10b981' },
+              areaStyle: {
+                color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                  { offset: 0, color: 'rgba(16,185,129,0.22)' },
+                  { offset: 1, color: 'rgba(16,185,129,0.02)' },
+                ]),
+              },
+            },
+      );
+    }
+
+    return {
+      animation: false,
+      tooltip: {
+        trigger: 'axis',
+        axisPointer: { type: 'cross' },
+        backgroundColor: tooltipBg,
+        borderColor: gridLine,
+        textStyle: { color: tooltipText, fontSize: 12 },
+        formatter: (params: unknown) => {
+          const list = Array.isArray(params) ? params : [];
+          if (!list.length) return '';
+          const idx = (list[0] as { dataIndex?: number }).dataIndex ?? 0;
+          const b = bars[idx];
+          if (!b) return '';
+          const pctClr = (b.pct_chg ?? 0) >= 0 ? upColor : downColor;
+          const ovVal = overlayByDay.get(b.trade_day);
+          const ovLine =
+            hasOverlay && ovVal != null
+              ? `<div style="margin-top:3px;color:#10b981">${barsData?.overlay?.label}：<b>${
+                  barsData?.overlay?.unit === 'yuan'
+                    ? fmtYuan(ovVal)
+                    : barsData?.overlay?.unit === '%'
+                      ? `${ovVal.toFixed(2)}%`
+                      : ovVal
+                }</b></div>`
+              : '';
+          const drillHint =
+            mode === '1d'
+              ? '<div style="margin-top:4px;font-size:11px;opacity:0.75">💡 点击该日K柱，钻入当日 1 分钟分时回放</div>'
+              : '';
+          return [
+            `<div style="font-weight:700;margin-bottom:4px">${b.trade_day} · ${barsData?.name || symbol}</div>`,
+            `<div>开 <b>${b.open?.toFixed(2)}</b> · 高 <b>${b.high?.toFixed(2)}</b> · 低 <b>${b.low?.toFixed(2)}</b> · 收 <b>${b.close?.toFixed(2)}</b></div>`,
+            `<div>涨跌幅：<span style="color:${pctClr};font-weight:700">${fmtPct(b.pct_chg)}</span> · 成交额：<b>${fmtAmountPlain(b.amount)}</b></div>`,
+            ovLine,
+            drillHint,
+          ].join('');
+        },
+      },
+      axisPointer: { link: [{ xAxisIndex: 'all' }] },
+      dataZoom: [
+        { type: 'inside', xAxisIndex: hasOverlay ? [0, 1, 2] : [0, 1], start: 45, end: 100 },
+        {
+          type: 'slider',
+          xAxisIndex: hasOverlay ? [0, 1, 2] : [0, 1],
+          height: 18,
+          bottom: 4,
+          start: 45,
+          end: 100,
+          textStyle: { color: textMuted, fontSize: 10 },
+        },
+      ],
+      grid: grids,
+      xAxis: xAxes,
+      yAxis: yAxes,
+      series,
+    };
+  }, [barsData, intradayData, isIntraday, isDark, mainOverlay, techPane, mode, symbol]);
+
+  // Mount & update ECharts SVG instance + click-to-drill-intraday listener
+  useEffect(() => {
+    const el = chartHostRef.current;
+    if (!el) return;
+    if (!chartInstanceRef.current) {
+      chartInstanceRef.current = echarts.init(el, undefined, { renderer: 'svg' });
+    }
+    const chart = chartInstanceRef.current;
+    if (chartOption) {
+      chart.setOption(chartOption, { notMerge: true, lazyUpdate: false });
+    } else {
+      chart.clear();
+    }
+
+    const onClick = (params: { name?: string }) => {
+      if (mode === '1d' && params.name && /^\d{4}-\d{2}-\d{2}$/.test(params.name)) {
+        handleDrillIntoIntraday(params.name);
+      }
+    };
+    chart.off('click');
+    chart.on('click', onClick);
+
+    // Also allow clicking empty space on a daily K-line date column via ZRender
+    const zr = chart.getZr();
+    const onZrClick = (event: { offsetX: number; offsetY: number }) => {
+      if (mode !== '1d' || !barsData?.bars?.length) return;
+      const pointInPixel = [event.offsetX, event.offsetY];
+      if (!chart.containPixel({ gridIndex: 0 }, pointInPixel)) return;
+      const coord = chart.convertFromPixel({ gridIndex: 0 }, pointInPixel);
+      const xIdx = Array.isArray(coord) ? Math.round(coord[0]) : -1;
+      const bar = barsData.bars[xIdx];
+      if (bar?.trade_day) {
+        handleDrillIntoIntraday(bar.trade_day);
+      }
+    };
+    zr.off('click');
+    zr.on('click', onZrClick);
+
+    const onResize = () => {
+      if (!chart.isDisposed()) chart.resize();
+    };
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
+    ro?.observe(el);
+    window.addEventListener('resize', onResize, { passive: true });
+    const macroLatest = macroRecent.length ? macroRecent[macroRecent.length - 1] : null;
+  const latestMarginDay = [...macroRecent].reverse().find((d) => d.margin_balance != null) ?? null;
+  const latestChipsDay = [...macroRecent].reverse().find((d) => d.avg_winner_rate != null) ?? null;
+
+  return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', onResize);
+      zr.off('click', onZrClick);
+    };
+  }, [chartOption, mode, barsData]);
+
+  useEffect(() => {
+    const macroLatest = macroRecent.length ? macroRecent[macroRecent.length - 1] : null;
+  const latestMarginDay = [...macroRecent].reverse().find((d) => d.margin_balance != null) ?? null;
+  const latestChipsDay = [...macroRecent].reverse().find((d) => d.avg_winner_rate != null) ?? null;
+
+  return () => {
+      chartInstanceRef.current?.dispose();
+      chartInstanceRef.current = null;
+    };
+  }, []);
+
+  const headerTitle = isIntraday ? intradayData?.name || symbol : barsData?.name || symbol;
+  const latestPrice = isIntraday
+    ? intradayData?.points?.[intradayData.points.length - 1]?.close
+    : barsData?.latest_bar?.close;
+  const latestPct = isIntraday
+    ? intradayData?.points?.[intradayData.points.length - 1]?.pct_chg
+    : barsData?.latest_bar?.pct_chg;
+  const pctStyle =
+    latestPct == null
+      ? { color: 'var(--fg-muted)' }
+      : latestPct >= 0
+        ? { color: 'var(--up)' }
+        : { color: 'var(--down)' };
+
+  const macroLatest = macroRecent.length ? macroRecent[macroRecent.length - 1] : null;
+  const latestMarginDay = [...macroRecent].reverse().find((d) => d.margin_balance != null) ?? null;
+  const latestChipsDay = [...macroRecent].reverse().find((d) => d.avg_winner_rate != null) ?? null;
+
+  return (
+    <div className="space-y-4" data-panel="market-terminal-view">
+      {/* Global Replay Date Timeline Bar */}
+      <MagicCard className="p-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-lg"
+            style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
+          >
+            <Calendar size={13} />
+            全局复盘时空轴
+          </span>
+          <button
+            type="button"
+            className="quiet-button px-2 py-1 text-xs"
+            disabled={!canStepPrevDay}
+            onClick={() => handleStepGlobalDate(-1)}
+            title="切换至上一个交易日"
+          >
+            <ChevronLeft size={14} />
+          </button>
+          <input
+            type="date"
+            aria-label="复盘交易日"
+            value={replayDate}
+            onChange={(e) => {
+              const next = e.target.value;
+              setReplayDate(next);
+              setIntradayDate(next);
+              if (next) onSelectTradeDate?.(next);
+            }}
+            className="px-2.5 py-1 rounded-lg border text-xs font-semibold tabular"
+            style={{
+              background: 'var(--surface-2)',
+              borderColor: 'var(--border-strong)',
+              color: 'var(--fg-primary)',
+            }}
+          />
+          <button
+            type="button"
+            className="quiet-button px-2 py-1 text-xs"
+            disabled={!canStepNextDay}
+            onClick={() => handleStepGlobalDate(1)}
+            title="切换至下一个交易日"
+          >
+            <ChevronRight size={14} />
+          </button>
+          {statusData?.latest_trade_day && replayDate !== statusData.latest_trade_day && (
+            <button
+              type="button"
+              className="quiet-button text-xs px-2.5 py-1"
+              onClick={() => {
+                const latest = statusData.latest_trade_day || '';
+                setReplayDate(latest);
+                setIntradayDate(latest);
+                setDrilledFromDaily(false);
+                if (latest) onSelectTradeDate?.(latest);
+              }}
+            >
+              回到最新 ({statusData.latest_trade_day})
+            </button>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-3 text-[11px] tabular" style={{ color: 'var(--fg-muted)' }}>
+          <span>
+            派生加速库：
+            <strong style={{ color: statusData?.ready ? 'var(--down)' : 'var(--gold)' }}>
+              {statusData?.ready
+                ? `就绪 (${statusData.first_trade_day} ~ ${statusData.latest_trade_day} · ${statusData.available_dates_count}日)`
+                : '待同步（请执行盘后一键更新）'}
+            </strong>
+          </span>
+          <span>分时原卷：DuckDB 零拷贝直读</span>
+        </div>
+      </MagicCard>
+
+      {/* Instrument Selector Strip */}
+      <MagicCard className="p-3.5 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-semibold mr-1" style={{ color: 'var(--fg-muted)' }}>
+              核心宽基
+            </span>
+            {(catalog?.indices ?? []).map((item) => {
+              const active = item.symbol === symbol;
+              const macroLatest = macroRecent.length ? macroRecent[macroRecent.length - 1] : null;
+  const latestMarginDay = [...macroRecent].reverse().find((d) => d.margin_balance != null) ?? null;
+  const latestChipsDay = [...macroRecent].reverse().find((d) => d.avg_winner_rate != null) ?? null;
+
+  return (
+                <button
+                  key={item.symbol}
+                  type="button"
+                  onClick={() => handleSelectInstrument(item)}
+                  className="px-2.5 py-1 rounded-lg text-xs font-semibold border cursor-pointer transition-colors"
+                  style={{
+                    background: active ? 'var(--accent)' : 'var(--surface-2)',
+                    color: active ? '#fff' : 'var(--fg-primary)',
+                    borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
+                  }}
+                >
+                  {item.name}
+                </button>
+              );
+            })}
+          </div>
+          <div className="relative">
+            <Search
+              size={13}
+              className="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              style={{ color: 'var(--fg-muted)' }}
+            />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="搜指数 / ETF 代码或名称…"
+              className="pl-7 pr-3 py-1 rounded-lg border text-xs w-48"
+              style={{
+                background: 'var(--surface-2)',
+                borderColor: 'var(--border-strong)',
+                color: 'var(--fg-primary)',
+              }}
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] font-semibold mr-1" style={{ color: 'var(--fg-muted)' }}>
+            热门 ETF
+          </span>
+          {(catalog?.featured_etfs ?? []).concat(searchQuery ? (catalog?.active_etfs ?? []).slice(0, 8) : []).map((item) => {
+            const active = item.symbol === symbol;
+            const macroLatest = macroRecent.length ? macroRecent[macroRecent.length - 1] : null;
+  const latestMarginDay = [...macroRecent].reverse().find((d) => d.margin_balance != null) ?? null;
+  const latestChipsDay = [...macroRecent].reverse().find((d) => d.avg_winner_rate != null) ?? null;
+
+  return (
+              <button
+                key={item.symbol}
+                type="button"
+                onClick={() => handleSelectInstrument(item)}
+                className="px-2 py-0.5 rounded-md text-[11px] font-medium border cursor-pointer"
+                style={{
+                  background: active ? 'var(--accent-soft)' : 'transparent',
+                  color: active ? 'var(--accent)' : 'var(--fg-secondary)',
+                  borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
+                }}
+              >
+                {item.name}
+              </button>
+            );
+          })}
+        </div>
+      </MagicCard>
+
+      {/* Main Pro Chart Stage */}
+      <MagicCard className="p-4 space-y-3" data-panel="market-terminal-chart-stage">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-baseline gap-2.5">
+            <LineChartIcon size={16} style={{ color: 'var(--accent)' }} />
+            <h3 className="text-base font-extrabold m-0" style={{ color: 'var(--fg-primary)' }}>
+              {headerTitle}
+            </h3>
+            <span className="text-xs tabular" style={{ color: 'var(--fg-muted)' }}>
+              {symbol}
+            </span>
+            <strong className="text-lg font-extrabold tabular" style={pctStyle}>
+              {latestPrice != null ? latestPrice.toFixed(2) : '--'}
+            </strong>
+            <span className="text-sm font-bold tabular" style={pctStyle}>
+              {fmtPct(latestPct)}
+            </span>
+            {loading && <RefreshCw size={13} className="animate-spin" style={{ color: 'var(--accent)' }} />}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <FluidTabs<ChartMode>
+              size="sm"
+              layoutId="terminal-chart-mode"
+              ariaLabel="行情周期切换"
+              value={mode}
+              onChange={(next) => {
+                setMode(next);
+                if (next !== '1m' && next !== '5m') setDrilledFromDaily(false);
+              }}
+              options={[
+                { id: '1m', label: '分时 1m' },
+                { id: '5m', label: '分时 5m' },
+                { id: '1d', label: '日K' },
+                { id: '1w', label: '周K' },
+                { id: '1M', label: '月K' },
+              ]}
+            />
+          </div>
+        </div>
+
+        {/* Drilldown Banner when viewing historical intraday */}
+        {isIntraday && (
+          <div
+            className="rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs border"
+            style={{
+              background: 'var(--accent-soft)',
+              borderColor: 'var(--accent)',
+              color: 'var(--fg-primary)',
+            }}
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <Clock size={14} style={{ color: 'var(--accent)' }} />
+              <span>
+                正在回放 <strong>{intradayData?.trade_date || intradayDate}</strong> {mode === '1m' ? '1 分钟' : '5 分钟'}分时
+                {intradayData?.points?.length ? `（${intradayData.points.length} 根 · 成交额 ${fmtAmountPlain(intradayData.total_amount_yuan)}）` : ''}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                className="quiet-button px-2 py-0.5 text-xs"
+                disabled={!intradayData?.prev_trade_date}
+                onClick={() => intradayData?.prev_trade_date && setIntradayDate(intradayData.prev_trade_date)}
+              >
+                ← 前一日分时
+              </button>
+              <button
+                type="button"
+                className="quiet-button px-2 py-0.5 text-xs"
+                disabled={!intradayData?.next_trade_date}
+                onClick={() => intradayData?.next_trade_date && setIntradayDate(intradayData.next_trade_date)}
+              >
+                后一日分时 →
+              </button>
+              {intradayData?.trade_date && intradayData.trade_date !== replayDate && (
+                <button
+                  type="button"
+                  className="quiet-button px-2 py-0.5 text-xs"
+                  onClick={() => {
+                    if (intradayData.trade_date) {
+                      setReplayDate(intradayData.trade_date);
+                      onSelectTradeDate?.(intradayData.trade_date);
+                    }
+                  }}
+                >
+                  同步全站复盘日
+                </button>
+              )}
+              <button
+                type="button"
+                className="primary-button px-2.5 py-0.5 text-xs inline-flex items-center gap-1"
+                onClick={handleBackToDaily}
+              >
+                <ArrowLeft size={12} />
+                返回日K
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Technical & Market-Wide Overlay Controls (K-line mode) */}
+        {!isIntraday && (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <span style={{ color: 'var(--fg-muted)' }}>主图指标：</span>
+              {(['ma', 'boll', 'none'] as MainOverlay[]).map((ov) => (
+                <button
+                  key={ov}
+                  type="button"
+                  onClick={() => setMainOverlay(ov)}
+                  className="px-2 py-0.5 rounded-md border text-[11px] font-semibold cursor-pointer"
+                  style={{
+                    background: mainOverlay === ov ? 'var(--accent-soft)' : 'transparent',
+                    color: mainOverlay === ov ? 'var(--accent)' : 'var(--fg-secondary)',
+                    borderColor: mainOverlay === ov ? 'var(--accent)' : 'var(--border-subtle)',
+                  }}
+                >
+                  {ov === 'ma' ? 'MA 均线' : ov === 'boll' ? 'BOLL 布林' : '裸K'}
+                </button>
+              ))}
+              <span className="ml-2" style={{ color: 'var(--fg-muted)' }}>技术副图：</span>
+              {(['vol', 'macd', 'kdj'] as TechPane[]).map((tp) => (
+                <button
+                  key={tp}
+                  type="button"
+                  onClick={() => setTechPane(tp)}
+                  className="px-2 py-0.5 rounded-md border text-[11px] font-semibold cursor-pointer"
+                  style={{
+                    background: techPane === tp ? 'var(--accent-soft)' : 'transparent',
+                    color: techPane === tp ? 'var(--accent)' : 'var(--fg-secondary)',
+                    borderColor: techPane === tp ? 'var(--accent)' : 'var(--border-subtle)',
+                  }}
+                >
+                  {tp === 'vol' ? '成交额' : tp.toUpperCase()}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Layers size={13} style={{ color: 'var(--down)' }} />
+              <span style={{ color: 'var(--fg-muted)' }}>叠加市场底盘副图：</span>
+              <select
+                aria-label="叠加全市场底盘指标"
+                value={macroOverlay}
+                onChange={(e) => setMacroOverlay(e.target.value)}
+                className="px-2 py-0.5 rounded-md border text-xs"
+                style={{
+                  background: 'var(--surface-2)',
+                  borderColor: 'var(--border-strong)',
+                  color: 'var(--fg-primary)',
+                }}
+              >
+                <option value="">不叠加</option>
+                {(catalog?.overlay_options ?? statusData?.overlay_options ?? []).map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        )}
+
+        {mode === '1d' && (
+          <div className="text-[11px] flex items-center gap-1.5" style={{ color: 'var(--fg-muted)' }}>
+            <Sparkles size={12} style={{ color: 'var(--accent)' }} />
+            <span>交互提示：在下方日 K 线中<strong>点击任意一根历史 K 线柱</strong>，即可瞬间钻入那一天的完整 1 分钟历史分时图。</span>
+          </div>
+        )}
+
+        {error && (
+          <div className="text-xs px-3 py-2 rounded-lg" style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--up)' }}>
+            {error}
+          </div>
+        )}
+
+        {/* ECharts SVG Canvas */}
+        <div
+          ref={chartHostRef}
+          className="w-full"
+          style={{ height: !isIntraday && macroOverlay ? 540 : 420 }}
+          data-testid="market-terminal-svg-chart"
+        />
+      </MagicCard>
+
+      {/* Selected Replay Day Macro Snapshot Strip */}
+      {macroLatest && (
+        <MagicCard className="p-4 space-y-2.5" data-panel="market-terminal-macro-strip">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-bold m-0" style={{ color: 'var(--fg-primary)' }}>
+              全市场底盘体检快照（{macroLatest.trade_day}）
+            </h3>
+            <span className="text-[11px]" style={{ color: 'var(--fg-muted)' }}>
+              来源：market_cockpit.sqlite 只读预聚合（零 LLM · 严格遵循 ADR-02 / ADR-04）
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+            <div className="surface-2-card rounded-xl p-2.5">
+              <div className="text-[11px]" style={{ color: 'var(--fg-muted)' }}>全市场成交额</div>
+              <div className="text-sm font-extrabold tabular mt-0.5" style={{ color: 'var(--fg-primary)' }}>
+                {fmtAmountPlain(macroLatest.total_amount_yuan)}
+              </div>
+              <div className="text-[11px] tabular" style={{ color: 'var(--fg-secondary)' }}>
+                涨 {macroLatest.up_count ?? '--'} / 跌 {macroLatest.down_count ?? '--'}
+              </div>
+            </div>
+            <div className="surface-2-card rounded-xl p-2.5">
+              <div className="text-[11px]" style={{ color: 'var(--fg-muted)' }}>全市场主力净流入</div>
+              <div
+                className="text-sm font-extrabold tabular mt-0.5"
+                style={{ color: (macroLatest.main_net_inflow ?? 0) >= 0 ? 'var(--up)' : 'var(--down)' }}
+              >
+                {fmtYuan(macroLatest.main_net_inflow)}
+              </div>
+              <div className="text-[11px] tabular" style={{ color: 'var(--fg-secondary)' }}>
+                超大单 {fmtYuan(macroLatest.mega_net_inflow)}
+              </div>
+            </div>
+            <div className="surface-2-card rounded-xl p-2.5">
+              <div className="text-[11px]" style={{ color: 'var(--fg-muted)' }}>
+                两融余额 / 净买
+                {latestMarginDay && latestMarginDay.trade_day !== macroLatest.trade_day ? ` (${latestMarginDay.trade_day.slice(5)})` : ''}
+              </div>
+              <div className="text-sm font-extrabold tabular mt-0.5" style={{ color: 'var(--fg-primary)' }}>
+                {fmtAmountPlain(latestMarginDay?.margin_balance)}
+              </div>
+              <div
+                className="text-[11px] tabular"
+                style={{ color: (latestMarginDay?.margin_net_buy ?? 0) >= 0 ? 'var(--up)' : 'var(--down)' }}
+              >
+                融资净买 {fmtYuan(latestMarginDay?.margin_net_buy)}
+              </div>
+            </div>
+            <div className="surface-2-card rounded-xl p-2.5">
+              <div className="text-[11px]" style={{ color: 'var(--fg-muted)' }}>
+                全市场筹码获利盘
+                {latestChipsDay && latestChipsDay.trade_day !== macroLatest.trade_day ? ` (${latestChipsDay.trade_day.slice(5)})` : ''}
+              </div>
+              <div className="text-sm font-extrabold tabular mt-0.5" style={{ color: 'var(--fg-primary)' }}>
+                {latestChipsDay?.avg_winner_rate != null ? `${latestChipsDay.avg_winner_rate.toFixed(1)}%` : '--'}
+              </div>
+              <div className="text-[11px] tabular" style={{ color: 'var(--fg-secondary)' }}>
+                冰点(&lt;10%) {latestChipsDay?.chips_low_pct != null ? `${latestChipsDay.chips_low_pct.toFixed(1)}%` : '--'}
+              </div>
+            </div>
+            <div className="surface-2-card rounded-xl p-2.5">
+              <div className="text-[11px]" style={{ color: 'var(--fg-muted)' }}>技术面广度 (MA20/60)</div>
+              <div className="text-sm font-extrabold tabular mt-0.5" style={{ color: 'var(--fg-primary)' }}>
+                {macroLatest.above_ma20_pct != null ? `${macroLatest.above_ma20_pct.toFixed(1)}%` : '--'}
+              </div>
+              <div className="text-[11px] tabular" style={{ color: 'var(--fg-secondary)' }}>
+                站上MA60 {macroLatest.above_ma60_pct != null ? `${macroLatest.above_ma60_pct.toFixed(1)}%` : '--'}
+              </div>
+            </div>
+            <div className="surface-2-card rounded-xl p-2.5">
+              <div className="text-[11px]" style={{ color: 'var(--fg-muted)' }}>打板高度 / 炸板率</div>
+              <div className="text-sm font-extrabold tabular mt-0.5" style={{ color: 'var(--up)' }}>
+                {macroLatest.max_streak != null ? `${macroLatest.max_streak} 连板` : '--'}
+              </div>
+              <div className="text-[11px] tabular" style={{ color: 'var(--fg-secondary)' }}>
+                涨停 {macroLatest.limit_up_count ?? '--'} · 炸板率 {macroLatest.broken_board_rate != null ? `${macroLatest.broken_board_rate.toFixed(1)}%` : '--'}
+              </div>
+            </div>
+          </div>
+        </MagicCard>
+      )}
+    </div>
+  );
+}

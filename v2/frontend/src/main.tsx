@@ -652,7 +652,14 @@ function App() {
             />
           )}
 
-          {!isObjectResearch && <ZoneSubNav view={view} onChangeView={changeView} />}
+          {!isObjectResearch && (
+            <ZoneSubNav
+              view={view}
+              section={section}
+              onChangeView={changeView}
+              onChangeSection={changeSection}
+            />
+          )}
 
           {!isObjectResearch && (
             <PageContextBar

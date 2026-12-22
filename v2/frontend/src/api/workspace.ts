@@ -450,3 +450,230 @@ export function fetchDailyRitualStatus(
     `/api/v2/workspace/daily-ritual-status${buildQuery({ trade_date: tradeDate })}`,
   );
 }
+
+/* ==================== Market Cockpit Terminal (Scheme A + S1) ==================== */
+
+export interface CockpitOverlayOption {
+  id: string;
+  label: string;
+  unit: string;
+}
+
+export interface CockpitStatusData {
+  ready: boolean;
+  db_path: string;
+  db_size_mb?: number;
+  first_trade_day: string | null;
+  latest_trade_day: string | null;
+  available_dates_count: number;
+  recent_dates: string[];
+  watermarks: Record<string, {
+    dataset: string;
+    first_trade_day: string | null;
+    last_trade_day: string | null;
+    row_count: number;
+    synced_at_utc: string;
+  }>;
+  overlay_options?: CockpitOverlayOption[];
+  writes_performed: boolean;
+  llm_calls: number;
+}
+
+export interface CockpitInstrumentItem {
+  symbol: string;
+  code: string;
+  name: string;
+  group: string;
+  asset_type: 'index' | 'etf';
+  amount_yuan?: number | null;
+  pct_chg?: number | null;
+}
+
+export interface CockpitInstrumentCatalog {
+  indices: CockpitInstrumentItem[];
+  featured_etfs: CockpitInstrumentItem[];
+  active_etfs: CockpitInstrumentItem[];
+  overlay_options: CockpitOverlayOption[];
+  writes_performed: boolean;
+  llm_calls: number;
+}
+
+export interface CockpitBarPoint {
+  trade_day: string;
+  open: number | null;
+  high: number | null;
+  low: number | null;
+  close: number | null;
+  volume: number | null;
+  amount: number | null;
+  pct_chg: number | null;
+  ma5: number | null;
+  ma10: number | null;
+  ma20: number | null;
+  ma60: number | null;
+  boll_mid: number | null;
+  boll_up: number | null;
+  boll_dn: number | null;
+  macd_dif: number | null;
+  macd_dea: number | null;
+  macd_hist: number | null;
+  kdj_k: number | null;
+  kdj_d: number | null;
+  kdj_j: number | null;
+}
+
+export interface CockpitBarsData {
+  symbol: string;
+  name: string;
+  asset_type: 'index' | 'etf';
+  period: '1d' | '1w' | '1M';
+  latest_bar: CockpitBarPoint | null;
+  bars: CockpitBarPoint[];
+  overlay?: CockpitOverlayOption | null;
+  overlay_series: Array<{ trade_day: string; value: number | null }>;
+  writes_performed: boolean;
+  llm_calls: number;
+}
+
+export interface CockpitIntradayPoint {
+  time: string;
+  ts: number;
+  open: number | null;
+  high: number | null;
+  low: number | null;
+  close: number | null;
+  avg_price: number | null;
+  volume: number | null;
+  amount: number | null;
+  pct_chg: number | null;
+}
+
+export interface CockpitIntradayData {
+  symbol: string;
+  name: string;
+  asset_type: 'index' | 'etf';
+  trade_date: string | null;
+  freq: '1m' | '5m';
+  pre_close: number | null;
+  prev_trade_date: string | null;
+  next_trade_date: string | null;
+  total_amount_yuan?: number | null;
+  points: CockpitIntradayPoint[];
+  writes_performed: boolean;
+  llm_calls: number;
+}
+
+export interface CockpitMacroDay {
+  trade_day: string;
+  total_amount_yuan: number | null;
+  up_count: number | null;
+  down_count: number | null;
+  flat_count: number | null;
+  main_net_inflow: number | null;
+  mega_net_inflow: number | null;
+  large_net_inflow: number | null;
+  mid_net_inflow: number | null;
+  small_net_inflow: number | null;
+  margin_balance: number | null;
+  margin_buy_amount: number | null;
+  margin_repay_amount: number | null;
+  margin_net_buy: number | null;
+  short_sell_balance: number | null;
+  margin_total_balance: number | null;
+  north_value: number | null;
+  north_metric: string | null;
+  north_unit: string | null;
+  south_net_buy_hkd: number | null;
+  avg_winner_rate: number | null;
+  chips_low_pct: number | null;
+  chips_high_pct: number | null;
+  above_ma20_pct: number | null;
+  above_ma60_pct: number | null;
+  macd_golden_pct: number | null;
+  kdj_oversold_pct: number | null;
+  kdj_overbought_pct: number | null;
+  limit_up_count: number | null;
+  limit_down_count: number | null;
+  broken_board_count: number | null;
+  broken_board_rate: number | null;
+  max_streak: number | null;
+  streak_2_plus_count: number | null;
+  promotion_1_to_2_rate: number | null;
+  promotion_2_to_3_rate: number | null;
+  prev_limit_up_avg_pct: number | null;
+  limit_order_total_yuan: number | null;
+  auction_total_amount: number | null;
+  auction_surge_count: number | null;
+  auction_plunge_count: number | null;
+  opt_atm_iv_300: number | null;
+  opt_atm_iv_50: number | null;
+  opt_atm_iv_1000: number | null;
+}
+
+export interface CockpitMacroSeriesData {
+  ready: boolean;
+  latest_day: CockpitMacroDay | null;
+  items: CockpitMacroDay[];
+  writes_performed: boolean;
+  llm_calls: number;
+}
+
+export function fetchCockpitStatus(): Promise<ApiResponse<CockpitStatusData>> {
+  return getJson<ApiResponse<CockpitStatusData>>('/api/v2/workspace/cockpit/status');
+}
+
+export function fetchCockpitInstruments(
+  q?: string,
+): Promise<ApiResponse<CockpitInstrumentCatalog>> {
+  return getJson<ApiResponse<CockpitInstrumentCatalog>>(
+    `/api/v2/workspace/cockpit/instruments${buildQuery({ q })}`,
+  );
+}
+
+export function fetchCockpitBars(params: {
+  symbol: string;
+  period?: '1d' | '1w' | '1M';
+  endDate?: string;
+  limit?: number;
+  assetType?: 'auto' | 'index' | 'etf';
+  overlay?: string;
+}): Promise<ApiResponse<CockpitBarsData>> {
+  return getJson<ApiResponse<CockpitBarsData>>(
+    `/api/v2/workspace/cockpit/bars${buildQuery({
+      symbol: params.symbol,
+      period: params.period || '1d',
+      end_date: params.endDate,
+      limit: params.limit ? String(params.limit) : '240',
+      asset_type: params.assetType || 'auto',
+      overlay: params.overlay || undefined,
+    })}`,
+  );
+}
+
+export function fetchCockpitIntraday(params: {
+  symbol: string;
+  tradeDate?: string;
+  freq?: '1m' | '5m';
+  assetType?: 'auto' | 'index' | 'etf';
+}): Promise<ApiResponse<CockpitIntradayData>> {
+  return getJson<ApiResponse<CockpitIntradayData>>(
+    `/api/v2/workspace/cockpit/intraday${buildQuery({
+      symbol: params.symbol,
+      trade_date: params.tradeDate,
+      freq: params.freq || '1m',
+      asset_type: params.assetType || 'auto',
+    })}`,
+  );
+}
+
+export function fetchCockpitMacroSeries(params?: {
+  endDate?: string;
+  limit?: number;
+}): Promise<ApiResponse<CockpitMacroSeriesData>> {
+  return getJson<ApiResponse<CockpitMacroSeriesData>>(
+    `/api/v2/workspace/cockpit/macro-series${buildQuery({
+      end_date: params?.endDate,
+      limit: params?.limit ? String(params.limit) : '120',
+    })}`,
+  );
+}

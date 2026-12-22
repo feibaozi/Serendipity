@@ -17,6 +17,7 @@ export interface MarketIndicesAndStylesBarProps {
   stylesLoading: boolean;
   stylesError: string | null;
   showStyles?: boolean;
+  onSelectIndex?: (indexCode: string) => void;
 }
 
 function fmtSignedPct(value: number | null | undefined, digits = 2): string {
@@ -214,6 +215,7 @@ export function MarketIndicesAndStylesBar({
   stylesLoading,
   stylesError,
   showStyles = true,
+  onSelectIndex,
 }: MarketIndicesAndStylesBarProps) {
   const indices: BroadIndexPulseItem[] = marketPulse?.broad_indices ?? [];
 
@@ -246,8 +248,17 @@ export function MarketIndicesAndStylesBar({
             {indices.map((idx) => (
               <div
                 key={idx.index_code}
-                className="surface-2-card rounded-xl px-2.5 py-2 flex flex-col justify-between gap-1"
-                title={`${idx.name} (${idx.index_code}) · 1D ${fmtSignedPct(idx.pct_1d)} · 5D ${fmtSignedPct(idx.pct_5d)}`}
+                role={onSelectIndex ? 'button' : undefined}
+                tabIndex={onSelectIndex ? 0 : undefined}
+                onClick={() => onSelectIndex?.(idx.index_code)}
+                onKeyDown={(e) => {
+                  if (onSelectIndex && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    onSelectIndex(idx.index_code);
+                  }
+                }}
+                className={`surface-2-card rounded-xl px-2.5 py-2 flex flex-col justify-between gap-1 ${onSelectIndex ? 'cursor-pointer hover:border-[var(--accent)] transition-colors' : ''}`}
+                title={`${idx.name} (${idx.index_code}) · 1D ${fmtSignedPct(idx.pct_1d)} · 5D ${fmtSignedPct(idx.pct_5d)}${onSelectIndex ? ' · 点击查看多周期K线与历史分时' : ''}`}
               >
                 <div className="flex items-center justify-between gap-1">
                   <span className="text-xs font-bold truncate" style={{ color: 'var(--fg-primary)' }}>

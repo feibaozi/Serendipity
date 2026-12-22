@@ -1,0 +1,710 @@
+"""High-speed read-only query facade for Market Cockpit Terminal (Scheme S1).
+
+Combines:
+1. Sub-5ms SQLite `?mode=ro` reads from `market_cockpit.sqlite` (4 pre-aggregated tables).
+2. ~11ms zero-copy DuckDB Parquet partition reads from `D:\\数据\\QDCData` for
+   multi-timeframe Index/ETF K-lines (`1d`/`1w`/`1M`) and historical 1m/5m intraday replay.
+
+Zero writes (`writes_performed=False`), zero LLM calls (`llm_calls=0`).
+"""
+from __future__ import annotations
+
+import math
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+
+import duckdb
+
+from app.market_cockpit.store import connect_cockpit_ro, default_cockpit_db_path
+from app.platform_data.sync_engine import default_qdc_root
+
+SHANGHAI_TZ = timezone(timedelta(hours=8))
+
+CORE_INDICES: tuple[dict[str, str], ...] = (
+    {"symbol": "000001.XSHG", "code": "000001", "name": "上证指数", "group": "core_index", "asset_type": "index"},
+    {"symbol": "399001.XSHE", "code": "399001", "name": "深证成指", "group": "core_index", "asset_type": "index"},
+    {"symbol": "000300.XSHG", "code": "000300", "name": "沪深300", "group": "core_index", "asset_type": "index"},
+    {"symbol": "399006.XSHE", "code": "399006", "name": "创业板指", "group": "core_index", "asset_type": "index"},
+    {"symbol": "000688.XSHG", "code": "000688", "name": "科创50", "group": "core_index", "asset_type": "index"},
+    {"symbol": "000905.XSHG", "code": "000905", "name": "中证500", "group": "core_index", "asset_type": "index"},
+    {"symbol": "000852.XSHG", "code": "000852", "name": "中证1000", "group": "core_index", "asset_type": "index"},
+    {"symbol": "000016.XSHG", "code": "000016", "name": "上证50", "group": "core_index", "asset_type": "index"},
+    {"symbol": "399005.XSHE", "code": "399005", "name": "中小100", "group": "core_index", "asset_type": "index"},
+)
+
+FEATURED_ETFS: tuple[dict[str, str], ...] = (
+    {"symbol": "510300.XSHG", "code": "510300", "name": "沪深300ETF", "group": "broad_etf", "asset_type": "etf"},
+    {"symbol": "510050.XSHG", "code": "510050", "name": "上证50ETF", "group": "broad_etf", "asset_type": "etf"},
+    {"symbol": "510500.XSHG", "code": "510500", "name": "中证500ETF", "group": "broad_etf", "asset_type": "etf"},
+    {"symbol": "512100.XSHG", "code": "512100", "name": "中证1000ETF", "group": "broad_etf", "asset_type": "etf"},
+    {"symbol": "588000.XSHG", "code": "588000", "name": "科创50ETF", "group": "broad_etf", "asset_type": "etf"},
+    {"symbol": "159915.XSHE", "code": "159915", "name": "创业板ETF", "group": "broad_etf", "asset_type": "etf"},
+    {"symbol": "512480.XSHG", "code": "512480", "name": "半导体ETF", "group": "sector_etf", "asset_type": "etf"},
+    {"symbol": "512880.XSHG", "code": "512880", "name": "证券ETF", "group": "sector_etf", "asset_type": "etf"},
+    {"symbol": "512010.XSHG", "code": "512010", "name": "医药ETF", "group": "sector_etf", "asset_type": "etf"},
+    {"symbol": "512660.XSHG", "code": "512660", "name": "军工ETF", "group": "sector_etf", "asset_type": "etf"},
+    {"symbol": "515030.XSHG", "code": "515030", "name": "新能源车ETF", "group": "sector_etf", "asset_type": "etf"},
+    {"symbol": "518880.XSHG", "code": "518880", "name": "黄金ETF", "group": "sector_etf", "asset_type": "etf"},
+    {"symbol": "513180.XSHG", "code": "513180", "name": "恒生科技ETF", "group": "sector_etf", "asset_type": "etf"},
+)
+
+INDEX_SYMBOL_SET = {item["symbol"] for item in CORE_INDICES}
+ETF_SYMBOL_SET = {item["symbol"] for item in FEATURED_ETFS}
+NAME_BY_SYMBOL = {item["symbol"]: item["name"] for item in (*CORE_INDICES, *FEATURED_ETFS)}
+
+ALLOWED_OVERLAY_FIELDS: dict[str, dict[str, str]] = {
+    "avg_winner_rate": {"label": "全市场筹码获利盘(%)", "unit": "%"},
+    "above_ma20_pct": {"label": "站上MA20个股占比(%)", "unit": "%"},
+    "above_ma60_pct": {"label": "站上MA60个股占比(%)", "unit": "%"},
+    "macd_golden_pct": {"label": "MACD金叉占比(%)", "unit": "%"},
+    "main_net_inflow": {"label": "全市场主力净流入(元)", "unit": "yuan"},
+    "mega_net_inflow": {"label": "全市场超大单净流入(元)", "unit": "yuan"},
+    "margin_net_buy": {"label": "全市场融资净买入(元)", "unit": "yuan"},
+    "margin_balance": {"label": "两融余额(元)", "unit": "yuan"},
+    "broken_board_rate": {"label": "打板炸板率(%)", "unit": "%"},
+    "limit_up_count": {"label": "涨停家数(家)", "unit": "count"},
+    "max_streak": {"label": "最高连板高度(板)", "unit": "count"},
+    "prev_limit_up_avg_pct": {"label": "昨涨停今日溢价(%)", "unit": "%"},
+    "opt_atm_iv_300": {"label": "沪深300期权IV(%)", "unit": "%"},
+}
+
+
+def normalize_qdc_symbol(raw: str, asset_type: str = "auto") -> tuple[str, str]:
+    s = str(raw or "").strip().upper()
+    if not s:
+        raise ValueError("symbol is required")
+    if "." in s:
+        base, suf = s.split(".", 1)
+        if suf in ("SH", "XSHG"):
+            sym = f"{base}.XSHG"
+        elif suf in ("SZ", "XSHE"):
+            sym = f"{base}.XSHE"
+        elif suf in ("BJ", "XBSE"):
+            sym = f"{base}.XBSE"
+        else:
+            sym = s
+    else:
+        code = s.zfill(6)
+        if code in {"000001", "000300", "000688", "000905", "000852", "000016"}:
+            sym = f"{code}.XSHG"
+        elif code.startswith(("5", "6", "9")):
+            sym = f"{code}.XSHG"
+        elif code.startswith(("399", "15", "16", "00", "30")):
+            sym = f"{code}.XSHE"
+        else:
+            sym = f"{code}.XSHG"
+
+    resolved_type = asset_type
+    if resolved_type == "auto":
+        if sym in ETF_SYMBOL_SET or sym.startswith(("51", "56", "58", "159")):
+            resolved_type = "etf"
+        else:
+            resolved_type = "index"
+    return sym, resolved_type
+
+
+def _resolve_intraday_parquet_files(qdc_root: Path, dataset: str, trade_date: str) -> list[str]:
+    ds_dir = qdc_root / dataset
+    if not ds_dir.exists():
+        return []
+    year = trade_date[:4]
+    ym = trade_date[:7]
+    # 1. Exact daily file (fastest, ~11ms)
+    exact = list(ds_dir.rglob(f"{trade_date}.parquet"))
+    if exact:
+        return [p.as_posix() for p in exact]
+    # 2. Monthly file
+    monthly = list(ds_dir.rglob(f"{ym}.parquet"))
+    if monthly:
+        return [p.as_posix() for p in monthly]
+    # 3. Yearly file
+    yearly = list(ds_dir.rglob(f"{year}.parquet"))
+    if yearly:
+        return [p.as_posix() for p in yearly]
+    # 4. Fallback all.parquet
+    all_f = list(ds_dir.rglob("all.parquet"))
+    return [p.as_posix() for p in all_f]
+
+
+def _resolve_series_parquet_files(qdc_root: Path, dataset: str, end_date: str | None, lookback_years: int = 4) -> list[str]:
+    ds_dir = qdc_root / dataset
+    if not ds_dir.exists():
+        return []
+    files = sorted(ds_dir.rglob("*.parquet"))
+    if not files:
+        return []
+    end_year = int(end_date[:4]) if end_date and len(end_date) >= 4 and end_date[:4].isdigit() else 9999
+    min_year = end_year - lookback_years if end_year < 9999 else 2017
+    selected: list[str] = []
+    for f in files:
+        stem = f.stem
+        if stem == "all" or not stem[:4].isdigit():
+            selected.append(f.as_posix())
+            continue
+        fy = int(stem[:4])
+        if min_year <= fy <= end_year:
+            selected.append(f.as_posix())
+    return selected or [f.as_posix() for f in files[-6:]]
+
+
+def _clean_float(val: Any, digits: int = 4) -> float | None:
+    if val is None:
+        return None
+    f = float(val)
+    if not math.isfinite(f):
+        return None
+    return round(f, digits)
+
+
+def _compute_technical_indicators(bars: list[dict[str, Any]]) -> None:
+    """Enrich OHLCV bars in-place with MA(5/10/20/60), BOLL(20,2), MACD(12,26,9), KDJ(9,3,3)."""
+    closes = [b["close"] for b in bars]
+    highs = [b["high"] for b in bars]
+    lows = [b["low"] for b in bars]
+    n = len(bars)
+
+    ema12: float | None = None
+    ema26: float | None = None
+    dea: float | None = None
+    k_val = 50.0
+    d_val = 50.0
+
+    for i in range(n):
+        c = closes[i]
+        prev_c = closes[i - 1] if i > 0 else None
+        bars[i]["pct_chg"] = _clean_float((c - prev_c) / prev_c * 100.0, 2) if prev_c and prev_c > 0 else None
+
+        # Moving averages & Bollinger(20, 2)
+        for win, key in ((5, "ma5"), (10, "ma10"), (20, "ma20"), (60, "ma60")):
+            if i + 1 >= win:
+                slice_c = closes[i + 1 - win : i + 1]
+                mean_v = sum(slice_c) / win
+                bars[i][key] = _clean_float(mean_v, 3)
+                if win == 20:
+                    var_v = sum((x - mean_v) ** 2 for x in slice_c) / win
+                    std_v = math.sqrt(var_v)
+                    bars[i]["boll_mid"] = _clean_float(mean_v, 3)
+                    bars[i]["boll_up"] = _clean_float(mean_v + 2.0 * std_v, 3)
+                    bars[i]["boll_dn"] = _clean_float(mean_v - 2.0 * std_v, 3)
+            else:
+                bars[i][key] = None
+                if win == 20:
+                    bars[i]["boll_mid"] = None
+                    bars[i]["boll_up"] = None
+                    bars[i]["boll_dn"] = None
+
+        # MACD(12, 26, 9)
+        if ema12 is None:
+            ema12 = c
+            ema26 = c
+            dif = 0.0
+            dea = 0.0
+        else:
+            ema12 = ema12 * (11.0 / 13.0) + c * (2.0 / 13.0)
+            ema26 = ema26 * (25.0 / 27.0) + c * (2.0 / 27.0)  # type: ignore[operator]
+            dif = ema12 - ema26
+            dea = (dea or 0.0) * (8.0 / 10.0) + dif * (2.0 / 10.0)
+        bars[i]["macd_dif"] = _clean_float(dif, 3)
+        bars[i]["macd_dea"] = _clean_float(dea, 3)
+        bars[i]["macd_hist"] = _clean_float((dif - dea) * 2.0, 3)
+
+        # KDJ(9, 3, 3)
+        lo_win = min(lows[max(0, i - 8) : i + 1])
+        hi_win = max(highs[max(0, i - 8) : i + 1])
+        rsv = (c - lo_win) / (hi_win - lo_win) * 100.0 if hi_win > lo_win else 50.0
+        k_val = (2.0 / 3.0) * k_val + (1.0 / 3.0) * rsv
+        d_val = (2.0 / 3.0) * d_val + (1.0 / 3.0) * k_val
+        j_val = 3.0 * k_val - 2.0 * d_val
+        bars[i]["kdj_k"] = _clean_float(k_val, 2)
+        bars[i]["kdj_d"] = _clean_float(d_val, 2)
+        bars[i]["kdj_j"] = _clean_float(j_val, 2)
+
+
+def get_cockpit_status(db_path: Path | None = None) -> dict[str, Any]:
+    path = (db_path or default_cockpit_db_path()).resolve()
+    if not path.exists():
+        return {
+            "ready": False,
+            "db_path": str(path),
+            "latest_trade_day": None,
+            "first_trade_day": None,
+            "available_dates_count": 0,
+            "recent_dates": [],
+            "watermarks": {},
+            "writes_performed": False,
+            "llm_calls": 0,
+        }
+    conn = connect_cockpit_ro(path)
+    try:
+        wm_rows = conn.execute("SELECT * FROM cockpit_sync_watermark ORDER BY dataset").fetchall()
+        watermarks = {r["dataset"]: dict(r) for r in wm_rows}
+        dates = [
+            r["trade_day"]
+            for r in conn.execute(
+                "SELECT trade_day FROM market_daily_macro_panel "
+                "WHERE total_amount_yuan IS NOT NULL OR main_net_inflow IS NOT NULL "
+                "ORDER BY trade_day DESC LIMIT 260"
+            ).fetchall()
+        ]
+        bounds = conn.execute(
+            "SELECT MIN(trade_day) AS mn, MAX(trade_day) AS mx, COUNT(*) AS cnt "
+            "FROM market_daily_macro_panel "
+            "WHERE total_amount_yuan IS NOT NULL OR main_net_inflow IS NOT NULL"
+        ).fetchone()
+        return {
+            "ready": bool(dates),
+            "db_path": str(path),
+            "db_size_mb": round(path.stat().st_size / (1024 * 1024), 2),
+            "first_trade_day": bounds["mn"] if bounds else None,
+            "latest_trade_day": bounds["mx"] if bounds else None,
+            "available_dates_count": int(bounds["cnt"] or 0) if bounds else 0,
+            "recent_dates": dates,
+            "watermarks": watermarks,
+            "overlay_options": [
+                {"id": k, **v} for k, v in ALLOWED_OVERLAY_FIELDS.items()
+            ],
+            "writes_performed": False,
+            "llm_calls": 0,
+        }
+    finally:
+        conn.close()
+
+
+def get_instrument_catalog(
+    *,
+    q: str | None = None,
+    db_path: Path | None = None,
+) -> dict[str, Any]:
+    keyword = str(q or "").strip().upper()
+    indices = list(CORE_INDICES)
+    etfs = list(FEATURED_ETFS)
+
+    extra_etfs: list[dict[str, Any]] = []
+    path = (db_path or default_cockpit_db_path()).resolve()
+    if path.exists():
+        conn = connect_cockpit_ro(path)
+        try:
+            latest_row = conn.execute("SELECT MAX(trade_day) AS d FROM etf_daily_flow_panel").fetchone()
+            latest_day = latest_row["d"] if latest_row else None
+            if latest_day:
+                if keyword:
+                    rows = conn.execute(
+                        """
+                        SELECT symbol, code, name, category, close, pct_chg, amount_yuan, est_net_flow_yuan
+                        FROM etf_daily_flow_panel
+                        WHERE trade_day = ? AND (UPPER(code) LIKE ? OR UPPER(name) LIKE ?)
+                        ORDER BY COALESCE(amount_yuan, 0) DESC
+                        LIMIT 25
+                        """,
+                        (latest_day, f"%{keyword}%", f"%{keyword}%"),
+                    ).fetchall()
+                else:
+                    rows = conn.execute(
+                        """
+                        SELECT symbol, code, name, category, close, pct_chg, amount_yuan, est_net_flow_yuan
+                        FROM etf_daily_flow_panel
+                        WHERE trade_day = ?
+                        ORDER BY COALESCE(amount_yuan, 0) DESC
+                        LIMIT 24
+                        """,
+                        (latest_day,),
+                    ).fetchall()
+                seen = {e["symbol"] for e in etfs}
+                for r in rows:
+                    if r["symbol"] in seen:
+                        continue
+                    seen.add(r["symbol"])
+                    extra_etfs.append({
+                        "symbol": r["symbol"],
+                        "code": r["code"],
+                        "name": r["name"] or r["code"],
+                        "group": f"etf_{r['category'] or 'other'}",
+                        "asset_type": "etf",
+                        "amount_yuan": r["amount_yuan"],
+                        "pct_chg": r["pct_chg"],
+                    })
+        finally:
+            conn.close()
+
+    if keyword:
+        indices = [x for x in indices if keyword in x["code"].upper() or keyword in x["name"].upper() or keyword in x["symbol"].upper()]
+        etfs = [x for x in etfs if keyword in x["code"].upper() or keyword in x["name"].upper() or keyword in x["symbol"].upper()]
+
+    return {
+        "indices": indices,
+        "featured_etfs": etfs,
+        "active_etfs": extra_etfs,
+        "overlay_options": [{"id": k, **v} for k, v in ALLOWED_OVERLAY_FIELDS.items()],
+        "writes_performed": False,
+        "llm_calls": 0,
+    }
+
+
+def get_instrument_bars(
+    *,
+    symbol: str,
+    period: str = "1d",
+    end_date: str | None = None,
+    limit: int = 240,
+    asset_type: str = "auto",
+    overlay: str | None = None,
+    qdc_root: Path | None = None,
+    db_path: Path | None = None,
+) -> dict[str, Any]:
+    if period not in ("1d", "1w", "1M"):
+        raise ValueError("period must be one of 1d, 1w, 1M")
+    sym, resolved_type = normalize_qdc_symbol(symbol, asset_type=asset_type)
+    root = (qdc_root or default_qdc_root()).resolve()
+    dataset_map = {
+        ("index", "1d"): "cn_index_1d",
+        ("index", "1w"): "cn_index_weekly",
+        ("index", "1M"): "cn_index_monthly",
+        ("etf", "1d"): "cn_etf_1d",
+        ("etf", "1w"): "cn_etf_weekly",
+        ("etf", "1M"): "cn_etf_monthly",
+    }
+    dataset = dataset_map[(resolved_type, period)]
+    lookback_years = 3 if period == "1d" and limit <= 360 else 10
+    files = _resolve_series_parquet_files(root, dataset, end_date, lookback_years=lookback_years)
+    if not files:
+        return {
+            "symbol": sym,
+            "name": NAME_BY_SYMBOL.get(sym, sym),
+            "asset_type": resolved_type,
+            "period": period,
+            "bars": [],
+            "overlay_series": [],
+            "writes_performed": False,
+            "llm_calls": 0,
+        }
+
+    # Fetch extra 65 bars for warm-up of MA60 / MACD / BOLL
+    fetch_limit = min(max(limit, 20), 2500) + 65
+    end_clause = ""
+    params: dict[str, Any] = {"files": files, "sym": sym, "lim": fetch_limit}
+    if end_date:
+        end_clause = "AND strftime(to_timestamp(ts / 1000.0) + INTERVAL 8 HOUR, '%Y-%m-%d') <= $end_date"
+        params["end_date"] = end_date[:10]
+
+    con = duckdb.connect()
+    try:
+        rows = con.execute(
+            f"""
+            SELECT
+                strftime(to_timestamp(ts / 1000.0) + INTERVAL 8 HOUR, '%Y-%m-%d') AS trade_day,
+                LAST(open) AS open,
+                MAX(high) AS high,
+                MIN(low) AS low,
+                LAST(close) AS close,
+                MAX(volume) AS volume,
+                MAX(amount) AS amount
+            FROM read_parquet($files, union_by_name=true)
+            WHERE symbol = $sym AND close IS NOT NULL {end_clause}
+            GROUP BY 1
+            ORDER BY 1 DESC
+            LIMIT $lim
+            """,
+            params,
+        ).fetchall()
+    finally:
+        con.close()
+
+    rows.reverse()
+    bars = [
+        {
+            "trade_day": r[0],
+            "open": _clean_float(r[1], 3),
+            "high": _clean_float(r[2], 3),
+            "low": _clean_float(r[3], 3),
+            "close": _clean_float(r[4], 3),
+            "volume": _clean_float(r[5], 2),
+            "amount": _clean_float(r[6], 2),
+        }
+        for r in rows
+        if r[1] is not None and r[4] is not None
+    ]
+    _compute_technical_indicators(bars)
+    trimmed = bars[-limit:] if len(bars) > limit else bars
+
+    # Optional market-wide overlay curve from market_cockpit.sqlite
+    overlay_series: list[dict[str, Any]] = []
+    overlay_meta = ALLOWED_OVERLAY_FIELDS.get(overlay or "") if overlay else None
+    if overlay_meta and trimmed:
+        cpath = (db_path or default_cockpit_db_path()).resolve()
+        if cpath.exists():
+            conn = connect_cockpit_ro(cpath)
+            try:
+                start_d = trimmed[0]["trade_day"]
+                end_d = trimmed[-1]["trade_day"]
+                ov_rows = conn.execute(
+                    f"SELECT trade_day, {overlay} AS val FROM market_daily_macro_panel "
+                    "WHERE trade_day BETWEEN ? AND ? ORDER BY trade_day ASC",
+                    (start_d, end_d),
+                ).fetchall()
+                overlay_series = [
+                    {"trade_day": r["trade_day"], "value": _clean_float(r["val"], 4)}
+                    for r in ov_rows
+                    if r["val"] is not None
+                ]
+            finally:
+                conn.close()
+
+    # Resolve ETF name from cockpit DB if not in featured map
+    display_name = NAME_BY_SYMBOL.get(sym)
+    if not display_name and resolved_type == "etf":
+        cpath = (db_path or default_cockpit_db_path()).resolve()
+        if cpath.exists():
+            conn = connect_cockpit_ro(cpath)
+            try:
+                nr = conn.execute(
+                    "SELECT name FROM etf_daily_flow_panel WHERE symbol = ? ORDER BY trade_day DESC LIMIT 1",
+                    (sym,),
+                ).fetchone()
+                if nr and nr["name"]:
+                    display_name = str(nr["name"])
+            finally:
+                conn.close()
+
+    return {
+        "symbol": sym,
+        "name": display_name or sym,
+        "asset_type": resolved_type,
+        "period": period,
+        "latest_bar": trimmed[-1] if trimmed else None,
+        "bars": trimmed,
+        "overlay": {"id": overlay, **overlay_meta} if overlay_meta else None,
+        "overlay_series": overlay_series,
+        "writes_performed": False,
+        "llm_calls": 0,
+    }
+
+
+def get_instrument_intraday(
+    *,
+    symbol: str,
+    trade_date: str | None = None,
+    freq: str = "1m",
+    asset_type: str = "auto",
+    qdc_root: Path | None = None,
+    db_path: Path | None = None,
+) -> dict[str, Any]:
+    if freq not in ("1m", "5m"):
+        raise ValueError("freq must be 1m or 5m")
+    sym, resolved_type = normalize_qdc_symbol(symbol, asset_type=asset_type)
+    root = (qdc_root or default_qdc_root()).resolve()
+
+    # Resolve target trade_date + prev/next dates + pre_close from daily bars
+    daily_dataset = "cn_etf_1d" if resolved_type == "etf" else "cn_index_1d"
+    daily_files = _resolve_series_parquet_files(root, daily_dataset, trade_date, lookback_years=2)
+    target_day = trade_date[:10] if trade_date else None
+    pre_close: float | None = None
+    prev_trade_date: str | None = None
+    next_trade_date: str | None = None
+
+    con = duckdb.connect()
+    try:
+        if daily_files:
+            if not target_day:
+                mx = con.execute(
+                    "SELECT MAX(strftime(to_timestamp(ts / 1000.0) + INTERVAL 8 HOUR, '%Y-%m-%d')) "
+                    "FROM read_parquet($files, union_by_name=true) WHERE symbol = $sym",
+                    {"files": daily_files, "sym": sym},
+                ).fetchone()
+                target_day = mx[0] if mx and mx[0] else None
+
+            if target_day:
+                # Find previous trading day (for pre_close & navigation) and next trading day
+                prev_row = con.execute(
+                    """
+                    SELECT strftime(to_timestamp(ts / 1000.0) + INTERVAL 8 HOUR, '%Y-%m-%d') AS d, close
+                    FROM read_parquet($files, union_by_name=true)
+                    WHERE symbol = $sym
+                      AND strftime(to_timestamp(ts / 1000.0) + INTERVAL 8 HOUR, '%Y-%m-%d') < $td
+                    ORDER BY ts DESC LIMIT 1
+                    """,
+                    {"files": daily_files, "sym": sym, "td": target_day},
+                ).fetchone()
+                if prev_row:
+                    prev_trade_date = prev_row[0]
+                    pre_close = _clean_float(prev_row[1], 4)
+
+                next_files = _resolve_series_parquet_files(root, daily_dataset, None, lookback_years=10)
+                next_row = con.execute(
+                    """
+                    SELECT strftime(to_timestamp(ts / 1000.0) + INTERVAL 8 HOUR, '%Y-%m-%d') AS d
+                    FROM read_parquet($files, union_by_name=true)
+                    WHERE symbol = $sym
+                      AND strftime(to_timestamp(ts / 1000.0) + INTERVAL 8 HOUR, '%Y-%m-%d') > $td
+                    ORDER BY ts ASC LIMIT 1
+                    """,
+                    {"files": next_files, "sym": sym, "td": target_day},
+                ).fetchone()
+                if next_row:
+                    next_trade_date = next_row[0]
+
+        if not target_day:
+            return {
+                "symbol": sym,
+                "name": NAME_BY_SYMBOL.get(sym, sym),
+                "asset_type": resolved_type,
+                "trade_date": None,
+                "freq": freq,
+                "pre_close": None,
+                "prev_trade_date": None,
+                "next_trade_date": None,
+                "points": [],
+                "writes_performed": False,
+                "llm_calls": 0,
+            }
+
+        intraday_dataset = f"cn_{resolved_type}_{freq}"
+        files = _resolve_intraday_parquet_files(root, intraday_dataset, target_day)
+        if not files:
+            return {
+                "symbol": sym,
+                "name": NAME_BY_SYMBOL.get(sym, sym),
+                "asset_type": resolved_type,
+                "trade_date": target_day,
+                "freq": freq,
+                "pre_close": pre_close,
+                "prev_trade_date": prev_trade_date,
+                "next_trade_date": next_trade_date,
+                "points": [],
+                "writes_performed": False,
+                "llm_calls": 0,
+            }
+
+        # Exact Shanghai day window in epoch ms for super-fast DuckDB min/max row-group pruning!
+        day_start = datetime.fromisoformat(f"{target_day}T00:00:00+08:00")
+        day_end = day_start + timedelta(days=1)
+        ts_min = int(day_start.timestamp() * 1000)
+        ts_max = int(day_end.timestamp() * 1000)
+
+        rows = con.execute(
+            """
+            SELECT ts, open, high, low, close, volume, amount
+            FROM read_parquet($files, union_by_name=true)
+            WHERE symbol = $sym AND ts >= $t0 AND ts < $t1
+            ORDER BY ts ASC
+            """,
+            {"files": files, "sym": sym, "t0": ts_min, "t1": ts_max},
+        ).fetchall()
+    finally:
+        con.close()
+
+    points: list[dict[str, Any]] = []
+    cum_amt = 0.0
+    cum_vol = 0.0
+    cum_weighted_price = 0.0
+    cum_weight = 0.0
+
+    first_open = _clean_float(rows[0][1], 4) if rows and rows[0][1] is not None else None
+    ref_close = pre_close if pre_close and pre_close > 0 else first_open
+
+    for r in rows:
+        ts_ms = int(r[0])
+        hhmm = datetime.fromtimestamp(ts_ms / 1000.0, SHANGHAI_TZ).strftime("%H:%M")
+        o = _clean_float(r[1], 4)
+        h = _clean_float(r[2], 4)
+        lo = _clean_float(r[3], 4)
+        c = _clean_float(r[4], 4)
+        vol = float(r[5] or 0.0)
+        amt = float(r[6] or 0.0)
+        if c is None:
+            continue
+        cum_amt += max(0.0, amt)
+        cum_vol += max(0.0, vol)
+        w = vol if vol > 0 else 1.0
+        cum_weighted_price += c * w
+        cum_weight += w
+        if resolved_type == "etf" and cum_vol > 0 and cum_amt > 0:
+            avg_px = cum_amt / cum_vol
+        else:
+            avg_px = cum_weighted_price / cum_weight if cum_weight > 0 else c
+        pct = ((c - ref_close) / ref_close * 100.0) if ref_close and ref_close > 0 else None
+        points.append({
+            "time": hhmm,
+            "ts": ts_ms,
+            "open": o,
+            "high": h,
+            "low": lo,
+            "close": c,
+            "avg_price": _clean_float(avg_px, 4),
+            "volume": _clean_float(vol, 2),
+            "amount": _clean_float(amt, 2),
+            "pct_chg": _clean_float(pct, 2),
+        })
+
+    display_name = NAME_BY_SYMBOL.get(sym)
+    if not display_name and resolved_type == "etf":
+        cpath = (db_path or default_cockpit_db_path()).resolve()
+        if cpath.exists():
+            conn = connect_cockpit_ro(cpath)
+            try:
+                nr = conn.execute(
+                    "SELECT name FROM etf_daily_flow_panel WHERE symbol = ? ORDER BY trade_day DESC LIMIT 1",
+                    (sym,),
+                ).fetchone()
+                if nr and nr["name"]:
+                    display_name = str(nr["name"])
+            finally:
+                conn.close()
+
+    return {
+        "symbol": sym,
+        "name": display_name or sym,
+        "asset_type": resolved_type,
+        "trade_date": target_day,
+        "freq": freq,
+        "pre_close": ref_close,
+        "prev_trade_date": prev_trade_date,
+        "next_trade_date": next_trade_date,
+        "total_amount_yuan": _clean_float(cum_amt, 2),
+        "points": points,
+        "writes_performed": False,
+        "llm_calls": 0,
+    }
+
+
+def get_macro_panel_series(
+    *,
+    end_date: str | None = None,
+    limit: int = 120,
+    db_path: Path | None = None,
+) -> dict[str, Any]:
+    path = (db_path or default_cockpit_db_path()).resolve()
+    if not path.exists():
+        return {
+            "ready": False,
+            "latest_day": None,
+            "items": [],
+            "writes_performed": False,
+            "llm_calls": 0,
+        }
+    conn = connect_cockpit_ro(path)
+    try:
+        if end_date:
+            rows = conn.execute(
+                "SELECT * FROM market_daily_macro_panel "
+                "WHERE trade_day <= ? AND (total_amount_yuan IS NOT NULL OR main_net_inflow IS NOT NULL) "
+                "ORDER BY trade_day DESC LIMIT ?",
+                (end_date[:10], min(max(limit, 1), 1500)),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM market_daily_macro_panel "
+                "WHERE total_amount_yuan IS NOT NULL OR main_net_inflow IS NOT NULL "
+                "ORDER BY trade_day DESC LIMIT ?",
+                (min(max(limit, 1), 1500),),
+            ).fetchall()
+        items = [dict(r) for r in reversed(rows)]
+        return {
+            "ready": bool(items),
+            "latest_day": items[-1] if items else None,
+            "items": items,
+            "writes_performed": False,
+            "llm_calls": 0,
+        }
+    finally:
+        conn.close()

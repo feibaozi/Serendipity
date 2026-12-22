@@ -43,6 +43,8 @@ import {
 import { useWorkspaceCockpitState } from './useWorkspaceCockpitState';
 
 const WorkspaceDeepAccordions = lazy(() => import('./WorkspaceDeepAccordions'));
+const MarketTerminalView = lazy(() => import('./MarketTerminalView'));
+const MarketSentimentView = lazy(() => import('./MarketSentimentView'));
 
 export interface WorkspacePageComponents {
   MarketEnvironmentPanel: typeof MarketEnvironmentPanel;
@@ -156,6 +158,7 @@ export function WorkspacePage({
   const [inspectTarget, setInspectTarget] = useState<QuickInspectTarget | null>(null);
   const [obsidianCopied, setObsidianCopied] = useState<boolean>(false);
   const [topSectorsForExport, setTopSectorsForExport] = useState<QdcSectorRotationItem[]>([]);
+  const [terminalSymbol, setTerminalSymbol] = useState<string>('000001.XSHG');
 
   const effectiveTradeDate = dailyBrief?.trade_date || dailyBriefDate || '';
   const cockpit = useWorkspaceCockpitState({
@@ -326,6 +329,15 @@ export function WorkspacePage({
     </div>
   );
 
+  const openTerminalForIndex = useCallback(
+    (indexCode: string) => {
+      setTerminalSymbol(indexCode);
+      setSection('terminal');
+      syncResearchUrl('workspace', researchFilters, undefined, 'terminal');
+    },
+    [researchFilters, setSection, syncResearchUrl],
+  );
+
   const indicesAndStylesSlot = (
     <MarketIndicesAndStylesBar
       marketPulse={cockpit.marketPulse.data}
@@ -335,6 +347,7 @@ export function WorkspacePage({
       stylesLoading={cockpit.quantPulse.loading}
       stylesError={cockpit.quantPulse.error}
       showStyles={false}
+      onSelectIndex={openTerminalForIndex}
     />
   );
 
@@ -443,6 +456,42 @@ export function WorkspacePage({
       />
     </React.Suspense>
   );
+
+  if (section === 'terminal') {
+    return (
+      <div className="workspace-cockpit-shell space-y-4" data-workspace-mode="market-terminal">
+        <React.Suspense
+          fallback={
+            <div className="surface-2-card rounded-xl p-6 text-xs" style={{ color: 'var(--fg-muted)' }}>
+              正在加载行情与资金深度看盘终端…
+            </div>
+          }
+        >
+          <MarketTerminalView
+            initialSymbol={terminalSymbol}
+            tradeDate={effectiveTradeDate || undefined}
+            onSelectTradeDate={selectDailyBriefDate}
+          />
+        </React.Suspense>
+      </div>
+    );
+  }
+
+  if (section === 'sentiment') {
+    return (
+      <div className="workspace-cockpit-shell space-y-4" data-workspace-mode="market-sentiment">
+        <React.Suspense
+          fallback={
+            <div className="surface-2-card rounded-xl p-6 text-xs" style={{ color: 'var(--fg-muted)' }}>
+              正在加载情绪、连板与龙虎榜战情室…
+            </div>
+          }
+        >
+          <MarketSentimentView tradeDate={effectiveTradeDate || undefined} />
+        </React.Suspense>
+      </div>
+    );
+  }
 
   return (
     <div className="workspace-cockpit-shell space-y-4" data-workspace-mode="single-page-cockpit">

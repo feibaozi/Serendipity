@@ -51,6 +51,7 @@ class QdcEodUpdateSettings(BaseModel):
     brief_domain_id: str | None = None
     include_domain_snapshots: bool = True
     include_quant_pit_refresh: bool = False
+    include_cockpit_sync: bool = True
 
     @field_validator("target_date")
     @classmethod
@@ -477,6 +478,34 @@ def _run_quant_pit_refresh_step(
     }
 
 
+def _run_cockpit_sync_step(
+    settings: QdcEodUpdateSettings,
+) -> dict[str, Any]:
+    if not settings.include_cockpit_sync:
+        return {
+            "status": "skipped",
+            "reason": "disabled_by_config",
+            "llm_calls": 0,
+        }
+    t0 = perf_counter()
+    source_root = (settings.source_root or default_qdc_root()).resolve()
+    cockpit_db = (settings.store_path.resolve().parent / "market_cockpit.sqlite") if settings.store_path else None
+    try:
+        from app.market_cockpit.sync import sync_market_cockpit
+
+        res = sync_market_cockpit(source_root=source_root, db_path=cockpit_db, full=False)
+        res.setdefault("elapsed_seconds", round(perf_counter() - t0, 3))
+        res["llm_calls"] = 0
+        return res
+    except (OSError, ValueError, RuntimeError) as exc:
+        return {
+            "status": "degraded",
+            "error": str(exc),
+            "elapsed_seconds": round(perf_counter() - t0, 3),
+            "llm_calls": 0,
+        }
+
+
 def run_qdc_eod_update(config: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """Explicit manual one-click EOD update entrypoint for `qdc_eod_update`."""
     started = perf_counter()
@@ -512,6 +541,7 @@ def run_qdc_eod_update(config: Mapping[str, Any] | None = None) -> dict[str, Any
         settings,
         effective_trade_date=effective_trade_date,
     )
+    cockpit_sync_step = _run_cockpit_sync_step(settings)
 
     sync_status = str(market_sync_res.get("status") or "failed")
     if sync_status == "failed":
@@ -523,6 +553,7 @@ def run_qdc_eod_update(config: Mapping[str, Any] | None = None) -> dict[str, Any
         or domain_snapshots_step.get("status") == "degraded"
         or brief_step.get("status") == "degraded"
         or quant_pit_step.get("status") == "degraded"
+        or cockpit_sync_step.get("status") == "degraded"
     ):
         overall_status = "partial"
         quality_status = "partial"
@@ -564,6 +595,7 @@ def run_qdc_eod_update(config: Mapping[str, Any] | None = None) -> dict[str, Any
             "domain_snapshots": domain_snapshots_step,
             "daily_brief_check": brief_step,
             "quant_pit_refresh": quant_pit_step,
+            "cockpit_sync": cockpit_sync_step,
         },
     }
 

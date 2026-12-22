@@ -18,6 +18,13 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.market_cockpit.queries import (
+    get_cockpit_status,
+    get_instrument_bars,
+    get_instrument_catalog,
+    get_instrument_intraday,
+    get_macro_panel_series,
+)
 from app.platform_data.queries.market_pulse import get_market_pulse
 from app.workspace.cockpit_service import (
     get_command_strip,
@@ -156,6 +163,72 @@ def workspace_daily_ritual_status(
 ) -> WorkspaceResponse:
     try:
         data = get_daily_ritual_status(trade_date=trade_date)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return WorkspaceResponse(ok=True, data=data, error=None)
+
+
+@router.get("/cockpit/status", response_model=WorkspaceResponse)
+def workspace_cockpit_status() -> WorkspaceResponse:
+    return WorkspaceResponse(ok=True, data=get_cockpit_status(), error=None)
+
+
+@router.get("/cockpit/instruments", response_model=WorkspaceResponse)
+def workspace_cockpit_instruments(
+    q: str | None = Query(default=None, max_length=60),
+) -> WorkspaceResponse:
+    return WorkspaceResponse(ok=True, data=get_instrument_catalog(q=q), error=None)
+
+
+@router.get("/cockpit/bars", response_model=WorkspaceResponse)
+def workspace_cockpit_bars(
+    symbol: str = Query(default="000001.XSHG", max_length=24),
+    period: str = Query(default="1d", max_length=4),
+    end_date: str | None = Query(default=None, max_length=10),
+    limit: int = Query(default=240, ge=20, le=2000),
+    asset_type: str = Query(default="auto", max_length=12),
+    overlay: str | None = Query(default=None, max_length=40),
+) -> WorkspaceResponse:
+    try:
+        data = get_instrument_bars(
+            symbol=symbol,
+            period=period,
+            end_date=end_date,
+            limit=limit,
+            asset_type=asset_type,
+            overlay=overlay,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return WorkspaceResponse(ok=True, data=data, error=None)
+
+
+@router.get("/cockpit/intraday", response_model=WorkspaceResponse)
+def workspace_cockpit_intraday(
+    symbol: str = Query(default="000001.XSHG", max_length=24),
+    trade_date: str | None = Query(default=None, max_length=10),
+    freq: str = Query(default="1m", max_length=4),
+    asset_type: str = Query(default="auto", max_length=12),
+) -> WorkspaceResponse:
+    try:
+        data = get_instrument_intraday(
+            symbol=symbol,
+            trade_date=trade_date,
+            freq=freq,
+            asset_type=asset_type,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return WorkspaceResponse(ok=True, data=data, error=None)
+
+
+@router.get("/cockpit/macro-series", response_model=WorkspaceResponse)
+def workspace_cockpit_macro_series(
+    end_date: str | None = Query(default=None, max_length=10),
+    limit: int = Query(default=120, ge=1, le=1500),
+) -> WorkspaceResponse:
+    try:
+        data = get_macro_panel_series(end_date=end_date, limit=limit)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return WorkspaceResponse(ok=True, data=data, error=None)
