@@ -1,0 +1,26 @@
+filters:
+  and:
+    - file.inFolder("分区/开源项目与工具/项目档案")
+    - file.ext == "md"
+properties:
+  note.project_type:
+    displayName: 项目类型
+  note.primary_function:
+    displayName: 主要功能
+  note.functions:
+    displayName: 功能
+  note.capabilities:
+    displayName: 能力
+views:
+  - type: table
+    name: 按项目类型
+    groupBy:
+      property: note.project_type
+      direction: ASC
+    order: [file.name, note.primary_function, note.functions, note.capabilities]
+  - type: table
+    name: 按主要功能
+    groupBy:
+      property: note.primary_function
+      direction: ASC
+    order: [file.name, note.project_type, note.functions, note.capabilities]
