@@ -262,4 +262,5 @@ def publish(stage, control):
 def allowed_output(name):
     return name in {"首页.md", README, BASE, OVERVIEW, CHART, MANIFEST, f"{ZONE}/{SKILL}"} or (
         name.startswith((f"{ZONE}/项目档案/", f"{ZONE}/来源/导入原件/")) or
+        name == f"{ZONE}/长期页/前端制作类项目.md" or
         name.startswith(f"{ENTRY}/第") and name.endswith("批.md"))
