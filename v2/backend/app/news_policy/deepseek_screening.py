@@ -59,22 +59,82 @@ class DeepSeekScreening(JevScreening):
 
 class DeepSeekScreeningClient:
     def __init__(self, keys=None):
+        from app.llm.profile_store import resolve_runtime_candidates
+
+        self._use_ui_store = (keys is None)
+        self._ui_candidates = (
+            resolve_runtime_candidates(task_id='screening', provider_hint='deepseek')
+            if self._use_ui_store
+            else []
+        )
         self.keys = numbered_keys(settings(), 'DEEPSEEK_API_KEY') if keys is None else keys
-        if not self.keys:
+        if not self.keys and not self._ui_candidates:
             raise ValueError('deepseek_screening_keys_missing')
-        self.pool = account_pool('deepseek', self.keys)
+        self.pool = account_pool('deepseek', self.keys) if self.keys else None
         self.disabled = set()
         import threading
         self.lock = threading.Lock()
 
     @property
     def unavailable(self):
+        if self._ui_candidates:
+            return False
         with self.lock:
             return len(self.disabled) == len(self.keys)
 
     def post(self, body):
         from openai import OpenAI
+        from app.llm.profile_store import build_extra_body_for_profile, resolve_runtime_candidates
+
         attempts = []
+        ui_candidates = (
+            resolve_runtime_candidates(task_id='screening', provider_hint='deepseek')
+            if self._use_ui_store
+            else []
+        )
+        if ui_candidates:
+            for idx, cand in enumerate(ui_candidates):
+                extra_ui = build_extra_body_for_profile(cand)
+                req_max = min(int(cand['max_tokens']), max(256, 32 * len(body['questions'])))
+                try:
+                    with OpenAI(api_key=cand['api_key'], base_url=cand['base_url'],
+                                max_retries=0, timeout=120) as client:
+                        call_kw = dict(
+                            model=cand['model_name'], temperature=0,
+                            max_tokens=req_max,
+                            response_format={'type': 'json_object'},
+                            messages=[{'role': 'system', 'content': body['prompt']},
+                                      {'role': 'user', 'content': body['state']}],
+                        )
+                        if extra_ui:
+                            call_kw['extra_body'] = extra_ui
+                        response = send(client.chat.completions.create, **call_kw)
+                except Exception as error:
+                    status = getattr(error, 'status_code', None)
+                    attempt = {'profile_id': cand['profile_id'], 'http_status': status, 'error_type': type(error).__name__}
+                    attempts.append(attempt)
+                    if status == 402:
+                        record_runtime_slot_status(cand['provider'], idx + 1, 'quota_exhausted_402')
+                    elif status in {401, 403}:
+                        record_runtime_slot_status(cand['provider'], idx + 1, 'auth_forbidden_403')
+                    elif status == 429:
+                        record_runtime_slot_status(cand['provider'], idx + 1, 'rate_limited_429')
+                    if status in {402, 429} and idx + 1 < len(ui_candidates):
+                        continue
+                    raise ModelTransportError('deepseek_screening', attempts) from None
+                record_runtime_slot_status(cand['provider'], idx + 1, 'healthy')
+                choice = response.choices[0]
+                execution = {'provider': f"ui_profile:{cand['provider']}", 'account_id': cand['profile_id'],
+                             'usage': response.usage.model_dump() if response.usage else None}
+                if attempts:
+                    execution['attempts'] = attempts
+                return {'body': {'raw': choice.message.content, 'model': response.model,
+                                 'finish_reason': choice.finish_reason,
+                                 'reasoning_content': getattr(choice.message, 'reasoning_content', None)},
+                        'execution': execution}
+
+        if not self.keys or self.pool is None:
+            raise ModelTransportError('deepseek_screening', attempts or [{'error_type': 'all_keys_exhausted'}])
         while True:
             with self.lock:
                 excluded = set(self.disabled)

@@ -15,9 +15,15 @@ def default_route(conn):
 
 
 def route_options(conn):
+    from app.llm.profile_store import resolve_runtime_candidates
+
     config = settings()
     return {'default_route': default_route(conn), 'routes': [
-        {'id': route, 'model': model, 'configured': bool((config.get(key) or '').strip())}
+        {
+            'id': route,
+            'model': model,
+            'configured': bool((config.get(key) or '').strip()) or bool(resolve_runtime_candidates(task_id='research', provider_hint=route)),
+        }
         for route, (model, key) in ROUTES.items()]}
 
 
@@ -37,6 +43,41 @@ def set_default(conn, route):
 
 
 def transport_for(route):
+    from app.llm.profile_store import build_extra_body_for_profile, resolve_runtime_candidates
+
+    if route not in ROUTES:
+        raise ValueError('research_route_invalid')
+    ui_candidates = resolve_runtime_candidates(task_id='research', provider_hint=route)
+    if ui_candidates:
+        def ui_research(task):
+            from openai import OpenAI
+            start = time.monotonic()
+            for idx, cand in enumerate(ui_candidates):
+                extra_ui = build_extra_body_for_profile(cand)
+                try:
+                    with OpenAI(api_key=cand['api_key'], base_url=cand['base_url'],
+                                max_retries=0, timeout=120) as client:
+                        call_kw = dict(
+                            model=cand['model_name'], messages=_messages(task),
+                            temperature=0, max_tokens=int(cand['max_tokens']),
+                            response_format={'type': 'json_object'},
+                        )
+                        if extra_ui:
+                            call_kw['extra_body'] = extra_ui
+                        result = client.chat.completions.create(**call_kw)
+                except Exception as exc:
+                    status = getattr(exc, 'status_code', None) or getattr(getattr(exc, 'response', None), 'status_code', None)
+                    if status in {402, 429} and idx + 1 < len(ui_candidates):
+                        continue
+                    raise RuntimeError(f'{cand["provider"]}_request_failed:{status or "connection"}') from exc
+                choice = result.choices[0]
+                if choice.finish_reason != 'stop' or not choice.message.content:
+                    raise ValueError('incomplete_research_response')
+                return {'raw': choice.message.content, 'model': result.model, 'seconds': time.monotonic() - start,
+                        'usage': result.usage.model_dump() if result.usage else None}
+            raise RuntimeError('research_request_failed')
+        return ui_research
+
     if route == 'deepseek':
         primary = GenerativeTransport.configured().primary
         def official(task):
@@ -47,8 +88,6 @@ def transport_for(route):
                 raise RuntimeError('deepseek_request_failed') from exc
             return {**reply, 'seconds': time.monotonic()-start}
         return official
-    if route != 'qwen':
-        raise ValueError('research_route_invalid')
     key = settings().get('DASHSCOPE_API_KEY')
     if not key or not key.strip():
         raise ValueError('qwen_api_key_missing')

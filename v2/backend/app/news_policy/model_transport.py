@@ -258,6 +258,8 @@ class GenerativeTransport:
 
     @classmethod
     def configured(cls):
+        from app.llm.profile_store import build_extra_body_for_profile, resolve_runtime_candidates
+
         config = settings()
         model = yaml.safe_load((get_project_root()/'config/llm_routing.yaml').read_text(encoding='utf-8'))[
             'available_models']['deepseek-flash']
@@ -265,10 +267,12 @@ class GenerativeTransport:
             raise ValueError('deepseek_model_inactive')
         if model['api_endpoint'].rstrip('/') != 'https://api.deepseek.com/v1':
             raise ValueError('deepseek_official_endpoint_required')
-        if not config.get(model['api_key_env']):
+        has_env_key = bool(config.get(model['api_key_env']))
+        has_ui_profile = bool(resolve_runtime_candidates(provider_hint='deepseek'))
+        if not has_env_key and not has_ui_profile:
             raise ValueError('deepseek_api_key_missing')
-        keys = numbered_keys(config, model['api_key_env'])
-        pool = account_pool('deepseek', keys)
+        keys = numbered_keys(config, model['api_key_env']) if has_env_key else []
+        pool = account_pool('deepseek', keys) if keys else None
         ARK_OBSERVER.register()
         disabled, health_lock = set(), threading.Lock()
 
@@ -280,6 +284,40 @@ class GenerativeTransport:
             mode = task.get('execution_mode')
             if mode not in {None, 'source_low'}:
                 raise ValueError('unknown_news_execution_mode')
+
+            task_id = task.get('task_type') or ('source' if mode == 'source_low' else 'navigation')
+            ui_candidates = resolve_runtime_candidates(task_id=task_id, provider_hint='deepseek')
+            if ui_candidates:
+                for idx, cand in enumerate(ui_candidates):
+                    extra_ui = build_extra_body_for_profile(cand)
+                    try:
+                        with OpenAI(api_key=cand['api_key'], base_url=cand['base_url'],
+                                    max_retries=0, timeout=600) as client:
+                            call_kw = dict(
+                                model=cand['model_name'], temperature=0,
+                                max_tokens=int(cand['max_tokens']),
+                                response_format={'type': 'json_object'},
+                                messages=_messages(task),
+                            )
+                            if extra_ui:
+                                call_kw['extra_body'] = extra_ui
+                            result = send(client.chat.completions.create, **call_kw)
+                    except Exception as error:
+                        status = _http_status(error)
+                        if status in {402, 429} and idx + 1 < len(ui_candidates):
+                            continue
+                        error.news_account_id = cand['profile_id']
+                        error.news_account_wait_seconds = 0
+                        raise
+                    choice = result.choices[0]
+                    if choice.finish_reason != 'stop' or not isinstance(choice.message.content, str) or not choice.message.content.strip():
+                        raise ValueError('incomplete_response')
+                    return {'raw': choice.message.content, 'model': result.model, 'account_id': cand['profile_id'],
+                            'account_wait_seconds': 0,
+                            'usage': result.usage.model_dump() if result.usage else None}
+
+            if not keys or pool is None:
+                raise AccountsUnavailable('deepseek_accounts_unavailable')
             extra = dict(model.get('extra_params', {}))
             if mode == 'source_low':
                 extra.update(thinking={'type': 'enabled'}, reasoning_effort='low')
@@ -320,6 +358,8 @@ class GenerativeTransport:
             return call_ark_messages(config, _messages(task),
                 max_tokens=16384, response_format={'type': 'json_object'})
         def primary_unavailable():
+            if resolve_runtime_candidates(provider_hint='deepseek'):
+                return False
             with health_lock:
                 return len(disabled) == len(keys)
         return cls(primary=primary, ark=ark, primary_unavailable=primary_unavailable)

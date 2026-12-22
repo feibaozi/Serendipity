@@ -10,7 +10,6 @@ import {
   Power,
   RefreshCw,
   ShieldAlert,
-  Sliders,
   Trash2,
   X,
 } from 'lucide-react';
@@ -22,7 +21,6 @@ import {
   fetchLlmSlotHealth,
   testLlmProfileConnection,
   updateLlmProfile,
-  updateLlmTaskRouting,
   type LlmProfileItem,
   type LlmProfilesPayload,
   type LlmProviderKey,
@@ -51,7 +49,7 @@ const PROVIDER_LABELS: Record<LlmProviderKey, string> = {
   custom: '自定义 OpenAI 兼容',
 };
 
-type SwitchTab = 'profiles' | 'routing' | 'health';
+type SwitchTab = 'profiles' | 'health';
 
 interface ProfileFormState {
   editingId: string | null;
@@ -79,7 +77,7 @@ const DEFAULT_FORM: ProfileFormState = {
   notes: '',
 };
 
-export function LlmSlotHealthCard() {
+export function LlmSlotHealthCard({ onProfilesChanged }: { onProfilesChanged?: () => void } = {}) {
   const [tab, setTab] = useState<SwitchTab>('profiles');
   const [data, setData] = useState<LlmSlotHealthData | null>(null);
   const [store, setStore] = useState<LlmProfilesPayload | null>(null);
@@ -177,6 +175,7 @@ export function LlmSlotHealthCard() {
       setShowForm(false);
       setForm(DEFAULT_FORM);
       fetchLlmSlotHealth().then(setData).catch(() => {});
+      onProfilesChanged?.();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
     } finally {
@@ -191,6 +190,7 @@ export function LlmSlotHealthCard() {
       setStore(res.store);
       toast.success(`已切换 ${PROVIDER_LABELS[item.provider]} 活跃槽位 → ${item.name}`);
       fetchLlmSlotHealth().then(setData).catch(() => {});
+      onProfilesChanged?.();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
     } finally {
@@ -208,6 +208,7 @@ export function LlmSlotHealthCard() {
       setStore(res.store);
       toast.info(`已删除凭证：${item.name}`);
       fetchLlmSlotHealth().then(setData).catch(() => {});
+      onProfilesChanged?.();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
     } finally {
@@ -235,27 +236,6 @@ export function LlmSlotHealthCard() {
     }
   };
 
-  const handleBindTaskRoute = async (taskId: string, profileId: string) => {
-    setBusyId(taskId);
-    try {
-      const res = await updateLlmTaskRouting(taskId, {
-        profile_id: profileId || null,
-        fallback_enabled: false,
-      });
-      setStore(res.store);
-      toast.success(
-        profileId
-          ? `任务 ${taskId} 已热切换至所选 UI 凭证`
-          : `任务 ${taskId} 已恢复默认路由（活跃槽位 / .env 兜底）`,
-      );
-      fetchLlmSlotHealth().then(setData).catch(() => {});
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusyId(null);
-    }
-  };
-
   const hasAlerts = (data?.slots ?? []).some((s) => statusMeta[s.health_status]?.isAlert);
   const profiles = store?.profiles ?? [];
 
@@ -265,7 +245,7 @@ export function LlmSlotHealthCard() {
         <div className="flex items-center gap-2">
           <KeyRound size={16} style={{ color: 'var(--accent)' }} />
           <strong className="text-sm" style={{ color: 'var(--fg-primary)' }}>
-            LLM 凭证切换与任务路由中心（CC Switch 模式 · DPAPI 本地加密）
+            LLM 凭证池与槽位体检（DPAPI 本地加密 · 下方图谱按节点分配主/备凭证）
           </strong>
         </div>
 
@@ -277,7 +257,6 @@ export function LlmSlotHealthCard() {
             {(
               [
                 { id: 'profiles', label: `凭证池 (${profiles.length})` },
-                { id: 'routing', label: '任务路由热切换' },
                 { id: 'health', label: '槽位体检 (.env 兜底)' },
               ] as Array<{ id: SwitchTab; label: string }>
             ).map((t) => (
@@ -598,88 +577,7 @@ export function LlmSlotHealthCard() {
         </div>
       )}
 
-      {/* TAB 2: Task Routing Hot-Switch */}
-      {tab === 'routing' && data?.task_routing_summary && (
-        <div className="space-y-2" data-panel="llm-task-routing-summary">
-          <div className="flex items-center justify-between gap-2 text-xs">
-            <strong className="flex items-center gap-1.5" style={{ color: 'var(--fg-primary)' }}>
-              <Sliders size={13} style={{ color: 'var(--accent)' }} />
-              全站核心 LLM 任务路由热切换（优先级：任务绑定 &gt; 厂商活跃凭证 &gt; .env 兜底）
-            </strong>
-          </div>
-          <div className="table-scroll">
-            <table className="w-full border-collapse text-[11px]">
-              <thead>
-                <tr style={{ color: 'var(--fg-muted)', borderBottom: '1px solid var(--border-subtle)' }}>
-                  <th className="text-left py-1.5 px-2">核心任务</th>
-                  <th className="text-left py-1.5 px-2">模块</th>
-                  <th className="text-left py-1.5 px-2">当前生效槽位</th>
-                  <th className="text-left py-1.5 px-2">UI 绑定凭证（热切换）</th>
-                  <th className="text-left py-1.5 px-2">费用门禁</th>
-                  <th className="text-left py-1.5 px-2">状态</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.task_routing_summary.map((item) => {
-                  const stMeta = statusMeta[item.slot_health_status] || statusMeta.unverified;
-                  const currentBinding = store?.task_routes?.[item.task_id]?.profile_id ?? '';
-                  return (
-                    <tr key={item.task_id} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
-                      <td className="py-1.5 px-2">
-                        <strong style={{ color: 'var(--fg-primary)' }}>{item.label}</strong>
-                        <div className="text-[10px]" style={{ color: 'var(--fg-muted)' }}>{item.notes}</div>
-                      </td>
-                      <td className="py-1.5 px-2 whitespace-nowrap" style={{ color: 'var(--fg-secondary)' }}>{item.module}</td>
-                      <td className="py-1.5 px-2 whitespace-nowrap font-mono" style={{ color: 'var(--fg-primary)' }}>
-                        {item.primary_slot_label}
-                      </td>
-                      <td className="py-1.5 px-2 whitespace-nowrap">
-                        <select
-                          aria-label={`为 ${item.label} 选择 LLM 凭证`}
-                          disabled={busyId === item.task_id}
-                          value={currentBinding}
-                          onChange={(e) => handleBindTaskRoute(item.task_id, e.target.value)}
-                          className="rounded-lg border px-2 py-1 text-[11px]"
-                          style={{
-                            background: 'var(--surface-1-solid)',
-                            borderColor: currentBinding ? 'var(--accent)' : 'var(--border-subtle)',
-                            color: 'var(--fg-primary)',
-                          }}
-                        >
-                          <option value="">默认（厂商活跃 / .env 兜底）</option>
-                          {profiles.map((p) => (
-                            <option key={p.profile_id} value={p.profile_id}>
-                              {p.name} ({p.model_name})
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                      <td className="py-1.5 px-2 whitespace-nowrap">
-                        <span
-                          className="px-1.5 py-0.5 rounded-full font-semibold"
-                          style={{ background: 'rgba(16, 185, 129, 0.14)', color: 'var(--down)' }}
-                        >
-                          {item.confirm_paid_llm_required ? '403 门禁' : '无'}
-                        </span>
-                      </td>
-                      <td className="py-1.5 px-2 whitespace-nowrap">
-                        <span
-                          className="px-1.5 py-0.5 rounded-full font-semibold"
-                          style={{ background: stMeta.bg, color: stMeta.color }}
-                        >
-                          {item.slot_configured ? stMeta.label : '未配置'}
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* TAB 3: .env Fallback & 7-Day Telemetry */}
+      {/* TAB 2: .env Fallback & 7-Day Telemetry */}
       {tab === 'health' && data && (
         <div className="space-y-2.5">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">

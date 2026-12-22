@@ -352,7 +352,64 @@ class CopilotGateway:
         t0: float,
     ) -> CopilotCallResult:
         from openai import OpenAI
+        from app.llm.profile_store import build_extra_body_for_profile, resolve_runtime_candidates
         from app.shared.llm.observation import send
+
+        ui_candidates = resolve_runtime_candidates(task_id="quant_copilot", provider_hint=self.provider)
+        if ui_candidates:
+            attempts_ui: list[dict[str, Any]] = []
+            for idx, cand in enumerate(ui_candidates):
+                extra_ui = build_extra_body_for_profile(cand)
+                try:
+                    with OpenAI(
+                        api_key=cand["api_key"],
+                        base_url=cand["base_url"],
+                        max_retries=0,
+                        timeout=120,
+                    ) as client:
+                        call_kw: dict[str, Any] = dict(
+                            model=cand["model_name"],
+                            temperature=temperature,
+                            max_tokens=int(cand["max_tokens"]),
+                            response_format={"type": "json_object"},
+                            messages=messages,
+                        )
+                        if extra_ui:
+                            call_kw["extra_body"] = extra_ui
+                        response = send(client.chat.completions.create, **call_kw)
+                except Exception as exc:
+                    status = _extract_http_status(exc)
+                    attempts_ui.append({
+                        "profile_id": cand["profile_id"],
+                        "http_status": status,
+                        "error_type": type(exc).__name__,
+                    })
+                    if status == 402:
+                        record_runtime_slot_status(cand["provider"], idx + 1, "quota_exhausted_402")
+                    elif status in {401, 403}:
+                        record_runtime_slot_status(cand["provider"], idx + 1, "auth_forbidden_403")
+                    elif status == 429:
+                        record_runtime_slot_status(cand["provider"], idx + 1, "rate_limited_429")
+                    if status in {402, 429} and idx + 1 < len(ui_candidates):
+                        continue
+                    raise CopilotTransportError(cand["provider"], attempts_ui) from None
+                record_runtime_slot_status(cand["provider"], idx + 1, "healthy")
+                choice = response.choices[0]
+                raw_text = str(choice.message.content or "")
+                parsed = _parse_json_object(raw_text)
+                usage = response.usage.model_dump() if response.usage else {}
+                return CopilotCallResult(
+                    provider=cand["provider"],
+                    model=str(response.model or cand["model_name"]),
+                    slot_index=idx + 1,
+                    is_mock=False,
+                    raw_text=raw_text,
+                    parsed_json=parsed,
+                    prompt_tokens=int(usage.get("prompt_tokens") or 0),
+                    completion_tokens=int(usage.get("completion_tokens") or 0),
+                    latency_ms=round((perf_counter() - t0) * 1000.0, 2),
+                    attempts=attempts_ui,
+                )
 
         cfg_map = settings()
         slots = _discover_numbered_slots(cfg_map, str(self._cfg["env_base"]))

@@ -76,6 +76,7 @@ def available_account(key):
 def send_once(route, packet, output_tokens, *, before_send, build_messages=messages, native_request=False):
     # Lazy import: authorization and durable reservation must precede this boundary.
     from openai import OpenAI
+    from app.llm.profile_store import build_extra_body_for_profile, resolve_runtime_candidates
     from app.news_policy.model_transport import settings, numbered_keys, account_pool
     if route != configured_route() and route != configured_route(thinking=True):
         raise ValueError('route changed before send')
@@ -87,30 +88,62 @@ def send_once(route, packet, output_tokens, *, before_send, build_messages=messa
         validate_request(payload)
         if payload['max_tokens'] != route['max_output']:
             raise ValueError('native method provider output boundary changed')
-    keys = numbered_keys(settings(), route['key_env'])
-    if not keys: raise ValueError('credentials unavailable')
-    pool = account_pool('deepseek', keys)
-    excluded = set()
-    while len(excluded) < len(keys):
-        with pool.lease(timeout=60, excluded=excluded) as account_id:
-            key = keys[int(account_id)]
-            if not available_account(key):
-                excluded.add(account_id)
-                continue
-            before_send()
-            with OpenAI(api_key=key, base_url=route['endpoint'], timeout=120, max_retries=0) as client:
-                output = {} if output_tokens is None else dict(max_tokens=output_tokens)
-                if native_request:
-                    parameters = dict(payload,extra_body={**route['extra_params'],**payload['extra_body']})
-                    output = {}
-                else:
-                    parameters = dict(messages=payload,extra_body=route['extra_params'],response_format={'type':'json_object'})
-                raw = client.chat.completions.with_raw_response.create(model=route['model'],
-                    temperature=0, **parameters, **output)
-                response = raw.parse()
-            break
+
+    ui_candidates = resolve_runtime_candidates(task_id='single_agent_lab', provider_hint='deepseek')
+    if ui_candidates:
+        before_called = False
+        raw = None
+        response = None
+        for idx, cand in enumerate(ui_candidates):
+            if not before_called:
+                before_send()
+                before_called = True
+            extra_ui = build_extra_body_for_profile(cand)
+            try:
+                with OpenAI(api_key=cand['api_key'], base_url=cand['base_url'], timeout=120, max_retries=0) as client:
+                    output = {} if output_tokens is None else dict(max_tokens=int(cand['max_tokens']))
+                    if native_request:
+                        parameters = dict(payload, extra_body={**extra_ui, **payload['extra_body']})
+                        output = {}
+                    else:
+                        parameters = dict(messages=payload, response_format={'type': 'json_object'})
+                        if extra_ui:
+                            parameters['extra_body'] = extra_ui
+                    raw = client.chat.completions.with_raw_response.create(
+                        model=cand['model_name'], temperature=0, **parameters, **output
+                    )
+                    response = raw.parse()
+                break
+            except Exception as exc:
+                status = getattr(exc, 'status_code', None) or getattr(getattr(exc, 'response', None), 'status_code', None)
+                if status in {402, 429} and idx + 1 < len(ui_candidates):
+                    continue
+                raise
     else:
-        raise NoVerifiedAvailableAccount("no verified available DeepSeek account")
+        keys = numbered_keys(settings(), route['key_env'])
+        if not keys: raise ValueError('credentials unavailable')
+        pool = account_pool('deepseek', keys)
+        excluded = set()
+        while len(excluded) < len(keys):
+            with pool.lease(timeout=60, excluded=excluded) as account_id:
+                key = keys[int(account_id)]
+                if not available_account(key):
+                    excluded.add(account_id)
+                    continue
+                before_send()
+                with OpenAI(api_key=key, base_url=route['endpoint'], timeout=120, max_retries=0) as client:
+                    output = {} if output_tokens is None else dict(max_tokens=output_tokens)
+                    if native_request:
+                        parameters = dict(payload,extra_body={**route['extra_params'],**payload['extra_body']})
+                        output = {}
+                    else:
+                        parameters = dict(messages=payload,extra_body=route['extra_params'],response_format={'type':'json_object'})
+                    raw = client.chat.completions.with_raw_response.create(model=route['model'],
+                        temperature=0, **parameters, **output)
+                    response = raw.parse()
+                break
+        else:
+            raise NoVerifiedAvailableAccount("no verified available DeepSeek account")
     choice = response.choices[0] if response.choices else None
     result = dict(content=choice.message.content if choice else '', finish_reason=choice.finish_reason if choice else None,
         model=response.model, usage=response.usage.model_dump() if response.usage else None,

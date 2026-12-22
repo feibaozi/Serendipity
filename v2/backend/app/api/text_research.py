@@ -86,6 +86,7 @@ class LlmProfileTestRequest(StrictModel):
 
 class LlmTaskRouteUpdateRequest(StrictModel):
     profile_id: str | None = Field(default=None, max_length=64)
+    backup_profile_id: str | None = Field(default=None, max_length=64)
     fallback_enabled: bool = False
     max_tokens_override: int | None = Field(default=None, ge=1)
     thinking_override: bool | None = None

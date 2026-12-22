@@ -49,15 +49,31 @@ class LLMGateway:
 
     # ── 活跃模型筛选 ──
 
+    @staticmethod
+    def _provider_hint_for_env(env_key_name: str) -> Optional[str]:
+        if 'DEEPSEEK' in env_key_name:
+            return 'deepseek'
+        if 'DASHSCOPE' in env_key_name:
+            return 'qwen'
+        if 'VOLCENGINE' in env_key_name or 'ARK' in env_key_name:
+            return 'volcengine_ark'
+        if 'ZHIPU' in env_key_name:
+            return 'zhipu'
+        return None
+
     def _get_active_models(self) -> dict:
-        """返回 active=true 且有 API Key 的模型"""
+        """返回 active=true 且有 API Key（.env 或 UI 凭证池）的模型"""
+        from app.llm.profile_store import resolve_runtime_candidates
+
         active = {}
         for mid, m in self.models.items():
             if not m.get('active', True):
                 continue
-            key_env = m.get('api_key_env', '')
+            key_env = str(m.get('api_key_env') or '')
             if key_env and not os.getenv(key_env):
-                continue  # 未配置Key, 跳过
+                prov = self._provider_hint_for_env(key_env)
+                if not prov or not resolve_runtime_candidates(provider_hint=prov):
+                    continue  # 未配置Key且无UI激活凭证, 跳过
             active[mid] = m
         return active
 
@@ -232,27 +248,32 @@ class LLMGateway:
     def _request_openai_response(self, model_id, messages, temperature, *, task_id,
                                 max_retries=None, **kwargs):
         from openai import OpenAI
-        from app.llm.profile_store import resolve_runtime_override
+        from app.llm.profile_store import build_extra_body_for_profile, resolve_runtime_candidates
         from app.llm.slot_health import record_runtime_slot_status
 
         model = self.models[model_id]
         env_key_name = str(model.get('api_key_env') or '')
-        provider_hint = (
-            'deepseek' if 'DEEPSEEK' in env_key_name
-            else 'qwen' if 'DASHSCOPE' in env_key_name
-            else 'volcengine_ark' if ('VOLCENGINE' in env_key_name or 'ARK' in env_key_name)
-            else 'zhipu' if 'ZHIPU' in env_key_name
-            else None
-        )
-        ui_override = resolve_runtime_override(task_id=task_id, provider_hint=provider_hint)
+        provider_hint = self._provider_hint_for_env(env_key_name)
+        ui_candidates = resolve_runtime_candidates(task_id=task_id, provider_hint=provider_hint)
 
-        if ui_override:
-            budget = min(kwargs.get('max_tokens', ui_override['max_tokens']), ui_override['max_tokens'])
-            is_deepseek_official = (ui_override['provider'] == 'deepseek')
-            key_candidates: list[tuple[int, str]] = [(1, ui_override['api_key'])]
-            effective_base_url = ui_override['base_url']
-            effective_model_name = ui_override['model_name']
-            effective_extra_params = {'thinking': {'type': 'enabled'}} if ui_override['thinking_enabled'] else None
+        # Build unified dispatch candidates:
+        # (slot_index, api_key, base_url, model_name, max_tokens, extra_body, provider_label, is_ui_profile)
+        dispatch_candidates: list[tuple[int, str, str, str, int, dict | None, str, bool]] = []
+        if ui_candidates:
+            for idx, cand in enumerate(ui_candidates, start=1):
+                cand_max = int(cand.get('max_tokens') or 16384)
+                budget = min(kwargs.get('max_tokens', cand_max), cand_max)
+                extra = build_extra_body_for_profile(cand) or None
+                dispatch_candidates.append((
+                    idx,
+                    cand['api_key'],
+                    cand['base_url'],
+                    cand['model_name'],
+                    budget,
+                    extra,
+                    str(cand.get('provider') or 'custom'),
+                    True,
+                ))
         else:
             budget = min(kwargs.get('max_tokens', 2000), model.get('max_output', 4096))
             is_deepseek_official = (
@@ -269,23 +290,33 @@ class LLMGateway:
             effective_base_url = model.get('api_endpoint', 'https://api.deepseek.com/v1')
             effective_model_name = model.get('actual_model_name') or model_id
             effective_extra_params = model.get('extra_params')
-
-        call_kwargs = {'model': effective_model_name, 'messages': messages,
-                       'temperature': max(temperature, model.get('min_temperature', 0.0)),
-                       'max_tokens': budget}
-        if effective_extra_params:
-            call_kwargs['extra_body'] = effective_extra_params
-        if kwargs.get('response_format') and model.get('supports_json_mode', True):
-            call_kwargs['response_format'] = kwargs['response_format']
+            for slot_index, api_key in key_candidates:
+                dispatch_candidates.append((
+                    slot_index,
+                    api_key,
+                    effective_base_url,
+                    effective_model_name,
+                    budget,
+                    effective_extra_params,
+                    'deepseek' if is_deepseek_official else (provider_hint or 'custom'),
+                    False,
+                ))
 
         last_error: Exception | None = None
-        for idx_pos, (slot_index, api_key) in enumerate(key_candidates):
+        for idx_pos, (slot_index, api_key, base_url, eff_model, budget, extra_params, prov_label, is_ui) in enumerate(dispatch_candidates):
+            call_kwargs = {'model': eff_model, 'messages': messages,
+                           'temperature': max(temperature, model.get('min_temperature', 0.0)),
+                           'max_tokens': budget}
+            if extra_params:
+                call_kwargs['extra_body'] = extra_params
+            if kwargs.get('response_format') and model.get('supports_json_mode', True):
+                call_kwargs['response_format'] = kwargs['response_format']
+
             receipt = {'requested_model': model_id, 'sent_max_tokens': budget,
                        'finish_reason': None, 'usage': None, 'request_id': None}
-            if is_deepseek_official:
+            if prov_label == 'deepseek':
                 receipt['deepseek_slot_index'] = slot_index
-            client_options = {'base_url': effective_base_url,
-                              'api_key': api_key}
+            client_options = {'base_url': base_url, 'api_key': api_key}
             if max_retries is not None:
                 client_options['max_retries'] = max_retries
             started = time.monotonic()
@@ -298,7 +329,7 @@ class LLMGateway:
                     finish_reason=choice.finish_reason if choice else None,
                     content=(choice.message.content or '') if choice else '', usage=usage,
                     request_id=getattr(response, '_request_id', None), seconds=time.monotonic() - started)
-                if is_deepseek_official:
+                if prov_label == 'deepseek':
                     record_runtime_slot_status('deepseek', slot_index, 'healthy')
                 # Empty/truncated answers can still incur usage; record before admission.
                 if usage is not None:
@@ -316,10 +347,14 @@ class LLMGateway:
                 error.model_response = receipt
                 last_error = error
                 slot_status = self._classify_http_slot_status(error)
-                if is_deepseek_official and slot_status is not None:
+                if prov_label == 'deepseek' and slot_status is not None:
                     record_runtime_slot_status('deepseek', slot_index, slot_status)
-                    if slot_status == 'quota_exhausted_402' and idx_pos + 1 < len(key_candidates):
-                        logger.warning(f"[LLM] DeepSeek slot #{slot_index} returned 402; rotating to slot #{key_candidates[idx_pos + 1][0]}")
+                if idx_pos + 1 < len(dispatch_candidates):
+                    if is_ui and slot_status in {'quota_exhausted_402', 'rate_limited_429'}:
+                        logger.warning(f"[LLM] UI profile #{slot_index} returned {slot_status}; failing over to backup profile")
+                        continue
+                    if (not is_ui) and prov_label == 'deepseek' and slot_status == 'quota_exhausted_402':
+                        logger.warning(f"[LLM] DeepSeek slot #{slot_index} returned 402; rotating to slot #{dispatch_candidates[idx_pos + 1][0]}")
                         continue
                 raise
         assert last_error is not None

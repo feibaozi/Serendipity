@@ -27,8 +27,15 @@ export interface LlmProfileItem {
   updated_at: string;
 }
 
+export interface LlmRecommendedHint {
+  model: string;
+  mode: string;
+  reason: string;
+}
+
 export interface LlmTaskRouteBinding {
-  profile_id: string;
+  profile_id: string | null;
+  backup_profile_id?: string | null;
   fallback_enabled: boolean;
   max_tokens_override: number | null;
   thinking_override: boolean | null;
@@ -42,6 +49,7 @@ export interface LlmProfilesPayload {
   presets: LlmProviderPreset[];
   profiles: LlmProfileItem[];
   task_routes: Record<string, LlmTaskRouteBinding>;
+  recommended_hints?: Record<string, LlmRecommendedHint>;
   security_note: string;
 }
 
@@ -128,6 +136,7 @@ export function updateLlmTaskRouting(
   taskId: string,
   payload: {
     profile_id: string | null;
+    backup_profile_id?: string | null;
     fallback_enabled?: boolean;
     max_tokens_override?: number | null;
     thinking_override?: boolean | null;

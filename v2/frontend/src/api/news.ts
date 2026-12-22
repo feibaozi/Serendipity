@@ -81,6 +81,7 @@ export type WorkflowRouteChanges = {research?: ResearchRoute; screening?: 'deeps
 export interface WorkflowRoutes {
   configured_scope: string;
   execution_source: string;
+  recommended_hints?: Record<string, { model: string; mode: string; reason: string }>;
   tasks: Record<string,{current: string; editable: boolean; config_source: string;
     execution_scope: string; options: Array<{
     id:string; model:string; mode:string; configured:boolean; route_order?:string[];

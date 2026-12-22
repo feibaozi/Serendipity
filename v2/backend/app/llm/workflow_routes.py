@@ -2,6 +2,7 @@
 import yaml
 
 from app.db.connection import get_project_root
+from app.llm.profile_store import RECOMMENDED_NODE_HINTS
 from app.llm.prompts.registry import get_prompt_contract
 from app.llm.slot_health import get_llm_slot_health
 from app.news_policy import driver_eligibility, event_profile, market_drivers, navigation, research
@@ -14,6 +15,7 @@ from app.object_graph.cards import VERSION as CARD_VERSION
 ROUTED_TASKS = (
     'L0a_domain_wizard', 'L0b_preview_chat', 'object_identity_resolve_v1',
     'object_profile_extract_v1', 'object_relation_proposal_v1',
+    'object_edge_role_classify_v1',
     'research_synthesis_v1', 'L5_research_event_report', 'L5_daily_brief_comment',
     'knowledge_patch_v1', 'impact_mechanism_v1', 'L1_exception_evidence_review',
     'L0b_v2_data_source_audit_smoke',
@@ -91,6 +93,19 @@ def workflow_routes(conn):
         for item in routes['routes']],
         config_source='V2 · news_research_route_v2；无记录时 Qwen',
         execution_scope='新对话采用默认或显式选择；追问固定父对话路线',editable=True)
+    task('quant_copilot', 'deepseek', [
+        option('deepseek', 'DeepSeek Flash', '按凭证配置', deepseek,
+               contract='quant_copilot_v1', provider_policy='UI 凭证池优先，回落 .env',
+               mode_scope='由所选凭证的 max_tokens 与 Thinking 开关决定')],
+        config_source='UI 凭证池 / .env 兜底 · copilot_gateway',
+        execution_scope='量化工作坊 AI 副驾四件套（Paper-to-Factor / 投委会诊断 / Alpha-Evolve / BL 草案）')
+    task('single_agent_lab', 'deepseek', [
+        option('deepseek', 'DeepSeek Flash', '按凭证配置', deepseek,
+               contract='single_agent_v1', provider_policy='UI 凭证池优先，回落 .env',
+               mode_scope='由所选凭证的 max_tokens 与 Thinking 开关决定')],
+        config_source='UI 凭证池 / .env 兜底 · research_lab/model_channel',
+        execution_scope='单 Agent 量化研究实验室规划与代码探索')
     return {'tasks':catalog,'slot_health':get_llm_slot_health(conn),
+            'recommended_hints':RECOMMENDED_NODE_HINTS,
             'configured_scope':'仅检查本地配置，不代表余额、权限或接口健康',
             'execution_source':'实际模型、渠道与模式以任务执行回执为准；本目录不读取执行记录'}

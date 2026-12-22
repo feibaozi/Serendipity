@@ -17,16 +17,20 @@ from app.api.text_research import (
     update_llm_task_routing_endpoint,
 )
 from app.llm.profile_store import (
+    RECOMMENDED_NODE_HINTS,
     activate_profile,
+    build_extra_body_for_profile,
     clear_profile_store_cache,
     create_profile,
     delete_profile,
     list_profiles_payload,
+    resolve_runtime_candidates,
     resolve_runtime_override,
     set_task_route,
     update_profile,
 )
 from app.llm.slot_health import get_llm_slot_health
+from app.llm.workflow_routes import workflow_routes
 
 pytestmark = pytest.mark.core
 
@@ -166,7 +170,7 @@ def test_llm_profile_endpoints_enforce_loopback_and_confirm_gate(
         probe_llm_profile_endpoint(pid, LlmProfileTestRequest(confirm_paid_llm=False), req_local)  # type: ignore[arg-type]
     assert exc_gate.value.status_code == 403
 
-    # Task routing update via endpoint works on loopback
+    # Task routing update via endpoint works on loopback (including backup_profile_id)
     routed = update_llm_task_routing_endpoint(
         "text_research_ask",
         LlmTaskRouteUpdateRequest(profile_id=pid),
@@ -174,3 +178,143 @@ def test_llm_profile_endpoints_enforce_loopback_and_confirm_gate(
     )
     assert routed["ok"] is True
     assert routed["route"]["profile_id"] == pid
+
+
+def test_backup_profile_candidates_extra_body_and_workflow_hints(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store_file = tmp_path / ".secrets" / "llm_profiles.dpapi.json"
+    monkeypatch.setenv("SERENDIPITY_LLM_PROFILES_PATH", str(store_file))
+    clear_profile_store_cache()
+
+    p_ds = create_profile(
+        name="DS Primary",
+        provider="deepseek",
+        base_url="https://api.deepseek.com/v1",
+        model_name="deepseek-chat",
+        api_key="sk-ds-primary",
+        thinking_enabled=True,
+        max_tokens=32768,
+        activate=True,
+    )
+    p_qw = create_profile(
+        name="Qwen Backup",
+        provider="qwen",
+        base_url="https://dashscope.aliyuncs.com/compatible-mode/v1",
+        model_name="qwen3.7-flash",
+        api_key="sk-qw-backup",
+        thinking_enabled=False,
+        max_tokens=16384,
+        activate=False,
+    )
+
+    set_task_route("quant_copilot", profile_id=p_ds["profile_id"], backup_profile_id=p_qw["profile_id"])
+    cands = resolve_runtime_candidates(task_id="quant_copilot", provider_hint="deepseek")
+    assert len(cands) == 2
+    assert cands[0]["profile_id"] == p_ds["profile_id"]
+    assert cands[0]["source"] == "ui_task_route"
+    assert cands[1]["profile_id"] == p_qw["profile_id"]
+    assert cands[1]["source"] == "ui_task_backup"
+
+    assert build_extra_body_for_profile(cands[0]) == {"thinking": {"type": "enabled"}}
+    assert build_extra_body_for_profile(cands[1]) == {"enable_thinking": False}
+
+    # Deleting backup profile cleanly removes backup_profile_id while keeping primary
+    delete_profile(p_qw["profile_id"])
+    cands_after = resolve_runtime_candidates(task_id="quant_copilot", provider_hint="deepseek")
+    assert len(cands_after) == 1
+    assert cands_after[0]["profile_id"] == p_ds["profile_id"]
+
+    # Workflow routes catalog exposes recommended_hints + all new nodes
+    import sqlite3
+    conn = sqlite3.connect(":memory:")
+    routes = workflow_routes(conn)
+    conn.close()
+    assert "recommended_hints" in routes
+    assert len(routes["recommended_hints"]) == len(RECOMMENDED_NODE_HINTS)
+    for required_task in ("object_edge_role_classify_v1", "quant_copilot", "single_agent_lab", "source", "screening"):
+        assert required_task in routes["tasks"]
+        assert required_task in routes["recommended_hints"]
+
+
+def test_gateway_429_automatic_failover_to_backup_profile(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store_file = tmp_path / ".secrets" / "llm_profiles.dpapi.json"
+    monkeypatch.setenv("SERENDIPITY_LLM_PROFILES_PATH", str(store_file))
+    clear_profile_store_cache()
+
+    p_primary = create_profile(
+        name="Primary 429",
+        provider="deepseek",
+        base_url="https://api.deepseek.com/v1",
+        model_name="deepseek-chat",
+        api_key="sk-fail-429",
+        thinking_enabled=False,
+        max_tokens=8192,
+        activate=True,
+    )
+    p_backup = create_profile(
+        name="Backup OK",
+        provider="qwen",
+        base_url="https://dashscope.aliyuncs.com/compatible-mode/v1",
+        model_name="qwen3.7-flash",
+        api_key="sk-backup-ok",
+        thinking_enabled=False,
+        max_tokens=8192,
+        activate=False,
+    )
+    set_task_route(
+        "L0a_domain_wizard",
+        profile_id=p_primary["profile_id"],
+        backup_profile_id=p_backup["profile_id"],
+    )
+
+    seen_keys: list[str] = []
+
+    class _RateLimitError(RuntimeError):
+        status_code = 429
+
+    class _FakeCompletions:
+        def __init__(self, api_key: str) -> None:
+            self._api_key = api_key
+
+        def create(self, **kwargs):
+            seen_keys.append(self._api_key)
+            if self._api_key == "sk-fail-429":
+                raise _RateLimitError("429 too many requests")
+            msg = SimpleNamespace(content="backup_succeeded")
+            choice = SimpleNamespace(finish_reason="stop", message=msg)
+            return SimpleNamespace(
+                model=kwargs["model"],
+                choices=[choice],
+                usage=None,
+                _request_id="req_backup_1",
+            )
+
+    class _FakeOpenAI:
+        def __init__(self, *, api_key: str, base_url: str, **kwargs) -> None:
+            self.chat = SimpleNamespace(completions=_FakeCompletions(api_key))
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return None
+
+    import openai
+    monkeypatch.setattr(openai, "OpenAI", _FakeOpenAI)
+
+    from app.shared.llm.llm_gateway import LLMGateway
+    gw = LLMGateway()
+    receipt = gw._request_openai_response(
+        "deepseek-flash",
+        [{"role": "user", "content": "ping"}],
+        0.0,
+        task_id="L0a_domain_wizard",
+    )
+    assert seen_keys == ["sk-fail-429", "sk-backup-ok"]
+    assert receipt["content"] == "backup_succeeded"
+    assert receipt["model"] == "qwen3.7-flash"

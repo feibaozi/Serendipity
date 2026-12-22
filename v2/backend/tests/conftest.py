@@ -24,10 +24,13 @@ if loaded_app is not None:
 
 @pytest.fixture(autouse=True)
 def isolated_v2_database(tmp_path, monkeypatch):
-    """Tests must never open the developer's active V2 database by default."""
+    """Tests must never open the developer's active V2 database or live DPAPI LLM secrets by default."""
     from app.db import connection
+    from app.llm.profile_store import clear_profile_store_cache
 
     monkeypatch.setattr(connection, "get_v2_db_path", lambda: tmp_path / "isolated-v2.db")
+    monkeypatch.setenv("SERENDIPITY_LLM_PROFILES_PATH", str(tmp_path / ".secrets" / "llm_profiles.dpapi.json"))
+    clear_profile_store_cache()
 
 
 @pytest.fixture
