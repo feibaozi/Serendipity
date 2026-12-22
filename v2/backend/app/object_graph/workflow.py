@@ -130,9 +130,17 @@ def complete_domain_graph(domain_id, *, expected_config_hash=None):
             bindings = _bindings(conn, profiles)
         finally:
             conn.close()
-        for oid, version in versions.items():
-            from app.object_graph.cards import ensure_card
-            card = ensure_card(oid)
+        from concurrent.futures import ThreadPoolExecutor
+        from app.object_graph.cards import ensure_card
+
+        version_items = list(versions.items())
+        card_workers = max(1, min(16, len(version_items))) if version_items else 1
+        if card_workers <= 1:
+            card_results = [(oid, version, ensure_card(oid)) for oid, version in version_items]
+        else:
+            with ThreadPoolExecutor(max_workers=card_workers, thread_name_prefix='obj-card') as pool:
+                card_results = list(pool.map(lambda item: (item[0], item[1], ensure_card(item[0])), version_items))
+        for oid, version, card in card_results:
             calls += card['llm_calls']
             if card['status'] != 'passed':
                 return {'status': 'partial', 'domain_id': domain_id, 'llm_calls': calls,

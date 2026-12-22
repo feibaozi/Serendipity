@@ -273,25 +273,29 @@ def build_prepared_profile(packet, input_hash, *, check_current, domain_id=None,
         return {'status': 'partial', 'node_id': node_id, 'build_id': row['build_id'], 'llm_calls': calls, 'error': code}
 
 
-def build_domain_profiles(domain_id, *, expected_config_hash=None):
+def build_domain_profiles(domain_id, *, expected_config_hash=None, max_workers: int = 16):
+    from concurrent.futures import ThreadPoolExecutor
+
     nodes, config_hash = domain_context(domain_id)
     if expected_config_hash is not None and expected_config_hash != config_hash:
         raise ValueError('configuration_changed')
-    results, stopped = [], False
-    for node in nodes:
+
+    def _build_one(node):
         identity = node['raw_node'].get('object_identity')
         if is_structural_group(identity):
-            results.append({'node_id': node['node_id'], 'status': 'passed', 'skipped': True,
-                            'reason': 'explicit_structural_null', 'llm_calls': 0})
-            continue
-        if stopped:
-            results.append({'node_id': node['node_id'], 'status': 'partial', 'llm_calls': 0, 'reason': 'provider_not_ready'})
-            continue
+            return {'node_id': node['node_id'], 'status': 'passed', 'skipped': True,
+                    'reason': 'explicit_structural_null', 'llm_calls': 0}
         try:
             result = build_node_profile(domain_id, node['node_id'], expected_config_hash=config_hash)
         except (ValueError, FileNotFoundError) as exc:
             result = {'status': 'partial', 'llm_calls': 0, 'error': str(exc)}
-        results.append({'node_id': node['node_id'], **result})
-        stopped = result.get('error') in {'authentication_failed', 'no_eligible_slot', 'rate_limited', 'account_unavailable'}
+        return {'node_id': node['node_id'], **result}
+
+    worker_count = max(1, min(int(max_workers or 1), len(nodes))) if nodes else 1
+    if worker_count <= 1:
+        results = [_build_one(node) for node in nodes]
+    else:
+        with ThreadPoolExecutor(max_workers=worker_count, thread_name_prefix='obj-prof') as pool:
+            results = list(pool.map(_build_one, nodes))
     return {'domain_id': domain_id, 'status': 'passed' if results and all(r['status'] == 'passed' for r in results) else 'partial',
             'results': results, 'llm_calls': sum(r['llm_calls'] for r in results)}

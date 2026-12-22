@@ -119,8 +119,9 @@ def prepare_domain_stocks(domain_id, *, expected_config_hash):
             materials[profile.symbol] = (source_index, profile)
         except (ValidationError, ValueError):
             diagnostics.append({'stage': 'stocks', 'code': 'stock_profile_invalid_or_duplicate'})
-    results = []
-    for ticker in mapped_tickers(nodes):
+    tickers = list(mapped_tickers(nodes))
+
+    def _process_one_ticker(ticker):
         try:
             conn = get_conn()
             try:
@@ -173,11 +174,29 @@ def prepare_domain_stocks(domain_id, *, expected_config_hash):
             input_hash = digest([{k: packet[k] for k in ('identity', 'segments')}, record_hash,
                                  contract.prompt_version, contract.schema_version])
             result = building.build_prepared_profile(packet, input_hash, check_current=current)
-            results.append({'symbol': symbol, **result})
-            if result['status'] != 'passed':
-                diagnostics.append({'stage': 'stocks', 'symbol': symbol,
-                                    'code': result.get('error') or result.get('reason')})
+            item_res = {'symbol': symbol, **result}
+            diag = (
+                {'stage': 'stocks', 'symbol': symbol, 'code': result.get('error') or result.get('reason')}
+                if result['status'] != 'passed'
+                else None
+            )
+            return item_res, diag
         except (ValueError, LookupError) as exc:
-            diagnostics.append({'stage': 'stocks', 'symbol': ticker, 'code': str(exc)})
+            return None, {'stage': 'stocks', 'symbol': ticker, 'code': str(exc)}
+
+    results = []
+    worker_count = max(1, min(16, len(tickers))) if tickers else 1
+    if worker_count <= 1:
+        outcomes = [_process_one_ticker(t) for t in tickers]
+    else:
+        from concurrent.futures import ThreadPoolExecutor
+
+        with ThreadPoolExecutor(max_workers=worker_count, thread_name_prefix='obj-stock') as pool:
+            outcomes = list(pool.map(_process_one_ticker, tickers))
+    for item_res, diag in outcomes:
+        if item_res is not None:
+            results.append(item_res)
+        if diag is not None:
+            diagnostics.append(diag)
     return {'status': 'partial' if diagnostics else 'passed', 'results': results,
             'llm_calls': sum(r['llm_calls'] for r in results), 'diagnostics': diagnostics}

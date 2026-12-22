@@ -31,14 +31,22 @@ def _fetch(symbol):
     return records[0]
 
 
-def supplement_missing_company_materials(chain):
+def supplement_missing_company_materials(chain, *, max_workers: int = 8):
+    from concurrent.futures import ThreadPoolExecutor
+
     result = deepcopy(chain)
-    for profile in result.get('stock_profiles', []):
-        if not isinstance(profile, dict) or has_business_materials(profile.get('profile_materials') or []):
-            continue
+    pending_profiles = [
+        profile
+        for profile in result.get('stock_profiles', [])
+        if isinstance(profile, dict) and not has_business_materials(profile.get('profile_materials') or [])
+    ]
+    for profile in pending_profiles:
         symbol = profile.get('symbol')
         if not isinstance(symbol, str) or not re.fullmatch(r'\d{6}\.(SH|SZ|BJ)', symbol):
             raise ValueError('company_material_symbol_invalid')
+
+    def _fetch_materials(profile):
+        symbol = profile['symbol']
         record = _fetch(symbol)
         if str(record.get('A股代码') or '') != symbol[:6]:
             raise ValueError('company_material_symbol_mismatch')
@@ -51,5 +59,14 @@ def supplement_missing_company_materials(chain):
                                  f'采集时间={stamp}；字段={field}：{text.strip()}')
         if not materials:
             raise ValueError('company_business_materials_missing')
+        return materials
+
+    worker_count = max(1, min(int(max_workers or 1), len(pending_profiles))) if pending_profiles else 1
+    if worker_count <= 1:
+        fetched = [_fetch_materials(p) for p in pending_profiles]
+    else:
+        with ThreadPoolExecutor(max_workers=worker_count, thread_name_prefix='cninfo-mat') as pool:
+            fetched = list(pool.map(_fetch_materials, pending_profiles))
+    for profile, materials in zip(pending_profiles, fetched):
         profile['profile_materials'] = materials
     return result

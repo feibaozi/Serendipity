@@ -159,10 +159,17 @@ def classify_network_edges(
             for edge in target_edges:
                 classifications[str(edge["id"])] = classify_edge_heuristic(edge)
         else:
+            from concurrent.futures import ThreadPoolExecutor
+
             step = max(1, min(int(batch_size), 50))
-            for idx in range(0, len(target_edges), step):
-                batch = target_edges[idx : idx + step]
-                mapped, calls, err = _classify_batch_llm(batch)
+            llm_batches = [target_edges[idx : idx + step] for idx in range(0, len(target_edges), step)]
+            worker_count = max(1, min(16, len(llm_batches))) if llm_batches else 1
+            if worker_count <= 1:
+                batch_outcomes = [_classify_batch_llm(b) for b in llm_batches]
+            else:
+                with ThreadPoolExecutor(max_workers=worker_count, thread_name_prefix='edge-role') as pool:
+                    batch_outcomes = list(pool.map(_classify_batch_llm, llm_batches))
+            for mapped, calls, err in batch_outcomes:
                 llm_calls += calls
                 if err:
                     errors.append(err)
