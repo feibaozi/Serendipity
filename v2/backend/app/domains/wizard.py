@@ -418,14 +418,15 @@ def run_domain_wizard_chat(
                 "服务端会在下一步单独生成标准产业链 JSON。"
             )
     messages = build_messages(**message_kwargs)
-    messages.insert(0, {"role": "system", "content": IDENTITY_GENERATION_RULES})
+    if generation_requested:
+        messages.insert(0, {"role": "system", "content": IDENTITY_GENERATION_RULES})
     router = build_router()
     result = router.run_task(
         LLMTask(
             task_type="L0a_domain_wizard",
             domain_id="__system__",
             messages=messages,
-            max_tokens=8000,
+            max_tokens=32768,
             metadata={"surface": "v2_domain_wizard"},
         )
     )

@@ -657,3 +657,49 @@ def test_active_route_counts_and_sealed_isolation(monkeypatch: pytest.MonkeyPatc
     assert len(object_graph_router.routes) == 26
     assert len(v2_routes) == 329
     assert not any("/research-lab" in getattr(r, "path", "") for r in v2_routes)
+
+
+def test_domain_wizard_chat_thinking_budget_and_boundary_prompt(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.domains import wizard as wizard_mod
+    from app.object_graph.creation import IDENTITY_GENERATION_RULES
+
+    captured_tasks: list[Any] = []
+
+    class _DummyTask:
+        def __init__(self, **kwargs: Any) -> None:
+            self.kwargs = kwargs
+
+    class _DummyRouter:
+        def run_task(self, task: _DummyTask) -> dict[str, Any]:
+            captured_tasks.append(task.kwargs)
+            return {
+                "status": "success",
+                "content": "我们可以先把商业航天的边界限定在运载火箭、卫星制造与地面测控。",
+                "model": "deepseek-flash",
+                "key_slot": "deepseek_flash",
+                "selection_reason": "preferred_slot",
+            }
+
+    monkeypatch.setattr(
+        wizard_mod,
+        "load_shared_router",
+        lambda: (_DummyTask, lambda: _DummyRouter(), lambda cat: cat),
+    )
+
+    # 1. Pure boundary discussion should NOT prepend IDENTITY_GENERATION_RULES and MUST use 32768 max_tokens
+    res_discuss = wizard_mod.run_domain_wizard_chat("我想研究商业航天，先讨论一下研究边界和子行业")
+    assert res_discuss["ok"] is True
+    assert captured_tasks[-1]["max_tokens"] == 32768
+    assert not any(
+        IDENTITY_GENERATION_RULES in str(m.get("content") or "")
+        for m in captured_tasks[-1]["messages"]
+    )
+
+    # 2. Explicit draft generation request MUST include IDENTITY_GENERATION_RULES and 32768 max_tokens
+    res_gen = wizard_mod.run_domain_wizard_chat("请帮我生成完整配置草稿")
+    assert res_gen["ok"] is True
+    assert captured_tasks[-1]["max_tokens"] == 32768
+    assert any(
+        IDENTITY_GENERATION_RULES in str(m.get("content") or "")
+        for m in captured_tasks[-1]["messages"]
+    )
