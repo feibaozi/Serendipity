@@ -48,7 +48,7 @@ def save_identity_decision(payload: Decision, background_tasks: BackgroundTasks)
         from app.scheduler.runs import create_daily_run, execute_daily_run
         try:
             run = create_daily_run(symbols=[],full_market=False,profile='domain_creation',max_retries=0,
-                theme_domain_ids=[payload.domain_id],object_identity_config_hash=payload.config_hash)
+                theme_domain_ids=[payload.domain_id],object_identity_config_hash=result.get('config_hash') or payload.config_hash)
             background_tasks.add_task(execute_daily_run,run['run_id'])
             result['run_id']=run['run_id']
         except Exception:

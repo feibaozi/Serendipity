@@ -11,7 +11,7 @@ export function readIdentityReview(domainId:string) {
 }
 
 export function decideObjectIdentity(body:{domain_id:string;node_id:string;config_hash:string;expected_binding_id:string|null;
-  action:'reuse'|'new';object_id:string|null;confirm:boolean}) {
+  action:'reuse'|'new'|'structural_group';object_id:string|null;confirm:boolean}) {
   return postJson<{created:boolean;run_id?:string;continuation_error?:string}>('/api/v2/object-graph/identity-decisions',body);
 }
 

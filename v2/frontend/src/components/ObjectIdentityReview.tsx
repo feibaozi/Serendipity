@@ -32,6 +32,21 @@ export function ObjectIdentityReview({domainId,onSubmitted}: {domainId:string;on
       if(result.continuation_error)setError(result.continuation_error);
     }catch(reason){if(scope.current===domainId)setError(String(reason));}finally{if(scope.current===domainId)setBusy(false);}
   }
+  async function markStructuralGroup(node: NonNullable<typeof data>['items'][number]) {
+    if(!data||busy||!window.confirm(`确认将「${node.name}」转为结构参考分组（structural_group），并继续发布新闻匹配网络？`))return;
+    setBusy(true);setError('');
+    try{
+      const result=await decideObjectIdentity({domain_id:domainId,node_id:node.node_id,config_hash:data.config_hash,
+        expected_binding_id:node.expected_binding_id,action:'structural_group',
+        object_id:null,confirm:true});
+      if(scope.current!==domainId)return;
+      onSubmitted(result.run_id);
+      const refreshed=await readIdentityReview(domainId);
+      if(scope.current!==domainId)return;
+      setData(refreshed);
+      if(result.continuation_error)setError(result.continuation_error);
+    }catch(reason){if(scope.current===domainId)setError(String(reason));}finally{if(scope.current===domainId)setBusy(false);}
+  }
   return <>
     <button type="button" className="quiet-button" disabled={!domainId} onClick={()=>setOpen(true)}><GitMerge size={14}/>处理对象身份</button>
     <AdminTaskDrawer open={open} title="对象身份确认" subtitle={domainId} onClose={()=>{if(!busy)setOpen(false);}}>
@@ -40,7 +55,10 @@ export function ObjectIdentityReview({domainId,onSubmitted}: {domainId:string;on
       {data&&!data.items.length&&<p>没有待确认的对象身份。</p>}
       {data?.items.map(node=><section key={node.node_id}>
         <h3>{node.name}</h3><p>{node.definition||node.reason}</p>
-        {!node.can_decide?<p>定义尚不明确，请先修订领域草稿。</p>:<>
+        {!node.can_decide?<div style={{display:'grid',gap:8}}>
+          <p>定义尚不明确（未生成独立对象提案）。若该节点仅作海外/非 A 股对标参考分组，可直接转为结构参考分组并继续发布：</p>
+          <button type="button" className="quiet-button" disabled={busy} onClick={()=>markStructuralGroup(node)}>转为结构参考分组并继续发布</button>
+        </div>:<>
           <label>身份选择<select aria-label={`${node.name}身份选择`} value={selected[node.node_id]||''}
             disabled={busy} onChange={event=>setSelected({...selected,[node.node_id]:event.target.value})}>
             <option value="">请选择</option><option value="__new">单独创建</option>

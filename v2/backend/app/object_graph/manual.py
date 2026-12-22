@@ -17,7 +17,7 @@ class Decision(StrictModel):
     node_id: Key
     config_hash: Key
     expected_binding_id: Key | None
-    action: Literal['reuse', 'new']
+    action: Literal['reuse', 'new', 'structural_group']
     object_id: Key | None
     confirm: bool
 
@@ -85,7 +85,48 @@ def review(domain_id):
         conn.close()
 
 
+def _convert_node_to_structural_group(domain_id: str, node_id: str, expected_config_hash: str) -> dict:
+    from app.db.connection import get_project_root
+
+    node, fingerprint = node_context(domain_id, node_id)
+    if fingerprint != expected_config_hash:
+        raise ValueError('configuration_changed')
+    raw_ident = node['raw_node'].get('object_identity')
+    if not isinstance(raw_ident, dict) or raw_ident.get('proposal') is not None:
+        raise ValueError('structural_group_conversion_requires_null_proposal')
+    chain_path = get_project_root() / 'config' / 'chains' / f'{domain_id}.json'
+    if not chain_path.exists():
+        raise FileNotFoundError(f'chain_config_not_found:{domain_id}')
+    chain_data = json.loads(chain_path.read_text(encoding='utf-8'))
+    updated = False
+    for layer in chain_data.get('layers') or []:
+        if not isinstance(layer, dict):
+            continue
+        for item in layer.get('nodes') or []:
+            if isinstance(item, dict) and str(item.get('id') or '') == node_id:
+                ident = item.get('object_identity')
+                if isinstance(ident, dict):
+                    ident['role'] = 'structural_group'
+                    updated = True
+                    break
+        if updated:
+            break
+    if not updated:
+        raise ValueError(f'node_not_found_in_chain:{node_id}')
+    chain_path.write_text(json.dumps(chain_data, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    _, new_fingerprint = domain_context(domain_id)
+    return {
+        'created': True,
+        'converted_to_structural_group': True,
+        'node_id': node_id,
+        'config_hash': new_fingerprint,
+        'llm_calls': 0,
+    }
+
+
 def decide(payload: Decision):
+    if payload.action == 'structural_group':
+        return _convert_node_to_structural_group(payload.domain_id, payload.node_id, payload.config_hash)
     request, fingerprint = saved_request(payload.domain_id, payload.node_id)
     if fingerprint != payload.config_hash:
         raise ValueError('configuration_changed')

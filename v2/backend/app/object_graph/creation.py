@@ -12,7 +12,7 @@ from app.object_graph.service import domain_context, get_domain_binding_status
 IDENTITY_GENERATION_RULES = """
 每个节点（包括根与一级节点）必须增加 object_identity，对主动创建和反向创建使用同一结构：
 真实对象只在proposal.definition填写一次本质定义；不要独立生成节点description或identity.definition，程序从这一主定义派生。节点description如出现必须与主定义逐字相同，否则拒绝保存。其他业务、条件、研究用途保留在profile_materials和research_profile。
-object_identity.role必须为object或structural_group。只有明确用于组织研究的结构分组才用structural_group且proposal=null；真实对象定义不清或资料不足时用object且proposal=null，保持未就绪。不要将资料不足误写成分组。
+object_identity.role必须为object或structural_group。只有明确用于组织研究的结构分组、或mapping_scope为overseas_reference/non_a_share_reference且仅作对标参考不建立独立标准对象提案（proposal=null）的节点，必须使用structural_group且proposal=null；只有真实A股可研究对象定义不清或资料不足时才用object且proposal=null。不要把海外/非A股纯对标参考节点误写成role="object"+proposal=null（否则会阻塞匹配网络发布）。
 {"role":"object","research_profile":{"role":"该节点在当前研究链中的角色","focus":["当前领域的具体关注点"],"notes":"范围说明"},
  "profile_materials":["填写该对象具体业务范围与用途的资料段落","填写已知上下游、需求/成本条件、边界及未知；不得将这些说明文字原样当成资料"],
  "proposal":{"kind":"product_technology","name":"AI服务器整机","definition":"用于AI训练或推理的服务器整机产品，不含云服务商",

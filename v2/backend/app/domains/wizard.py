@@ -142,6 +142,21 @@ def _validate_extracted_chain(chain_json: str, expected_domain_id: str) -> tuple
         except (TypeError, ValueError):
             normalized_layer["layer"] = fallback_layer
         normalized_layer.pop("level", None)
+        # Auto-normalize pure reference nodes (overseas_reference / non_a_share_reference)
+        # with proposal=null from role="object" to role="structural_group" so they never
+        # silently brick domain matching-network publication.
+        for node in normalized_layer.get("nodes") or []:
+            if not isinstance(node, dict):
+                continue
+            scope = str(node.get("mapping_scope") or "").strip().lower()
+            ident = node.get("object_identity")
+            if (
+                scope in {"overseas_reference", "non_a_share_reference"}
+                and isinstance(ident, dict)
+                and ident.get("role") == "object"
+                and ident.get("proposal") is None
+            ):
+                ident["role"] = "structural_group"
         normalized_layers.append(normalized_layer)
     parsed["layers"] = normalized_layers
     from app.domains.securities import bind_generated_securities
