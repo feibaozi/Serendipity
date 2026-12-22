@@ -947,7 +947,7 @@ def test_r0r1_route_counts_323_schema_84_and_sealed_isolation(
     assert sealed_after == sealed_before
 
     v2_routes = [r for r in app.routes if getattr(r, "path", "").startswith("/api/v2")]
-    assert len(v2_routes) == 329
+    assert len(v2_routes) == 336
     assert len(api_stocks.router.routes) == 5
     assert len(api_research.router.routes) == 27
     assert len(api_backtests.router.routes) == 23

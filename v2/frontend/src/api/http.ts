@@ -44,3 +44,17 @@ export async function deleteJson<T>(url: string): Promise<T> {
   }
   return response.json();
 }
+
+export async function putJson<T>(url: string, body?: unknown): Promise<T> {
+  const init: RequestInit = { method: 'PUT' };
+  if (body !== undefined) {
+    init.headers = { 'Content-Type': 'application/json' };
+    init.body = JSON.stringify(body);
+  }
+  const response = await fetch(url, init);
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(`${url} failed: ${response.status}${detail ? ` · ${detail.slice(0, 500)}` : ''}`);
+  }
+  return response.json();
+}

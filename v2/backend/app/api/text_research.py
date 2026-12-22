@@ -10,6 +10,15 @@ from app.news_policy.research import ask, list_research
 from app.news_policy.research_routes import route_options, write_research_default
 from app.news_policy.screening_route import screening_default, write_screening_default
 from app.news_policy.screening_store import _transaction
+from app.llm.profile_store import (
+    activate_profile,
+    create_profile,
+    delete_profile,
+    list_profiles_payload,
+    set_task_route,
+    test_profile_connection,
+    update_profile,
+)
 from app.llm.slot_health import get_llm_slot_health
 from app.llm.workflow_routes import workflow_routes
 
@@ -46,6 +55,40 @@ def public(row):
 class WorkflowRouteChange(StrictModel):
     research: Literal['qwen', 'deepseek'] | None = None
     screening: Literal['jev', 'deepseek'] | None = None
+
+
+class LlmProfileCreateRequest(StrictModel):
+    name: str = Field(min_length=1, max_length=80)
+    provider: Literal['deepseek', 'qwen', 'volcengine_ark', 'zhipu', 'custom'] = 'deepseek'
+    base_url: str = Field(min_length=8, max_length=300)
+    model_name: str = Field(min_length=1, max_length=120)
+    api_key: str = Field(min_length=1, max_length=512)
+    thinking_enabled: bool = False
+    max_tokens: int = Field(default=16384, ge=256, le=131072)
+    activate: bool = True
+    notes: str = Field(default='', max_length=240)
+
+
+class LlmProfileUpdateRequest(StrictModel):
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    provider: Literal['deepseek', 'qwen', 'volcengine_ark', 'zhipu', 'custom'] | None = None
+    base_url: str | None = Field(default=None, min_length=8, max_length=300)
+    model_name: str | None = Field(default=None, min_length=1, max_length=120)
+    api_key: str | None = Field(default=None, max_length=512)
+    thinking_enabled: bool | None = None
+    max_tokens: int | None = Field(default=None, ge=256, le=131072)
+    notes: str | None = Field(default=None, max_length=240)
+
+
+class LlmProfileTestRequest(StrictModel):
+    confirm_paid_llm: bool = False
+
+
+class LlmTaskRouteUpdateRequest(StrictModel):
+    profile_id: str | None = Field(default=None, max_length=64)
+    fallback_enabled: bool = False
+    max_tokens_override: int | None = Field(default=None, ge=256, le=131072)
+    thinking_override: bool | None = None
 
 
 @router.get('/routes')
@@ -118,3 +161,79 @@ def answers(news_id: str, object_id: str, as_of: datetime):
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     finally:
         conn.close()
+
+
+@router.get('/llm-profiles')
+def read_llm_profiles():
+    """Return sanitized UI LLM provider profiles and task route bindings (never exposes keys)."""
+    return list_profiles_payload()
+
+
+@router.post('/llm-profiles')
+def create_llm_profile_endpoint(payload: LlmProfileCreateRequest, request: Request):
+    require_local_operator(request)
+    try:
+        created = create_profile(**payload.model_dump())
+        return {'ok': True, 'profile': created, 'store': list_profiles_payload()}
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.put('/llm-profiles/{profile_id}')
+def update_llm_profile_endpoint(profile_id: str, payload: LlmProfileUpdateRequest, request: Request):
+    require_local_operator(request)
+    try:
+        updated = update_profile(profile_id, **payload.model_dump())
+        return {'ok': True, 'profile': updated, 'store': list_profiles_payload()}
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.delete('/llm-profiles/{profile_id}')
+def delete_llm_profile_endpoint(profile_id: str, request: Request):
+    require_local_operator(request)
+    try:
+        result = delete_profile(profile_id)
+        return {'ok': True, **result, 'store': list_profiles_payload()}
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post('/llm-profiles/{profile_id}/activate')
+def activate_llm_profile_endpoint(profile_id: str, request: Request):
+    require_local_operator(request)
+    try:
+        activated = activate_profile(profile_id)
+        return {'ok': True, 'profile': activated, 'store': list_profiles_payload()}
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post('/llm-profiles/{profile_id}/test')
+def probe_llm_profile_endpoint(profile_id: str, payload: LlmProfileTestRequest, request: Request):
+    require_local_operator(request)
+    if payload.confirm_paid_llm is not True:
+        raise HTTPException(
+            status_code=403,
+            detail='Explicit confirm_paid_llm=true is required before running a live LLM connectivity probe',
+        )
+    try:
+        return test_profile_connection(profile_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.put('/llm-task-routing/{task_id}')
+def update_llm_task_routing_endpoint(task_id: str, payload: LlmTaskRouteUpdateRequest, request: Request):
+    require_local_operator(request)
+    try:
+        updated = set_task_route(task_id, **payload.model_dump())
+        return {'ok': True, 'route': updated, 'store': list_profiles_payload()}
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc

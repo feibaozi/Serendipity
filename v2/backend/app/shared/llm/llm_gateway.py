@@ -232,27 +232,49 @@ class LLMGateway:
     def _request_openai_response(self, model_id, messages, temperature, *, task_id,
                                 max_retries=None, **kwargs):
         from openai import OpenAI
+        from app.llm.profile_store import resolve_runtime_override
         from app.llm.slot_health import record_runtime_slot_status
 
         model = self.models[model_id]
-        budget = min(kwargs.get('max_tokens', 2000), model.get('max_output', 4096))
-        is_deepseek_official = (
-            model.get('api_key_env') == 'DEEPSEEK_API_KEY'
-            and 'deepseek.com' in str(model.get('api_endpoint') or '').lower()
+        env_key_name = str(model.get('api_key_env') or '')
+        provider_hint = (
+            'deepseek' if 'DEEPSEEK' in env_key_name
+            else 'qwen' if 'DASHSCOPE' in env_key_name
+            else 'volcengine_ark' if ('VOLCENGINE' in env_key_name or 'ARK' in env_key_name)
+            else 'zhipu' if 'ZHIPU' in env_key_name
+            else None
         )
-        key_candidates: list[tuple[int, str]] = (
-            self._resolve_deepseek_key_slots(model)
-            if is_deepseek_official
-            else [(1, self._resolve_api_key(model))]
-        )
-        if not key_candidates:
-            key_candidates = [(1, self._resolve_api_key(model))]
+        ui_override = resolve_runtime_override(task_id=task_id, provider_hint=provider_hint)
 
-        call_kwargs = {'model': model.get('actual_model_name') or model_id, 'messages': messages,
+        if ui_override:
+            budget = min(kwargs.get('max_tokens', ui_override['max_tokens']), ui_override['max_tokens'])
+            is_deepseek_official = (ui_override['provider'] == 'deepseek')
+            key_candidates: list[tuple[int, str]] = [(1, ui_override['api_key'])]
+            effective_base_url = ui_override['base_url']
+            effective_model_name = ui_override['model_name']
+            effective_extra_params = {'thinking': {'type': 'enabled'}} if ui_override['thinking_enabled'] else None
+        else:
+            budget = min(kwargs.get('max_tokens', 2000), model.get('max_output', 4096))
+            is_deepseek_official = (
+                model.get('api_key_env') == 'DEEPSEEK_API_KEY'
+                and 'deepseek.com' in str(model.get('api_endpoint') or '').lower()
+            )
+            key_candidates = (
+                self._resolve_deepseek_key_slots(model)
+                if is_deepseek_official
+                else [(1, self._resolve_api_key(model))]
+            )
+            if not key_candidates:
+                key_candidates = [(1, self._resolve_api_key(model))]
+            effective_base_url = model.get('api_endpoint', 'https://api.deepseek.com/v1')
+            effective_model_name = model.get('actual_model_name') or model_id
+            effective_extra_params = model.get('extra_params')
+
+        call_kwargs = {'model': effective_model_name, 'messages': messages,
                        'temperature': max(temperature, model.get('min_temperature', 0.0)),
                        'max_tokens': budget}
-        if model.get('extra_params'):
-            call_kwargs['extra_body'] = model['extra_params']
+        if effective_extra_params:
+            call_kwargs['extra_body'] = effective_extra_params
         if kwargs.get('response_format') and model.get('supports_json_mode', True):
             call_kwargs['response_format'] = kwargs['response_format']
 
@@ -262,7 +284,7 @@ class LLMGateway:
                        'finish_reason': None, 'usage': None, 'request_id': None}
             if is_deepseek_official:
                 receipt['deepseek_slot_index'] = slot_index
-            client_options = {'base_url': model.get('api_endpoint', 'https://api.deepseek.com/v1'),
+            client_options = {'base_url': effective_base_url,
                               'api_key': api_key}
             if max_retries is not None:
                 client_options['max_retries'] = max_retries

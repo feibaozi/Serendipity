@@ -13,6 +13,7 @@ import sqlite3
 from threading import Lock
 from typing import Any
 
+from app.llm.profile_store import list_profiles_payload
 from app.news_policy.model_transport import settings
 
 _runtime_slot_lock = Lock()
@@ -202,6 +203,14 @@ def get_llm_slot_health(conn: sqlite3.Connection | None = None) -> dict[str, Any
         ):
             slot_by_provider[prov] = s
 
+    ui_payload = list_profiles_payload()
+    ui_profiles = ui_payload.get("profiles") or []
+    ui_by_id = {str(p["profile_id"]): p for p in ui_profiles}
+    ui_active_by_provider = {
+        str(p["provider"]): p for p in ui_profiles if p.get("is_active") and p.get("configured")
+    }
+    ui_task_routes = ui_payload.get("task_routes") or {}
+
     def _task_entry(
         task_id: str,
         label: str,
@@ -212,16 +221,37 @@ def get_llm_slot_health(conn: sqlite3.Connection | None = None) -> dict[str, Any
         confirm_paid_llm_required: bool,
         notes: str,
     ) -> dict[str, Any]:
-        slot_info = slot_by_provider.get(primary_provider) or {}
+        route_ov = ui_task_routes.get(task_id) if isinstance(ui_task_routes, dict) else None
+        bound_profile = ui_by_id.get(str(route_ov.get("profile_id") or "")) if isinstance(route_ov, dict) else None
+        active_prov_profile = ui_active_by_provider.get(primary_provider)
+        effective_profile = bound_profile or active_prov_profile
+        effective_provider = str(effective_profile["provider"]) if effective_profile else primary_provider
+        slot_info = slot_by_provider.get(effective_provider) or {}
+        eff_configured = bool(effective_profile["configured"]) if effective_profile else bool(slot_info.get("configured", False))
+        eff_label = (
+            f"{effective_profile['name']} (UI · {effective_profile['model_name']})"
+            if effective_profile
+            else (slot_info.get("label") or primary_provider)
+        )
         return {
             "task_id": task_id,
             "label": label,
             "module": module,
-            "primary_provider": primary_provider,
-            "primary_slot_label": slot_info.get("label") or primary_provider,
-            "fallback_enabled": fallback_enabled,
+            "primary_provider": effective_provider,
+            "primary_slot_label": eff_label,
+            "bound_profile_id": str(bound_profile["profile_id"]) if bound_profile else None,
+            "active_profile_source": (
+                "ui_task_route"
+                if bound_profile
+                else ("ui_active_profile" if active_prov_profile else "env_fallback")
+            ),
+            "fallback_enabled": (
+                bool(route_ov.get("fallback_enabled"))
+                if isinstance(route_ov, dict)
+                else fallback_enabled
+            ),
             "confirm_paid_llm_required": confirm_paid_llm_required,
-            "slot_configured": bool(slot_info.get("configured", False)),
+            "slot_configured": eff_configured,
             "slot_health_status": str(slot_info.get("health_status") or "unverified"),
             "notes": notes,
         }
