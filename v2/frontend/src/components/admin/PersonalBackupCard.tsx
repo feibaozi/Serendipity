@@ -6,6 +6,7 @@ import {
   type PersonalBackupListData,
 } from '../../api/client';
 import { toast } from '../ui';
+import { useBackgroundTasks } from '../../features/shell/backgroundTasks';
 
 function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes < 0) return '0 B';
@@ -15,6 +16,7 @@ function formatBytes(bytes: number): string {
 }
 
 export function PersonalBackupCard() {
+  const bgTasks = useBackgroundTasks();
   const [data, setData] = useState<PersonalBackupListData | null>(null);
   const [loading, setLoading] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -43,15 +45,26 @@ export function PersonalBackupCard() {
     if (creating) return;
     setCreating(true);
     setError(null);
+    const taskId = bgTasks.registerTask({
+      id: `personal_backup:${Date.now()}`,
+      kind: 'personal_backup',
+      title: '个人数字资产 WAL 冷备',
+      stageText: '正在打包快照与校验 SHA-256…',
+      targetView: 'admin',
+    });
     createPersonalBackup()
       .then((res) => {
         if (!res.ok || !res.data) throw new Error(res.error || '个人资产冷备失败');
+        bgTasks.completeTask(taskId, {
+          stageText: `已落盘 ${res.data.archive_name}`,
+        });
         toast.success(`个人资产冷备已落盘：${res.data.archive_name}`, {
           description: `SHA-256 ${res.data.archive_sha256.slice(0, 12)}… · quick_check=${res.data.sqlite_quick_check} · 保留 ${res.data.retained_count}/${res.data.max_backups} 份`,
         });
         loadList();
       })
       .catch((err: Error) => {
+        bgTasks.failTask(taskId, err.message);
         setError(err.message);
         toast.error(err.message);
       })

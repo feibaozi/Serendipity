@@ -24,6 +24,7 @@ import {
   type ResearchRoutes,
 } from '../../api/client';
 import { ResearchActionBar, SlideOverDrawer, toast } from '../ui';
+import { useBackgroundTasks } from '../../features/shell/backgroundTasks';
 import { EdgeRoleBadges } from './EdgeRoleBadges';
 
 const DIRECTION_META: Record<
@@ -52,6 +53,7 @@ export interface NewsDetailDrawerProps {
 }
 
 export function NewsDetailDrawer({ newsId, onClose, onUpdated }: NewsDetailDrawerProps) {
+  const bgTasks = useBackgroundTasks();
   const [detail, setDetail] = useState<NewsInboxDetailData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -136,6 +138,13 @@ export function NewsDetailDrawer({ newsId, onClose, onUpdated }: NewsDetailDrawe
   async function handleRetryFailed() {
     if (!newsId || !retryConfirm || retrying) return;
     setRetrying(true);
+    const taskId = bgTasks.registerTask({
+      id: `news_retry:${newsId}:${Date.now()}`,
+      kind: 'news_retry',
+      title: '单篇新闻断点重试',
+      stageText: `正在续跑 ${newsId.slice(0, 12)}…`,
+      targetView: 'news',
+    });
     try {
       const res = await retryFailedNews({
         news_id: newsId,
@@ -143,6 +152,9 @@ export function NewsDetailDrawer({ newsId, onClose, onUpdated }: NewsDetailDrawe
         confirm_paid_llm: true,
       });
       if (!res.ok || !res.data) throw new Error(res.error || '单篇断点重试失败');
+      bgTasks.completeTask(taskId, {
+        stageText: res.data.reused ? '幂等复用（0 次模型调用）' : '断点续跑完成',
+      });
       if (res.data.reused) {
         toast.info('该篇已完成全部阶段，已幂等复用（0 次模型调用）');
       } else {
@@ -152,7 +164,9 @@ export function NewsDetailDrawer({ newsId, onClose, onUpdated }: NewsDetailDrawe
       loadDetail(newsId);
       onUpdated?.();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : String(err));
+      const msg = err instanceof Error ? err.message : String(err);
+      bgTasks.failTask(taskId, msg);
+      toast.error(msg);
     } finally {
       setRetrying(false);
     }

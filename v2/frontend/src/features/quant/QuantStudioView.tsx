@@ -21,6 +21,7 @@ import {
   type QuantUniverseItem,
 } from '../../api/quant';
 import { FluidTabs, KeepAlivePane, toast } from '../../components/ui';
+import { useBackgroundTasks } from '../shell/backgroundTasks';
 import { AttributionAndOverfitTab } from './AttributionAndOverfitTab';
 import { BacktestLabTab } from './BacktestLabTab';
 import { FactorRegistryTab } from './FactorRegistryTab';
@@ -60,6 +61,7 @@ const VALID_QUANT_TABS: ReadonlySet<string> = new Set([
 ]);
 
 export default function QuantStudioView({ externalTab, onTabChange }: QuantStudioViewProps = {}) {
+  const bgTasks = useBackgroundTasks();
   const [activeTab, setActiveTab] = useState<QuantTabKey>(() => {
     const fromUrl = new URLSearchParams(window.location.search).get('quant_tab');
     if (fromUrl && VALID_QUANT_TABS.has(fromUrl)) return fromUrl as QuantTabKey;
@@ -113,13 +115,23 @@ export default function QuantStudioView({ externalTab, onTabChange }: QuantStudi
 
   const handleRefreshPit = async () => {
     setPitRefreshing(true);
+    const taskId = bgTasks.registerTask({
+      id: `quant_pit:${Date.now()}`,
+      kind: 'quant_job',
+      title: '重建量化 PIT 日频面板',
+      stageText: '基于只读 QDCData 刷新列式面板…',
+      targetView: 'quant',
+    });
     try {
       await refreshQuantPitPanels(undefined, true);
+      bgTasks.completeTask(taskId, { stageText: 'PIT 面板重建完成' });
       toast.success('已基于只读 QDCData 重建 PIT 日频面板');
       await loadHeaderData();
       setRefreshTick((t) => t + 1);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'PIT 面板刷新失败');
+      const msg = err instanceof Error ? err.message : 'PIT 面板刷新失败';
+      bgTasks.failTask(taskId, msg);
+      toast.error(msg);
     } finally {
       setPitRefreshing(false);
     }
@@ -127,12 +139,22 @@ export default function QuantStudioView({ externalTab, onTabChange }: QuantStudi
 
   const handleSeedBarra = async () => {
     setSeedingBarra(true);
+    const taskId = bgTasks.registerTask({
+      id: `quant_barra:${Date.now()}`,
+      kind: 'quant_job',
+      title: '物化 Lite-Barra 8 风格因子',
+      stageText: '正在刷新风格因子缓存…',
+      targetView: 'quant',
+    });
     try {
       await seedQuantLiteBarra();
+      bgTasks.completeTask(taskId, { stageText: '8 大 Lite-Barra 风格因子已物化' });
       toast.success('已物化并刷新 8 大 Lite-Barra 风格因子缓存');
       setRefreshTick((t) => t + 1);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Lite-Barra 风格因子物化失败');
+      const msg = err instanceof Error ? err.message : 'Lite-Barra 风格因子物化失败';
+      bgTasks.failTask(taskId, msg);
+      toast.error(msg);
     } finally {
       setSeedingBarra(false);
     }

@@ -28,6 +28,7 @@ import {
 } from '../../api/client';
 import type { BacktestPanelProps } from '../../components/BacktestPanel';
 import { BacktestPage } from '../backtest/BacktestPage';
+import { useBackgroundTasks } from '../shell/backgroundTasks';
 import type { SectionKey } from '../shell/navigation';
 
 const BacktestPanel = lazy(() =>
@@ -37,6 +38,7 @@ const BacktestPanel = lazy(() =>
 );
 
 export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null) {
+  const bgTasks = useBackgroundTasks();
   const [backtestReadiness, setBacktestReadiness] = useState<BacktestReadiness | null>(null);
   const [backtestReadinessLoading, setBacktestReadinessLoading] = useState(false);
   const [backtestBenchmarkCoverage, setBacktestBenchmarkCoverage] = useState<BacktestBenchmarkCoverage | null>(null);
@@ -357,6 +359,13 @@ export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null) {
     setBacktestOrderFacts(null);
     setBacktestOrderFactError(null);
     setBacktestAnalyticsLoading(false);
+    const btTaskId = bgTasks.registerTask({
+      id: `backtest_run:${Date.now()}`,
+      kind: 'backtest_run',
+      title: `题材快检回测 (${entryDate})`,
+      stageText: `正在计算 ${resolvedPricingMode} 净值与归因…`,
+      targetView: 'backtest',
+    });
     executeStaticBacktest({
       entry_date: entryDate,
       end_date: backtestEndDate || entryDate,
@@ -380,6 +389,9 @@ export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null) {
           ...previous.filter((item) => item.run_id !== result.data?.run_id),
         ]);
         const netRet = Number(result.data.summary?.net_return_pct ?? result.data.summary?.gross_return_pct);
+        bgTasks.completeTask(btTaskId, {
+          stageText: `${result.data.position_count} 只标的${Number.isFinite(netRet) ? ` · 收益 ${netRet > 0 ? '+' : ''}${netRet.toFixed(2)}%` : ''}`,
+        });
         toast.success(
           `静态回测完成（${resolvedPricingMode}）`,
           {
@@ -401,6 +413,7 @@ export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null) {
           .catch(() => undefined);
       })
       .catch((err: Error) => {
+        bgTasks.failTask(btTaskId, err.message);
         setBacktestError(err.message);
         toast.error('静态回测执行失败', { description: err.message });
       })

@@ -52,6 +52,11 @@ export interface BackgroundTasksContextValue {
   dismissTask: (id: string) => void;
   clearFinished: () => void;
   navigateToTask: (task: BackgroundTaskItem) => void;
+  syncActiveLocation: (
+    view: ViewKey,
+    section: SectionKey,
+    onNavigate?: (task: BackgroundTaskItem) => void,
+  ) => void;
 }
 
 const noop = () => undefined;
@@ -66,6 +71,7 @@ const defaultContextValue: BackgroundTasksContextValue = {
   dismissTask: noop,
   clearFinished: noop,
   navigateToTask: noop,
+  syncActiveLocation: noop,
 };
 
 const BackgroundTasksContext = createContext<BackgroundTasksContextValue>(defaultContextValue);
@@ -142,6 +148,17 @@ export function BackgroundTasksProvider({
   const navigateToTask = useCallback((task: BackgroundTaskItem) => {
     navigateRef.current?.(task);
   }, []);
+
+  const syncActiveLocation = useCallback(
+    (view: ViewKey, section: SectionKey, onNavigate?: (task: BackgroundTaskItem) => void) => {
+      currentViewRef.current = view;
+      currentSectionRef.current = section;
+      if (onNavigate) {
+        navigateRef.current = onNavigate;
+      }
+    },
+    [],
+  );
 
   const notifyIfAway = useCallback(
     (task: BackgroundTaskItem) => {
@@ -285,8 +302,9 @@ export function BackgroundTasksProvider({
       dismissTask,
       clearFinished,
       navigateToTask,
+      syncActiveLocation,
     }),
-    [tasks, runningCount, registerTask, updateTask, completeTask, failTask, dismissTask, clearFinished, navigateToTask],
+    [tasks, runningCount, registerTask, updateTask, completeTask, failTask, dismissTask, clearFinished, navigateToTask, syncActiveLocation],
   );
 
   return <BackgroundTasksContext.Provider value={value}>{children}</BackgroundTasksContext.Provider>;

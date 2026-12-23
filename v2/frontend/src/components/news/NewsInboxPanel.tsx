@@ -23,6 +23,7 @@ import {
   type QdcNewsImportResult,
 } from '../../api/client';
 import { MagicCard, ResearchActionBar, ShimmerButton, toast } from '../ui';
+import { useBackgroundTasks } from '../../features/shell/backgroundTasks';
 import { NewsDetailDrawer } from './NewsDetailDrawer';
 
 const MAX_SELECT = 50;
@@ -43,6 +44,7 @@ const BUCKET_META: Array<{ id: NewsBucket; label: string }> = [
 ];
 
 export function NewsInboxPanel() {
+  const bgTasks = useBackgroundTasks();
   const [data, setData] = useState<NewsInboxData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -132,6 +134,13 @@ export function NewsInboxPanel() {
   async function handleConfirmNavigate() {
     if (!selectedIds.length || running) return;
     setRunning(true);
+    const taskId = bgTasks.registerTask({
+      id: `news_nav:${Date.now()}`,
+      kind: 'news_navigate',
+      title: `新闻精选盘后轻导航（${selectedIds.length} 篇）`,
+      stageText: '正在执行多阶段图谱导航…',
+      targetView: 'news',
+    });
     try {
       const res = await triggerManualNavigate({
         news_ids: selectedIds,
@@ -139,6 +148,9 @@ export function NewsInboxPanel() {
         confirm_paid_llm: true,
       });
       if (!res.ok || !res.data) throw new Error(res.error || '手动盘后轻导航失败');
+      bgTasks.completeTask(taskId, {
+        stageText: `新执行 ${res.data.executed_ids.length} 篇，复用 ${res.data.reused_ids.length} 篇`,
+      });
       toast.success(
         `已完成盘后轻导航：新执行 ${res.data.executed_ids.length} 篇，幂等复用 ${res.data.reused_ids.length} 篇（0 重复调用）`,
       );
@@ -146,7 +158,9 @@ export function NewsInboxPanel() {
       setSelectedIds([]);
       loadInbox(offset);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : String(err));
+      const msg = err instanceof Error ? err.message : String(err);
+      bgTasks.failTask(taskId, msg);
+      toast.error(msg);
     } finally {
       setRunning(false);
     }

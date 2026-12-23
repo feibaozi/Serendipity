@@ -27,6 +27,7 @@ import {
   type MarqueeTickerItem,
 } from '../../components/ui';
 import { useTheme, type ThemeMode } from '../theme/ThemeProvider';
+import { BackgroundTaskTray } from './BackgroundTaskTray';
 import { DailyRitualGuide } from './DailyRitualGuide';
 import { HistoryNavButtons, type HistoryNavButtonsProps } from './HistoryNavButtons';
 import { ToolsAndOpsMenu } from './ToolsAndOpsMenu';
@@ -253,6 +254,8 @@ export function TerminalHeader({
             <span>全局直达</span>
             <kbd className="terminal-keycap">Ctrl+K</kbd>
           </motion.button>
+
+          <BackgroundTaskTray />
 
           <DailyRitualGuide onNavigateView={onNavigateView} />
 

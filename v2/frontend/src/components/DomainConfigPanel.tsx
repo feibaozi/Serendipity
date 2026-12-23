@@ -26,6 +26,7 @@ import {
   saveDomainConfig,
   sendDomainWizardChat,
 } from '../api/client';
+import { useBackgroundTasks } from '../features/shell/backgroundTasks';
 
 export type DomainConfigPanelProps = {
   selectedDomain: string;
@@ -122,6 +123,7 @@ export function DomainConfigPanel({ selectedDomain, onSaved, mode = 'direct', in
   const [initializationStatus, setInitializationStatus] = useState<DomainInitializationStatus | null>(null);
   const [initializationLoading, setInitializationLoading] = useState(false);
   const [initializationError, setInitializationError] = useState<string | null>(null);
+  const bgTasks = useBackgroundTasks();
   const [initializationRun, setInitializationRun] = useState<PipelineRun | null>(null);
   const [initializationRunLoading, setInitializationRunLoading] = useState(false);
   const [editorMode, setEditorMode] = useState<'tree' | 'source'>('tree');
@@ -330,14 +332,47 @@ export function DomainConfigPanel({ selectedDomain, onSaved, mode = 'direct', in
           return;
         }
         setInitializationRun(response.data);
+        bgTasks.registerTask({
+          id: `domain_init:${response.data.run_id}`,
+          kind: 'domain_init',
+          title: `领域建图初始化 · ${effectiveDomainId}`,
+          stageText: `运行 ID ${response.data.run_id.slice(0, 8)}`,
+          targetView: 'domain',
+          targetSection: 'config',
+          targetDomainId: effectiveDomainId,
+          backendRunId: response.data.run_id,
+        });
       })
       .catch((requestError) => { if (scope === initializationScope.current) setInitializationError(requestError instanceof Error ? requestError.message : '领域初始化任务创建失败'); })
       .finally(() => { if (scope === initializationScope.current) setInitializationRunLoading(false); });
   }
 
+  // Resume active domain initialization run after F5 from sessionStorage task record
+  useEffect(() => {
+    if (!effectiveDomainId || initializationRun) return;
+    const resumable = bgTasks.tasks.find(
+      (t) =>
+        t.kind === 'domain_init' &&
+        t.status === 'running' &&
+        t.targetDomainId === effectiveDomainId &&
+        t.backendRunId,
+    );
+    if (!resumable?.backendRunId) return;
+    const scope = initializationScope.current;
+    fetchSchedulerRun(resumable.backendRunId)
+      .then((res) => {
+        if (scope === initializationScope.current && res.ok && res.data) {
+          setInitializationRun(res.data);
+        }
+      })
+      .catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [effectiveDomainId]);
+
   useEffect(() => {
     const runId = initializationRun?.run_id;
     if (!runId || !['queued', 'running'].includes(initializationRun?.status ?? '')) return undefined;
+    const taskId = `domain_init:${runId}`;
     let cancelled = false;
     let timer: number;
     let terminal = false;
@@ -350,14 +385,32 @@ export function DomainConfigPanel({ selectedDomain, onSaved, mode = 'direct', in
             return;
           }
           setInitializationRun(response.data);
+          const rawProg = response.data.summary?.pipeline_progress as Record<string, unknown> | undefined;
+          const total = Number(rawProg?.total_tasks) || response.data.task_names?.length || 0;
+          const completed = Math.min(total, Number(rawProg?.completed_count) || 0);
+          const pct = total > 0 ? Math.round((completed / total) * 100) : undefined;
+          const stage = typeof rawProg?.current_task === 'string' ? rawProg.current_task : response.data.status;
           terminal = !['queued', 'running'].includes(response.data.status);
-          if (terminal) refreshInitializationStatus();
+          if (!terminal) {
+            bgTasks.updateTask(taskId, { progressPct: pct, stageText: stage });
+          } else {
+            if (response.data.status === 'failed') {
+              bgTasks.failTask(taskId, response.data.error_message || '领域初始化失败');
+            } else {
+              bgTasks.completeTask(taskId, {
+                progressPct: 100,
+                stageText: response.data.status === 'partial' ? '部分完成' : '建图初始化完成',
+              });
+            }
+            refreshInitializationStatus();
+          }
         })
         .catch((requestError) => { if (!cancelled) setInitializationError(requestError instanceof Error ? requestError.message : '初始化任务状态读取失败'); })
         .finally(() => { if (!cancelled && !terminal) timer = window.setTimeout(poll, 2500); });
     };
     timer = window.setTimeout(poll, 2500);
     return () => { cancelled = true; window.clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initializationRun?.run_id, initializationRun?.status, effectiveDomainId]);
 
   function initializationRunProgress() {
@@ -404,6 +457,15 @@ export function DomainConfigPanel({ selectedDomain, onSaved, mode = 'direct', in
     setWizardInput('');
     setWizardBusy(true);
     setWizardError(null);
+    const chatTaskId = bgTasks.registerTask({
+      id: `domain_chat:${Date.now()}`,
+      kind: 'domain_chat',
+      title: `领域向导对话 · ${effectiveDomainId || '新领域'}`,
+      stageText: '等待模型生成产业链草案…',
+      targetView: 'domain',
+      targetSection: 'config',
+      targetDomainId: effectiveDomainId || undefined,
+    });
     try {
       const response = await sendDomainWizardChat(content, wizardMessages, domainId, {
         preferences,
@@ -416,6 +478,7 @@ export function DomainConfigPanel({ selectedDomain, onSaved, mode = 'direct', in
       const data = response.data;
       if (!response.ok || !data || data.status === 'error') {
         const message = response.error || data?.message || '领域设计向导暂时不可用。';
+        bgTasks.failTask(chatTaskId, message);
         setWizardError(message);
         setWizardMessages((current) => [...current, { role: 'assistant', content: `本轮未完成：${message}` }]);
         return;
@@ -423,10 +486,12 @@ export function DomainConfigPanel({ selectedDomain, onSaved, mode = 'direct', in
       const assistantContent = (data.content || '').trim();
       if (!assistantContent) {
         const message = data.message || '本轮模型没有返回可见内容，请稍后重试。';
+        bgTasks.failTask(chatTaskId, message);
         setWizardError(message);
         setWizardMessages((current) => [...current, { role: 'assistant', content: `本轮未返回可见内容：${message}` }]);
         return;
       }
+      bgTasks.completeTask(chatTaskId, { stageText: '向导回复已生成' });
       setWizardMessages((current) => [...current, { role: 'assistant', content: assistantContent }]);
       const extracted: string[] = [];
       if (data.domain_yaml) {

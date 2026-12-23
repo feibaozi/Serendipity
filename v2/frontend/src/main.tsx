@@ -29,6 +29,7 @@ import { useStockResearchState, type StockResearchContext } from './features/res
 import { SideNav } from './features/shell/SideNav';
 import { RecentFootprintsBar, recordFootprint } from './features/shell/RecentFootprintsBar';
 import { TerminalHeader, TerminalOverlays } from './features/shell/TerminalHeader';
+import { BackgroundTasksProvider, useBackgroundTasks, type BackgroundTaskItem } from './features/shell/backgroundTasks';
 import { useAppNavigationHistory } from './features/shell/useAppNavigationHistory';
 import type { NavHistoryEntry } from './features/shell/navigationHistory';
 import { ThemeProvider } from './features/theme/ThemeProvider';
@@ -258,14 +259,96 @@ function App() {
     };
   }, [view]);
 
+  const bgTasks = useBackgroundTasks();
+
+  const handleNavigateToTask = useCallback(
+    (task: BackgroundTaskItem) => {
+      if (task.targetDomainId && task.targetDomainId !== selectedDomain) {
+        setSelectedDomain(task.targetDomainId);
+      }
+      if (task.targetView === 'stock' && task.targetSymbol) {
+        pickStock(task.targetSymbol);
+        return;
+      }
+      navigateTo(task.targetView, task.targetSection);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [selectedDomain],
+  );
+
+  useEffect(() => {
+    bgTasks.syncActiveLocation(view, section, handleNavigateToTask);
+  }, [bgTasks, view, section, handleNavigateToTask]);
+
+  // Read-only startup check (including after F5) to resume any active backend scheduler run
+  useEffect(() => {
+    let active = true;
+    fetchSchedulerStatus()
+      .then((result) => {
+        if (!active || !result.data) return;
+        setSchedulerRuntime(result.data.runtime ?? null);
+        const activeRun = result.data.active_run;
+        if (activeRun && ['queued', 'running'].includes(activeRun.status)) {
+          setPipelineRun(activeRun);
+          const profile = String(activeRun.config?.profile ?? '');
+          const title =
+            profile === 'qdc_eod_update'
+              ? '今日盘后一键更新（0 LLM）'
+              : profile === 'qdc_platform_sync'
+                ? 'QDC 增量同步'
+                : '后台调度流水线';
+          bgTasks.registerTask({
+            id: `scheduler:${activeRun.run_id}`,
+            kind:
+              profile === 'qdc_eod_update'
+                ? 'qdc_eod_update'
+                : profile === 'qdc_platform_sync'
+                  ? 'qdc_platform_sync'
+                  : 'scheduler_pipeline',
+            title,
+            stageText: `已自动续接运行 ${activeRun.run_id.slice(0, 8)}`,
+            targetView: 'admin',
+            backendRunId: activeRun.run_id,
+          });
+        } else if (result.data.latest_run) {
+          setPipelineRun((prev) => prev ?? result.data?.latest_run ?? null);
+        }
+      })
+      .catch(() => {
+        // Silent read-only check on startup
+      });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     const activeRun = pipelineRun?.status === 'queued' || pipelineRun?.status === 'running';
     if (!pipelineRun?.run_id || !activeRun) return undefined;
+    const taskId = `scheduler:${pipelineRun.run_id}`;
     const timer = window.setInterval(() => {
       fetchSchedulerRun(pipelineRun.run_id)
         .then((result) => {
           setPipelineRun(result.data);
-          if (result.data && !['queued', 'running'].includes(result.data.status)) {
+          if (!result.data) return;
+          const rawProg = result.data.summary?.pipeline_progress as Record<string, unknown> | undefined;
+          const total = Number(rawProg?.total_tasks) || result.data.task_names?.length || 0;
+          const completed = Math.min(total, Number(rawProg?.completed_count) || 0);
+          const pct = total > 0 ? Math.round((completed / total) * 100) : undefined;
+          const stage = typeof rawProg?.current_task === 'string' ? rawProg.current_task : result.data.status;
+
+          if (['queued', 'running'].includes(result.data.status)) {
+            bgTasks.updateTask(taskId, { progressPct: pct, stageText: stage });
+          } else {
+            if (result.data.status === 'failed') {
+              bgTasks.failTask(taskId, result.data.error_message || '调度流水线执行失败');
+            } else {
+              bgTasks.completeTask(taskId, {
+                progressPct: 100,
+                stageText: result.data.status === 'partial' ? '部分完成' : '已完成',
+              });
+            }
             if (String(result.data.config?.profile ?? '') === 'historical_replay') {
               researchState.refreshTradeSignalLinkCohorts();
               researchState.loadResearchEvents(false);
@@ -278,6 +361,7 @@ function App() {
         .catch((err: Error) => setError(err.message));
     }, 2500);
     return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pipelineRun?.run_id, pipelineRun?.status]);
 
   function startQdcSync(syncDomains?: string[]) {
@@ -288,6 +372,14 @@ function App() {
       .then((result) => {
         if (!result.ok || !result.data) throw new Error(result.error || '触发 QDC 增量同步失败');
         setPipelineRun(result.data);
+        bgTasks.registerTask({
+          id: `scheduler:${result.data.run_id}`,
+          kind: 'qdc_platform_sync',
+          title: 'QDC 增量同步（0 LLM）',
+          stageText: `运行 ID ${result.data.run_id.slice(0, 8)}`,
+          targetView: 'admin',
+          backendRunId: result.data.run_id,
+        });
         toast.success('已启动 QDC 增量同步', { description: `运行 ID ${result.data.run_id.slice(0, 8)}` });
       })
       .catch((err: Error) => {
@@ -305,6 +397,14 @@ function App() {
       .then((result) => {
         if (!result.ok || !result.data) throw new Error(result.error || '触发今日盘后一键更新失败');
         setPipelineRun(result.data);
+        bgTasks.registerTask({
+          id: `scheduler:${result.data.run_id}`,
+          kind: 'qdc_eod_update',
+          title: '今日盘后一键更新（0 LLM）',
+          stageText: `运行 ID ${result.data.run_id.slice(0, 8)}`,
+          targetView: 'admin',
+          backendRunId: result.data.run_id,
+        });
         toast.success('已启动今日盘后一键更新（0 LLM）', { description: `运行 ID ${result.data.run_id.slice(0, 8)}` });
       })
       .catch((err: Error) => {
@@ -346,7 +446,17 @@ function App() {
       universeScanMaxDates: isAcceptanceRun ? 1 : 31,
     })
       .then((result) => {
-        if (result.data) setPipelineRun(result.data);
+        if (result.data) {
+          setPipelineRun(result.data);
+          bgTasks.registerTask({
+            id: `scheduler:${result.data.run_id}`,
+            kind: 'scheduler_pipeline',
+            title: `调度流水线 (${profile})`,
+            stageText: `运行 ID ${result.data.run_id.slice(0, 8)}`,
+            targetView: 'admin',
+            backendRunId: result.data.run_id,
+          });
+        }
         if (!result.ok && result.error) setError(result.error);
       })
       .catch((err: Error) => setError(err.message))
@@ -985,7 +1095,9 @@ ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
       ) : activeTool === 'research-lab' ? (
         <React.Suspense fallback={<p>加载实验室…</p>}><ResearchLab /></React.Suspense>
       ) : (
-        <RootRouter />
+        <BackgroundTasksProvider>
+          <RootRouter />
+        </BackgroundTasksProvider>
       )}
       <ToastProvider />
     </ThemeProvider>
