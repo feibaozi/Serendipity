@@ -66,12 +66,12 @@ export function SerendipityBuiltinFactorsCard({ onRegistered }: SerendipityBuilt
       <div className="quant-card-header" style={{ marginBottom: expanded ? 10 : 0 }}>
         <div className="quant-card-title" style={{ fontSize: 13.5 }}>
           <Sparkles size={15} style={{ color: 'var(--accent)' }} />
-          <span>Serendipity 独门因子库（5 因子 · 0 LLM · 严格 PIT）</span>
+          <span>Serendipity 独门因子库（{catalog?.count ?? 6} 因子 · 0 LLM · 严格 PIT）</span>
           <span className="quant-badge quant-badge-ok">
-            已注册 {catalog?.registered_count ?? 0}/{catalog?.count ?? 5}
+            已注册 {catalog?.registered_count ?? 0}/{catalog?.count ?? 6}
           </span>
           <span className="quant-badge">
-            数据就绪 {catalog?.ready_count ?? 0}/{catalog?.count ?? 5}
+            数据就绪 {catalog?.ready_count ?? 0}/{catalog?.count ?? 6}
           </span>
         </div>
         <div className="flex items-center gap-2">

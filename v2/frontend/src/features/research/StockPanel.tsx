@@ -67,6 +67,7 @@ import {
 const TradingViewKlineChart = lazy(() => import('../../components/charts/TradingViewKlineChart'));
 const StockQdcIntelPanel = lazy(() => import('./StockQdcIntelPanel'));
 const StockChipAndInstPanel = lazy(() => import('./StockChipAndInstPanel'));
+const StockEtfPassiveFlowPanel = lazy(() => import('./StockEtfPassiveFlowPanel'));
 
 export interface StockPanelProps {
   nodeOptions: Array<{ node_id: string; name: string }>;
@@ -635,6 +636,22 @@ export function StockPanel({ nodeOptions, chainNodeId, onChainNodeChange, symbol
             <StockChipAndInstPanel
               symbol={resolvedCode6}
               asOfDate={observationDate || researchContext?.snapshotDate}
+            />
+          </Suspense>
+        )}
+        {resolvedCode6 && (
+          <Suspense
+            fallback={
+              <article className="panel">
+                <p className="text-xs m-0" style={{ color: 'var(--fg-muted)' }}>
+                  正在按需加载 ETF 每日 PCF 穿透被动资金流面板…
+                </p>
+              </article>
+            }
+          >
+            <StockEtfPassiveFlowPanel
+              symbol={resolvedCode6}
+              tradeDate={observationDate || researchContext?.snapshotDate}
             />
           </Suspense>
         )}

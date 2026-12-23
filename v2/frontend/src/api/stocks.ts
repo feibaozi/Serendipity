@@ -740,3 +740,61 @@ export function fetchStockChipInstIntel(
     `/api/v2/stocks/${encodeURIComponent(symbol)}/chip-inst-intel${qs}`,
   );
 }
+
+export interface StockEtfPassiveFlowItem {
+  etf_code: string;
+  name: string;
+  category: string;
+  shares_prev: number | null;
+  shares_curr: number | null;
+  delta_shares: number | null;
+  cu_unit: number | null;
+  delta_cu: number | null;
+  qty_per_cu: number | null;
+  delta_stock_shares: number | null;
+  stock_close: number | null;
+  est_flow_yuan: number | null;
+  substitution_flag: string;
+}
+
+export interface StockEtfPassiveFlowData {
+  symbol: string;
+  code6: string;
+  name?: string;
+  trade_date: string | null;
+  status: 'ready' | 'empty' | string;
+  summary: {
+    total_passive_flow_yuan: number;
+    broad_etf_flow_yuan: number;
+    sector_etf_flow_yuan: number;
+    stock_close?: number | null;
+    stock_amount_yuan?: number | null;
+    passive_turnover_ratio_pct?: number | null;
+    contributing_etf_count: number;
+    must_cash_sub_etf_count: number;
+    split_excluded_etf_count: number;
+  };
+  top_etfs: StockEtfPassiveFlowItem[];
+  glassbox: {
+    formula: string;
+    substitution: string;
+    lineage: {
+      datasets: string[];
+      as_of_date: string;
+      availability_note: string;
+      limitations: string[];
+    };
+  } | null;
+  writes_performed: boolean;
+  llm_calls: number;
+}
+
+export function fetchStockEtfPassiveFlow(
+  symbol: string,
+  tradeDate?: string,
+): Promise<ApiResponse<StockEtfPassiveFlowData>> {
+  const qs = tradeDate ? `?trade_date=${encodeURIComponent(tradeDate)}` : '';
+  return getJson<ApiResponse<StockEtfPassiveFlowData>>(
+    `/api/v2/stocks/${encodeURIComponent(symbol)}/etf-passive-flow${qs}`,
+  );
+}

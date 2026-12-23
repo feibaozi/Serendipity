@@ -51,6 +51,7 @@ class QdcEodUpdateSettings(BaseModel):
     brief_domain_id: str | None = None
     include_domain_snapshots: bool = True
     include_quant_pit_refresh: bool = False
+    include_etf_passive_flow: bool = False
     include_cockpit_sync: bool = True
 
     @field_validator("target_date")
@@ -478,6 +479,37 @@ def _run_quant_pit_refresh_step(
     }
 
 
+def _run_etf_passive_flow_step(
+    settings: QdcEodUpdateSettings,
+    *,
+    effective_trade_date: str | None,
+) -> dict[str, Any]:
+    if not settings.include_etf_passive_flow:
+        return {
+            "status": "skipped",
+            "reason": "disabled_by_config",
+            "llm_calls": 0,
+        }
+    t0 = perf_counter()
+    from app.quant_studio.etf_passive_flow import build_etf_passive_flow_panel
+
+    years: list[int] | None = None
+    if effective_trade_date and len(effective_trade_date) >= 4 and effective_trade_date[:4].isdigit():
+        years = [int(effective_trade_date[:4])]
+    try:
+        res = build_etf_passive_flow_panel(years=years, qdc_root=settings.source_root)
+        res.setdefault("elapsed_seconds", round(perf_counter() - t0, 3))
+        res["llm_calls"] = 0
+        return res
+    except (OSError, ValueError, RuntimeError) as exc:
+        return {
+            "status": "degraded",
+            "error": str(exc),
+            "elapsed_seconds": round(perf_counter() - t0, 3),
+            "llm_calls": 0,
+        }
+
+
 def _run_cockpit_sync_step(
     settings: QdcEodUpdateSettings,
 ) -> dict[str, Any]:
@@ -541,6 +573,10 @@ def run_qdc_eod_update(config: Mapping[str, Any] | None = None) -> dict[str, Any
         settings,
         effective_trade_date=effective_trade_date,
     )
+    etf_passive_step = _run_etf_passive_flow_step(
+        settings,
+        effective_trade_date=effective_trade_date,
+    )
     cockpit_sync_step = _run_cockpit_sync_step(settings)
 
     sync_status = str(market_sync_res.get("status") or "failed")
@@ -553,6 +589,7 @@ def run_qdc_eod_update(config: Mapping[str, Any] | None = None) -> dict[str, Any
         or domain_snapshots_step.get("status") == "degraded"
         or brief_step.get("status") == "degraded"
         or quant_pit_step.get("status") == "degraded"
+        or etf_passive_step.get("status") == "degraded"
         or cockpit_sync_step.get("status") == "degraded"
     ):
         overall_status = "partial"
@@ -595,6 +632,7 @@ def run_qdc_eod_update(config: Mapping[str, Any] | None = None) -> dict[str, Any
             "domain_snapshots": domain_snapshots_step,
             "daily_brief_check": brief_step,
             "quant_pit_refresh": quant_pit_step,
+            "etf_passive_flow": etf_passive_step,
             "cockpit_sync": cockpit_sync_step,
         },
     }

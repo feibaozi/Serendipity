@@ -117,6 +117,16 @@ SERENDIPITY_BUILTIN_FACTORS: dict[str, dict[str, Any]] = {
         "data_sources": ["QDCData/imai_infolayer/panel_news_symbol_daily"],
         "adr_notes": "ADR-14 日级新闻标注 intraday_usable=False；ADR-18 严格 trade_date <= trade_day；缺文件优雅降级。",
     },
+    "etf_passive_flow_5d_ratio": {
+        "factor_id": "etf_passive_flow_5d_ratio",
+        "name": "ETF 每日 PCF 穿透被动资金流占比 (5日)",
+        "category": "serendipity_flow",
+        "direction": 1,
+        "intraday_usable": True,
+        "hypothesis": "通过重组全市场 ETF 每日 PCF 申赎清单与份额变动（剔除拆分日与必须现金替代），计算个股近 5 日累计 ETF 被动净买入占 5 日累计成交额之比，捕捉刚性被动买盘支撑。",
+        "data_sources": ["quant_lake/etf_passive_flow", "QDCData/cn_etf_pcf", "QDCData/imai_etf", "QDCData/cn_etf_adj"],
+        "adr_notes": "ADR-18 严格 5 日后视滚动求和；ADR-02 未被 ETF 覆盖或缺失成交额个股保留 NULL 不填 0。",
+    },
 }
 
 
@@ -950,7 +960,72 @@ def compute_serendipity_builtin_factor(
         return _compute_earnings_surprise_credibility_pit(base_panel, provider)
     if factor_id == "news_novelty_risk_adjusted_5d":
         return _compute_news_novelty_risk_adjusted_5d(base_panel, provider)
+    if factor_id == "etf_passive_flow_5d_ratio":
+        return _compute_etf_passive_flow_5d_ratio(base_panel, provider)
     raise ValueError(f"Unhandled builtin factor: {factor_id}")
+
+
+def _compute_etf_passive_flow_5d_ratio(
+    base_panel: pl.DataFrame,
+    provider: QdcDuckDbPanelProvider,
+) -> tuple[pl.DataFrame, dict[str, Any]]:
+    """6th Serendipity built-in PIT factor: 5D cumulative ETF PCF passive flow / 5D amount_yuan."""
+    keys = base_panel.select(["trade_day", "instrument_id", "amount_yuan"]).unique(
+        subset=["trade_day", "instrument_id"]
+    )
+    lake_dir = provider.config.quant_lake_root / "etf_passive_flow"
+    pq_files = sorted(lake_dir.glob("*.parquet")) if lake_dir.is_dir() else []
+    if not pq_files:
+        out = keys.select(["trade_day", "instrument_id"]).with_columns(
+            pl.lit(None, dtype=pl.Float64).alias("factor_value")
+        )
+        return out, {
+            "factor_id": "etf_passive_flow_5d_ratio",
+            "intraday_usable": True,
+            "degraded": True,
+            "reason": "etf_passive_flow_parquet_missing",
+        }
+
+    flow_df = (
+        pl.concat([pl.read_parquet(p, columns=["trade_day", "instrument_id", "passive_flow_yuan"]) for p in pq_files])
+        .with_columns(
+            pl.col("trade_day").cast(pl.Utf8),
+            pl.col("instrument_id").cast(pl.Utf8),
+            pl.col("passive_flow_yuan").cast(pl.Float64),
+        )
+        .group_by(["trade_day", "instrument_id"])
+        .agg(pl.col("passive_flow_yuan").sum())
+    )
+
+    merged = (
+        keys.join(flow_df, on=["trade_day", "instrument_id"], how="left")
+        .sort(["instrument_id", "trade_day"])
+        .with_columns(
+            pl.col("passive_flow_yuan")
+            .rolling_sum(window_size=5, min_samples=1)
+            .over("instrument_id")
+            .alias("_pf5"),
+            pl.col("amount_yuan")
+            .cast(pl.Float64)
+            .rolling_sum(window_size=5, min_samples=1)
+            .over("instrument_id")
+            .alias("_amt5"),
+        )
+        .with_columns(
+            pl.when(pl.col("_pf5").is_not_null() & (pl.col("_amt5") > 0))
+            .then(pl.col("_pf5") / pl.col("_amt5"))
+            .otherwise(None)
+            .alias("factor_value")
+        )
+        .select(["trade_day", "instrument_id", "factor_value"])
+        .sort(["trade_day", "instrument_id"])
+    )
+    return merged, {
+        "factor_id": "etf_passive_flow_5d_ratio",
+        "intraday_usable": True,
+        "degraded": False,
+        "source_files": len(pq_files),
+    }
 
 
 def list_serendipity_builtin_factors(
@@ -978,6 +1053,8 @@ def list_serendipity_builtin_factors(
     news_ready = bool(
         _parquet_files(prov.config.qdc_root / "imai_infolayer" / "panel_news_symbol_daily" / "full")
     )
+    etf_lake_dir = prov.config.quant_lake_root / "etf_passive_flow"
+    etf_flow_ready = bool(etf_lake_dir.is_dir() and list(etf_lake_dir.glob("*.parquet")))
 
     registered_map: dict[str, dict[str, Any]] = {}
     conn = _connect_ro(prov.config.app_db_path)
@@ -1021,6 +1098,10 @@ def list_serendipity_builtin_factors(
         "news_novelty_risk_adjusted_5d": (
             pit_ready and news_ready,
             f"PIT={'就绪' if pit_ready else '缺失'} · panel_news_symbol_daily={'就绪' if news_ready else '缺失'}",
+        ),
+        "etf_passive_flow_5d_ratio": (
+            pit_ready and etf_flow_ready,
+            f"PIT={'就绪' if pit_ready else '缺失'} · quant_lake/etf_passive_flow={'就绪' if etf_flow_ready else '待构建'}",
         ),
     }
 

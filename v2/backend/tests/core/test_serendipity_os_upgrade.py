@@ -519,6 +519,27 @@ def _setup_o1_fixture(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, includ
             )
         pl.DataFrame(news_rows).write_parquet(news_dir / "all.parquet")
 
+        # Synthetic quant_lake/etf_passive_flow/2026.parquet (6th builtin PIT factor, Package E3)
+        etf_dir = lake_root / "etf_passive_flow"
+        etf_dir.mkdir(parents=True, exist_ok=True)
+        etf_rows = []
+        for idx, td in enumerate(tdays):
+            etf_rows.append(
+                {
+                    "trade_day": td,
+                    "instrument_id": "688256.XSHG",
+                    "passive_flow_yuan": float(1_500_000 + idx * 50_000),
+                }
+            )
+            etf_rows.append(
+                {
+                    "trade_day": td,
+                    "instrument_id": "300308.XSHE",
+                    "passive_flow_yuan": float(800_000 - idx * 10_000),
+                }
+            )
+        pl.DataFrame(etf_rows).write_parquet(etf_dir / "2026.parquet")
+
     cfg = QuantStudioConfig(
         qdc_root=qdc_root,
         quant_lake_root=lake_root,
@@ -534,8 +555,8 @@ def test_five_serendipity_builtin_factors_pit_causality_and_registration(
     provider, panel = _setup_o1_fixture(tmp_path, monkeypatch, include_qdc_files=True)
 
     catalog = list_serendipity_builtin_factors(provider=provider)
-    assert catalog["count"] == 5
-    assert catalog["ready_count"] == 5
+    assert catalog["count"] == 6
+    assert catalog["ready_count"] == 6
     assert catalog["registered_count"] == 0
     assert catalog["writes_performed"] is False
     assert catalog["llm_calls"] == 0
@@ -564,19 +585,19 @@ def test_five_serendipity_builtin_factors_pit_causality_and_registration(
         assert audit["finite_mismatch_total"] == 0
         assert audit["max_abs_diff"] <= 1e-9
 
-    # Register all 5 factors through the standard audit + Parquet persistence pipeline
+    # Register all 6 factors through the standard audit + Parquet persistence pipeline
     reg_res = register_serendipity_builtin_factors(provider=provider)
     assert reg_res["llm_calls"] == 0
-    assert reg_res["requested_count"] == 5
-    assert reg_res["registered_count"] == 5
+    assert reg_res["requested_count"] == 6
+    assert reg_res["registered_count"] == 6
     for item in reg_res["results"]:
         assert item["lookahead_passed"] is True
         assert item["parquet_rel_path"] is not None
         assert (provider.config.quant_lake_root / item["parquet_rel_path"]).is_file()
 
-    # Catalog should now report all 5 registered
+    # Catalog should now report all 6 registered
     catalog_after = list_serendipity_builtin_factors(provider=provider)
-    assert catalog_after["registered_count"] == 5
+    assert catalog_after["registered_count"] == 6
 
 
 def test_qdc_event_and_news_factors_graceful_degradation_when_files_missing(
@@ -597,8 +618,8 @@ def test_o0_o1_active_route_counts_and_sealed_isolation() -> None:
 
     active_v2 = [r for r in app.routes if getattr(r, "path", "").startswith("/api/v2")]
     assert len(scheduler.router.routes) == 33
-    assert len(workspace_cockpit.router.routes) == 21
+    assert len(workspace_cockpit.router.routes) == 22
     assert len(quant_studio.router.routes) == 85
-    assert len(active_v2) == 353
+    assert len(active_v2) == 355
     sealed = [r for r in active_v2 if "/research-lab/" in getattr(r, "path", "")]
     assert len(sealed) == 0

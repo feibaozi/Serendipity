@@ -1107,3 +1107,51 @@ export function fetchMarketChipInstRadars(params?: {
     })}`,
   );
 }
+
+export interface MarketEtfPassiveLeaderItem {
+  code6: string;
+  symbol: string;
+  name: string;
+  industry: string;
+  passive_flow_yuan: number;
+  broad_etf_flow_yuan: number;
+  sector_etf_flow_yuan: number;
+  etf_count: number;
+  amount_yuan: number | null;
+  passive_turnover_ratio_pct: number | null;
+}
+
+export interface MarketEtfPassiveIndustryItem {
+  industry: string;
+  passive_flow_yuan: number;
+  broad_etf_flow_yuan: number;
+  sector_etf_flow_yuan: number;
+  stock_count: number;
+}
+
+export interface MarketEtfPassiveLeadersData {
+  status: 'ready' | 'empty' | string;
+  trade_date: string | null;
+  data_source: string;
+  stock_count: number;
+  market_total_passive_flow_yuan: number;
+  broad_total_yuan: number;
+  sector_total_yuan: number;
+  inflow_top20: MarketEtfPassiveLeaderItem[];
+  outflow_top20: MarketEtfPassiveLeaderItem[];
+  industry_summary: MarketEtfPassiveIndustryItem[];
+  writes_performed: boolean;
+  llm_calls: number;
+}
+
+export function fetchMarketEtfPassiveLeaders(params?: {
+  tradeDate?: string;
+  limit?: number;
+}): Promise<ApiResponse<MarketEtfPassiveLeadersData>> {
+  return getJson<ApiResponse<MarketEtfPassiveLeadersData>>(
+    `/api/v2/workspace/cockpit/etf-passive-leaders${buildQuery({
+      trade_date: params?.tradeDate,
+      limit: params?.limit ? String(params.limit) : '20',
+    })}`,
+  );
+}

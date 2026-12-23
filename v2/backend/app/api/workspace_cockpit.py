@@ -35,6 +35,7 @@ from app.market_cockpit.sentiment_queries import (
     get_lhb_overview,
     get_sentiment_and_ladder,
 )
+from app.quant_studio.etf_passive_flow import get_market_etf_passive_leaders
 from app.stock_research.chip_and_inst import get_market_chip_inst_radars
 from app.platform_data.queries.market_pulse import get_market_pulse
 from app.workspace.cockpit_service import (
@@ -329,6 +330,18 @@ def workspace_cockpit_chip_inst_radars(
 ) -> WorkspaceResponse:
     try:
         data = get_market_chip_inst_radars(trade_date=trade_date, limit=limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return WorkspaceResponse(ok=True, data=data, error=None)
+
+
+@router.get("/cockpit/etf-passive-leaders", response_model=WorkspaceResponse)
+def workspace_cockpit_etf_passive_leaders(
+    trade_date: str | None = Query(default=None, max_length=10),
+    limit: int = Query(default=20, ge=5, le=100),
+) -> WorkspaceResponse:
+    try:
+        data = get_market_etf_passive_leaders(trade_date=trade_date, limit=limit)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return WorkspaceResponse(ok=True, data=data, error=None)
