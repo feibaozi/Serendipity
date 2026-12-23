@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, ExternalLink, Layers, Newspaper, Search } from 'lucide-react';
 import {
   fetchObjectGraphCatalog,
@@ -12,6 +12,8 @@ import {
 } from '../../api/client';
 import { ResearchActionBar, SlideOverDrawer } from '../../components/ui';
 import { numberValue, textValue } from '../../utils/display';
+
+const ResearchNoteAndSignalsCard = lazy(() => import('../../components/research/ResearchNoteAndSignalsCard'));
 
 const OBJECT_KIND_META: Array<{ key: string; label: string }> = [
   { key: '', label: '全部类型' },
@@ -348,13 +350,17 @@ export function ObjectGraphExplorerTab({
               <ResearchActionBar
                 compact
                 payload={{
-                  kind: 'theme',
+                  kind: 'object',
                   title: panorama.object.name,
                   sourceSurface: '领域研究 · 全局对象百科',
                   objectId: panorama.object.object_id,
                   domainId: panorama.bindings[0]?.domain_id,
                   symbols: panorama.associated_stocks.map((s) => s.code6),
                   summary: `标准对象 ${panorama.object.name}（${panorama.object.kind}）：${panorama.object.definition}`,
+                  noteSubject: {
+                    subjectType: 'standard_object',
+                    subjectKey: panorama.object.object_id,
+                  },
                 }}
               />
               <a
@@ -375,6 +381,19 @@ export function ObjectGraphExplorerTab({
                 </p>
               )}
             </div>
+
+            <Suspense fallback={null}>
+              <ResearchNoteAndSignalsCard
+                subjectType="standard_object"
+                subjectKey={panorama.object.object_id}
+                subjectTitle={panorama.object.name}
+                obsidianKind="object"
+                objectId={panorama.object.object_id}
+                domainId={panorama.bindings[0]?.domain_id}
+                symbols={panorama.associated_stocks.map((s) => s.code6)}
+                compact
+              />
+            </Suspense>
 
             {panorama.bindings.length > 0 && (
               <div className="space-y-1.5">

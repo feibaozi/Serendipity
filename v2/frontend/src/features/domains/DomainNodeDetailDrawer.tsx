@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { BookmarkPlus, ExternalLink, LineChart, Play, RefreshCw, ShieldCheck } from 'lucide-react';
 import {
   upsertWorkspaceWatchlistItem,
@@ -17,6 +17,8 @@ import { SlideOverDrawer, toast } from '../../components/ui';
 import { numberValue, textValue } from '../../utils/display';
 import { compactNumber } from '../shell/navigation';
 import { ThemeFactScoreSummaryPanel } from './ThemeRankPanel';
+
+const ResearchNoteAndSignalsCard = lazy(() => import('../../components/research/ResearchNoteAndSignalsCard'));
 
 export function ThemeScoreHistoryPanel({ history }: { history: ThemeScoreHistory | null }) {
   const snaps = history?.snapshots ?? [];
@@ -264,6 +266,18 @@ export function ThemeDetailPanel({
       </div>
 
       {theme.description && <p className="text-xs text-[var(--muted)] leading-relaxed">{theme.description}</p>}
+
+      <Suspense fallback={null}>
+        <ResearchNoteAndSignalsCard
+          subjectType="chain_node"
+          subjectKey={`${domainId}::${theme.theme_id}`}
+          subjectTitle={theme.theme_name || theme.theme_id}
+          obsidianKind="theme"
+          domainId={domainId}
+          symbols={mappedStocks.map((s) => s.stock_code)}
+          compact
+        />
+      </Suspense>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         <div className="p-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface-2)]/50">

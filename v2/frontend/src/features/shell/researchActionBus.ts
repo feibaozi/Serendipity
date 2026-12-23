@@ -1,4 +1,11 @@
-import { buildObsidianResearchCard, copyTextToClipboard, type ObsidianCardFact } from '../../utils/obsidianCard';
+import { fetchGlobalRefSnapshots, type GlobalRefCategory } from '../../api/globalRef';
+import { fetchSubjectResearchNotes, type ResearchNoteSubjectType } from '../../api/researchNotes';
+import {
+  buildObsidianResearchCard,
+  copyTextToClipboard,
+  type ObsidianCardFact,
+  type ObsidianExternalSignal,
+} from '../../utils/obsidianCard';
 
 export interface ResearchActionPayload {
   kind: 'stock' | 'sector' | 'theme' | 'object' | 'news';
@@ -15,6 +22,7 @@ export interface ResearchActionPayload {
   facts?: ObsidianCardFact[];
   citations?: string[];
   promptHint?: string;
+  noteSubject?: { subjectType: ResearchNoteSubjectType; subjectKey: string };
 }
 
 function buildDefaultSingleAgentPrompt(payload: ResearchActionPayload): string {
@@ -77,10 +85,67 @@ export function buildVisualWorkbenchUrl(payload: ResearchActionPayload): string 
   return `/?${params.toString()}`;
 }
 
+function resolveNoteSubject(
+  payload: ResearchActionPayload,
+): { subjectType: ResearchNoteSubjectType; subjectKey: string } | null {
+  if (payload.noteSubject) return payload.noteSubject;
+  if (payload.kind === 'stock' && payload.symbols?.[0]) {
+    return { subjectType: 'stock', subjectKey: payload.symbols[0] };
+  }
+  if (payload.kind === 'object' && payload.objectId) {
+    return { subjectType: 'standard_object', subjectKey: payload.objectId };
+  }
+  if (payload.domainId && payload.kind === 'theme') {
+    return { subjectType: 'domain', subjectKey: payload.domainId };
+  }
+  return null;
+}
+
 /**
  * Action 4: Pure client-side Obsidian Markdown card clipboard copy (zero disk writes).
+ * Automatically enriches with the subject's personal Markdown note & external signal bubbles if present.
  */
 export async function copyObsidianResearchCard(payload: ResearchActionPayload): Promise<{ ok: boolean; markdown: string }> {
+  let personalNote: string | undefined;
+  let externalSignals: ObsidianExternalSignal[] | undefined;
+
+  const subject = resolveNoteSubject(payload);
+  if (subject) {
+    try {
+      const noteRes = await fetchSubjectResearchNotes(subject.subjectType, subject.subjectKey);
+      if (noteRes.ok && noteRes.data) {
+        if (noteRes.data.note_markdown.trim()) {
+          personalNote = noteRes.data.note_markdown;
+        }
+        if (noteRes.data.signals.length > 0) {
+          const snapMap = new Map<string, string>();
+          try {
+            const snapRes = await fetchGlobalRefSnapshots(
+              noteRes.data.signals.slice(0, 20).map((s) => ({
+                category: s.source_category as GlobalRefCategory,
+                key: s.source_key,
+              })),
+            );
+            for (const snap of snapRes.data?.snapshots ?? []) {
+              snapMap.set(`${snap.category}::${snap.key}`, snap.summary_text);
+            }
+          } catch {
+            // graceful fallback to display_label only
+          }
+          externalSignals = noteRes.data.signals.map((s) => ({
+            sourceCategory: s.source_category,
+            sourceKey: s.source_key,
+            displayLabel: s.display_label,
+            summaryText: snapMap.get(`${s.source_category}::${s.source_key}`),
+            rationaleNote: s.rationale_note,
+          }));
+        }
+      }
+    } catch {
+      // fail gracefully without blocking clipboard export
+    }
+  }
+
   const markdown = buildObsidianResearchCard({
     kind: payload.kind,
     title: payload.title,
@@ -95,6 +160,8 @@ export async function copyObsidianResearchCard(payload: ResearchActionPayload): 
     symbols: payload.symbols,
     facts: payload.facts,
     citations: payload.citations,
+    personalNote,
+    externalSignals,
   });
   const ok = await copyTextToClipboard(markdown);
   return { ok, markdown };

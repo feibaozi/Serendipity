@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useState, type ComponentType } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type ComponentType } from 'react';
 import type {
   ChainOpportunity,
   DailyResearchBrief,
@@ -21,6 +21,8 @@ import { ChainHeatmapPanel } from '../domains/ChainHeatmapPanel';
 import { DomainNodeDetailDrawer } from '../domains/DomainNodeDetailDrawer';
 import { DomainOverviewBar, DomainOverviewPanel } from '../domains/DomainOverviewBar';
 import { FactCoverageSummaryPanel, ThemeRankPanel } from '../domains/ThemeRankPanel';
+
+const ResearchNoteAndSignalsCard = lazy(() => import('../../components/research/ResearchNoteAndSignalsCard'));
 
 export interface DomainPageContext {
   section: SectionKey;
@@ -194,6 +196,19 @@ export function DomainPage({
             refreshingSnapshots={refreshingSnapshots}
             onRefreshSnapshots={refreshSnapshots}
           />
+
+          {selectedDomain && (
+            <Suspense fallback={null}>
+              <ResearchNoteAndSignalsCard
+                subjectType="domain"
+                subjectKey={selectedDomain}
+                subjectTitle={domains.find((d) => d.domain_id === selectedDomain)?.name || selectedDomain}
+                obsidianKind="theme"
+                domainId={selectedDomain}
+                compact
+              />
+            </Suspense>
+          )}
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
             <div className="lg:col-span-8">

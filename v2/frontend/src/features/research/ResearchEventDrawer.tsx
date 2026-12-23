@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -20,6 +20,8 @@ import {
   type ResearchReviewSummary,
 } from '../../api/client';
 import { SlideOverDrawer } from '../../components/ui';
+
+const ResearchNoteAndSignalsCard = lazy(() => import('../../components/research/ResearchNoteAndSignalsCard'));
 import { formatReturnPct, researchSourceBadge, returnColor } from './researchFormatters';
 import type { StockResearchContext } from './useStockResearchState';
 
@@ -268,6 +270,20 @@ export function ResearchEventDrawer({
             )}
             {settlementError && <p className="quality-error m-0">{settlementError}</p>}
           </div>
+
+          {eventId && (
+            <Suspense fallback={null}>
+              <ResearchNoteAndSignalsCard
+                subjectType="research_event"
+                subjectKey={eventId}
+                subjectTitle={eventTitle}
+                obsidianKind="theme"
+                domainId={event.domain_id || undefined}
+                symbols={basket.map((b) => b.stock_code)}
+                compact
+              />
+            </Suspense>
+          )}
 
           {/* T+5 / T+10 / T+20 Horizon Cards */}
           <div className="grid grid-cols-3 gap-2.5">

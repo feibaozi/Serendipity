@@ -69,6 +69,7 @@ const StockQdcIntelPanel = lazy(() => import('./StockQdcIntelPanel'));
 const StockChipAndInstPanel = lazy(() => import('./StockChipAndInstPanel'));
 const StockEtfPassiveFlowPanel = lazy(() => import('./StockEtfPassiveFlowPanel'));
 const StockHeatAndCbPanel = lazy(() => import('./StockHeatAndCbPanel'));
+const ResearchNoteAndSignalsCard = lazy(() => import('../../components/research/ResearchNoteAndSignalsCard'));
 
 export interface StockPanelProps {
   nodeOptions: Array<{ node_id: string; name: string }>;
@@ -426,6 +427,9 @@ export function StockPanel({ nodeOptions, chainNodeId, onChainNodeChange, symbol
                   tradeDate: observationDate || undefined,
                   domainId: primaryDomainId || researchContext?.domainId || undefined,
                   symbols: [textValue(profile?.symbol, symbol)],
+                  noteSubject: resolvedCode6
+                    ? { subjectType: 'stock', subjectKey: resolvedCode6 }
+                    : undefined,
                   facts: [
                     { label: '股票代码', value: textValue(profile?.symbol, symbol) },
                     { label: '证据观察日', value: observationDate || '最新交易日' },
@@ -604,6 +608,18 @@ export function StockPanel({ nodeOptions, chainNodeId, onChainNodeChange, symbol
               )}
             </div>
           </article>
+        )}
+        {resolvedCode6 && (
+          <Suspense fallback={null}>
+            <ResearchNoteAndSignalsCard
+              subjectType="stock"
+              subjectKey={resolvedCode6}
+              subjectTitle={`${resolvedStockName} (${resolvedCode6})`}
+              obsidianKind="stock"
+              symbols={[resolvedCode6]}
+              domainId={primaryDomainId || undefined}
+            />
+          </Suspense>
         )}
         {resolvedCode6 && (
           <StockGraphExposureCard
