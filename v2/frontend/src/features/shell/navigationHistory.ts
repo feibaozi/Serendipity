@@ -13,6 +13,8 @@ export interface NavHistoryEntry {
   symbol?: string;
   quantTab?: string;
   newsTab?: string;
+  globalRefTab?: string;
+  globalRefKey?: string;
   adminPage?: string;
   terminalDetail?: string;
   scrollY: number;
@@ -40,6 +42,7 @@ const VIEW_LABEL_MAP: Record<ViewKey, string> = {
   research: '假设账本',
   backtest: '题材快检',
   quant: '量化工作坊',
+  global_ref: '外部参考',
   admin: '系统管理',
 };
 
@@ -91,6 +94,15 @@ const ADMIN_PAGE_LABEL_MAP: Record<string, string> = {
   overseas: '海外基准',
 };
 
+const GLOBAL_REF_TAB_LABEL_MAP: Record<string, string> = {
+  commodity: '大宗商品',
+  shipping_energy: '航运能源',
+  us_equity: '美股13F',
+  hk_ccass: '港股CCASS',
+  tariff_sanction: '关税制裁',
+  macro_rate: '宏观利率',
+};
+
 let seqCounter = 0;
 
 function nextEntryId(now: number): string {
@@ -100,7 +112,7 @@ function nextEntryId(now: number): string {
 
 export function formatHistoryLabel(entry: Pick<
   NavHistoryEntry,
-  'view' | 'section' | 'domainId' | 'symbol' | 'quantTab' | 'newsTab' | 'adminPage' | 'terminalDetail'
+  'view' | 'section' | 'domainId' | 'symbol' | 'quantTab' | 'newsTab' | 'globalRefTab' | 'globalRefKey' | 'adminPage' | 'terminalDetail'
 >): string {
   if (entry.view === 'workspace') {
     const secLabel = SECTION_LABEL_MAP[entry.section] || '今日驾驶舱';
@@ -124,6 +136,11 @@ export function formatHistoryLabel(entry: Pick<
     const tabLabel = entry.newsTab ? NEWS_TAB_LABEL_MAP[entry.newsTab] || entry.newsTab : '';
     return tabLabel ? `新闻 · ${tabLabel}` : '新闻情报';
   }
+  if (entry.view === 'global_ref') {
+    const tabLabel = entry.globalRefTab ? GLOBAL_REF_TAB_LABEL_MAP[entry.globalRefTab] || entry.globalRefTab : '';
+    if (entry.globalRefKey) return `外部参考 · ${entry.globalRefKey}`;
+    return tabLabel ? `外部参考 · ${tabLabel}` : '外部参考';
+  }
   if (entry.view === 'admin') {
     const pageLabel = entry.adminPage ? ADMIN_PAGE_LABEL_MAP[entry.adminPage] || entry.adminPage : '';
     return pageLabel ? `管理 · ${pageLabel}` : '系统管理';
@@ -144,6 +161,8 @@ export function isSameHistoryNode(a: NavHistoryEntry, b: NavHistoryEntry): boole
     (a.symbol || '') === (b.symbol || '') &&
     (a.quantTab || '') === (b.quantTab || '') &&
     (a.newsTab || '') === (b.newsTab || '') &&
+    (a.globalRefTab || '') === (b.globalRefTab || '') &&
+    (a.globalRefKey || '') === (b.globalRefKey || '') &&
     (a.adminPage || '') === (b.adminPage || '') &&
     (a.terminalDetail || '') === (b.terminalDetail || '') &&
     a.url === b.url
@@ -162,6 +181,8 @@ function normalizeEntry(input: NavHistoryEntryInput): NavHistoryEntry {
     symbol: input.symbol || undefined,
     quantTab: input.quantTab || undefined,
     newsTab: input.newsTab || undefined,
+    globalRefTab: input.globalRefTab || undefined,
+    globalRefKey: input.globalRefKey || undefined,
     adminPage: input.adminPage || undefined,
     terminalDetail: input.terminalDetail || undefined,
     scrollY: typeof input.scrollY === 'number' && Number.isFinite(input.scrollY) && input.scrollY >= 0 ? input.scrollY : 0,

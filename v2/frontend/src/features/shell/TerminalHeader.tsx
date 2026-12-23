@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   BarChart3,
   Cpu,
+  Globe2,
   Moon,
   Network,
   Newspaper,
@@ -45,6 +46,7 @@ const HEADER_ZONE_COLOR: Record<string, string> = {
   research: '#4f46e5',
   backtest: '#4f46e5',
   quant: '#7c3aed',
+  global_ref: '#0891b2',
   admin: '#334155',
 };
 
@@ -330,6 +332,7 @@ export function TerminalOverlays({
       { id: 'news', label: '新闻情报', icon: <Newspaper size={17} />, active: activeZone === 'news', onClick: () => onNavigateView('news') },
       { id: 'stock', label: '个股验证', icon: <Target size={17} />, active: activeZone === 'stock', onClick: () => onNavigateView('stock') },
       { id: 'quant', label: '量化工作坊', icon: <Cpu size={17} />, active: activeZone === 'quant', onClick: () => onNavigateView('quant') },
+      { id: 'global_ref', label: '外部参考', icon: <Globe2 size={17} />, active: activeZone === 'global_ref', onClick: () => onNavigateView('global_ref') },
       { id: 'cmd', label: 'Ctrl+K 全局直达', icon: <Search size={17} />, dividerBefore: true, onClick: () => onCommandOpenChange(true) },
     ],
     [activeZone, onNavigateView, onCommandOpenChange],

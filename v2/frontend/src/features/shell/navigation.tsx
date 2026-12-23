@@ -19,8 +19,8 @@ import type { StockResearchContext } from '../research/useStockResearchState';
 import { FluidTabs } from '../../components/ui/FluidTabs';
 import { numberValue, textValue } from '../../utils/display';
 
-export type ViewKey = 'workspace' | 'discovery' | 'domain' | 'stock' | 'news' | 'research' | 'backtest' | 'quant' | 'admin';
-export type PrimaryZoneKey = 'workspace' | 'domain' | 'news' | 'stock' | 'quant';
+export type ViewKey = 'workspace' | 'discovery' | 'domain' | 'stock' | 'news' | 'research' | 'backtest' | 'quant' | 'global_ref' | 'admin';
+export type PrimaryZoneKey = 'workspace' | 'domain' | 'news' | 'stock' | 'quant' | 'global_ref';
 
 export const PRIMARY_ZONES: ReadonlyArray<{ id: PrimaryZoneKey; label: string; shortDesc: string }> = [
   { id: 'workspace', label: '盘面总控', shortDesc: '驾驶舱 · 行情资金 · 情绪 · 雷达' },
@@ -28,6 +28,7 @@ export const PRIMARY_ZONES: ReadonlyArray<{ id: PrimaryZoneKey; label: string; s
   { id: 'news', label: '新闻情报', shortDesc: '四桶收件箱 · 线索' },
   { id: 'stock', label: '个股验证', shortDesc: '尽调 · 假设 · 快检' },
   { id: 'quant', label: '量化工作坊', shortDesc: '独门因子 · 模拟盘' },
+  { id: 'global_ref', label: '外部参考', shortDesc: '商品 · 航运 · 美港 · 关税 · 宏观' },
 ];
 
 export function primaryZoneForView(view: ViewKey): PrimaryZoneKey | null {
@@ -36,6 +37,7 @@ export function primaryZoneForView(view: ViewKey): PrimaryZoneKey | null {
   if (view === 'news') return 'news';
   if (view === 'stock' || view === 'research' || view === 'backtest') return 'stock';
   if (view === 'quant') return 'quant';
+  if (view === 'global_ref') return 'global_ref';
   return null;
 }
 
@@ -156,6 +158,7 @@ export const viewLabels: Record<ViewKey, string> = {
   research: '研究跟踪',
   backtest: '题材快检',
   quant: '量化工作坊',
+  global_ref: '外部参考',
   admin: '系统管理',
 };
 
@@ -185,6 +188,7 @@ export const sectionOptions: Record<ViewKey, SectionOption[]> = {
     { id: 'attribution', label: '归因约束', icon: <ShieldCheck size={15} /> },
   ],
   quant: [],
+  global_ref: [],
   admin: [],
 };
 
@@ -197,6 +201,7 @@ export const defaultSections: Record<ViewKey, SectionKey> = {
   research: 'projects',
   backtest: 'run',
   quant: 'overview',
+  global_ref: 'overview',
   admin: 'overview',
 };
 
@@ -250,7 +255,9 @@ export function PageContextBar({ view, section, domainName, contextDate, control
     ? '管理员视图'
     : view === 'quant'
       ? '全市场 PIT 量化湖'
-      : view === 'discovery'
+      : view === 'global_ref'
+        ? '6 大外部参考源（只读 QDC）'
+        : view === 'discovery'
         ? '全市场板块'
         : domainName || '未选择领域';
   const dateLabel = view === 'backtest' ? '回测截止日' : view === 'research' ? '事件/观察日' : '分析日期';
@@ -364,6 +371,8 @@ export interface SyncResearchUrlOptions {
   state?: Record<string, unknown>;
   quantTab?: string;
   newsTab?: string;
+  globalRefTab?: string;
+  globalRefKey?: string;
   adminPage?: string;
   terminalSymbol?: string;
   terminalMode?: string;
@@ -431,6 +440,16 @@ export function buildResearchUrl(
     else if (options && 'newsTab' in options) url.searchParams.delete('news_tab');
   } else {
     url.searchParams.delete('news_tab');
+  }
+
+  if (view === 'global_ref') {
+    if (options?.globalRefTab) url.searchParams.set('global_ref_tab', options.globalRefTab);
+    else if (options && 'globalRefTab' in options) url.searchParams.delete('global_ref_tab');
+    if (options?.globalRefKey) url.searchParams.set('global_ref_key', options.globalRefKey);
+    else if (options && 'globalRefKey' in options) url.searchParams.delete('global_ref_key');
+  } else {
+    url.searchParams.delete('global_ref_tab');
+    url.searchParams.delete('global_ref_key');
   }
 
   if (view === 'admin') {

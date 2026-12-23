@@ -4,6 +4,7 @@ import {
   BarChart3,
   ChevronRight,
   Cpu,
+  Globe2,
   Network,
   Newspaper,
   Target,
@@ -26,6 +27,7 @@ const ZONE_ACCENT: Record<PrimaryZoneKey, { color: string; glow: string; code: s
   news: { color: '#f59e0b', glow: 'rgba(245, 158, 11, 0.22)', code: '03' },
   stock: { color: '#818cf8', glow: 'rgba(129, 140, 248, 0.24)', code: '04' },
   quant: { color: '#a855f7', glow: 'rgba(168, 85, 247, 0.24)', code: '05' },
+  global_ref: { color: '#06b6d4', glow: 'rgba(6, 182, 212, 0.24)', code: '06' },
 };
 
 function zoneIcon(id: PrimaryZoneKey) {
@@ -40,6 +42,8 @@ function zoneIcon(id: PrimaryZoneKey) {
       return <Target size={18} />;
     case 'quant':
       return <Cpu size={18} />;
+    case 'global_ref':
+      return <Globe2 size={18} />;
   }
 }
 
@@ -182,7 +186,7 @@ export function SideNav({ view, health, onChangeView }: SideNavProps) {
         <OrbitalBrandCard />
       </Suspense>
 
-      <nav aria-label="五大认知主战区" data-testid="os-primary-nav" className="side-nav-zones">
+      <nav aria-label="六大认知主战区" data-testid="os-primary-nav" className="side-nav-zones">
         {PRIMARY_ZONES.map((zone) => (
           <KineticZoneButton
             key={zone.id}

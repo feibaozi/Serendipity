@@ -11,3 +11,4 @@ export * from './quant';
 export * from './workspace';
 export * from './llmProfiles';
 export * from './researchNotes';
+export * from './globalRef';

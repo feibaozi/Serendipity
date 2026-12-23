@@ -264,12 +264,13 @@ export default function CommandPalette({
         { view: 'domain', title: '2. 产业图谱（领域作战图 / 对象百科）', subtitle: '产业链热力、标准对象百科与树形编辑' },
         { view: 'news', title: '3. 新闻情报（QDC 四桶收件箱）', subtitle: '0-LLM 四桶分流、深读抽屉与未入图实体线索' },
         { view: 'stock', title: '4. 个股验证（尽调 / 假设账本 / 题材快检）', subtitle: '个股 5 域尽调、研究假设追踪与纯度回测' },
-        { view: 'quant', title: '5. 量化工作坊（因子中心 / 回测 / 模拟盘）', subtitle: '5 个独门 PIT 因子、策略实验室与盘后模拟盘' },
+        { view: 'quant', title: '5. 量化工作坊（因子中心 / 回测 / 模拟盘）', subtitle: '6 个独门 PIT 因子、策略实验室与盘后模拟盘' },
+        { view: 'global_ref', title: '6. 外部参考（商品 / 航运 / 美股13F / 港股CCASS / 关税制裁 / 宏观）', subtitle: '0-LLM 规则玻璃箱解读、本地新闻佐证与按需 AI 专题研判' },
       ];
       for (const z of zoneItems) {
         list.push({
           id: `zone-${z.view}`,
-          group: '五大认知主战区',
+          group: '六大认知主战区',
           title: z.title,
           subtitle: z.subtitle,
           badge: '主战区',

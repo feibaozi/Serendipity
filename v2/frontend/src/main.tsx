@@ -67,6 +67,7 @@ const NewsIntelligencePage = lazy(() =>
   })),
 );
 const QuantStudioView = lazy(() => import('./features/quant/QuantStudioView'));
+const GlobalRefPage = lazy(() => import('./features/globalRef/GlobalRefPage'));
 const CoverLanding = lazy(() => import('./features/shell/CoverLanding'));
 
 function shouldShowCoverInitially(): boolean {
@@ -118,6 +119,7 @@ function App() {
   const [error, setError] = useState<string | null>(null);
   const [commandOpen, setCommandOpen] = useState(false);
   const [quantTabExternal, setQuantTabExternal] = useState<string | undefined>(undefined);
+  const [globalRefSync, setGlobalRefSync] = useState<{ tab?: string; key?: string; seq: number }>({ seq: 0 });
   const [adminPageSync, setAdminPageSync] = useState<{ page?: string; seq: number }>({ seq: 0 });
   const [terminalSync, setTerminalSync] = useState<{
     symbol?: string;
@@ -189,6 +191,13 @@ function App() {
       if (entry.view === 'quant') {
         setQuantTabExternal(entry.quantTab || 'factors');
       }
+      if (entry.view === 'global_ref') {
+        setGlobalRefSync((prev) => ({
+          tab: entry.globalRefTab || 'commodity',
+          key: entry.globalRefKey,
+          seq: prev.seq + 1,
+        }));
+      }
       if (entry.view === 'admin') {
         setAdminPageSync((prev) => ({
           page: entry.adminPage || 'operations',
@@ -232,6 +241,29 @@ function App() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Cross-view bridge for ExternalSignalDetailDrawer "前往 06 外部参考" with full nav history push
+  useEffect(() => {
+    const handler = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ category?: string; key?: string }>).detail;
+      if (!detail?.category) return;
+      setView('global_ref');
+      setSection('overview');
+      setGlobalRefSync((prev) => ({ tab: detail.category, key: detail.key, seq: prev.seq + 1 }));
+      navHistory.commitNavigation(
+        {
+          view: 'global_ref',
+          section: 'overview',
+          filters: researchFilters,
+          globalRefTab: detail.category,
+          globalRefKey: detail.key,
+        },
+        'push',
+      );
+    };
+    window.addEventListener('serendipity:open-global-ref', handler);
+    return () => window.removeEventListener('serendipity:open-global-ref', handler);
+  }, [navHistory, researchFilters]);
 
   useEffect(() => {
     let active = true;
@@ -1047,6 +1079,20 @@ function App() {
                   onTabChange={(tab) => {
                     setQuantTabExternal(tab);
                     navHistory.commitNavigation({ view: 'quant', section: 'overview', filters: researchFilters, quantTab: tab }, 'push');
+                  }}
+                />
+              </React.Suspense>
+            </KeepAlivePane>
+
+            <KeepAlivePane active={view === 'global_ref' && !isObjectResearch} paneId="view-global-ref">
+              <React.Suspense fallback={<div className="panel-loading">加载 06 外部参考…</div>}>
+                <GlobalRefPage
+                  externalSync={globalRefSync}
+                  onNavigateTab={(tab, key) => {
+                    navHistory.commitNavigation(
+                      { view: 'global_ref', section: 'overview', filters: researchFilters, globalRefTab: tab, globalRefKey: key },
+                      'push',
+                    );
                   }}
                 />
               </React.Suspense>

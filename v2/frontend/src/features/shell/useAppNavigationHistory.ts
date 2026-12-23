@@ -36,6 +36,8 @@ export interface NavigationCommitTarget {
   symbol?: string;
   quantTab?: string;
   newsTab?: string;
+  globalRefTab?: string;
+  globalRefKey?: string;
   adminPage?: string;
   terminalDetail?: string;
   terminalSymbol?: string;
@@ -84,6 +86,8 @@ function readInitialEntryFromLocation(view: ViewKey, section: SectionKey): NavHi
     symbol: params.get('symbol') || undefined,
     quantTab: params.get('quant_tab') || undefined,
     newsTab: params.get('news_tab') || undefined,
+    globalRefTab: params.get('global_ref_tab') || undefined,
+    globalRefKey: params.get('global_ref_key') || undefined,
     adminPage: params.get('admin_page') || undefined,
     terminalDetail,
     scrollY: window.scrollY || 0,
@@ -173,6 +177,8 @@ export function useAppNavigationHistory({
           symbol: target.symbol,
           quantTab: target.quantTab,
           newsTab: target.newsTab,
+          globalRefTab: target.globalRefTab,
+          globalRefKey: target.globalRefKey,
           adminPage: target.adminPage,
           terminalSymbol: target.terminalSymbol,
           terminalMode: target.terminalMode,
@@ -188,6 +194,8 @@ export function useAppNavigationHistory({
         symbol: target.symbol,
         quantTab: target.quantTab,
         newsTab: target.newsTab,
+        globalRefTab: target.globalRefTab,
+        globalRefKey: target.globalRefKey,
         adminPage: target.adminPage,
         terminalDetail: target.terminalDetail,
         label:
@@ -199,6 +207,8 @@ export function useAppNavigationHistory({
             symbol: target.symbol,
             quantTab: target.quantTab,
             newsTab: target.newsTab,
+            globalRefTab: target.globalRefTab,
+            globalRefKey: target.globalRefKey,
             adminPage: target.adminPage,
             terminalDetail: target.terminalDetail,
           }),

@@ -620,6 +620,6 @@ def test_o0_o1_active_route_counts_and_sealed_isolation() -> None:
     assert len(scheduler.router.routes) == 33
     assert len(workspace_cockpit.router.routes) == 23
     assert len(quant_studio.router.routes) == 85
-    assert len(active_v2) == 357
+    assert len(active_v2) == 361
     sealed = [r for r in active_v2 if "/research-lab/" in getattr(r, "path", "")]
     assert len(sealed) == 0

@@ -64,6 +64,7 @@ from app.api.scores import router as scores_router
 from app.api.signals import router as signals_router
 from app.api.scheduler import router as scheduler_router
 from app.api.quant_studio import router as quant_studio_router
+from app.api.global_ref import router as global_ref_router
 from app.api.research_notes import router as research_notes_router
 from app.api.workspace_cockpit import router as workspace_cockpit_router
 
@@ -160,6 +161,7 @@ def create_app() -> FastAPI:
     app.include_router(signals_router, prefix="/api/v2")
     app.include_router(scheduler_router, prefix="/api/v2")
     app.include_router(quant_studio_router, prefix="/api/v2")
+    app.include_router(global_ref_router, prefix="/api/v2")
     app.include_router(research_notes_router, prefix="/api/v2")
     app.include_router(workspace_cockpit_router, prefix="/api/v2")
     return app
