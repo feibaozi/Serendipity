@@ -1185,6 +1185,7 @@ export interface HeatConceptTopItem {
 export interface MarketHeatCrowdingData {
   status: 'ready' | 'empty' | string;
   trade_date: string | null;
+  chips_trade_date?: string | null;
   concept_trade_date?: string | null;
   coverage_start_date: string | null;
   point_count?: number;

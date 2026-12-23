@@ -254,7 +254,7 @@ def build_etf_passive_flow_year(
         year_start = f"{year:04d}-01-01"
         year_end = f"{year:04d}-12-31"
 
-        agg_arrow = con.execute(
+        agg_arrow = con.sql(
             """
             WITH shares_raw AS (
                 SELECT
@@ -342,7 +342,7 @@ def build_etf_passive_flow_year(
             GROUP BY 1, 2
             ORDER BY 1 ASC, 2 ASC
             """,
-            {
+            params={
                 "ef": etf_files,
                 "pf": pcf_files,
                 "df": daily_files,
@@ -362,7 +362,7 @@ def build_etf_passive_flow_year(
 
         # Join optional circulating_market_cap for passive_float_ratio (ADR-02 NULL if unavailable)
         if val_files:
-            val_arrow = con.execute(
+            val_arrow = con.sql(
                 """
                 SELECT
                     substr(CAST(trade_date AS VARCHAR), 1, 10) AS trade_day,
@@ -373,7 +373,7 @@ def build_etf_passive_flow_year(
                   AND circulating_market_cap > 0
                 GROUP BY 1, 2
                 """,
-                {"vf": val_files, "y0": year_start, "y1": year_end},
+                params={"vf": val_files, "y0": year_start, "y1": year_end},
             ).to_arrow_table()
             val_df = pl.from_arrow(val_arrow)
             if isinstance(val_df, pl.DataFrame) and not val_df.is_empty():
@@ -497,7 +497,7 @@ def get_stock_etf_passive_flow(
                     "total_passive_flow_yuan": 0.0,
                     "broad_etf_flow_yuan": 0.0,
                     "sector_etf_flow_yuan": 0.0,
-                    "passive_turnover_ratio": None,
+                    "passive_turnover_ratio_pct": None,
                     "contributing_etf_count": 0,
                     "must_cash_sub_etf_count": 0,
                     "split_excluded_etf_count": 0,
@@ -523,7 +523,7 @@ def get_stock_etf_passive_flow(
                     "total_passive_flow_yuan": 0.0,
                     "broad_etf_flow_yuan": 0.0,
                     "sector_etf_flow_yuan": 0.0,
-                    "passive_turnover_ratio": None,
+                    "passive_turnover_ratio_pct": None,
                     "contributing_etf_count": 0,
                     "must_cash_sub_etf_count": 0,
                     "split_excluded_etf_count": 0,
@@ -581,7 +581,7 @@ def get_stock_etf_passive_flow(
                     "total_passive_flow_yuan": 0.0,
                     "broad_etf_flow_yuan": 0.0,
                     "sector_etf_flow_yuan": 0.0,
-                    "passive_turnover_ratio": None,
+                    "passive_turnover_ratio_pct": None,
                     "contributing_etf_count": 0,
                     "must_cash_sub_etf_count": 0,
                     "split_excluded_etf_count": 0,
@@ -757,9 +757,11 @@ def get_stock_etf_passive_flow(
     }
 
 
-def _load_stock_name_and_industry_map() -> tuple[dict[str, str], dict[str, str]]:
+def _load_stock_name_and_industry_map(
+    market_db_path: str | Path | None = None,
+) -> tuple[dict[str, str], dict[str, str]]:
     """Read-only lookup of code6 -> (name, sw_l1_name) from qdc_market.sqlite."""
-    mpath = get_market_db_path(configured_only=False)
+    mpath = Path(market_db_path) if market_db_path is not None else get_market_db_path(configured_only=False)
     if mpath is None or not mpath.is_file():
         return {}, {}
     name_map: dict[str, str] = {}
@@ -767,14 +769,21 @@ def _load_stock_name_and_industry_map() -> tuple[dict[str, str], dict[str, str]]
     try:
         conn = connect_ro(mpath)
         try:
-            for r in conn.execute("SELECT symbol, name, industry_name FROM instrument_identity").fetchall():
-                sym = str(r["symbol"] or "")
-                c6 = sym[:6]
-                if c6:
-                    if r["name"]:
-                        name_map[c6] = str(r["name"])
-                    if r["industry_name"]:
-                        ind_map[c6] = str(r["industry_name"])
+            for r in conn.execute("SELECT code6, name FROM instrument_identity").fetchall():
+                c6 = str(r["code6"] or "").strip()
+                if c6 and r["name"]:
+                    name_map[c6] = str(r["name"])
+            for r in conn.execute(
+                """
+                SELECT substr(instrument_id, 1, 6) AS code6, l1_name
+                FROM stock_industry
+                WHERE l1_name IS NOT NULL AND l1_name <> ''
+                ORDER BY snapshot_date ASC
+                """
+            ).fetchall():
+                c6 = str(r["code6"] or "").strip()
+                if c6 and r["l1_name"]:
+                    ind_map[c6] = str(r["l1_name"])
         finally:
             conn.close()
     except Exception:
@@ -840,7 +849,7 @@ def get_market_etf_passive_leaders(
                 con.register("etf_categories", cat_df.to_arrow())
 
                 lookback_d = (td_dt - timedelta(days=20)).isoformat()
-                res_arrow = con.execute(
+                res_arrow = con.sql(
                     """
                     WITH sh_raw AS (
                         SELECT
@@ -904,7 +913,7 @@ def get_market_etf_passive_leaders(
                     LEFT JOIN etf_categories c ON p.etf_code = c.etf_code
                     GROUP BY 1
                     """,
-                    {"ef": etf_files, "pf": pcf_files, "df": daily_files, "d0": lookback_d, "td": target_day},
+                    params={"ef": etf_files, "pf": pcf_files, "df": daily_files, "d0": lookback_d, "td": target_day},
                 ).to_arrow_table()
                 df_live = pl.from_arrow(res_arrow)
                 if isinstance(df_live, pl.DataFrame) and not df_live.is_empty():

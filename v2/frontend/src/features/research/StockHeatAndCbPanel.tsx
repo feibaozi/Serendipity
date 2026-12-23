@@ -50,9 +50,16 @@ export default function StockHeatAndCbPanel({ symbol, tradeDate }: StockHeatAndC
   }, [symbol, tradeDate]);
 
   useEffect(() => {
+    if (loading) return;
     const el = chartRef.current;
     const cb = data?.cb_linkage;
-    if (!el || !cb || !cb.has_cb || cb.series.length === 0) return;
+    if (!el || !cb || !cb.has_cb || cb.series.length === 0) {
+      if (chartInstRef.current) {
+        chartInstRef.current.dispose();
+        chartInstRef.current = null;
+      }
+      return;
+    }
 
     if (chartInstRef.current && chartInstRef.current.getDom() !== el) {
       chartInstRef.current.dispose();
@@ -114,12 +121,21 @@ export default function StockHeatAndCbPanel({ symbol, tradeDate }: StockHeatAndC
           itemStyle: { color: cbColor },
         },
       ],
-    });
+    }, true);
 
-    const onResize = () => chart.resize();
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, [data, isDark]);
+    const onResize = () => {
+      if (!chart.isDisposed() && el.clientWidth > 0 && el.clientHeight > 0) {
+        chart.resize();
+      }
+    };
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
+    ro?.observe(el);
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', onResize);
+    };
+  }, [data, loading, isDark]);
 
   useEffect(() => {
     return () => {

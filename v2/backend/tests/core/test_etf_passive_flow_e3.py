@@ -129,3 +129,30 @@ def test_etf_passive_flow_split_exclusion_cash_sub_and_exact_math(tmp_path: Path
     assert leaders["data_source"] == "quant_lake"
     assert leaders["inflow_top20"][0]["code6"] == "000425"
     assert leaders["inflow_top20"][0]["passive_flow_yuan"] == pytest.approx(23_000.0, abs=1e-2)
+
+    # 4. Empty state uses consistent passive_turnover_ratio_pct key
+    empty_res = get_stock_etf_passive_flow("999999.SZ", trade_date="2026-12-21", qdc_root=qdc)
+    assert empty_res["status"] == "empty"
+    assert "passive_turnover_ratio_pct" in empty_res["summary"]
+    assert empty_res["summary"]["passive_turnover_ratio_pct"] is None
+
+
+def test_etf_passive_flow_industry_map_uses_stock_industry_table(tmp_path: Path) -> None:
+    import sqlite3
+    from app.quant_studio.etf_passive_flow import _load_stock_name_and_industry_map
+
+    db_path = tmp_path / "market.sqlite"
+    conn = sqlite3.connect(db_path)
+    conn.execute("CREATE TABLE instrument_identity (instrument_id TEXT, code6 TEXT, name TEXT)")
+    conn.execute(
+        "CREATE TABLE stock_industry (instrument_id TEXT, l1_name TEXT, snapshot_date TEXT)"
+    )
+    conn.execute("INSERT INTO instrument_identity VALUES ('688012.XSHG', '688012', '中微公司')")
+    conn.execute("INSERT INTO stock_industry VALUES ('688012.XSHG', '机械设备', '2024-01-01')")
+    conn.execute("INSERT INTO stock_industry VALUES ('688012.XSHG', '电子', '2026-12-01')")
+    conn.commit()
+    conn.close()
+
+    name_map, ind_map = _load_stock_name_and_industry_map(market_db_path=db_path)
+    assert name_map["688012"] == "中微公司"
+    assert ind_map["688012"] == "电子"

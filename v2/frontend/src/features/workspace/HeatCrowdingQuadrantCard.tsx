@@ -52,14 +52,21 @@ export default function HeatCrowdingQuadrantCard({
     };
   }, [tradeDate]);
 
-  useEffect(() => {
-    const el = chartRef.current;
-    if (!el || !data || data.status !== 'ready') return;
+  const validPoints =
+    data?.status === 'ready'
+      ? data.points.filter((p) => p.main_net_inflow_ratio != null && p.winner_rate != null)
+      : [];
 
-    const validPoints = data.points.filter(
-      (p) => p.main_net_inflow_ratio != null && p.winner_rate != null,
-    );
-    if (validPoints.length === 0) return;
+  useEffect(() => {
+    if (loading) return;
+    const el = chartRef.current;
+    if (!el || !data || data.status !== 'ready' || validPoints.length === 0) {
+      if (chartInstRef.current) {
+        chartInstRef.current.dispose();
+        chartInstRef.current = null;
+      }
+      return;
+    }
 
     if (chartInstRef.current && chartInstRef.current.getDom() !== el) {
       chartInstRef.current.dispose();
@@ -151,7 +158,7 @@ export default function HeatCrowdingQuadrantCard({
           },
         },
       ],
-    });
+    }, true);
 
     chart.off('click');
     chart.on('click', (params: unknown) => {
@@ -162,12 +169,19 @@ export default function HeatCrowdingQuadrantCard({
       }
     });
 
-    const onResize = () => chart.resize();
-    window.addEventListener('resize', onResize);
+    const onResize = () => {
+      if (!chart.isDisposed() && el.clientWidth > 0 && el.clientHeight > 0) {
+        chart.resize();
+      }
+    };
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
+    ro?.observe(el);
+    window.addEventListener('resize', onResize, { passive: true });
     return () => {
+      ro?.disconnect();
       window.removeEventListener('resize', onResize);
     };
-  }, [data, isDark, onPickStock]);
+  }, [data, loading, isDark, onPickStock, validPoints.length]);
 
   useEffect(() => {
     return () => {
@@ -188,6 +202,9 @@ export default function HeatCrowdingQuadrantCard({
             <p className="text-[11px] m-0" style={{ color: 'var(--fg-muted)' }}>
               客观三维坐标（零黑箱情绪分 · SVG 散点 · 点击气泡直达个股）
               {data?.trade_date ? ` · 观测日 ${data.trade_date}` : ''}
+              {data?.chips_trade_date && data.chips_trade_date !== data.trade_date
+                ? ` · 筹码日 ${data.chips_trade_date}`
+                : ''}
               {data?.coverage_start_date ? ` · 历史覆盖始于 ${data.coverage_start_date}` : ''}
             </p>
           </div>
@@ -210,7 +227,16 @@ export default function HeatCrowdingQuadrantCard({
         <>
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
             <div className="lg:col-span-2">
-              <div ref={chartRef} className="w-full" style={{ height: 280 }} />
+              {validPoints.length > 0 ? (
+                <div ref={chartRef} className="w-full" style={{ height: 280 }} />
+              ) : (
+                <div
+                  className="w-full flex items-center justify-center rounded-lg border text-xs"
+                  style={{ height: 280, background: 'var(--surface-2)', borderColor: 'var(--border-subtle)', color: 'var(--fg-muted)' }}
+                >
+                  当前日期同时具备主力净占比与筹码获利盘坐标的标的为 0 只（遵循 ADR-02 不补零）。
+                </div>
+              )}
             </div>
 
             <div

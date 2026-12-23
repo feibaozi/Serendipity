@@ -71,13 +71,16 @@ def test_heat_crowding_quadrant_and_coverage_start(tmp_path: Path) -> None:
         qdc / "cn_chips/cyq_perf/full/2026-12.parquet",
         pd.DataFrame(
             [
-                {"ts_code": "600745.SH", "trade_date": date(2026, 12, 22), "winner_rate": 82.5},
+                # Simulate real-world 1-day lag: cyq_perf latest is 2026-12-21 while theme heat is 2026-12-22
+                {"ts_code": "600745.SH", "trade_date": date(2026, 12, 21), "winner_rate": 82.5},
             ]
         ),
     )
 
     res = get_market_heat_crowding(trade_date="2026-12-22", limit=50, qdc_root=qdc)
     assert res["status"] == "ready"
+    assert res["trade_date"] == "2026-12-22"
+    assert res["chips_trade_date"] == "2026-12-21"
     assert res["coverage_start_date"] == "2026-06-29"
     assert res["writes_performed"] is False
     assert res["llm_calls"] == 0
@@ -123,6 +126,17 @@ def test_stock_heat_and_cb_lead_lag_and_graceful_no_cb(tmp_path: Path) -> None:
 
     _write_parquet(qdc / "cn_cb_1m/full/2026-12-22.parquet", pd.DataFrame(cb_rows))
     _write_parquet(qdc / "stocks_1m/full/2026-12-22.parquet", pd.DataFrame(st_rows))
+    _write_parquet(
+        qdc / "cn_cb_tick/full/2026-12-22.parquet",
+        pd.DataFrame(
+            [
+                # 100 手 = 1,000 张 @ 100 元 = 100,000 元 active buy
+                {"code": "110081", "trade_date": date(2026, 12, 22), "seq": 1, "t": "09:31", "price": 100.0, "volume": 100, "bs": 0},
+                # 40 手 = 400 张 @ 100 元 = 40,000 元 active sell
+                {"code": "110081", "trade_date": date(2026, 12, 22), "seq": 2, "t": "09:32", "price": 100.0, "volume": 40, "bs": 1},
+            ]
+        ),
+    )
 
     res = get_stock_heat_and_cb("600745.SH", trade_date="2026-12-22", qdc_root=qdc)
     cb = res["cb_linkage"]
@@ -132,3 +146,6 @@ def test_stock_heat_and_cb_lead_lag_and_graceful_no_cb(tmp_path: Path) -> None:
     k1 = next(x for x in cb["lead_lag"] if x["lag_minutes"] == 1)
     assert k1["correlation"] is not None
     assert k1["correlation"] > 0.95
+    assert cb["tick_summary"]["active_buy_amt"] == pytest.approx(100_000.0, abs=1e-2)
+    assert cb["tick_summary"]["active_sell_amt"] == pytest.approx(40_000.0, abs=1e-2)
+    assert cb["tick_summary"]["net_active_amt"] == pytest.approx(60_000.0, abs=1e-2)

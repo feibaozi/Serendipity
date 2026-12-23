@@ -26,20 +26,16 @@ SHANGHAI_TZ = timezone(timedelta(hours=8))
 _CODE6_RE = re.compile(r"(\d{6})")
 
 # Curated transparent mapping of liquid A-share stocks -> active QDC convertible bonds
-# (Users can also override via explicit `cb_symbol` query param, or QDC `cn_cb_basic` if present).
+# (Users can also override via explicit `cb_symbol` query param).
 KNOWN_STOCK_TO_CB_MAP: dict[str, tuple[str, str]] = {
     "600745": ("110081.XSHG", "闻泰转债"),
     "605166": ("111012.XSHG", "福新转债"),
     "301268": ("123215.XSHE", "铭利转债"),
     "688030": ("118007.XSHG", "山石转债"),
     "688066": ("118027.XSHG", "宏图转债"),
-    "601009": ("113050.XSHG", "南银转债"),
-    "600000": ("110059.XSHG", "浦发转债"),
     "002714": ("127045.XSHE", "牧原转债"),
-    "600919": ("110053.XSHG", "苏银转债"),
     "601166": ("113052.XSHG", "兴业转债"),
     "601229": ("113042.XSHG", "上银转债"),
-    "600926": ("110079.XSHG", "杭银转债"),
 }
 
 
@@ -302,24 +298,50 @@ def get_market_heat_crowding(
             for c6, ratio, net_amt in mrows:
                 mf_map[str(c6)] = (_clean_float(ratio, 2), _clean_float(net_amt, 2))
 
-        # Join winner_rate from cn_chips/cyq_perf on eff_day
+        # Join winner_rate from cn_chips/cyq_perf on latest available trade_date <= eff_day
+        # (cn_chips frequently lags cn_theme_heat by 1 trading day on the latest session)
         chip_map: dict[str, float | None] = {}
+        chips_day: str | None = None
         chip_files = _resolve_day_parquet(root, "cn_chips/cyq_perf", eff_day)
-        if chip_files and codes:
-            crows = con.execute(
+        all_chip_files = _parquet_files(root, "cn_chips/cyq_perf")
+        probe_chip_files = chip_files or all_chip_files[-2:]
+        if probe_chip_files and codes:
+            ch_row = con.execute(
                 """
-                SELECT
-                    substr(CAST(ts_code AS VARCHAR), 1, 6) AS code6,
-                    AVG(CAST(winner_rate AS DOUBLE)) AS wr
+                SELECT MAX(substr(CAST(trade_date AS VARCHAR), 1, 10))
                 FROM read_parquet($f, union_by_name=true)
-                WHERE substr(CAST(trade_date AS VARCHAR), 1, 10) = $td
-                  AND substr(CAST(ts_code AS VARCHAR), 1, 6) = ANY($codes)
-                GROUP BY 1
+                WHERE substr(CAST(trade_date AS VARCHAR), 1, 10) <= $td
                 """,
-                {"f": chip_files, "td": eff_day, "codes": codes},
-            ).fetchall()
-            for c6, wr in crows:
-                chip_map[str(c6)] = _clean_float(wr, 2)
+                {"f": probe_chip_files, "td": eff_day},
+            ).fetchone()
+            chips_day = str(ch_row[0])[:10] if ch_row and ch_row[0] else None
+            if not chips_day and all_chip_files and all_chip_files != probe_chip_files:
+                ch_row2 = con.execute(
+                    """
+                    SELECT MAX(substr(CAST(trade_date AS VARCHAR), 1, 10))
+                    FROM read_parquet($f, union_by_name=true)
+                    WHERE substr(CAST(trade_date AS VARCHAR), 1, 10) <= $td
+                    """,
+                    {"f": all_chip_files[-3:], "td": eff_day},
+                ).fetchone()
+                chips_day = str(ch_row2[0])[:10] if ch_row2 and ch_row2[0] else None
+                probe_chip_files = all_chip_files[-3:]
+            if chips_day:
+                day_chip_files = _resolve_day_parquet(root, "cn_chips/cyq_perf", chips_day) or probe_chip_files
+                crows = con.execute(
+                    """
+                    SELECT
+                        substr(CAST(ts_code AS VARCHAR), 1, 6) AS code6,
+                        AVG(CAST(winner_rate AS DOUBLE)) AS wr
+                    FROM read_parquet($f, union_by_name=true)
+                    WHERE substr(CAST(trade_date AS VARCHAR), 1, 10) = $cd
+                      AND substr(CAST(ts_code AS VARCHAR), 1, 6) = ANY($codes)
+                    GROUP BY 1
+                    """,
+                    {"f": day_chip_files, "cd": chips_day, "codes": codes},
+                ).fetchall()
+                for c6, wr in crows:
+                    chip_map[str(c6)] = _clean_float(wr, 2)
 
         # Concept board Top 15 (latest snap_date <= eff_day)
         concept_top15: list[dict[str, Any]] = []
@@ -392,6 +414,7 @@ def get_market_heat_crowding(
     return {
         "status": "ready" if points else "empty",
         "trade_date": eff_day,
+        "chips_trade_date": chips_day,
         "concept_trade_date": concept_day,
         "coverage_start_date": coverage_start,
         "point_count": len(points),
@@ -400,7 +423,8 @@ def get_market_heat_crowding(
         "glassbox": {
             "formula": "X轴 = 主力净流入占比(%)；Y轴 = 筹码获利盘比例 winner_rate(%)；气泡大小 = 人气排名倒数 / 飙升位次（无黑箱情绪综合分）",
             "substitution": (
-                f"观测日 {eff_day}：共纳入东财人气/飙升 Top {len(points)} 标的，其中 {with_both} 只同时具备当日主力净占比与筹码获利盘坐标；"
+                f"观测日 {eff_day}（筹码获利盘最近可用日 {chips_day or '--'}）：共纳入东财人气/飙升 Top {len(points)} 标的，"
+                f"其中 {with_both} 只同时具备主力净占比与筹码获利盘坐标；"
                 f"概念热度 Top15 观测日 {concept_day or '--'}。"
             ),
             "lineage": {
@@ -413,7 +437,14 @@ def get_market_heat_crowding(
                     "cn_chips/cyq_perf",
                 ],
                 "as_of_date": eff_day,
-                "availability_note": f"东财人气/热词/概念热度历史覆盖始于 {coverage_start or '2026-06-29'}（2026 年中起步），不覆盖更早历史。",
+                "availability_note": (
+                    f"东财人气/热词/概念热度历史覆盖始于 {coverage_start or '2026-06-29'}（2026 年中起步）；"
+                    + (
+                        f"筹码获利盘数据滞后 1 日，已诚实对齐至最近可用日 {chips_day}。"
+                        if chips_day and chips_day != eff_day
+                        else "主力资金与筹码获利盘日期同日对齐。"
+                    )
+                ),
                 "limitations": [
                     "四象限仅呈现客观三维坐标（主力流向 × 获利盘 × 人气），不生成黑箱情绪分或交易信号。",
                     "部分次新/停牌股缺少主力流向或筹码获利盘时按 ADR-02 保留 NULL，不补零。",
@@ -626,6 +657,7 @@ def get_stock_heat_and_cb(
                             )
 
                         # Optional cn_cb_tick active buy/sell summary
+                        # Verified against cn_cb_1m.amount on both SH & SZ: volume is in 手 (1 手 = 10 张), price is per 张.
                         tick_summary: dict[str, Any] | None = None
                         cb_tick_files = _resolve_day_parquet(root, "cn_cb_tick", intraday_day)
                         if cb_tick_files:
@@ -634,11 +666,12 @@ def get_stock_heat_and_cb(
                                 """
                                 SELECT
                                     COUNT(*) AS ticks,
-                                    SUM(CASE WHEN bs = 0 THEN CAST(price AS DOUBLE) * CAST(volume AS DOUBLE) ELSE 0 END) AS buy_amt,
-                                    SUM(CASE WHEN bs = 1 THEN CAST(price AS DOUBLE) * CAST(volume AS DOUBLE) ELSE 0 END) AS sell_amt
+                                    SUM(CASE WHEN bs = 0 THEN CAST(price AS DOUBLE) * CAST(volume AS DOUBLE) * 10.0 ELSE 0 END) AS buy_amt,
+                                    SUM(CASE WHEN bs = 1 THEN CAST(price AS DOUBLE) * CAST(volume AS DOUBLE) * 10.0 ELSE 0 END) AS sell_amt
                                 FROM read_parquet($f, union_by_name=true)
                                 WHERE CAST(code AS VARCHAR) = $c6
                                   AND substr(CAST(trade_date AS VARCHAR), 1, 10) = $td
+                                  AND bs <> 8
                                 """,
                                 {"f": cb_tick_files, "c6": cb_code6, "td": intraday_day},
                             ).fetchone()
@@ -650,6 +683,7 @@ def get_stock_heat_and_cb(
                                     "active_buy_amt": round(b_amt, 2),
                                     "active_sell_amt": round(s_amt, 2),
                                     "net_active_amt": round(b_amt - s_amt, 2),
+                                    "volume_unit_note": "1手=10张 (price×volume×10)",
                                 }
 
                         cb_linkage = {
