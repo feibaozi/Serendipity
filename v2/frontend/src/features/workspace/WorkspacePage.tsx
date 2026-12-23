@@ -100,6 +100,8 @@ export interface WorkspacePageContext {
     section?: SectionKey,
   ) => void;
   researchFilters: ResearchFilterState;
+  onNavigateTo?: (nextView: ViewKey, nextSection?: SectionKey, detail?: { terminalSymbol?: string; terminalMode?: string; terminalIntradayDate?: string; terminalDetail?: string }) => void;
+  terminalSync?: { symbol?: string; mode?: '1d' | '1w' | '1M' | '1m' | '5m'; intradayDate?: string; seq: number };
 }
 
 export function WorkspacePage({
@@ -154,6 +156,8 @@ export function WorkspacePage({
     setSection,
     syncResearchUrl,
     researchFilters,
+    onNavigateTo,
+    terminalSync,
   } = context;
 
   const [inspectTarget, setInspectTarget] = useState<QuickInspectTarget | null>(null);
@@ -187,11 +191,15 @@ export function WorkspacePage({
   const navigateView = useCallback(
     (nextView: ViewKey) => {
       const nextSection = defaultSections[nextView];
+      if (onNavigateTo) {
+        onNavigateTo(nextView, nextSection);
+        return;
+      }
       setView(nextView);
       setSection(nextSection);
       syncResearchUrl(nextView, researchFilters, undefined, nextSection);
     },
-    [researchFilters, setSection, setView, syncResearchUrl],
+    [onNavigateTo, researchFilters, setSection, setView, syncResearchUrl],
   );
 
   const openDiscovery = useCallback(() => navigateView('discovery'), [navigateView]);
@@ -333,16 +341,28 @@ export function WorkspacePage({
   const openTerminalForIndex = useCallback(
     (indexCode: string) => {
       setTerminalSymbol(indexCode);
+      if (onNavigateTo) {
+        onNavigateTo('workspace', 'terminal', {
+          terminalSymbol: indexCode,
+          terminalMode: '1d',
+          terminalDetail: `${indexCode} · 日K`,
+        });
+        return;
+      }
       setSection('terminal');
       syncResearchUrl('workspace', researchFilters, undefined, 'terminal');
     },
-    [researchFilters, setSection, syncResearchUrl],
+    [onNavigateTo, researchFilters, setSection, syncResearchUrl],
   );
 
   const openSentimentTab = useCallback(() => {
+    if (onNavigateTo) {
+      onNavigateTo('workspace', 'sentiment');
+      return;
+    }
     setSection('sentiment');
     syncResearchUrl('workspace', researchFilters, undefined, 'sentiment');
-  }, [researchFilters, setSection, syncResearchUrl]);
+  }, [onNavigateTo, researchFilters, setSection, syncResearchUrl]);
 
   const indicesAndStylesSlot = (
     <div className="space-y-3">
@@ -483,8 +503,17 @@ export function WorkspacePage({
           <MarketTerminalView
             initialSymbol={terminalSymbol}
             tradeDate={effectiveTradeDate || undefined}
+            externalSync={terminalSync}
             onSelectTradeDate={selectDailyBriefDate}
             onPickStock={(code) => pickStock(code)}
+            onTerminalStateChange={(detail) => {
+              onNavigateTo?.('workspace', 'terminal', {
+                terminalSymbol: detail.symbol,
+                terminalMode: detail.mode,
+                terminalIntradayDate: detail.intradayDate,
+                terminalDetail: detail.label,
+              });
+            }}
           />
         </React.Suspense>
       </div>

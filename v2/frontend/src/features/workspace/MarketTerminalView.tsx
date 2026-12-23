@@ -30,11 +30,25 @@ import { useTheme } from '../theme/ThemeProvider';
 
 const MarketCapitalMatrix = lazy(() => import('./MarketCapitalMatrix'));
 
+export interface MarketTerminalSyncState {
+  symbol?: string;
+  mode?: ChartMode;
+  intradayDate?: string;
+  seq: number;
+}
+
 export interface MarketTerminalViewProps {
   initialSymbol?: string;
   tradeDate?: string;
+  externalSync?: MarketTerminalSyncState;
   onSelectTradeDate?: (nextDate: string) => void;
   onPickStock?: (code: string) => void;
+  onTerminalStateChange?: (detail: {
+    symbol: string;
+    mode: ChartMode;
+    intradayDate?: string;
+    label: string;
+  }) => void;
 }
 
 type ChartMode = '1d' | '1w' | '1M' | '1m' | '5m';
@@ -68,8 +82,10 @@ function fmtPct(val: number | null | undefined, signed = true): string {
 export default function MarketTerminalView({
   initialSymbol = '000001.XSHG',
   tradeDate,
+  externalSync,
   onSelectTradeDate,
   onPickStock,
+  onTerminalStateChange,
 }: MarketTerminalViewProps) {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
@@ -103,6 +119,26 @@ export default function MarketTerminalView({
       setAssetType('auto');
     }
   }, [initialSymbol]);
+
+  // Restore terminal state when navigating via Back/Forward history
+  useEffect(() => {
+    if (!externalSync || externalSync.seq <= 0) return;
+    if (externalSync.symbol) {
+      setSymbol(externalSync.symbol);
+      setAssetType('auto');
+    }
+    if (externalSync.mode) {
+      setMode(externalSync.mode);
+      if (externalSync.mode === '1m' || externalSync.mode === '5m') {
+        if (externalSync.intradayDate) {
+          setIntradayDate(externalSync.intradayDate);
+          setDrilledFromDaily(true);
+        }
+      } else {
+        setDrilledFromDaily(false);
+      }
+    }
+  }, [externalSync]);
 
   // Sync external tradeDate if changed from top-level brief
   useEffect(() => {
@@ -260,6 +296,12 @@ export default function MarketTerminalView({
   const handleSelectInstrument = (item: CockpitInstrumentItem) => {
     setSymbol(item.symbol);
     setAssetType(item.asset_type);
+    onTerminalStateChange?.({
+      symbol: item.symbol,
+      mode,
+      intradayDate: mode === '1m' || mode === '5m' ? intradayDate : undefined,
+      label: `${item.name || item.symbol}${mode === '1m' || mode === '5m' ? ` · ${intradayDate || ''} 分时` : ''}`,
+    });
   };
 
   const handleDrillIntoIntraday = (clickedDay: string) => {
@@ -267,11 +309,22 @@ export default function MarketTerminalView({
     setIntradayDate(clickedDay);
     setDrilledFromDaily(true);
     setMode('1m');
+    onTerminalStateChange?.({
+      symbol,
+      mode: '1m',
+      intradayDate: clickedDay,
+      label: `${symbol} · ${clickedDay} 分时`,
+    });
   };
 
   const handleBackToDaily = () => {
     setDrilledFromDaily(false);
     setMode('1d');
+    onTerminalStateChange?.({
+      symbol,
+      mode: '1d',
+      label: `${symbol} · 日K`,
+    });
   };
 
   // Build ECharts SVG option

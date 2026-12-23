@@ -44,11 +44,13 @@ export function ZoneSubNav({
   section,
   onChangeView,
   onChangeSection,
+  onNavigate,
 }: {
   view: ViewKey;
   section?: SectionKey;
   onChangeView: (next: ViewKey) => void;
   onChangeSection?: (next: SectionKey) => void;
+  onNavigate?: (nextView: ViewKey, nextSection?: SectionKey) => void;
 }) {
   if (view === 'workspace' || view === 'discovery') {
     type WorkspaceTabId = 'overview' | 'terminal' | 'sentiment' | 'discovery';
@@ -67,6 +69,14 @@ export function ZoneSubNav({
       { id: 'discovery', label: '板块发现雷达', icon: <Activity size={14} /> },
     ];
     const handleTab = (next: WorkspaceTabId) => {
+      if (onNavigate) {
+        if (next === 'discovery') {
+          onNavigate('discovery', 'radar');
+        } else {
+          onNavigate('workspace', next);
+        }
+        return;
+      }
       if (next === 'discovery') {
         onChangeView('discovery');
         return;
@@ -102,7 +112,7 @@ export function ZoneSubNav({
         <FluidTabs<'stock' | 'research' | 'backtest'>
           options={opts}
           value={view}
-          onChange={onChangeView}
+          onChange={(next) => (onNavigate ? onNavigate(next) : onChangeView(next))}
           ariaLabel="个股验证视图切换"
           layoutId="zone-subnav-stock"
           size="md"
@@ -348,7 +358,25 @@ export function researchViewFromUrl(): ViewKey {
   return view && view in viewLabels ? view as ViewKey : 'workspace';
 }
 
-export function syncResearchUrl(view: ViewKey, filters: ResearchFilterState, context?: StockResearchContext, section?: SectionKey) {
+export interface SyncResearchUrlOptions {
+  mode?: 'push' | 'replace';
+  symbol?: string;
+  state?: Record<string, unknown>;
+  quantTab?: string;
+  newsTab?: string;
+  adminPage?: string;
+  terminalSymbol?: string;
+  terminalMode?: string;
+  terminalIntradayDate?: string;
+}
+
+export function buildResearchUrl(
+  view: ViewKey,
+  filters: ResearchFilterState,
+  context?: StockResearchContext,
+  section?: SectionKey,
+  options?: SyncResearchUrlOptions,
+): string {
   const url = new URL(window.location.href);
   url.searchParams.delete('object_id');
   url.searchParams.delete('as_of');
@@ -383,7 +411,64 @@ export function syncResearchUrl(view: ViewKey, filters: ResearchFilterState, con
     if (value) url.searchParams.set(key, value);
     else url.searchParams.delete(key);
   });
-  window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+
+  if (options?.symbol !== undefined) {
+    if (options.symbol) url.searchParams.set('symbol', options.symbol);
+    else url.searchParams.delete('symbol');
+  } else if (view !== 'stock') {
+    url.searchParams.delete('symbol');
+  }
+
+  if (view === 'quant') {
+    if (options?.quantTab) url.searchParams.set('quant_tab', options.quantTab);
+    else if (options && 'quantTab' in options) url.searchParams.delete('quant_tab');
+  } else {
+    url.searchParams.delete('quant_tab');
+  }
+
+  if (view === 'news') {
+    if (options?.newsTab) url.searchParams.set('news_tab', options.newsTab);
+    else if (options && 'newsTab' in options) url.searchParams.delete('news_tab');
+  } else {
+    url.searchParams.delete('news_tab');
+  }
+
+  if (view === 'admin') {
+    if (options?.adminPage) url.searchParams.set('admin_page', options.adminPage);
+  } else {
+    url.searchParams.delete('admin_page');
+    url.searchParams.delete('admin_evidence');
+  }
+
+  if (view === 'workspace' && normalizedSection === 'terminal') {
+    if (options?.terminalSymbol) url.searchParams.set('t_sym', options.terminalSymbol);
+    if (options?.terminalMode) url.searchParams.set('t_mode', options.terminalMode);
+    if (options?.terminalIntradayDate) url.searchParams.set('t_day', options.terminalIntradayDate);
+    else if (options && 'terminalIntradayDate' in options) url.searchParams.delete('t_day');
+  } else {
+    url.searchParams.delete('t_sym');
+    url.searchParams.delete('t_mode');
+    url.searchParams.delete('t_day');
+  }
+
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
+export function syncResearchUrl(
+  view: ViewKey,
+  filters: ResearchFilterState,
+  context?: StockResearchContext,
+  section?: SectionKey,
+  options?: SyncResearchUrlOptions,
+): string {
+  const nextUrl = buildResearchUrl(view, filters, context, section, options);
+  const historyState = options?.state ?? {};
+  if (options?.mode === 'push') {
+    window.history.pushState(historyState, '', nextUrl);
+  } else {
+    window.history.replaceState(historyState, '', nextUrl);
+  }
+  return nextUrl;
 }
 
 export function researchEventIdFromUrl() {

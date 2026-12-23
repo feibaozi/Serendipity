@@ -39,20 +39,45 @@ function syncAdminNavigationUrl(state: AdminNavigationState, mode: 'replace' | '
   url.searchParams.delete('admin_governance');
   url.searchParams.delete('admin_knowledge');
   const nextUrl = `${url.pathname}${url.search}${url.hash}`;
-  if (mode === 'push') window.history.pushState({}, '', nextUrl);
-  else window.history.replaceState({}, '', nextUrl);
+  if (mode === 'push') window.history.pushState(window.history.state ?? {}, '', nextUrl);
+  else window.history.replaceState(window.history.state ?? {}, '', nextUrl);
 }
 
-export function useAdminNavigation() {
+/**
+ * T1 Guard: `isActive` ensures that when AdminPage is kept alive in background (`display: none`),
+ * this hook NEVER hijacks `popstate` or rewrites the URL back to `view=admin`.
+ */
+export function useAdminNavigation(
+  isActive = true,
+  onRecordAdminNavigate?: (page: AdminWorkspacePage) => void,
+) {
   const [state, setState] = useState<AdminNavigationState>(readAdminNavigationFromUrl);
   const latest = useRef(state);
+  const isActiveRef = useRef(isActive);
 
   useEffect(() => {
-    syncAdminNavigationUrl(state);
-  }, [state]);
+    isActiveRef.current = isActive;
+    if (isActive) {
+      const fromUrl = readAdminNavigationFromUrl();
+      if (fromUrl.page !== latest.current.page || fromUrl.evidenceWorkspace !== latest.current.evidenceWorkspace) {
+        latest.current = fromUrl;
+        setState(fromUrl);
+      }
+    }
+  }, [isActive]);
+
+  useEffect(() => {
+    if (!isActive) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('view') !== 'admin') return;
+    syncAdminNavigationUrl(state, 'replace');
+  }, [state, isActive]);
 
   useEffect(() => {
     const handlePopState = () => {
+      if (!isActiveRef.current) return;
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('view') !== 'admin') return;
       latest.current = readAdminNavigationFromUrl();
       setState(latest.current);
     };
@@ -64,7 +89,13 @@ export function useAdminNavigation() {
     const nextState = { ...latest.current, ...patch };
     latest.current = nextState;
     setState(nextState);
-    syncAdminNavigationUrl(nextState, 'push');
+    if (!isActiveRef.current) return;
+    if (onRecordAdminNavigate) {
+      syncAdminNavigationUrl(nextState, 'replace');
+      onRecordAdminNavigate(nextState.page);
+    } else {
+      syncAdminNavigationUrl(nextState, 'push');
+    }
   };
 
   return [state, update] as const;

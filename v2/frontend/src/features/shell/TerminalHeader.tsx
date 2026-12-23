@@ -28,6 +28,7 @@ import {
 } from '../../components/ui';
 import { useTheme, type ThemeMode } from '../theme/ThemeProvider';
 import { DailyRitualGuide } from './DailyRitualGuide';
+import { HistoryNavButtons, type HistoryNavButtonsProps } from './HistoryNavButtons';
 import { ToolsAndOpsMenu } from './ToolsAndOpsMenu';
 import { primaryZoneForView, viewLabels, type ViewKey } from './navigation';
 
@@ -57,6 +58,7 @@ interface TerminalHeaderProps {
   onPickStock: (symbol: string) => void;
   onOpenDiscovery: () => void;
   onNavigateView: (view: ViewKey) => void;
+  historyNav?: HistoryNavButtonsProps;
 }
 
 function formatYuanBillion(value: unknown): string | null {
@@ -87,6 +89,7 @@ export function TerminalHeader({
   onPickStock,
   onOpenDiscovery,
   onNavigateView,
+  historyNav,
 }: TerminalHeaderProps) {
   const { theme, setTheme, reducedMotion } = useTheme();
   const displayTitle = isObjectResearch ? '标准对象研究' : viewLabels[view];
@@ -219,6 +222,7 @@ export function TerminalHeader({
     <header className="terminal-topbar-wrap">
       <div className="terminal-topbar-inner">
         <div className="terminal-topbar-title">
+          {historyNav && <HistoryNavButtons {...historyNav} />}
           <h1 className="sr-only">{displayTitle}</h1>
           <Suspense
             fallback={

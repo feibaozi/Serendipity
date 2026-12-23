@@ -45,8 +45,40 @@ const TAB_OPTIONS: Array<{ id: QuantTabKey; label: string; icon: React.ReactNode
   { id: 'paper', label: '盘后模拟盘', icon: <Wallet size={14} /> },
 ];
 
-export default function QuantStudioView() {
-  const [activeTab, setActiveTab] = useState<QuantTabKey>('factors');
+export interface QuantStudioViewProps {
+  externalTab?: string;
+  onTabChange?: (tab: QuantTabKey) => void;
+}
+
+const VALID_QUANT_TABS: ReadonlySet<string> = new Set([
+  'factors',
+  'single_eval',
+  'strategies',
+  'backtest',
+  'attribution',
+  'paper',
+]);
+
+export default function QuantStudioView({ externalTab, onTabChange }: QuantStudioViewProps = {}) {
+  const [activeTab, setActiveTab] = useState<QuantTabKey>(() => {
+    const fromUrl = new URLSearchParams(window.location.search).get('quant_tab');
+    if (fromUrl && VALID_QUANT_TABS.has(fromUrl)) return fromUrl as QuantTabKey;
+    return 'factors';
+  });
+
+  useEffect(() => {
+    if (externalTab && VALID_QUANT_TABS.has(externalTab)) {
+      setActiveTab(externalTab as QuantTabKey);
+    }
+  }, [externalTab]);
+
+  const handleSelectTab = useCallback(
+    (next: QuantTabKey) => {
+      setActiveTab(next);
+      onTabChange?.(next);
+    },
+    [onTabChange],
+  );
   const [pitStatus, setPitStatus] = useState<QuantPitStatus | null>(null);
   const [pitLoading, setPitLoading] = useState(true);
   const [pitRefreshing, setPitRefreshing] = useState(false);
@@ -108,12 +140,12 @@ export default function QuantStudioView() {
 
   const handleOpenInSingleEval = (factorId: string) => {
     setSelectedFactorForEval(factorId);
-    setActiveTab('single_eval');
+    handleSelectTab('single_eval');
   };
 
   const handleSendStrategyToBacktest = (strategyId: string) => {
     setSelectedStrategyForBacktest(strategyId);
-    setActiveTab('backtest');
+    handleSelectTab('backtest');
   };
 
   const guard = pitStatus?.sample_adequacy;
@@ -200,7 +232,7 @@ export default function QuantStudioView() {
         <FluidTabs<QuantTabKey>
           options={TAB_OPTIONS}
           value={activeTab}
-          onChange={setActiveTab}
+          onChange={handleSelectTab}
           ariaLabel="量化工作坊模块切换"
           layoutId="quant-studio-tabs"
           size="md"

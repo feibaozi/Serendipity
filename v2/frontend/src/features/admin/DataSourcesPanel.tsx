@@ -24,6 +24,8 @@ const SectorTaxonomyCrosswalkPanel = lazy(() =>
 );
 
 export type DataSourcesPanelProps = {
+  isActive?: boolean;
+  onAdminPageNavigate?: (page: string) => void;
   pipelineRun: PipelineRun | null;
   pipelineLoading: boolean;
   runtime: SchedulerRuntime | null;
@@ -38,6 +40,8 @@ export type DataSourcesPanelProps = {
 };
 
 export function DataSourcesPanel({
+  isActive = true,
+  onAdminPageNavigate,
   pipelineRun,
   pipelineLoading,
   runtime,
@@ -45,7 +49,7 @@ export function DataSourcesPanel({
   onStartQdcSync,
   onStartQdcEodUpdate,
 }: DataSourcesPanelProps) {
-  const [adminNavigation, updateAdminNavigation] = useAdminNavigation();
+  const [adminNavigation, updateAdminNavigation] = useAdminNavigation(isActive, onAdminPageNavigate);
   const { page: sourcePage, evidenceWorkspace } = adminNavigation;
 
   return (

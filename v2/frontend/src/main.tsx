@@ -29,6 +29,8 @@ import { useStockResearchState, type StockResearchContext } from './features/res
 import { SideNav } from './features/shell/SideNav';
 import { RecentFootprintsBar, recordFootprint } from './features/shell/RecentFootprintsBar';
 import { TerminalHeader, TerminalOverlays } from './features/shell/TerminalHeader';
+import { useAppNavigationHistory } from './features/shell/useAppNavigationHistory';
+import type { NavHistoryEntry } from './features/shell/navigationHistory';
 import { ThemeProvider } from './features/theme/ThemeProvider';
 import {
   DataState,
@@ -114,6 +116,13 @@ function App() {
   const [loading, setLoading] = useState({ boot: true, domain: false, theme: false, stock: false });
   const [error, setError] = useState<string | null>(null);
   const [commandOpen, setCommandOpen] = useState(false);
+  const [quantTabExternal, setQuantTabExternal] = useState<string | undefined>(undefined);
+  const [terminalSync, setTerminalSync] = useState<{
+    symbol?: string;
+    mode?: '1d' | '1w' | '1M' | '1m' | '5m';
+    intradayDate?: string;
+    seq: number;
+  }>({ seq: 0 });
 
   const handleBootComplete = useCallback(() => setLoading((prev) => ({ ...prev, boot: false })), []);
   const handleDomainLoadingChange = useCallback((next: boolean) => setLoading((prev) => ({ ...prev, domain: next })), []);
@@ -160,6 +169,61 @@ function App() {
     researchFilters,
     onGlobalError: setError,
   });
+
+  const handleApplyHistoryEntry = useCallback(
+    (entry: NavHistoryEntry) => {
+      setView(entry.view);
+      setSection(normalizeSection(entry.view, entry.section));
+      if (entry.domainId && entry.domainId !== selectedDomain) {
+        setSelectedDomain(entry.domainId);
+      }
+      if (entry.view === 'stock' && entry.symbol) {
+        stockState.setStockSymbol(entry.symbol);
+        stockState.setStockSelectedCode(entry.symbol);
+        stockState.loadStock(entry.symbol, entry.domainId, stockState.stockObservationDate || todayDateValue(), '');
+      }
+      if (entry.view === 'quant' && entry.quantTab) {
+        setQuantTabExternal(entry.quantTab);
+      }
+      if (entry.view === 'workspace' && entry.section === 'terminal') {
+        try {
+          const parsedUrl = new URL(entry.url, window.location.origin);
+          const tSym = parsedUrl.searchParams.get('t_sym') || undefined;
+          const tMode = parsedUrl.searchParams.get('t_mode') as '1d' | '1w' | '1M' | '1m' | '5m' | null;
+          const tDay = parsedUrl.searchParams.get('t_day') || undefined;
+          if (tSym || tMode) {
+            setTerminalSync((prev) => ({
+              symbol: tSym,
+              mode: tMode || '1d',
+              intradayDate: tDay,
+              seq: prev.seq + 1,
+            }));
+          }
+        } catch {
+          // ignore malformed url
+        }
+      }
+    },
+    [selectedDomain, setSelectedDomain, stockState],
+  );
+
+  const navHistory = useAppNavigationHistory({
+    initialView: view,
+    initialSection: section,
+    initialFilters: researchFilters,
+    onApplyEntry: handleApplyHistoryEntry,
+  });
+
+  // Load initial stock if deep-linked via ?view=stock&symbol=...
+  useEffect(() => {
+    const initialSymbol = new URLSearchParams(window.location.search).get('symbol');
+    if (view === 'stock' && initialSymbol && initialSymbol !== stockState.stockSelectedCode) {
+      stockState.setStockSymbol(initialSymbol);
+      stockState.setStockSelectedCode(initialSymbol);
+      stockState.loadStock(initialSymbol, selectedDomain || undefined, todayDateValue(), '');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -287,16 +351,42 @@ function App() {
       .finally(() => setPipelineLoading(false));
   }
 
-  function changeView(nextView: ViewKey) {
+  function navigateTo(
+    nextView: ViewKey,
+    nextSection?: SectionKey,
+    detail?: {
+      terminalSymbol?: string;
+      terminalMode?: string;
+      terminalIntradayDate?: string;
+      terminalDetail?: string;
+    },
+  ) {
     const nextFilters =
       nextView === 'research' && !researchFilters.domainId && selectedDomain
         ? { ...researchFilters, domainId: selectedDomain }
         : researchFilters;
+    const resolvedSection = normalizeSection(nextView, nextSection ?? defaultSections[nextView]);
     setView(nextView);
-    const nextSection = defaultSections[nextView];
-    setSection(nextSection);
+    setSection(resolvedSection);
     if (nextFilters !== researchFilters) setResearchFilters(nextFilters);
-    syncResearchUrl(nextView, nextFilters, undefined, nextSection);
+    navHistory.commitNavigation(
+      {
+        view: nextView,
+        section: resolvedSection,
+        filters: nextFilters,
+        domainId: nextFilters.domainId || selectedDomain || undefined,
+        symbol: nextView === 'stock' ? stockState.stockSelectedCode || stockState.stockSymbol || undefined : undefined,
+        terminalSymbol: detail?.terminalSymbol,
+        terminalMode: detail?.terminalMode,
+        terminalIntradayDate: detail?.terminalIntradayDate,
+        terminalDetail: detail?.terminalDetail,
+      },
+      'push',
+    );
+  }
+
+  function changeView(nextView: ViewKey) {
+    navigateTo(nextView, defaultSections[nextView]);
   }
 
   function changeSection(nextSection: SectionKey) {
@@ -306,14 +396,42 @@ function App() {
       (view === 'stock' || (view === 'research' && (normalized === 'profile' || normalized === 'signals')))
         ? (stockState.stockResearchContext ?? undefined)
         : undefined;
-    syncResearchUrl(view, researchFilters, stockContext, normalized);
+    navHistory.commitNavigation(
+      {
+        view,
+        section: normalized,
+        filters: researchFilters,
+        context: stockContext,
+        domainId: selectedDomain || undefined,
+        symbol: view === 'stock' ? stockState.stockSelectedCode || stockState.stockSymbol || undefined : undefined,
+      },
+      'push',
+    );
+  }
+
+  function selectDomainWithHistory(domainId: string) {
+    if (!domainId || domainId === selectedDomain) return;
+    setSelectedDomain(domainId);
+    const nextFilters = { ...researchFilters, domainId };
+    setResearchFilters(nextFilters);
+    const found = domains.find((d) => d.domain_id === domainId);
+    navHistory.commitNavigation(
+      {
+        view,
+        section,
+        filters: nextFilters,
+        domainId,
+        label: found?.name ? `${view === 'domain' ? '产业图谱' : '盘面总控'} · ${found.name}` : undefined,
+      },
+      'push',
+    );
   }
 
   function changeResearchFilters(patch: Partial<ResearchFilterState>) {
     const next = { ...researchFilters, ...patch };
     setResearchFilters(next);
     if (next.domainId && next.domainId !== selectedDomain) setSelectedDomain(next.domainId);
-    syncResearchUrl('research', next, undefined, section);
+    navHistory.commitNavigation({ view: 'research', section, filters: next, domainId: next.domainId || undefined }, 'replace');
   }
 
   function openResearch(filters: Partial<ResearchFilterState>, options: { preserveSelectedEvent?: boolean } = {}) {
@@ -323,7 +441,7 @@ function App() {
     if (next.domainId && next.domainId !== selectedDomain) setSelectedDomain(next.domainId);
     setView('research');
     setSection('projects');
-    syncResearchUrl('research', next, undefined, 'projects');
+    navHistory.commitNavigation({ view: 'research', section: 'projects', filters: next, domainId: next.domainId || undefined }, 'push');
   }
 
   function openDomainWorkspace(domainId: string) {
@@ -345,7 +463,7 @@ function App() {
     setResearchFilters(nextFilters);
     setView('workspace');
     setSection('domain');
-    syncResearchUrl('workspace', nextFilters, undefined, 'domain');
+    navHistory.commitNavigation({ view: 'workspace', section: 'domain', filters: nextFilters, domainId }, 'push');
   }
 
   function selectStockCandidate(candidate: StockSearchItem) {
@@ -373,31 +491,39 @@ function App() {
     setResearchFilters(nextFilters);
     setView('stock');
     setSection('profile');
-    syncResearchUrl('stock', nextFilters, undefined, 'profile');
+    navHistory.commitNavigation(
+      {
+        view: 'stock',
+        section: 'profile',
+        filters: nextFilters,
+        symbol: candidate.stock_code,
+        label: candidate.stock_name ? `个股 · ${candidate.stock_name} (${candidate.stock_code})` : `个股 · ${candidate.stock_code}`,
+      },
+      'push',
+    );
     stockState.loadStock(candidate.stock_code, undefined, nextObservationDate, '');
   }
 
+  // T2 fix: single atomic navigation commit with symbol in URL (zero ghost entries)
   function pickStock(symbol: string, context?: StockResearchContext) {
     if (!symbol) return;
     const nextObservationDate = context?.snapshotDate || todayDateValue();
     if (context?.domainId && context.domainId !== selectedDomain) setSelectedDomain(context.domainId);
     stockState.setStockResearchContext(context ?? null);
     stockState.setStockObservationDate(nextObservationDate);
+    const nextFilters = context
+      ? {
+          ...researchFilters,
+          domainId: context.domainId ?? researchFilters.domainId,
+          themeId: context.themeId ?? researchFilters.themeId,
+          actionLabel: context.actionLabel ?? researchFilters.actionLabel,
+          snapshotDate: context.snapshotDate ?? researchFilters.snapshotDate,
+        }
+      : researchFilters;
     if (context) {
-      const next = {
-        ...researchFilters,
-        domainId: context.domainId ?? researchFilters.domainId,
-        themeId: context.themeId ?? researchFilters.themeId,
-        actionLabel: context.actionLabel ?? researchFilters.actionLabel,
-        snapshotDate: context.snapshotDate ?? researchFilters.snapshotDate,
-      };
-      setResearchFilters(next);
-      setSection('signals');
-      syncResearchUrl('research', next, context, 'signals');
+      setResearchFilters(nextFilters);
     } else {
       researchState.setSelectedResearchEvent('');
-      setSection('profile');
-      syncResearchUrl('research', researchFilters, undefined, 'profile');
     }
     stockState.setStockSymbol(symbol);
     stockState.setStockSelectedCode(symbol);
@@ -406,7 +532,17 @@ function App() {
     stockState.setStockError(null);
     setView('stock');
     setSection('profile');
-    syncResearchUrl('stock', researchFilters, context ?? undefined, 'profile');
+    navHistory.commitNavigation(
+      {
+        view: 'stock',
+        section: 'profile',
+        filters: nextFilters,
+        context: context ?? undefined,
+        domainId: nextFilters.domainId || undefined,
+        symbol,
+      },
+      'push',
+    );
     stockState.loadStock(symbol, context?.domainId, nextObservationDate, context?.themeId || '');
   }
 
@@ -418,7 +554,7 @@ function App() {
     domainState.setSelectedTheme(target.theme_id);
     setView('domain');
     setSection('themes');
-    syncResearchUrl('domain', researchFilters, undefined, 'themes');
+    navHistory.commitNavigation({ view: 'domain', section: 'themes', filters: researchFilters, domainId: domainId || undefined }, 'push');
   }
 
   function openBriefChainNode(target: BriefChainTarget) {
@@ -427,7 +563,7 @@ function App() {
     domainState.setSelectedChainNode(target.node_id);
     setView('domain');
     setSection('monitor');
-    syncResearchUrl('domain', researchFilters, undefined, 'monitor');
+    navHistory.commitNavigation({ view: 'domain', section: 'monitor', filters: researchFilters, domainId: domainId || undefined }, 'push');
   }
 
   function openBriefCatalyst(target: BriefCatalystTarget) {
@@ -439,12 +575,12 @@ function App() {
       domainState.setSelectedTheme(target.theme_id);
       setView('domain');
       setSection('themes');
-      syncResearchUrl('domain', researchFilters, undefined, 'themes');
+      navHistory.commitNavigation({ view: 'domain', section: 'themes', filters: researchFilters, domainId: domainId || undefined }, 'push');
       return;
     }
     setView('workspace');
     setSection('domain');
-    syncResearchUrl('workspace', researchFilters, undefined, 'domain');
+    navHistory.commitNavigation({ view: 'workspace', section: 'domain', filters: researchFilters, domainId: domainId || undefined }, 'push');
     window.setTimeout(() => {
       document.getElementById('workspace-news-policy-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 0);
@@ -500,8 +636,7 @@ function App() {
       return;
     }
     if (action.target_type === 'data_quality') {
-      setView('admin');
-      syncResearchUrl('admin', researchFilters);
+      navigateTo('admin');
     }
   }
 
@@ -594,7 +729,7 @@ function App() {
     researchState.setSelectedResearchEvent(researchEventId);
     setView('research');
     setSection('projects');
-    syncResearchUrl('research', next, undefined, 'projects');
+    navHistory.commitNavigation({ view: 'research', section: 'projects', filters: next, domainId: next.domainId || undefined }, 'push');
     window.setTimeout(() => {
       document.getElementById('research-detail-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 0);
@@ -635,6 +770,17 @@ function App() {
             }}
             onOpenDiscovery={() => changeView('discovery')}
             onNavigateView={changeView}
+            historyNav={{
+              entries: navHistory.entries,
+              cursor: navHistory.cursor,
+              canGoBack: navHistory.canGoBack,
+              canGoForward: navHistory.canGoForward,
+              prevEntry: navHistory.prevEntry,
+              nextEntry: navHistory.nextEntry,
+              onBack: navHistory.goBack,
+              onForward: navHistory.goForward,
+              onJumpTo: navHistory.jumpTo,
+            }}
           />
 
           {!isObjectResearch && (
@@ -658,6 +804,7 @@ function App() {
               section={section}
               onChangeView={changeView}
               onChangeSection={changeSection}
+              onNavigate={navigateTo}
             />
           )}
 
@@ -677,7 +824,7 @@ function App() {
               }
               controls={
                 view === 'domain' || view === 'workspace' ? (
-                  <DomainSelector domains={domains} selectedDomain={selectedDomain} onSelect={setSelectedDomain} />
+                  <DomainSelector domains={domains} selectedDomain={selectedDomain} onSelect={selectDomainWithHistory} />
                 ) : undefined
               }
             />
@@ -709,6 +856,8 @@ function App() {
                   setSection,
                   syncResearchUrl,
                   researchFilters,
+                  onNavigateTo: navigateTo,
+                  terminalSync,
                 }}
               />
             )}
@@ -767,13 +916,23 @@ function App() {
 
             {view === 'quant' && (
               <React.Suspense fallback={<div className="panel-loading">加载量化工作坊…</div>}>
-                <QuantStudioView />
+                <QuantStudioView
+                  externalTab={quantTabExternal}
+                  onTabChange={(tab) => {
+                    setQuantTabExternal(tab);
+                    navHistory.commitNavigation({ view: 'quant', section: 'overview', filters: researchFilters, quantTab: tab }, 'push');
+                  }}
+                />
               </React.Suspense>
             )}
 
             {view === 'admin' && (
               <AdminPage>
                 <DataSourcesPanel
+                  isActive={view === 'admin'}
+                  onAdminPageNavigate={(page) => {
+                    navHistory.commitNavigation({ view: 'admin', section: 'overview', filters: researchFilters, adminPage: page }, 'push');
+                  }}
                   pipelineRun={pipelineRun}
                   pipelineLoading={pipelineLoading}
                   runtime={schedulerRuntime}
