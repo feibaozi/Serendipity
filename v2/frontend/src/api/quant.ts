@@ -828,6 +828,7 @@ export function runQuantBacktest(payload: {
   slippage_bps?: number;
   max_participation_rate?: number;
   impact_coeff?: number;
+  exclude_unlock_30d_ratio_gt?: number | null;
 }) {
   return postJson<QuantBacktestRunItem>('/api/v2/quant/backtests/run', payload);
 }

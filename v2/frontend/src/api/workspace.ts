@@ -1058,3 +1058,52 @@ export function fetchCockpitMacroErp(params?: {
     })}`,
   );
 }
+
+export interface MarketChipInstRadarsData {
+  as_of_date: string;
+  broker_effective_month: string | null;
+  broker_new_consensus: Array<{
+    code6: string;
+    symbol: string;
+    name: string;
+    month: string;
+    broker_count: number;
+    prev_month_broker_count: number;
+    is_new_consensus: boolean;
+    brokers: string[];
+  }>;
+  survey_surge: Array<{
+    code6: string;
+    symbol: string;
+    name: string;
+    recent_30d_count: number;
+    past_12m_monthly_avg: number;
+    surv_surge_ratio: number | null;
+    latest_surv_date: string;
+  }>;
+  unlock_warning_30d: Array<{
+    code6: string;
+    symbol: string;
+    next_float_date: string;
+    days_to_float: number;
+    total_float_ratio_30d_pct: number | null;
+    total_float_share_30d: number | null;
+    event_count: number;
+    share_types: string[];
+  }>;
+  pit_enforced: boolean;
+  writes_performed: boolean;
+  llm_calls: number;
+}
+
+export function fetchMarketChipInstRadars(params?: {
+  tradeDate?: string;
+  limit?: number;
+}): Promise<ApiResponse<MarketChipInstRadarsData>> {
+  return getJson<ApiResponse<MarketChipInstRadarsData>>(
+    `/api/v2/workspace/cockpit/chip-inst-radars${buildQuery({
+      trade_date: params?.tradeDate,
+      limit: params?.limit ? String(params.limit) : '30',
+    })}`,
+  );
+}

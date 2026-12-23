@@ -48,6 +48,7 @@ class BacktestRunConfig(BaseModel):
     max_participation_rate: float = Field(default=0.05, gt=0.0, le=1.0)
     impact_coeff: float = Field(default=0.1, ge=0.0, le=2.0)
     lot_size: int = Field(default=100, ge=1)
+    exclude_unlock_30d_ratio_gt: float | None = Field(default=None, gt=0.0, le=100.0)
 
 
 def load_benchmark_returns(
@@ -419,6 +420,16 @@ def run_vectorized_backtest(
         if benchmark_returns is not None
         else load_benchmark_returns(config.benchmark_code, trade_days, config=qcfg)
     )
+
+    # Optional PIT-safe future 30D unlock risk clearance filter (Package E2)
+    if config.exclude_unlock_30d_ratio_gt is not None and intents:
+        from app.stock_research.chip_and_inst import filter_intents_by_pit_unlock
+
+        intents, _unlock_audit = filter_intents_by_pit_unlock(
+            intents,
+            exclude_unlock_30d_ratio_gt=config.exclude_unlock_30d_ratio_gt,
+            qdc_root=qcfg.qdc_root,
+        )
 
     # Group intents by signal trade_day
     intents_by_day: dict[str, dict[str, float]] = {}

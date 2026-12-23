@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, Check, CheckCircle2, ChevronDown, Flame, LayoutGrid, Layers3, ListChecks, Pause, Play, RefreshCw, Send, ShieldAlert, ShieldCheck, Sparkles, X } from 'lucide-react';
 import {
   createMarketDiscoveryAnomalyRun,
@@ -36,6 +36,8 @@ import { EastmoneySectorWorkbench } from './discovery/EastmoneySectorWorkbench';
 import { SectorRotationHeatmap } from './discovery/SectorRotationHeatmap';
 import { FluidTabs } from './ui';
 import { useMarketDiscoveryBoardState } from '../features/discovery/useMarketDiscoveryBoardState';
+
+const ChipInstRadarStrip = lazy(() => import('./discovery/ChipInstRadarStrip'));
 
 const FACTOR_LABELS: Record<string, string> = {
   relative_strength: '相对强度',
@@ -945,6 +947,9 @@ export function MarketDiscoveryPanel({ section = 'radar' }: { section?: MarketDi
       </div>}
 
       {section === 'radar' && <>
+      <Suspense fallback={<div className="panel-loading">加载筹码排雷与机构暗线三榜单雷达…</div>}>
+        <ChipInstRadarStrip tradeDate={tradeDate} />
+      </Suspense>
       <section className={`market-discovery-readiness market-discovery-readiness-${publishedBoardReadiness?.status ?? 'passed'}`}>
         <div className="market-discovery-readiness-head">
           <div>

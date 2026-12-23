@@ -178,6 +178,16 @@ def run_event_backtest(
         else load_benchmark_returns(config.benchmark_code, trade_days, config=qcfg)
     )
 
+    # Optional PIT-safe future 30D unlock risk clearance filter (Package E2)
+    if config.exclude_unlock_30d_ratio_gt is not None and intents:
+        from app.stock_research.chip_and_inst import filter_intents_by_pit_unlock
+
+        intents, _unlock_audit = filter_intents_by_pit_unlock(
+            intents,
+            exclude_unlock_30d_ratio_gt=config.exclude_unlock_30d_ratio_gt,
+            qdc_root=qcfg.qdc_root,
+        )
+
     # Group intents by signal trade_day
     intents_by_day: dict[str, list[TargetIntent]] = {}
     touched_insts: set[str] = set()

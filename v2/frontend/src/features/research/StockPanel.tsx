@@ -66,6 +66,7 @@ import {
 
 const TradingViewKlineChart = lazy(() => import('../../components/charts/TradingViewKlineChart'));
 const StockQdcIntelPanel = lazy(() => import('./StockQdcIntelPanel'));
+const StockChipAndInstPanel = lazy(() => import('./StockChipAndInstPanel'));
 
 export interface StockPanelProps {
   nodeOptions: Array<{ node_id: string; name: string }>;
@@ -619,6 +620,22 @@ export function StockPanel({ nodeOptions, chainNodeId, onChainNodeChange, symbol
             }
           >
             <StockQdcIntelPanel symbol={resolvedCode6} />
+          </Suspense>
+        )}
+        {resolvedCode6 && (
+          <Suspense
+            fallback={
+              <article className="panel">
+                <p className="text-xs m-0" style={{ color: 'var(--fg-muted)' }}>
+                  正在按需加载筹码供给排雷与机构暗线玻璃箱面板…
+                </p>
+              </article>
+            }
+          >
+            <StockChipAndInstPanel
+              symbol={resolvedCode6}
+              asOfDate={observationDate || researchContext?.snapshotDate}
+            />
           </Suspense>
         )}
         {!qdcDomains && (

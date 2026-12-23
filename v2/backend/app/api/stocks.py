@@ -6,6 +6,7 @@ from pydantic import BaseModel
 
 from app.data_history.stock_basic import search_stock_basic_records
 from app.db.connection import get_market_db_path
+from app.stock_research.chip_and_inst import get_stock_chip_and_inst_intel
 from app.stock_research.graph_exposure import get_stock_graph_exposure
 from app.stock_research.profile import build_stock_profile
 from app.stock_research.evaluation import evaluate_stock
@@ -116,6 +117,20 @@ def stock_graph_exposure(symbol: str) -> StockProfileResponse:
     """Read-only M2 chain purity exposures and rev=4 1-hop relation neighbors (0 LLM)."""
     try:
         data = get_stock_graph_exposure(symbol)
+    except ValueError as exc:
+        return StockProfileResponse(ok=False, data=None, error=str(exc))
+    return StockProfileResponse(ok=True, data=data, error=None)
+
+
+@router.get("/{symbol}/chip-inst-intel", response_model=StockProfileResponse)
+def stock_chip_inst_intel(
+    symbol: str,
+    as_of_date: str | None = Query(default=None, max_length=10),
+    qdc_root: str | None = Query(default=None, max_length=300),
+) -> StockProfileResponse:
+    """Read-only PIT chip supply risk clearance & institutional dark-line intelligence (0 LLM)."""
+    try:
+        data = get_stock_chip_and_inst_intel(symbol, as_of_date=as_of_date, qdc_root=qdc_root)
     except ValueError as exc:
         return StockProfileResponse(ok=False, data=None, error=str(exc))
     return StockProfileResponse(ok=True, data=data, error=None)

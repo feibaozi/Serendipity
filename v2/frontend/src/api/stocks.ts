@@ -598,3 +598,145 @@ export function fetchStockGraphExposure(
     `/api/v2/stocks/${encodeURIComponent(symbol)}/graph-exposure`,
   );
 }
+
+export interface StockUnlockItem {
+  float_date: string;
+  ann_date: string;
+  days_to_float: number;
+  holder_name: string;
+  share_type: string;
+  float_share: number | null;
+  float_ratio_pct: number | null;
+}
+
+export interface StockBlockTradeItem {
+  trade_date: string;
+  close: number | null;
+  trade_price: number | null;
+  discount_rate_pct: number | null;
+  trade_count: number;
+  volume_wan_shares: number | null;
+  amount_wan: number | null;
+  float_mcap_ratio_pct: number | null;
+}
+
+export interface StockHolderNumPeriod {
+  report_date: string;
+  ann_date: string;
+  holder_count: number | null;
+  change_ratio_pct: number | null;
+  avg_holdings_market_value: number | null;
+  avg_holdings_shares: number | null;
+}
+
+export interface StockSurveyItem {
+  surv_date: string;
+  rece_org: string;
+  org_type: string;
+  rece_mode: string;
+  rece_place: string;
+}
+
+export interface StockChipInstIntelData {
+  symbol: string;
+  code6: string;
+  as_of_date: string;
+  unlocks: {
+    summary: {
+      ratio_30d_pct: number;
+      share_30d: number;
+      count_30d: number;
+      ratio_90d_pct: number;
+      share_90d: number;
+      count_90d: number;
+      ratio_180d_pct: number;
+      share_180d: number;
+      count_180d: number;
+      by_share_type: Array<{ share_type: string; ratio_180d_pct: number; count: number }>;
+    };
+    items: StockUnlockItem[];
+  };
+  block_trades: {
+    summary: {
+      trade_count: number;
+      total_amount_wan: number;
+      weighted_discount_rate_pct: number | null;
+      cum_float_mcap_ratio_pct: number;
+    };
+    items: StockBlockTradeItem[];
+  };
+  equity_events: Array<{
+    ann_date: string;
+    holder_name: string;
+    holder_type: string;
+    direction: string;
+    change_vol: number | null;
+    change_ratio_pct: number | null;
+    avg_price: number | null;
+  }>;
+  holder_num: {
+    periods: StockHolderNumPeriod[];
+    latest_change_ratio_pct: number | null;
+    consecutive_decrease_periods: number;
+  };
+  surveys: {
+    summary: {
+      recent_30d_count: number;
+      past_12m_total_count: number;
+      past_12m_monthly_avg: number;
+      surv_surge_ratio: number | null;
+      org_type_breakdown: Array<{ org_type: string; count: number }>;
+    };
+    items: StockSurveyItem[];
+  };
+  broker_recommend: {
+    target_month: string;
+    current_month_broker_count: number;
+    current_month_brokers: string[];
+    consecutive_months: number;
+    crowding_label: string;
+    recent_months: Array<{ month: string; broker_count: number; brokers: string[] }>;
+  };
+  quarterly_holdings: {
+    quarterly_lag_notice: string;
+    fund_summary: {
+      report_period: string;
+      fund_holder_count: number | null;
+      holding_shares: number | null;
+      holding_market_cap: number | null;
+      share_change: string;
+      share_change_ratio_pct: number | null;
+    } | null;
+    free_top10_meta: { report_period: string | null; announce_date: string | null };
+    free_top10: Array<{
+      shareholder_name: string;
+      shareholder_type: string;
+      end_holding_qty: number | null;
+      end_holding_change: string;
+      change_ratio_pct: number | null;
+      market_cap: number | null;
+    }>;
+  };
+  glassbox: {
+    formula: string;
+    substitution: string;
+    lineage: {
+      datasets: string[];
+      as_of_date: string;
+      availability_note: string;
+      limitations: string[];
+    };
+  };
+  writes_performed: boolean;
+  llm_calls: number;
+}
+
+export function fetchStockChipInstIntel(
+  symbol: string,
+  asOfDate?: string,
+): Promise<ApiResponse<StockChipInstIntelData>> {
+  const qs = asOfDate ? `?as_of_date=${encodeURIComponent(asOfDate)}` : '';
+  return getJson<ApiResponse<StockChipInstIntelData>>(
+    `/api/v2/stocks/${encodeURIComponent(symbol)}/chip-inst-intel${qs}`,
+  );
+}

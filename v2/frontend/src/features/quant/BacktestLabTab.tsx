@@ -85,6 +85,7 @@ export function BacktestLabTab({ initialStrategyId, refreshTick }: BacktestLabTa
   const [benchmarkCode, setBenchmarkCode] = useState('000300.XSHG');
   const [initialCapital, setInitialCapital] = useState(1_000_000);
   const [priceMode, setPriceMode] = useState<'next_open' | 'vwap' | 'close'>('next_open');
+  const [excludeUnlockGt, setExcludeUnlockGt] = useState<string>('');
 
   // Multi-run overlay selection (up to 5 runs)
   const [checkedRunIds, setCheckedRunIds] = useState<string[]>([]);
@@ -202,6 +203,7 @@ export function BacktestLabTab({ initialStrategyId, refreshTick }: BacktestLabTa
         benchmark_code: benchmarkCode,
         initial_capital: initialCapital,
         execution_price_mode: priceMode,
+        exclude_unlock_30d_ratio_gt: excludeUnlockGt ? Number(excludeUnlockGt) : null,
       });
       toast.success(
         `回测完成 (${res.engine_type === 'event_astock' ? 'A股高保真' : '极速向量化'}): 总收益 ${fmtPct(res.kpis.total_return)} · 夏普 ${fmtNum(res.kpis.sharpe_annual)}`,
@@ -462,6 +464,21 @@ export function BacktestLabTab({ initialStrategyId, refreshTick }: BacktestLabTa
               <option value="next_open">次日开盘价 (next_open)</option>
               <option value="vwap">次日成交均价 (vwap)</option>
               <option value="close">次日收盘价 (close)</option>
+            </select>
+          </label>
+
+          <label className="quant-field">
+            <span>解禁排雷过滤（PIT）</span>
+            <select
+              className="quant-select"
+              value={excludeUnlockGt}
+              onChange={(e) => setExcludeUnlockGt(e.target.value)}
+              data-testid="quant-bt-unlock-filter-select"
+            >
+              <option value="">不过滤未来解禁</option>
+              <option value="3">剔除未来30日解禁 &gt; 3%</option>
+              <option value="5">剔除未来30日解禁 &gt; 5%</option>
+              <option value="10">剔除未来30日解禁 &gt; 10%</option>
             </select>
           </label>
 
