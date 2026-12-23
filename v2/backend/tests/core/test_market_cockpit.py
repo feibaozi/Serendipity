@@ -8,6 +8,11 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
+from app.market_cockpit.capital_queries import (
+    get_capital_leaders,
+    get_capital_overview,
+    get_etf_flows,
+)
 from app.market_cockpit.queries import (
     get_cockpit_status,
     get_instrument_bars,
@@ -187,3 +192,90 @@ def test_market_cockpit_sync_bars_and_intraday_replay(tmp_path: Path) -> None:
     assert macro["ready"] is True
     assert macro["latest_day"]["north_metric"] == "turnover"
     assert macro["latest_day"]["north_unit"] == "CNY_100million"
+
+
+@pytest.mark.core
+def test_market_cockpit_phase2_capital_etf_and_leaders(tmp_path: Path) -> None:
+    qdc_root = tmp_path / "qdc"
+    _seed_synthetic_qdc(qdc_root)
+    days = [date(2026, 11, 2) + timedelta(days=i) for i in range(5)]
+    ts_list = [int(datetime(d.year, d.month, d.day, 0, 0, tzinfo=SH_TZ).timestamp() * 1000) for d in days]
+    d_strs = [d.isoformat() for d in days]
+
+    # Seed ETF daily + shares + nav
+    _write_pq(
+        qdc_root / "cn_etf_1d" / "2026-11.parquet",
+        pa.table({
+            "ts": ts_list,
+            "symbol": ["510300.XSHG"] * 5,
+            "open": [4.0, 4.05, 4.1, 4.08, 4.12],
+            "high": [4.08, 4.12, 4.15, 4.14, 4.18],
+            "low": [3.98, 4.02, 4.06, 4.04, 4.10],
+            "close": [4.05, 4.10, 4.08, 4.12, 4.16],
+            "volume": [1e8] * 5,
+            "amount": [4.1e8] * 5,
+            "source": ["test"] * 5,
+        }),
+    )
+    _write_pq(
+        qdc_root / "imai_etf" / "2026-11.parquet",
+        pa.table({
+            "date": days,
+            "code": ["510300"] * 5,
+            "name": ["沪深300ETF"] * 5,
+            "exchange": ["SSE"] * 5,
+            "etf_type": ["ETF"] * 5,
+            "shares": [1e9, 1.05e9, 1.02e9, 1.10e9, 1.20e9],
+            "source": ["test"] * 5,
+        }),
+    )
+    # Seed margin + call auction
+    _write_pq(
+        qdc_root / "cn_margin" / "2026-11.parquet",
+        pa.table({
+            "trade_date": d_strs,
+            "exchange": ["SSE"] * 5,
+            "symbol": ["600519"] * 5,
+            "name": ["贵州茅台"] * 5,
+            "margin_balance": [2e10, 2.05e10, 2.03e10, 2.1e10, 2.15e10],
+            "margin_buy_amount": [5e8, 6e8, 4e8, 7e8, 8e8],
+            "margin_repay_amount": [4e8, 3e8, 5e8, 4e8, 5e8],
+            "short_sell_balance": [1e7] * 5,
+            "margin_total_balance": [2.01e10, 2.06e10, 2.04e10, 2.11e10, 2.16e10],
+        }),
+    )
+    _write_pq(
+        qdc_root / "cn_auction_1d" / "2026-11.parquet",
+        pa.table({
+            "trade_date": [d_strs[-1], d_strs[-1]],
+            "symbol": ["600519.XSHG", "000001.XSHE"],
+            "name": ["贵州茅台", "平安银行"],
+            "auction_price": [1550.0, 10.1],
+            "auction_change": [3.5, -3.2],
+            "auction_amount": [2e8, 1.2e8],
+            "auction_turnover_rate": [0.5, 0.8],
+            "call_auction_vol_ratio": [2.4, 1.9],
+        }),
+    )
+
+    db_path = tmp_path / "market_cockpit.sqlite"
+    res = sync_market_cockpit(source_root=qdc_root, db_path=db_path, since_date="2026-11-01", full=True)
+    assert res["status"] == "succeeded"
+
+    ov = get_capital_overview(trade_date=d_strs[-1], limit=10, db_path=db_path)
+    assert ov["ready"] is True
+    assert ov["writes_performed"] is False
+    assert ov["etf_flow_trade_day"] == d_strs[-1]
+    assert len(ov["etf_category_summary"]) == 1
+    assert ov["etf_category_summary"][0]["category"] == "broad"
+
+    ef = get_etf_flows(trade_date=d_strs[-1], category="broad", sort="inflow", limit=10, db_path=db_path)
+    assert ef["ready"] is True
+    assert ef["items"][0]["code"] == "510300"
+    assert ef["items"][0]["est_net_flow_yuan"] > 0
+
+    ld = get_capital_leaders(trade_date=d_strs[-1], limit=5, qdc_root=qdc_root)
+    assert ld["margin_trade_day"] == d_strs[-1]
+    assert ld["margin_top_buy"][0]["code"] == "600519"
+    assert ld["auction_surge"][0]["code"] == "600519"
+    assert ld["auction_plunge"][0]["code"] == "000001"

@@ -18,6 +18,11 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.market_cockpit.capital_queries import (
+    get_capital_leaders,
+    get_capital_overview,
+    get_etf_flows,
+)
 from app.market_cockpit.queries import (
     get_cockpit_status,
     get_instrument_bars,
@@ -229,6 +234,44 @@ def workspace_cockpit_macro_series(
 ) -> WorkspaceResponse:
     try:
         data = get_macro_panel_series(end_date=end_date, limit=limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return WorkspaceResponse(ok=True, data=data, error=None)
+
+
+@router.get("/cockpit/capital-overview", response_model=WorkspaceResponse)
+def workspace_cockpit_capital_overview(
+    trade_date: str | None = Query(default=None, max_length=10),
+    limit: int = Query(default=60, ge=5, le=500),
+) -> WorkspaceResponse:
+    try:
+        data = get_capital_overview(trade_date=trade_date, limit=limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return WorkspaceResponse(ok=True, data=data, error=None)
+
+
+@router.get("/cockpit/etf-flows", response_model=WorkspaceResponse)
+def workspace_cockpit_etf_flows(
+    trade_date: str | None = Query(default=None, max_length=10),
+    category: str = Query(default="all", max_length=20),
+    sort: str = Query(default="inflow", max_length=16),
+    limit: int = Query(default=25, ge=5, le=100),
+) -> WorkspaceResponse:
+    try:
+        data = get_etf_flows(trade_date=trade_date, category=category, sort=sort, limit=limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return WorkspaceResponse(ok=True, data=data, error=None)
+
+
+@router.get("/cockpit/leaders", response_model=WorkspaceResponse)
+def workspace_cockpit_leaders(
+    trade_date: str | None = Query(default=None, max_length=10),
+    limit: int = Query(default=15, ge=5, le=50),
+) -> WorkspaceResponse:
+    try:
+        data = get_capital_leaders(trade_date=trade_date, limit=limit)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return WorkspaceResponse(ok=True, data=data, error=None)

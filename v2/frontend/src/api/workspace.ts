@@ -677,3 +677,125 @@ export function fetchCockpitMacroSeries(params?: {
     })}`,
   );
 }
+
+export interface CockpitEtfCategorySummary {
+  category: string;
+  etf_count: number;
+  net_flow_yuan: number | null;
+  inflow_yuan: number | null;
+  outflow_yuan: number | null;
+  amount_yuan: number | null;
+}
+
+export interface CockpitCapitalOverviewData {
+  ready: boolean;
+  trade_date: string | null;
+  margin_trade_day: string | null;
+  chips_trade_day: string | null;
+  hsgt_trade_day: string | null;
+  etf_flow_trade_day: string | null;
+  latest: CockpitMacroDay | null;
+  latest_margin: CockpitMacroDay | null;
+  latest_chips: CockpitMacroDay | null;
+  latest_hsgt: CockpitMacroDay | null;
+  series: CockpitMacroDay[];
+  etf_category_summary: CockpitEtfCategorySummary[];
+  writes_performed: boolean;
+  llm_calls: number;
+}
+
+export interface CockpitEtfFlowItem {
+  trade_day: string;
+  code: string;
+  symbol: string;
+  name: string | null;
+  category: string;
+  close: number | null;
+  pct_chg: number | null;
+  amount_yuan: number | null;
+  shares: number | null;
+  shares_change: number | null;
+  est_net_flow_yuan: number | null;
+  unit_nav: number | null;
+  premium_rate_pct: number | null;
+}
+
+export interface CockpitEtfFlowsData {
+  ready: boolean;
+  trade_date: string | null;
+  category: string;
+  sort: string;
+  items: CockpitEtfFlowItem[];
+  writes_performed: boolean;
+  llm_calls: number;
+}
+
+export interface CockpitMarginLeaderItem {
+  code: string;
+  name: string;
+  margin_balance: number | null;
+  margin_buy_amount: number | null;
+  margin_repay_amount: number | null;
+  margin_net_buy: number | null;
+}
+
+export interface CockpitAuctionLeaderItem {
+  code: string;
+  name: string;
+  auction_price: number | null;
+  auction_change: number | null;
+  auction_amount: number | null;
+  auction_turnover_rate: number | null;
+  vol_ratio: number | null;
+}
+
+export interface CockpitCapitalLeadersData {
+  margin_trade_day: string | null;
+  margin_top_buy: CockpitMarginLeaderItem[];
+  margin_top_sell: CockpitMarginLeaderItem[];
+  auction_trade_day: string | null;
+  auction_surge: CockpitAuctionLeaderItem[];
+  auction_plunge: CockpitAuctionLeaderItem[];
+  writes_performed: boolean;
+  llm_calls: number;
+}
+
+export function fetchCockpitCapitalOverview(params?: {
+  tradeDate?: string;
+  limit?: number;
+}): Promise<ApiResponse<CockpitCapitalOverviewData>> {
+  return getJson<ApiResponse<CockpitCapitalOverviewData>>(
+    `/api/v2/workspace/cockpit/capital-overview${buildQuery({
+      trade_date: params?.tradeDate,
+      limit: params?.limit ? String(params.limit) : '60',
+    })}`,
+  );
+}
+
+export function fetchCockpitEtfFlows(params?: {
+  tradeDate?: string;
+  category?: string;
+  sort?: 'inflow' | 'outflow' | 'amount' | 'premium';
+  limit?: number;
+}): Promise<ApiResponse<CockpitEtfFlowsData>> {
+  return getJson<ApiResponse<CockpitEtfFlowsData>>(
+    `/api/v2/workspace/cockpit/etf-flows${buildQuery({
+      trade_date: params?.tradeDate,
+      category: params?.category || 'all',
+      sort: params?.sort || 'inflow',
+      limit: params?.limit ? String(params.limit) : '25',
+    })}`,
+  );
+}
+
+export function fetchCockpitLeaders(params?: {
+  tradeDate?: string;
+  limit?: number;
+}): Promise<ApiResponse<CockpitCapitalLeadersData>> {
+  return getJson<ApiResponse<CockpitCapitalLeadersData>>(
+    `/api/v2/workspace/cockpit/leaders${buildQuery({
+      trade_date: params?.tradeDate,
+      limit: params?.limit ? String(params.limit) : '15',
+    })}`,
+  );
+}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import * as echarts from 'echarts';
 import {
   ArrowLeft,
@@ -28,10 +28,13 @@ import {
 import { FluidTabs, MagicCard } from '../../components/ui';
 import { useTheme } from '../theme/ThemeProvider';
 
+const MarketCapitalMatrix = lazy(() => import('./MarketCapitalMatrix'));
+
 export interface MarketTerminalViewProps {
   initialSymbol?: string;
   tradeDate?: string;
   onSelectTradeDate?: (nextDate: string) => void;
+  onPickStock?: (code: string) => void;
 }
 
 type ChartMode = '1d' | '1w' | '1M' | '1m' | '5m';
@@ -66,6 +69,7 @@ export default function MarketTerminalView({
   initialSymbol = '000001.XSHG',
   tradeDate,
   onSelectTradeDate,
+  onPickStock,
 }: MarketTerminalViewProps) {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
@@ -1181,6 +1185,24 @@ export default function MarketTerminalView({
           </div>
         </MagicCard>
       )}
+      {/* Phase 2: 6-Channel Capital Flow & Market Breadth Matrix */}
+      <Suspense
+        fallback={
+          <div className="surface-2-card rounded-xl p-4 text-xs" style={{ color: 'var(--fg-muted)' }}>
+            正在加载 6 路大盘资金流向与底盘广度矩阵…
+          </div>
+        }
+      >
+        <MarketCapitalMatrix
+          tradeDate={replayDate || undefined}
+          onPickStock={onPickStock}
+          onSelectEtfSymbol={(sym) => {
+            setSymbol(sym);
+            setAssetType('etf');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+        />
+      </Suspense>
     </div>
   );
 }

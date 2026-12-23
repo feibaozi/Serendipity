@@ -33,6 +33,7 @@ import {
 } from '../shell/navigation';
 import type { MarketEnvironmentPanel, MarketSnapshotPanel } from './WorkspacePanels';
 import { CommandStripBar } from './CommandStripBar';
+import { CockpitMacroPulseStrip } from './CockpitMacroPulseStrip';
 import { LiteBarraStylesCard, MarketIndicesAndStylesBar } from './MarketIndicesAndStylesBar';
 import { PersonalWatchlistCard } from './PersonalWatchlistCard';
 import { QuantPaperPulseCard } from './QuantPaperPulseCard';
@@ -338,17 +339,29 @@ export function WorkspacePage({
     [researchFilters, setSection, syncResearchUrl],
   );
 
+  const openSentimentTab = useCallback(() => {
+    setSection('sentiment');
+    syncResearchUrl('workspace', researchFilters, undefined, 'sentiment');
+  }, [researchFilters, setSection, syncResearchUrl]);
+
   const indicesAndStylesSlot = (
-    <MarketIndicesAndStylesBar
-      marketPulse={cockpit.marketPulse.data}
-      marketPulseLoading={cockpit.marketPulse.loading}
-      marketPulseError={cockpit.marketPulse.error}
-      stylesPulse={cockpit.quantPulse.data?.styles ?? null}
-      stylesLoading={cockpit.quantPulse.loading}
-      stylesError={cockpit.quantPulse.error}
-      showStyles={false}
-      onSelectIndex={openTerminalForIndex}
-    />
+    <div className="space-y-3">
+      <CockpitMacroPulseStrip
+        tradeDate={effectiveTradeDate || undefined}
+        onOpenTerminal={() => openTerminalForIndex('000001.XSHG')}
+        onOpenSentiment={openSentimentTab}
+      />
+      <MarketIndicesAndStylesBar
+        marketPulse={cockpit.marketPulse.data}
+        marketPulseLoading={cockpit.marketPulse.loading}
+        marketPulseError={cockpit.marketPulse.error}
+        stylesPulse={cockpit.quantPulse.data?.styles ?? null}
+        stylesLoading={cockpit.quantPulse.loading}
+        stylesError={cockpit.quantPulse.error}
+        showStyles={false}
+        onSelectIndex={openTerminalForIndex}
+      />
+    </div>
   );
 
   const liteBarraStylesSlot = (
@@ -471,6 +484,7 @@ export function WorkspacePage({
             initialSymbol={terminalSymbol}
             tradeDate={effectiveTradeDate || undefined}
             onSelectTradeDate={selectDailyBriefDate}
+            onPickStock={(code) => pickStock(code)}
           />
         </React.Suspense>
       </div>
