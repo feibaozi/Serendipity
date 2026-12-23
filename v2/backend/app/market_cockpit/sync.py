@@ -789,19 +789,24 @@ def _sync_limit_ladder(con: duckdb.DuckDBPyConnection, conn, source_root: Path, 
                 if not existing["last_limit_time"] and r[6]:
                     existing["last_limit_time"] = str(r[6])
             else:
+                nm = str(r[2] or "").strip()
+                if not nm:
+                    continue
                 if "跌停" in tag or "跌停" in st_text:
                     st = "limit_down"
                 elif "炸板" in tag or "炸板" in st_text:
                     st = "broken"
-                else:
+                elif "涨停" in tag or "连板" in st_text or "首板" in st_text:
                     st = "limit_up"
+                else:
+                    continue
                 m = re.search(r"(\d+)\s*连板", st_text)
                 streak = int(m.group(1)) if m else (1 if st == "limit_up" else 0)
                 ladder_map[(day, sym)] = {
                     "trade_day": day,
                     "symbol": sym,
                     "code6": code6,
-                    "name": str(r[2] or "").strip(),
+                    "name": nm,
                     "status": st,
                     "streak": streak,
                     "first_limit_time": r[5],

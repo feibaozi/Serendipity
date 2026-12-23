@@ -698,7 +698,7 @@ def test_active_route_counts_and_sealed_isolation(monkeypatch: pytest.MonkeyPatc
     ]
     assert len(domains_router.routes) == 24
     assert len(object_graph_router.routes) == 26
-    assert len(v2_routes) == 344
+    assert len(v2_routes) == 346
     assert not any("/research-lab" in getattr(r, "path", "") for r in v2_routes)
 
 

@@ -30,6 +30,10 @@ from app.market_cockpit.queries import (
     get_instrument_intraday,
     get_macro_panel_series,
 )
+from app.market_cockpit.sentiment_queries import (
+    get_lhb_overview,
+    get_sentiment_and_ladder,
+)
 from app.platform_data.queries.market_pulse import get_market_pulse
 from app.workspace.cockpit_service import (
     get_command_strip,
@@ -272,6 +276,31 @@ def workspace_cockpit_leaders(
 ) -> WorkspaceResponse:
     try:
         data = get_capital_leaders(trade_date=trade_date, limit=limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return WorkspaceResponse(ok=True, data=data, error=None)
+
+
+@router.get("/cockpit/sentiment-ladder", response_model=WorkspaceResponse)
+def workspace_cockpit_sentiment_ladder(
+    trade_date: str | None = Query(default=None, max_length=10),
+    limit: int = Query(default=45, ge=10, le=250),
+) -> WorkspaceResponse:
+    try:
+        data = get_sentiment_and_ladder(trade_date=trade_date, limit=limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return WorkspaceResponse(ok=True, data=data, error=None)
+
+
+@router.get("/cockpit/lhb", response_model=WorkspaceResponse)
+def workspace_cockpit_lhb(
+    trade_date: str | None = Query(default=None, max_length=10),
+    limit: int = Query(default=30, ge=5, le=100),
+    branch_q: str | None = Query(default=None, max_length=60),
+) -> WorkspaceResponse:
+    try:
+        data = get_lhb_overview(trade_date=trade_date, limit=limit, branch_q=branch_q)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return WorkspaceResponse(ok=True, data=data, error=None)

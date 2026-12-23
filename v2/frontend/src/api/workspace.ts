@@ -799,3 +799,125 @@ export function fetchCockpitLeaders(params?: {
     })}`,
   );
 }
+
+export interface CockpitLadderItem {
+  trade_day: string;
+  symbol: string;
+  code6: string;
+  name: string;
+  status: 'limit_up' | 'broken' | 'limit_down' | string;
+  streak: number;
+  first_limit_time: string | null;
+  last_limit_time: string | null;
+  open_times: number | null;
+  limit_order_yuan: number | null;
+  amount_yuan: number | null;
+  turnover_rate: number | null;
+  pct_chg: number | null;
+  auction_chg: number | null;
+  auction_amount_yuan: number | null;
+  main_net_amount_yuan: number | null;
+  sector: string | null;
+  theme: string | null;
+  reason: string | null;
+}
+
+export interface CockpitLadderGroup {
+  streak: number;
+  label: string;
+  count: number;
+  items: CockpitLadderItem[];
+}
+
+export interface CockpitSentimentLadderData {
+  ready: boolean;
+  trade_date: string | null;
+  ladder_trade_day: string | null;
+  latest: CockpitMacroDay | null;
+  series: CockpitMacroDay[];
+  ladder_groups: CockpitLadderGroup[];
+  broken_pool: CockpitLadderItem[];
+  limit_down_pool: CockpitLadderItem[];
+  sector_counts: Array<{ sector: string; count: number }>;
+  writes_performed: boolean;
+  llm_calls: number;
+}
+
+export interface CockpitLhbSeat {
+  direction: string | null;
+  seq_no: number | null;
+  branch_name: string;
+  is_institution: boolean;
+  buy_amount_yuan: number;
+  sell_amount_yuan: number;
+  net_amount_yuan: number;
+}
+
+export interface CockpitLhbInstitutionStock {
+  code6: string;
+  symbol: string;
+  name: string;
+  lhb_type: string | null;
+  seat_count: number;
+  buy_yuan: number;
+  sell_yuan: number;
+  net_yuan: number;
+}
+
+export interface CockpitLhbHotBranch {
+  branch_name: string;
+  stock_count: number;
+  buy_yuan: number;
+  sell_yuan: number;
+  net_yuan: number;
+  stock_names: string[];
+}
+
+export interface CockpitLhbStockDetail {
+  code6: string;
+  symbol: string;
+  name: string;
+  lhb_type: string | null;
+  buy_yuan: number;
+  sell_yuan: number;
+  net_yuan: number;
+  inst_net_yuan: number;
+  seats: CockpitLhbSeat[];
+}
+
+export interface CockpitLhbOverviewData {
+  ready: boolean;
+  trade_date: string | null;
+  total_stocks?: number;
+  institution_stocks: CockpitLhbInstitutionStock[];
+  hot_branches: CockpitLhbHotBranch[];
+  stock_list: CockpitLhbStockDetail[];
+  writes_performed: boolean;
+  llm_calls: number;
+}
+
+export function fetchCockpitSentimentLadder(params?: {
+  tradeDate?: string;
+  limit?: number;
+}): Promise<ApiResponse<CockpitSentimentLadderData>> {
+  return getJson<ApiResponse<CockpitSentimentLadderData>>(
+    `/api/v2/workspace/cockpit/sentiment-ladder${buildQuery({
+      trade_date: params?.tradeDate,
+      limit: params?.limit ? String(params.limit) : '45',
+    })}`,
+  );
+}
+
+export function fetchCockpitLhb(params?: {
+  tradeDate?: string;
+  limit?: number;
+  branchQ?: string;
+}): Promise<ApiResponse<CockpitLhbOverviewData>> {
+  return getJson<ApiResponse<CockpitLhbOverviewData>>(
+    `/api/v2/workspace/cockpit/lhb${buildQuery({
+      trade_date: params?.tradeDate,
+      limit: params?.limit ? String(params.limit) : '30',
+      branch_q: params?.branchQ,
+    })}`,
+  );
+}

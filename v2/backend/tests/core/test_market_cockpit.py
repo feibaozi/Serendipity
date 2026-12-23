@@ -20,6 +20,10 @@ from app.market_cockpit.queries import (
     get_instrument_intraday,
     get_macro_panel_series,
 )
+from app.market_cockpit.sentiment_queries import (
+    get_lhb_overview,
+    get_sentiment_and_ladder,
+)
 from app.market_cockpit.sync import sync_market_cockpit
 
 SH_TZ = timezone(timedelta(hours=8))
@@ -279,3 +283,66 @@ def test_market_cockpit_phase2_capital_etf_and_leaders(tmp_path: Path) -> None:
     assert ld["margin_top_buy"][0]["code"] == "600519"
     assert ld["auction_surge"][0]["code"] == "600519"
     assert ld["auction_plunge"][0]["code"] == "000001"
+
+
+@pytest.mark.core
+def test_market_cockpit_phase3_sentiment_ladder_and_lhb(tmp_path: Path) -> None:
+    qdc_root = tmp_path / "qdc"
+    _seed_synthetic_qdc(qdc_root)
+    day = date(2026, 11, 6)
+    day_str = day.isoformat()
+
+    _write_pq(
+        qdc_root / "cn_limitupdown_1d" / "2026-11.parquet",
+        pa.table({
+            "symbol": ["000001.XSHE", "600519.XSHG", "300750.XSHE"],
+            "name": ["平安银行", "贵州茅台", "宁德时代"],
+            "trade_date": [day, day, day],
+            "tag": ["涨停", "涨停", "炸板"],
+            "limit_up_streak": ["3连板", "首板", None],
+            "limit_up_time": ["09:35:00", "10:15:00", "09:40:00"],
+            "last_limit_up_time": ["09:35:00", "10:15:00", None],
+            "open_times": [0, 1, 2],
+            "order_block": [1.5e8, 8e7, 0.0],
+            "amount": [1.2e9, 2.5e9, 3.1e9],
+            "turnover_rate": [5.2, 2.1, 8.4],
+            "pct_chg": [10.0, 10.0, 4.5],
+            "auction_chg": [4.2, 1.8, 3.1],
+            "auction_amount": [5e7, 8e7, 6e7],
+            "main_net_amount": [2e8, 3e8, -1e8],
+            "sector": ["银行", "白酒", "锂电池"],
+        }),
+    )
+    _write_pq(
+        qdc_root / "cn_lhb" / "2026-11.parquet",
+        pa.table({
+            "symbol": ["000001", "000001"],
+            "name": ["平安银行", "平安银行"],
+            "rank_date": [day_str, day_str],
+            "direction": ["买入", "买入"],
+            "seq_no": [1, 2],
+            "broker_branch_name": ["机构专用", "国泰海通上海江苏路营业部"],
+            "buy_amount": [1.2e8, 8e7],
+            "sell_amount": [1e7, 5e6],
+            "net_amount": [1.1e8, 7.5e7],
+            "type": ["涨幅偏离值达7%", "涨幅偏离值达7%"],
+        }),
+    )
+
+    db_path = tmp_path / "market_cockpit.sqlite"
+    res = sync_market_cockpit(source_root=qdc_root, db_path=db_path, since_date="2026-11-01", full=True)
+    assert res["status"] == "succeeded"
+
+    sl = get_sentiment_and_ladder(trade_date=day_str, limit=15, db_path=db_path)
+    assert sl["ready"] is True
+    assert sl["writes_performed"] is False
+    assert [g["label"] for g in sl["ladder_groups"]] == ["3连板", "首板"]
+    assert len(sl["broken_pool"]) == 1
+    assert sl["broken_pool"][0]["code6"] == "300750"
+
+    lhb = get_lhb_overview(trade_date=day_str, limit=15, db_path=db_path)
+    assert lhb["ready"] is True
+    assert lhb["institution_stocks"][0]["code6"] == "000001"
+    assert lhb["institution_stocks"][0]["net_yuan"] == pytest.approx(1.1e8)
+    assert lhb["hot_branches"][0]["branch_name"] == "国泰海通上海江苏路营业部"
+    assert len(lhb["stock_list"][0]["seats"]) == 2

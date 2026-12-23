@@ -501,7 +501,15 @@ export function WorkspacePage({
             </div>
           }
         >
-          <MarketSentimentView tradeDate={effectiveTradeDate || undefined} />
+          <MarketSentimentView
+            tradeDate={effectiveTradeDate || undefined}
+            onSelectTradeDate={selectDailyBriefDate}
+            onPickStock={(code) => pickStock(code)}
+            onAddWatchlist={(code, name) => {
+              void cockpit.upsertWatchlist({ stock_code: code, stock_name: name, group_name: '短线打板' });
+              toast.success(`已加入自选池：${name} (${code})`, { description: '分组：短线打板' });
+            }}
+          />
         </React.Suspense>
       </div>
     );
