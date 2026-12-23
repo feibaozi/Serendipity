@@ -32,3 +32,8 @@ export {
   usePaneActive,
   type KeepAlivePaneProps,
 } from './KeepAlivePane';
+export {
+  GlassBoxExplainCard,
+  type GlassBoxExplainCardProps,
+  type GlassBoxLineage,
+} from './GlassBoxExplainCard';

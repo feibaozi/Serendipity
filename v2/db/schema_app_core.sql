@@ -1704,3 +1704,30 @@ CREATE TABLE IF NOT EXISTS user_watchlist_item_v1 (
 );
 CREATE INDEX IF NOT EXISTS idx_user_watchlist_group_sort
     ON user_watchlist_item_v1(group_name, pinned DESC, sort_order ASC, updated_at DESC);
+
+-- ---------------------------------------------------------------------------
+-- Package E0: Personal Research Notes & External Signal Links (Glass-Box Base)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS user_research_note_v1 (
+    subject_type TEXT NOT NULL CHECK(subject_type IN ('domain','chain_node','standard_object','stock','research_event')),
+    subject_key TEXT NOT NULL,
+    note_markdown TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (subject_type, subject_key)
+);
+
+CREATE TABLE IF NOT EXISTS user_external_signal_link_v1 (
+    link_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    subject_type TEXT NOT NULL CHECK(subject_type IN ('domain','chain_node','standard_object','stock','research_event')),
+    subject_key TEXT NOT NULL,
+    source_category TEXT NOT NULL CHECK(source_category IN ('commodity','shipping_energy','us_equity','hk_ccass','tariff_sanction','macro_rate')),
+    source_key TEXT NOT NULL,
+    display_label TEXT NOT NULL,
+    rationale_note TEXT NOT NULL DEFAULT '',
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (subject_type, subject_key, source_category, source_key)
+);
+CREATE INDEX IF NOT EXISTS idx_user_external_signal_subject
+    ON user_external_signal_link_v1(subject_type, subject_key, sort_order ASC, link_id ASC);

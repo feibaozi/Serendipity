@@ -3,6 +3,14 @@ export interface ObsidianCardFact {
   value: string;
 }
 
+export interface ObsidianExternalSignal {
+  sourceCategory: string;
+  sourceKey: string;
+  displayLabel: string;
+  summaryText?: string;
+  rationaleNote?: string;
+}
+
 export interface ObsidianCardInput {
   kind: 'stock' | 'sector' | 'theme' | 'object' | 'news';
   title: string;
@@ -17,6 +25,8 @@ export interface ObsidianCardInput {
   symbols?: string[];
   facts?: ObsidianCardFact[];
   citations?: string[];
+  personalNote?: string;
+  externalSignals?: ObsidianExternalSignal[];
 }
 
 function escapeYaml(value: string): string {
@@ -85,6 +95,20 @@ export function buildObsidianResearchCard(input: ObsidianCardInput): string {
     lines.push('## 来源引用与口径备注', '');
     for (const cite of input.citations.slice(0, 8)) {
       lines.push(`- ${cite}`);
+    }
+    lines.push('');
+  }
+
+  if (input.personalNote && input.personalNote.trim()) {
+    lines.push('## 个人研判备注', '', input.personalNote.trim(), '');
+  }
+
+  if (input.externalSignals && input.externalSignals.length > 0) {
+    lines.push('## 关联外部影响源', '');
+    for (const sig of input.externalSignals) {
+      const summaryPart = sig.summaryText ? ` · ${sig.summaryText}` : '';
+      const rationalePart = sig.rationaleNote ? ` — 传导理由：${sig.rationaleNote}` : '';
+      lines.push(`- [${sig.sourceCategory}] **${sig.displayLabel}** (\`${sig.sourceKey}\`)${summaryPart}${rationalePart}`);
     }
     lines.push('');
   }
@@ -167,6 +191,8 @@ export interface DailyWorkbenchObsidianInput {
     pendingEod: boolean;
     pendingOrdersCount: number;
   }>;
+  personalNote?: string;
+  externalSignals?: ObsidianExternalSignal[];
 }
 
 function fmtPctMd(val: number | null | undefined): string {
@@ -298,6 +324,20 @@ export function buildDailyWorkbenchObsidianMarkdown(input: DailyWorkbenchObsidia
       lines.push(
         `- **${p.name}**：净值 ${p.latestNav.toFixed(4)} · 当日 ${fmtPctMd(p.dailyReturnPct)}（超额 ${fmtPctMd(p.dailyExcessPct)}）· ${p.pendingEod ? '待推进 EOD' : '已记账'} · 次日建议单 ${p.pendingOrdersCount} 笔`,
       );
+    }
+    lines.push('');
+  }
+
+  if (input.personalNote && input.personalNote.trim()) {
+    lines.push('## 9. 个人研判备注', '', input.personalNote.trim(), '');
+  }
+
+  if (input.externalSignals && input.externalSignals.length > 0) {
+    lines.push('## 10. 关联外部影响源', '');
+    for (const sig of input.externalSignals) {
+      const summaryPart = sig.summaryText ? ` · ${sig.summaryText}` : '';
+      const rationalePart = sig.rationaleNote ? ` — 传导理由：${sig.rationaleNote}` : '';
+      lines.push(`- [${sig.sourceCategory}] **${sig.displayLabel}** (\`${sig.sourceKey}\`)${summaryPart}${rationalePart}`);
     }
     lines.push('');
   }
