@@ -37,6 +37,7 @@ from app.market_cockpit.sentiment_queries import (
 )
 from app.quant_studio.etf_passive_flow import get_market_etf_passive_leaders
 from app.stock_research.chip_and_inst import get_market_chip_inst_radars
+from app.stock_research.heat_and_cb import get_market_heat_crowding
 from app.platform_data.queries.market_pulse import get_market_pulse
 from app.workspace.cockpit_service import (
     get_command_strip,
@@ -342,6 +343,18 @@ def workspace_cockpit_etf_passive_leaders(
 ) -> WorkspaceResponse:
     try:
         data = get_market_etf_passive_leaders(trade_date=trade_date, limit=limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return WorkspaceResponse(ok=True, data=data, error=None)
+
+
+@router.get("/cockpit/heat-crowding", response_model=WorkspaceResponse)
+def workspace_cockpit_heat_crowding(
+    trade_date: str | None = Query(default=None, max_length=10),
+    limit: int = Query(default=100, ge=10, le=200),
+) -> WorkspaceResponse:
+    try:
+        data = get_market_heat_crowding(trade_date=trade_date, limit=limit)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return WorkspaceResponse(ok=True, data=data, error=None)

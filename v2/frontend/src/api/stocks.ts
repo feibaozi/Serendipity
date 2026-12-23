@@ -798,3 +798,69 @@ export function fetchStockEtfPassiveFlow(
     `/api/v2/stocks/${encodeURIComponent(symbol)}/etf-passive-flow${qs}`,
   );
 }
+
+export interface StockHeatAndCbData {
+  symbol: string;
+  code6: string;
+  keywords: {
+    coverage_start_date: string | null;
+    latest_date: string | null;
+    items: Array<{ concept_name: string; concept_code: string; heat: number }>;
+    trajectory: Array<{ snap_date: string; total_heat: number; top_concept: string; keyword_count: number }>;
+  };
+  cb_linkage: {
+    has_cb: boolean;
+    cb_symbol: string | null;
+    cb_name: string | null;
+    cb_match_source: string;
+    trade_date: string | null;
+    reason: string | null;
+    bar_count?: number;
+    series: Array<{
+      time: string;
+      stock_close: number;
+      cb_close: number;
+      stock_pct: number;
+      cb_pct: number;
+      spread_pct: number;
+    }>;
+    lead_lag: Array<{
+      lag_minutes: number;
+      label: string;
+      correlation: number | null;
+      sample_bars: number;
+    }>;
+    tick_summary: {
+      tick_count: number;
+      active_buy_amt: number;
+      active_sell_amt: number;
+      net_active_amt: number;
+    } | null;
+  };
+  glassbox: {
+    formula: string;
+    substitution: string;
+    lineage: {
+      datasets: string[];
+      as_of_date: string | null;
+      availability_note: string;
+      limitations: string[];
+    };
+  };
+  writes_performed: boolean;
+  llm_calls: number;
+}
+
+export function fetchStockHeatAndCb(
+  symbol: string,
+  tradeDate?: string,
+  cbSymbol?: string,
+): Promise<ApiResponse<StockHeatAndCbData>> {
+  const params = new URLSearchParams();
+  if (tradeDate) params.set('trade_date', tradeDate);
+  if (cbSymbol) params.set('cb_symbol', cbSymbol);
+  const qs = params.toString() ? `?${params.toString()}` : '';
+  return getJson<ApiResponse<StockHeatAndCbData>>(
+    `/api/v2/stocks/${encodeURIComponent(symbol)}/heat-and-cb${qs}`,
+  );
+}

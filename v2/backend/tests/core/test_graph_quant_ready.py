@@ -356,4 +356,4 @@ def test_k1_prompt_contract_routing_and_316_routes(monkeypatch: pytest.MonkeyPat
     app = create_app()
     v2_routes = [r for r in app.routes if getattr(r, "path", "").startswith("/api/v2")]
     assert len(object_graph_router.routes) == 26
-    assert len(v2_routes) == 355
+    assert len(v2_routes) == 357

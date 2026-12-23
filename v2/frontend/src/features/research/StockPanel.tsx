@@ -68,6 +68,7 @@ const TradingViewKlineChart = lazy(() => import('../../components/charts/Trading
 const StockQdcIntelPanel = lazy(() => import('./StockQdcIntelPanel'));
 const StockChipAndInstPanel = lazy(() => import('./StockChipAndInstPanel'));
 const StockEtfPassiveFlowPanel = lazy(() => import('./StockEtfPassiveFlowPanel'));
+const StockHeatAndCbPanel = lazy(() => import('./StockHeatAndCbPanel'));
 
 export interface StockPanelProps {
   nodeOptions: Array<{ node_id: string; name: string }>;
@@ -609,6 +610,14 @@ export function StockPanel({ nodeOptions, chainNodeId, onChainNodeChange, symbol
             symbol={resolvedCode6}
             onPrimaryDomainResolved={handlePrimaryDomainResolved}
           />
+        )}
+        {resolvedCode6 && (
+          <Suspense fallback={null}>
+            <StockHeatAndCbPanel
+              symbol={resolvedCode6}
+              tradeDate={observationDate || researchContext?.snapshotDate}
+            />
+          </Suspense>
         )}
         {resolvedCode6 && (
           <Suspense

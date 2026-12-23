@@ -9,6 +9,7 @@ from app.db.connection import get_market_db_path
 from app.stock_research.chip_and_inst import get_stock_chip_and_inst_intel
 from app.quant_studio.etf_passive_flow import get_stock_etf_passive_flow
 from app.stock_research.graph_exposure import get_stock_graph_exposure
+from app.stock_research.heat_and_cb import get_stock_heat_and_cb
 from app.stock_research.profile import build_stock_profile
 from app.stock_research.evaluation import evaluate_stock
 from app.stock_research.qdc_intel import get_stock_qdc_intel
@@ -147,6 +148,21 @@ def stock_etf_passive_flow(
     """Read-only live DuckDB ETF PCF passive capital flow breakdown (0 LLM)."""
     try:
         data = get_stock_etf_passive_flow(symbol, trade_date=trade_date, top_n=top_n, qdc_root=qdc_root)
+    except ValueError as exc:
+        return StockProfileResponse(ok=False, data=None, error=str(exc))
+    return StockProfileResponse(ok=True, data=data, error=None)
+
+
+@router.get("/{symbol}/heat-and-cb", response_model=StockProfileResponse)
+def stock_heat_and_cb(
+    symbol: str,
+    trade_date: str | None = Query(default=None, max_length=10),
+    cb_symbol: str | None = Query(default=None, max_length=20),
+    qdc_root: str | None = Query(default=None, max_length=300),
+) -> StockProfileResponse:
+    """Read-only stock Eastmoney logic keywords and CB 1m T+0 lead-lag analysis (0 LLM)."""
+    try:
+        data = get_stock_heat_and_cb(symbol, trade_date=trade_date, cb_symbol=cb_symbol, qdc_root=qdc_root)
     except ValueError as exc:
         return StockProfileResponse(ok=False, data=None, error=str(exc))
     return StockProfileResponse(ok=True, data=data, error=None)

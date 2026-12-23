@@ -1155,3 +1155,63 @@ export function fetchMarketEtfPassiveLeaders(params?: {
     })}`,
   );
 }
+
+export interface HeatCrowdingPoint {
+  code6: string;
+  symbol: string;
+  name: string;
+  current_rank: number | null;
+  rank_change: number | null;
+  pct_chg: number | null;
+  last_price: number | null;
+  main_net_inflow_ratio: number | null;
+  main_net_inflow_wan: number | null;
+  winner_rate: number | null;
+  top_keywords: string[];
+}
+
+export interface HeatConceptTopItem {
+  rank: number | null;
+  sector_name: string;
+  sector_code: string;
+  pct_chg: number | null;
+  turnover_rate: number | null;
+  up_count: number | null;
+  down_count: number | null;
+  leading_stock: string;
+  leading_stock_chg: number | null;
+}
+
+export interface MarketHeatCrowdingData {
+  status: 'ready' | 'empty' | string;
+  trade_date: string | null;
+  concept_trade_date?: string | null;
+  coverage_start_date: string | null;
+  point_count?: number;
+  points: HeatCrowdingPoint[];
+  concept_top15: HeatConceptTopItem[];
+  glassbox: {
+    formula: string;
+    substitution: string;
+    lineage: {
+      datasets: string[];
+      as_of_date: string;
+      availability_note: string;
+      limitations: string[];
+    };
+  } | null;
+  writes_performed: boolean;
+  llm_calls: number;
+}
+
+export function fetchMarketHeatCrowding(params?: {
+  tradeDate?: string;
+  limit?: number;
+}): Promise<ApiResponse<MarketHeatCrowdingData>> {
+  return getJson<ApiResponse<MarketHeatCrowdingData>>(
+    `/api/v2/workspace/cockpit/heat-crowding${buildQuery({
+      trade_date: params?.tradeDate,
+      limit: params?.limit ? String(params.limit) : '100',
+    })}`,
+  );
+}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import * as echarts from 'echarts';
 import {
   Building2,
@@ -28,6 +28,8 @@ import {
 import { FluidTabs, MagicCard, toast } from '../../components/ui';
 import { copyTextToClipboard } from '../../utils/obsidianCard';
 import { useTheme } from '../theme/ThemeProvider';
+
+const HeatCrowdingQuadrantCard = lazy(() => import('./HeatCrowdingQuadrantCard'));
 
 export interface MarketSentimentViewProps {
   tradeDate?: string;
@@ -786,6 +788,20 @@ export default function MarketSentimentView({
           </div>
         )}
       </MagicCard>
+
+      {/* Package E4: Theme Heat Crowding 4-Quadrant & Concept Board Top 15 */}
+      <Suspense
+        fallback={
+          <div className="surface-2-card rounded-xl p-4 text-xs" style={{ color: 'var(--fg-muted)' }}>
+            正在按需加载人气拥挤度四象限与概念热度 Top 15…
+          </div>
+        }
+      >
+        <HeatCrowdingQuadrantCard
+          tradeDate={replayDate || undefined}
+          onPickStock={onPickStock}
+        />
+      </Suspense>
     </div>
   );
 }
