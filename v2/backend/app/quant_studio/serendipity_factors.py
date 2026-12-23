@@ -1222,6 +1222,28 @@ def compute_serendipity_template_factor(
         )
         return df.rename({"factor_value": "raw_value"}), meta
 
+    from app.quant_studio.microstructure_builder import (
+        MICRO_FACTOR_ID_TO_COL,
+        compute_microstructure_template_factor,
+    )
+
+    if template_id in MICRO_FACTOR_ID_TO_COL:
+        base_panel = (
+            panel
+            if panel is not None
+            else provider.get_panel(
+                start_date=start_date,
+                end_date=end_date,
+                columns=["trade_day", "instrument_id"],
+            )
+        )
+        if base_panel.is_empty():
+            return (
+                pl.DataFrame(schema={"trade_day": pl.Utf8, "instrument_id": pl.Utf8, "raw_value": pl.Float64}),
+                {"template_id": template_id, "intraday_usable": True, "degraded": True},
+            )
+        return compute_microstructure_template_factor(template_id, base_panel, provider)
+
     if template_id not in SERENDIPITY_FACTOR_TEMPLATES:
         raise ValueError(
             f"Unknown Serendipity factor template '{template_id}'. "

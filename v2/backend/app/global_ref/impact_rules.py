@@ -409,7 +409,10 @@ def search_related_local_news(
     qdc_root: str | Path | None = None,
 ) -> list[dict[str, Any]]:
     """0-LLM read-only keyword search for up to `limit` recent corroborating local news items."""
-    keywords = [kw for kw in _news_keywords_for(category, key, label) if kw and len(kw) >= 2]
+    raw_kws = [kw for kw in _news_keywords_for(category, key, label) if kw and len(kw) >= 2]
+    # Avoid 2-char ASCII ticker false matches inside unrelated English words (e.g. "CU" inside "Securities")
+    filtered_kws = [kw for kw in raw_kws if not (kw.isascii() and len(kw) <= 2)]
+    keywords = filtered_kws or raw_kws
     if not keywords:
         return []
     lim = max(1, min(int(limit), 10))

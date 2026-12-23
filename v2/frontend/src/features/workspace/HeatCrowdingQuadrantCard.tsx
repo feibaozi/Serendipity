@@ -123,7 +123,7 @@ export default function HeatCrowdingQuadrantCard({
             .join('<br/>');
         },
       },
-      grid: { left: 48, right: 24, top: 24, bottom: 38 },
+      grid: { left: 48, right: 24, top: 34, bottom: 38 },
       xAxis: {
         type: 'value',
         name: '主力净流入占比 (%)',
@@ -136,6 +136,7 @@ export default function HeatCrowdingQuadrantCard({
       yAxis: {
         type: 'value',
         name: '筹码获利盘 (%)',
+        nameGap: 14,
         min: 0,
         max: 100,
         nameTextStyle: { color: textColor, fontSize: 10 },

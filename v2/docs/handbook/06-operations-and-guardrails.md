@@ -1,7 +1,7 @@
 # 06 · 运行环境、红线清单与人工授权关口手册
 
 > **文档角色**：接手开工前的**必读防踩坑手册**（环境拓扑、端口分工、环境变量清单、LLM 路由配置、运维脚本、安全红线与人工授权边界）  
-> **核对日期**：2026-12-23（`v3.0-serendipity-os` 及后续统一 DPAPI LLM 凭证、M1–M8 清理与 16 线程并行建图源码、`.env.example`、`config/llm_routing.yaml`、`v2/scripts/` 及安全门禁核验；**未读取 `.env` 与 `.secrets` 密钥明文**）
+> **核对日期**：2026-12-24（同步 `v3.0-serendipity-os` 及 QDC 深度拓展 `E0–E7` / ADR-22 安全门禁、`.env.example`、`config/llm_routing.yaml`、`v2/backend/scripts/` 核验；**未读取 `.env` 与 `.secrets` 密钥明文**）
 
 ---
 
@@ -47,8 +47,8 @@ Serendipity V2 实际存在 **3 套独立运行环境**，**严禁混用 Python 
 
 | 授权关口 | 必须明确的范围要素 | 严禁的越权行为 |
 |---|---|---|
-| **1. QDC 正式双库建库/切源与正式库变更** | 目标库路径、一致性备份留证、验证回执 | 未经授权直接切换正式 `.env` 或修改 D 盘正式库 |
-| **2. 付费 LLM 外发与模型路由变更** | 具体任务、样本范围/条数、选用模型通道（如 `manual-navigate` 勾选 1–50 篇、`retry-failed` 单篇断点重试、`/text-research/ask` 按需精读、`/text-research/llm-profiles/{id}/test` 凭证实测、`/llm/theme-preview-chat`、`/domains/config/chat` 与 `/initialization`、`/object-graph/{identity-decisions,initialize,resolutions,edges/classify-roles}`、`/research/events/{id}/ai-report` 与 `/research/daily-brief-comment`、`single-agent` 对话、量化副驾写端点，全部强制 `confirm_paid_llm=true` 否则 403） | 擅自触发全量历史新闻匹配、动作总线自动提交单 Agent 提问、绕过 `confirm_paid_llm=true` 调起任意付费端点、重跑已完成模型调用、自动化测试中 `llm_calls > 0` |
+| **1. QDC 正式双库建库/切源与正式库变更（含 `EG1` 幂等补表）** | 目标库路径、一致性备份留证、`PRAGMA quick_check=ok` 验证回执 | 未经授权直接切换正式 `.env`、在无 `--confirm-formal-write` 授权下运行 `migrate_eg1_formal_dbs.py` 或修改 D 盘正式库 |
+| **2. 付费 LLM 外发与模型路由变更** | 具体任务、样本范围/条数、选用模型通道（如 `manual-navigate` 勾选 1–50 篇、`retry-failed` 单篇断点重试、`/text-research/ask` 按需精读、`/text-research/llm-profiles/{id}/test` 凭证实测、`/llm/theme-preview-chat`、`/domains/config/chat` 与 `/initialization`、`/object-graph/{identity-decisions,initialize,resolutions,edges/classify-roles}`、`/research/events/{id}/ai-report` 与 `/research/daily-brief-comment`、`/global-ref/ai-brief` 外部参考专题点评、`single-agent` 对话、量化副驾写端点，全部强制 `confirm_paid_llm=true` 否则 403） | 擅自触发全量历史新闻匹配、动作总线自动提交单 Agent 提问、绕过 `confirm_paid_llm=true` 调起任意付费端点、重跑已完成模型调用、自动化测试中 `llm_calls > 0` |
 | **3. 单 Agent 正式研究计算启动** | 具体 `plan_id`、代码快照、输入选择与预算 | 代用户提交 `approved=True, start=True` 或绕过 `submit_plan` 直接物化真实副本 |
 | **4. 单 Agent 研究结项** | 明确会话 ID 与最终交付审阅结果 | 未经用户确认自动置 `closed=True` |
 | **5. Obsidian 正式主库写入 / 核心页采纳** | 精确来源/日期/条数，或精确提案 ID + 页面基线 | 不经审核修改 `更新需审核: true` 正文、自动写入 `D:/个人知识库` |
@@ -59,7 +59,7 @@ Serendipity V2 实际存在 **3 套独立运行环境**，**严禁混用 Python 
 
 ## 四、环境变量清单（仅变量名与用途，不含任何值）
 
-- **统一双库、只读源、量化列式湖与凭证存储（核心）**：`SERENDIPITY_QDC_ROOT`（默认 `D:/数据/QDCData`）、`SERENDIPITY_MARKET_DB`（指向 `D:\数据\SerendipityDATAbase\qdc_market.sqlite`）、`SERENDIPITY_APP_DB`（指向 `D:\数据\SerendipityDATAbase\serendipity_app.sqlite`）、`SERENDIPITY_QUANT_LAKE_ROOT`（已正式生效，默认 `D:\数据\SerendipityDATAbase\quant_lake`，严禁指向 `QDCData` 内）、`SERENDIPITY_BACKUP_DIR`（可选覆盖个人资产冷备目录，默认 `D:\数据\SerendipityDATAbase\backups`，严禁指向 `QDCData` 或 `D:\个人知识库`）、`SERENDIPITY_LLM_PROFILES_PATH`（统一 DPAPI 加密 LLM 凭证库路径，默认 `D:\数据\SerendipityDATAbase\.secrets\llm_profiles.dpapi.json`，测试由 `conftest.py` 自动隔离）、`SERENDIPITY_INCLUDE_LEGACY_SCHEMA`（仅建库兼容开关）。
+- **统一双库、只读源、量化列式湖与凭证存储（核心）**：`SERENDIPITY_QDC_ROOT`（默认 `D:/数据/QDCData`）、`SERENDIPITY_MARKET_DB`（指向 `D:\数据\SerendipityDATAbase\qdc_market.sqlite`）、`SERENDIPITY_APP_DB`（指向 `D:\数据\SerendipityDATAbase\serendipity_app.sqlite`）、`SERENDIPITY_COCKPIT_DB`（盘面总控派生库，默认 `D:\数据\SerendipityDATAbase\market_cockpit.sqlite`）、`SERENDIPITY_QUANT_LAKE_ROOT`（已正式生效，默认 `D:\数据\SerendipityDATAbase\quant_lake`，严禁指向 `QDCData` 内）、`SERENDIPITY_BACKUP_DIR`（可选覆盖个人资产冷备目录，默认 `D:\数据\SerendipityDATAbase\backups`，严禁指向 `QDCData` 或 `D:\个人知识库`）、`SERENDIPITY_LLM_PROFILES_PATH`（统一 DPAPI 加密 LLM 凭证库路径，默认 `D:\数据\SerendipityDATAbase\.secrets\llm_profiles.dpapi.json`，测试由 `conftest.py` 自动隔离）、`SERENDIPITY_INCLUDE_LEGACY_SCHEMA`（仅建库兼容开关）。
 - **封存隔离与研究沙箱**：`SERENDIPITY_ENABLE_SEALED_MULTI_AGENT`（默认 `0`）、`SERENDIPITY_RESEARCH_VENV_PYTHON`（可选覆盖方案 A 桥接 `.venv` Python 路径）、`SERENDIPITY_SINGLE_AGENT_ROOT`、`DOCKER_HOST`（拒绝非本机）、`SERENDIPITY_SANDBOX_TEST_IMAGE`、`LANGSMITH_TRACING` / `LANGCHAIN_TRACING_V2`（由 `runtime.py` 强制置 `false`）。
 - **LLM 供应商（历史兼容兜底，正式统一由管理页 DPAPI 凭证池管理，`.env` 中不再维护 LLM API Key）**：`DEEPSEEK_API_KEY`、`ZHIPU_API_KEY`、`DASHSCOPE_API_KEY`、`NVIDIA_API_KEY`、`VOLCENGINE_API_KEY`、`MISTRAL_API_KEY`、`UPSTAGE_API_KEY`、`JEV_API_KEY`、`TYPESAFE_API_KEY`、`ARK_READING_API_KEY`、`ARK_READING_MESSAGES_URL`、`ARK_READING_MODEL`、`XFYUN_API_KEY`（仅在未配置 UI DPAPI 凭证时作只读兜底；原 `AGNES_API_KEY` 已清理）。
 - **外部行情/新闻网关与 Choice（可选辅助）**：`TUSHARE_TOKEN`、`TUSHARE_PROXY_TOKEN`、`TUSHARE_OFFICIAL_TOKEN`、`TUSHARE_API_URL`、`TUSHARE_FALLBACK_API_URL`、`TUSHARE_TIMEOUT_SECONDS`、`TUSHARE_POINTS`、`TUSHARE_RATE_LIMIT_PER_MINUTE`；`DATAHUBCO_NEWS_BASE_URL`、`DATAHUBCO_NEWS_API_KEY`、`DATAHUBCO_NEWS_TIMEOUT_SECONDS`；`TUSHARE_RELAY_BASE_URL`、`TUSHARE_RELAY_KEY`、`TUSHARE_RELAY_TIMEOUT_SECONDS`；`FRED_API_KEY`、`NEWSAPI_KEY`；`CHOICE_QUANTAPI_USERNAME`、`CHOICE_QUANTAPI_PASSWORD`、`CHOICE_QUANTAPI_PYTHON3`。
@@ -82,9 +82,10 @@ Serendipity V2 实际存在 **3 套独立运行环境**，**严禁混用 Python 
 
 ## 六、常用运维、验证与测试命令速查
 
-- **QDC 统一双库脚本（`v2/scripts/`）**：
-  - `sync_qdc_market.py`：9 域全量/增量幂等同步至 `qdc_market.sqlite`；
-  - `migrate_app_db_selective.py`：选择性迁移 28 张白名单表至 `serendipity_app.sqlite`（已于包 S2 建成）。
+- **QDC 统一双库与受控迁移脚本（`v2/scripts/` & `v2/backend/scripts/`）**：
+  - `v2/scripts/sync_qdc_market.py`：9 域全量/增量幂等同步至 `qdc_market.sqlite`；
+  - `v2/scripts/migrate_app_db_selective.py`：选择性迁移 28 张白名单表至 `serendipity_app.sqlite`（已于包 S2 建成）；
+  - `v2/backend/scripts/migrate_eg1_formal_dbs.py`：`EG1` 幂等补表脚本（须显式传 `--confirm-formal-write` 才允许触碰正式 D 盘库，支持 `--app-db`/`--cockpit-db` 隔离演练并强制验证 `PRAGMA quick_check=ok`）。
 - **Obsidian 维护脚本（`scripts/obsidian_market/`）**：`start_charts.py`（正式 8874 / 隔离 8896）、`live_chart.py`（已切 `qdc_market.sqlite`）、`personal_clips.py`（加 `--formal` 才写正式库）、`clipper.py`（仅隔离）、`preparation.py`（只读 S4 预检）。
 - **标准回归与构建命令**（严格遵守 [AGENTS.md](../../../AGENTS.md)）：
   - 后端核心回归（`v2/backend`，`<35s`）：`python -m pytest -m core -q --basetemp ../../_tmp/pytest-<tag>`（跑完即删 `_tmp/pytest-<tag>`）；

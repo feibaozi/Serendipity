@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import * as echarts from 'echarts/core';
 import { BarChart, HeatmapChart, LineChart } from 'echarts/charts';
 import {
@@ -29,6 +29,8 @@ import { FluidTabs, toast } from '../../components/ui';
 import { useTheme } from '../theme/ThemeProvider';
 import { EventStudyPanel } from './EventStudyPanel';
 
+const FactorOrthogonalityGlassBoxCard = lazy(() => import('./FactorOrthogonalityGlassBoxCard'));
+
 echarts.use([
   BarChart,
   HeatmapChart,
@@ -46,6 +48,7 @@ interface SingleFactorLabTabProps {
   universes: { builtins: QuantUniverseItem[]; customs: QuantUniverseItem[] };
   refreshTick: number;
   onUniversesChanged: () => void;
+  onOpenTerminal1m?: (symbol: string, tradeDate: string) => void;
 }
 
 interface Palette {
@@ -143,6 +146,7 @@ export function SingleFactorLabTab({
   initialFactorId,
   universes,
   refreshTick,
+  onOpenTerminal1m,
 }: SingleFactorLabTabProps) {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
@@ -833,6 +837,18 @@ export function SingleFactorLabTab({
               </div>
             </div>
           </section>
+
+          <Suspense fallback={null}>
+            <FactorOrthogonalityGlassBoxCard
+              factorId={evalResult.factor_id}
+              evalRunId={evalResult.eval_run_id}
+              primaryHorizon={evalResult.primary_horizon}
+              startDate={evalResult.start_date}
+              endDate={evalResult.end_date}
+              extremeSamples={evalResult.extreme_samples}
+              onOpenTerminal1m={onOpenTerminal1m}
+            />
+          </Suspense>
         </>
       )}
 

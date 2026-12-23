@@ -101,8 +101,13 @@ def normalize_qdc_symbol(raw: str, asset_type: str = "auto") -> tuple[str, str]:
 
     resolved_type = asset_type
     if resolved_type == "auto":
+        code6 = sym.split(".", 1)[0]
         if sym in ETF_SYMBOL_SET or sym.startswith(("51", "56", "58", "159")):
             resolved_type = "etf"
+        elif sym in NAME_BY_SYMBOL or sym.startswith("399") or (sym.endswith(".XSHG") and code6.startswith("000")):
+            resolved_type = "index"
+        elif sym.endswith((".XSHG", ".XSHE", ".XBSE")):
+            resolved_type = "stock"
         else:
             resolved_type = "index"
     return sym, resolved_type
@@ -435,6 +440,12 @@ def get_instrument_bars(
         ("etf", "15m"): "cn_etf_15m",
         ("etf", "30m"): "cn_etf_30m",
         ("etf", "60m"): "cn_etf_60m",
+        ("stock", "1d"): "cn_daily_full",
+        ("stock", "1w"): "cn_weekly",
+        ("stock", "1M"): "cn_monthly",
+        ("stock", "15m"): "stocks_15m",
+        ("stock", "30m"): "stocks_30m",
+        ("stock", "60m"): "stocks_60m",
     }
     dataset = dataset_map[(resolved_type, period)]
     if is_minute_kline:
@@ -564,6 +575,14 @@ def get_instrument_bars(
 
     # Resolve ETF name from cockpit DB if not in featured map
     display_name = NAME_BY_SYMBOL.get(sym)
+    if not display_name and resolved_type == "stock":
+        try:
+            from app.quant_studio.etf_passive_flow import _load_stock_name_and_industry_map
+
+            nm, _ = _load_stock_name_and_industry_map()
+            display_name = nm.get(sym.split(".", 1)[0])
+        except Exception:
+            display_name = None
     if not display_name and resolved_type == "etf":
         cpath = (db_path or default_cockpit_db_path()).resolve()
         if cpath.exists():
@@ -646,6 +665,38 @@ def _compute_intraday_tick_flow(
             {"files": tick_files, "code": code6, "td": target_day},
         ).fetchall()
         broad_etf_rows: list[tuple[Any, ...]] = []
+    elif resolved_type == "stock":
+        tick_files = _resolve_intraday_parquet_files(qdc_root, "cn_tick", target_day)
+        if not tick_files:
+            return None
+        scope = "stock_single"
+        scope_label = f"{sym} 分笔主动资金流"
+        rows = con.execute(
+            """
+            WITH raw AS (
+                SELECT
+                    substr(CAST(t AS VARCHAR), 1, 5) AS hhmm,
+                    CAST(price AS DOUBLE) * CAST(volume AS DOUBLE) * 100.0 AS amt,
+                    CASE WHEN bs = 0 THEN 1 WHEN bs = 1 THEN -1 ELSE 0 END AS sign
+                FROM read_parquet($files, union_by_name=true)
+                WHERE code = $code AND CAST(trade_date AS VARCHAR) = $td AND CAST(bs AS INTEGER) <> 8
+            )
+            SELECT
+                hhmm,
+                SUM(CASE WHEN amt >= 1000000 THEN amt * sign ELSE 0 END) AS mega_net,
+                SUM(CASE WHEN amt >= 200000 AND amt < 1000000 THEN amt * sign ELSE 0 END) AS large_net,
+                SUM(CASE WHEN amt >= 40000 AND amt < 200000 THEN amt * sign ELSE 0 END) AS mid_net,
+                SUM(CASE WHEN amt < 40000 THEN amt * sign ELSE 0 END) AS small_net,
+                SUM(CASE WHEN sign = 1 THEN amt ELSE 0 END) AS buy_amt,
+                SUM(CASE WHEN sign = -1 THEN amt ELSE 0 END) AS sell_amt,
+                COUNT(*) AS tick_count
+            FROM raw
+            GROUP BY 1
+            ORDER BY 1 ASC
+            """,
+            {"files": tick_files, "code": code6, "td": target_day},
+        ).fetchall()
+        broad_etf_rows = []
     else:
         tick_files = _resolve_intraday_parquet_files(qdc_root, "cn_tick", target_day)
         if not tick_files:
@@ -804,7 +855,11 @@ def get_instrument_intraday(
     root = (qdc_root or default_qdc_root()).resolve()
 
     # Resolve target trade_date + prev/next dates + pre_close from daily bars
-    daily_dataset = "cn_etf_1d" if resolved_type == "etf" else "cn_index_1d"
+    daily_dataset = (
+        "cn_etf_1d"
+        if resolved_type == "etf"
+        else ("cn_daily_full" if resolved_type == "stock" else "cn_index_1d")
+    )
     daily_files = _resolve_series_parquet_files(root, daily_dataset, trade_date, lookback_years=2)
     target_day = trade_date[:10] if trade_date else None
     pre_close: float | None = None
@@ -870,7 +925,7 @@ def get_instrument_intraday(
                 "llm_calls": 0,
             }
 
-        intraday_dataset = f"cn_{resolved_type}_{freq}"
+        intraday_dataset = f"stocks_{freq}" if resolved_type == "stock" else f"cn_{resolved_type}_{freq}"
         files = _resolve_intraday_parquet_files(root, intraday_dataset, target_day)
         if not files:
             return {
@@ -1005,6 +1060,14 @@ def get_instrument_intraday(
         con.close()
 
     display_name = NAME_BY_SYMBOL.get(sym)
+    if not display_name and resolved_type == "stock":
+        try:
+            from app.quant_studio.etf_passive_flow import _load_stock_name_and_industry_map
+
+            nm, _ = _load_stock_name_and_industry_map()
+            display_name = nm.get(sym.split(".", 1)[0])
+        except Exception:
+            display_name = None
     if not display_name and resolved_type == "etf":
         cpath = (db_path or default_cockpit_db_path()).resolve()
         if cpath.exists():

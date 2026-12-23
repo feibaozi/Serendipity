@@ -99,12 +99,12 @@ export default function MacroErpAnchorCard({ tradeDate }: MacroErpAnchorCardProp
         },
         legend: {
           top: 0,
-          right: 4,
+          left: 'center',
           textStyle: { color: textColor, fontSize: 11 },
           itemWidth: 12,
           itemHeight: 8,
         },
-        grid: { left: 46, right: 48, top: 28, bottom: 24 },
+        grid: { left: 48, right: 56, top: 34, bottom: 24 },
         xAxis: {
           type: 'category',
           data: dates,
@@ -141,7 +141,7 @@ export default function MacroErpAnchorCard({ tradeDate }: MacroErpAnchorCardProp
             areaStyle: {
               color: isDark ? 'rgba(45,212,191,0.10)' : 'rgba(15,118,110,0.08)',
             },
-            markLine: markLines.length > 0 ? { symbol: 'none', silent: true, label: { fontSize: 9, color: textColor, formatter: '{b}' }, data: markLines } : undefined,
+            markLine: markLines.length > 0 ? { symbol: 'none', silent: true, label: { position: 'insideEndTop', fontSize: 9, color: textColor, formatter: '{b}' }, data: markLines } : undefined,
           },
           {
             name: '中债10Y(%)',
@@ -182,7 +182,7 @@ export default function MacroErpAnchorCard({ tradeDate }: MacroErpAnchorCardProp
   const gb = data?.glassbox ?? null;
 
   return (
-    <MagicCard className="p-4 space-y-3">
+    <MagicCard className="p-4 space-y-3" data-testid="macro-erp-anchor-card">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Landmark className="h-4 w-4" style={{ color: 'var(--accent)' }} />

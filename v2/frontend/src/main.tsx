@@ -1080,6 +1080,29 @@ function App() {
                     setQuantTabExternal(tab);
                     navHistory.commitNavigation({ view: 'quant', section: 'overview', filters: researchFilters, quantTab: tab }, 'push');
                   }}
+                  onOpenTerminal1m={(symbol, tradeDate) => {
+                    setView('workspace');
+                    setSection('terminal');
+                    setTerminalSync((prev) => ({
+                      symbol,
+                      mode: '1m',
+                      intradayDate: tradeDate,
+                      seq: prev.seq + 1,
+                    }));
+                    navHistory.commitNavigation(
+                      {
+                        view: 'workspace',
+                        section: 'terminal',
+                        filters: researchFilters,
+                        symbol,
+                        terminalSymbol: symbol,
+                        terminalMode: '1m',
+                        terminalIntradayDate: tradeDate,
+                        terminalDetail: `${symbol} · ${tradeDate} 1m 分时`,
+                      },
+                      'push',
+                    );
+                  }}
                 />
               </React.Suspense>
             </KeepAlivePane>

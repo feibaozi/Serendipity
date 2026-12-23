@@ -558,14 +558,21 @@ def get_stock_heat_and_cb(
         }
 
         if cb_sym:
-            # Resolve target day for 1m comparison
+            # Resolve target day for 1m comparison (fall back to latest available cn_cb_1m <= cleaned_td)
+            cb_1m_dir = root / "cn_cb_1m"
+            dated_cb_days = (
+                [p.stem for p in sorted(cb_1m_dir.rglob("*.parquet")) if len(p.stem) == 10]
+                if cb_1m_dir.exists()
+                else []
+            )
             intraday_day = cleaned_td
-            if not intraday_day:
-                cb_1m_dir = root / "cn_cb_1m"
-                if cb_1m_dir.exists():
-                    dated = [p.stem for p in sorted(cb_1m_dir.rglob("*.parquet")) if len(p.stem) == 10]
-                    if dated:
-                        intraday_day = dated[-1]
+            if intraday_day:
+                if not _resolve_day_parquet(root, "cn_cb_1m", intraday_day) and dated_cb_days:
+                    prior = [d for d in dated_cb_days if d <= intraday_day]
+                    if prior:
+                        intraday_day = prior[-1]
+            elif dated_cb_days:
+                intraday_day = dated_cb_days[-1]
             if intraday_day:
                 cb_1m_files = _resolve_day_parquet(root, "cn_cb_1m", intraday_day)
                 st_1m_files = _resolve_day_parquet(root, "stocks_1m", intraday_day)

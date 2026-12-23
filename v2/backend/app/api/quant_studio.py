@@ -39,6 +39,12 @@ from app.quant_studio.factor_registry import (
     register_factor,
     seed_builtin_lite_barra_factors,
 )
+from app.quant_studio.factor_orthogonality import check_factor_orthogonality
+from app.quant_studio.microstructure_builder import (
+    build_microstructure_year,
+    list_microstructure_features,
+    register_microstructure_factors,
+)
 from app.quant_studio.pit_builder import build_all_available_pit_panels
 from app.quant_studio.preprocessing import (
     PreprocessConfig,
@@ -620,6 +626,73 @@ def api_register_factor(payload: FactorRegisterRequest) -> dict[str, Any]:
         raise HTTPException(status_code=408, detail=str(exc)) from exc
     except (FactorExecutionMemoryError, FactorExecutionError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+class FactorOrthogonalityCheckRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    factor_id: str = Field(..., min_length=1, max_length=128)
+    factor_version: str | None = None
+    start_date: str | None = Field(default=None, max_length=10)
+    end_date: str | None = Field(default=None, max_length=10)
+    primary_horizon: int = Field(default=5, ge=1, le=60)
+    max_sample_days: int = Field(default=40, ge=5, le=120)
+    top_k: int = Field(default=5, ge=1, le=15)
+    orthogonalize_top_n: int = Field(default=3, ge=1, le=5)
+
+
+class MicrostructureBuildRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    year: int = Field(..., ge=2017, le=2030)
+    dates: list[str] | None = Field(default=None, max_length=60)
+    register_factors: bool = False
+    auto_promote_if_passed: bool = True
+
+
+@router.post("/factors/orthogonality-check")
+def api_factor_orthogonality_check(payload: FactorOrthogonalityCheckRequest) -> dict[str, Any]:
+    """Package E7: 183-dim cn_factor_daily Spearman scan & Top-3 OLS residual RankIC mirror (0 LLM)."""
+    try:
+        return check_factor_orthogonality(
+            factor_id=payload.factor_id,
+            factor_version=payload.factor_version,
+            start_date=payload.start_date,
+            end_date=payload.end_date,
+            primary_horizon=payload.primary_horizon,
+            max_sample_days=payload.max_sample_days,
+            top_k=payload.top_k,
+            orthogonalize_top_n=payload.orthogonalize_top_n,
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/microstructure/features")
+def api_list_microstructure_features() -> dict[str, Any]:
+    """Package E7: Read-only catalog of the 6 distilled high-frequency microstructure features (0 LLM)."""
+    return list_microstructure_features()
+
+
+@router.post("/microstructure/build")
+def api_build_microstructure(payload: MicrostructureBuildRequest) -> dict[str, Any]:
+    """Package E7: Distill 6 intraday microstructure features into quant_lake/microstructure/YYYY.parquet."""
+    try:
+        build_res = build_microstructure_year(payload.year, dates=payload.dates)
+        reg_res = None
+        if payload.register_factors and build_res.get("status") == "succeeded":
+            reg_res = register_microstructure_factors(
+                auto_promote_if_passed=payload.auto_promote_if_passed,
+            )
+        return {
+            "build": build_res,
+            "registration": reg_res,
+            "llm_calls": 0,
+        }
+    except (FileNotFoundError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @router.get("/factors/{factor_id}")

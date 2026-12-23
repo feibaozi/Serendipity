@@ -49,6 +49,7 @@ const TAB_OPTIONS: Array<{ id: QuantTabKey; label: string; icon: React.ReactNode
 export interface QuantStudioViewProps {
   externalTab?: string;
   onTabChange?: (tab: QuantTabKey) => void;
+  onOpenTerminal1m?: (symbol: string, tradeDate: string) => void;
 }
 
 const VALID_QUANT_TABS: ReadonlySet<string> = new Set([
@@ -60,7 +61,11 @@ const VALID_QUANT_TABS: ReadonlySet<string> = new Set([
   'paper',
 ]);
 
-export default function QuantStudioView({ externalTab, onTabChange }: QuantStudioViewProps = {}) {
+export default function QuantStudioView({
+  externalTab,
+  onTabChange,
+  onOpenTerminal1m,
+}: QuantStudioViewProps = {}) {
   const bgTasks = useBackgroundTasks();
   const [activeTab, setActiveTab] = useState<QuantTabKey>(() => {
     const fromUrl = new URLSearchParams(window.location.search).get('quant_tab');
@@ -280,6 +285,7 @@ export default function QuantStudioView({ externalTab, onTabChange }: QuantStudi
           universes={universes}
           refreshTick={refreshTick}
           onUniversesChanged={loadHeaderData}
+          onOpenTerminal1m={onOpenTerminal1m}
         />
       </KeepAlivePane>
 

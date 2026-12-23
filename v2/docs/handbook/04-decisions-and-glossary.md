@@ -1,7 +1,7 @@
 # 04 · 关键口径决议录（ADR）与核心术语表
 
 > **文档角色**：集中冻结已经用户或架构拍板、跨模块必须共同遵守的底层规则与标准术语，防止后续迭代发生“旧口径回流”或“语义混用”。  
-> **核对日期**：2026-12-23（同步 `v2.0-qdc-unified` → `v3.0-serendipity-os` 及后续稳固演进全量决议 **ADR-01~ADR-21**，含统一 DPAPI LLM 凭证路由中心、6 通道收敛、解除人为成本硬帽、5 大主战区一体化终端、5 个独门开箱 PIT 因子及个人资产冷备护栏）
+> **核对日期**：2026-12-24（同步 `v2.0-qdc-unified` → `v3.0-serendipity-os` 及 QDC 深度拓展 `E0–E7` 全量决议 **ADR-01~ADR-22**，新增 ADR-22 玻璃箱研究宪法、独立一级外部参考 `06 外部参考` 与 4 类主体人工外部影响源气泡解耦决议）
 
 ---
 
@@ -30,6 +30,7 @@
 | **ADR-19** | **短样本自感知门禁与 PIT 诚实口径** | 所有单因子检验、回测、CPCV/PBO 与 ML/DL 训练强制附带 **Sample-Adequacy Guard**：有效交易日 `< 250` 时显式挂「短样本原型验证」徽章（Q4 模型仅允许联调、禁止直上模拟盘），待用户补齐多年历史年卷后自动解锁完整跨周期评级；`cn_index_cons` 显式标注月末快照前向填充口径；`cn_tick` 不含五档盘口，仅计算主买/主卖成交失衡，绝不造假盘口 OFI。 | 禁止拿 1 年短样本宣称跨牛熊统计显著；禁止把月末指数权重冒充每日实时权重或用分时逐笔伪造 L2 盘口价差。 | 2026-12-13 原卷只读实证、[12 量化蓝图](milestones/12-quant-studio-blueprint-and-feasibility.md) |
 | **ADR-20** | **量化 AI 副驾边界、本地零费用 NLP 与因果数值 AI 铁律** | 量化工作坊引入生成式 LLM 仅作为**确定性受控副驾**（Paper-to-Factor 编译器、投委会诊断医生、单步受限假设演进、冻结情报→BL 草案），必须强制 `confirm_paid_llm=true`、接入 `slot_health` 实时脱敏上报、独立于「单 Agent 实验室」（ADR-16）且由未来函数安检门与人工审阅兜底；本地 GPU 文本另类因子离线复用 `D:\Serendipity_models\Qwen3-Embedding-0.6B`（0 Token 费用、严格 `available_date` 防穿越）；HMM 市场隐状态仅允许使用因果前向滤波 `P(S_t \| x_{1:t})`。 | 禁止让 LLM 直接预测个股涨跌；禁止无人值守全自动 AI 挖因子直上模拟盘；禁止在回测中使用全区间 Viterbi / Smoother；禁止把量化副驾强耦合入单 Agent 实验室。 | 2026-12-15 用户确认、[backlog/quant-studio.md](backlog/quant-studio.md)、[16 Q6 SOP](milestones/16-quant-studio-q6-ai-copilot-and-nlp-sop.md) |
 | **ADR-21** | **统一 DPAPI LLM 凭证池、6 通道收敛与用户自治上限** | 全站 6 条外部 LLM 通道（`llm_gateway.py`、`model_transport.py`、`deepseek_screening.py`、`research_routes.py`、`copilot_gateway.py`、`model_channel.py`）统一由 UI 凭证池（`app/llm/profile_store.py`，Windows DPAPI 加密落盘 `D:\数据\SerendipityDATAbase\.secrets\llm_profiles.dpapi.json`，测试经 `SERENDIPITY_LLM_PROFILES_PATH` 隔离）驱动；每个节点独立配置主/备凭证（402/429 自动故障切换）并附 22 节点 `RECOMMENDED_NODE_HINTS`（9 节点建议开启思考、13 节点建议关闭思考）；由用户在凭证内自主控制 `max_tokens` 与 `thinking`（取消硬编码 `min(...)` 钳位与月度降级截断，`over_budget_policy: continue`），同时所有付费端点一律保留显式 `confirm_paid_llm=true`（HTTP 403）安全门禁。 | 禁止在 `.env` 明文堆积重复 LLM Key 或向 API/前端返回密钥明文；禁止在代码中暗中截断用户配置的 `max_tokens` 或覆盖用户选择的 `thinking` 模式；禁止移除任何付费端点的 403 门禁。 | 2026-12-22 用户拍板、`f8dace8`、`13d2566`、`df8c6f4`、`740ab68` |
+| **ADR-22** | **玻璃箱研究宪法、独立 `06 外部参考` 与人工外部影响源气泡解耦** | Serendipity 坚持**只做客观事实展示、透明拆解与研究辅助，拒绝任何黑箱总分或买卖推荐**：① 所有新增衍生指标必须自带 `<GlassBoxExplainCard />`（算式 + 当日数值代入 + 明细表 + QDC 数据血缘与口径限制），且概览页默认折叠、深度尽调页（个股尽调 / 量化单因子检验 / 外部参考抽屉）默认展开于弱对比底框（`--glassbox-bg/border/fg`）；② 实物大宗、航运能源农产、美股 13F、港股 CCASS、关税制裁、宏观利率 6 大类参考数据独立落户一级菜单 **`06 外部参考`（`/?view=global_ref`）**，默认 0-LLM 规则解读与透明板块映射（可选 AI 专题点评强制 `confirm_paid_llm=true` 否则 403），**严禁系统自动盲配挂载到 A 股个股或用户自建领域**；③ 外部信号与研究主体的连接权归用户所有：在领域 / 节点与标准对象 / 个股 / 假设账本 4 类主体提供个人研判备注与「+ 增加外部影响源」气泡区（落 `user_research_note_v1` & `user_external_signal_link_v1`，受 WAL 冷备保护并随 Obsidian 纯剪贴板卡片导出）。 | 禁止对大宗商品/关税/美股/人气拥挤度/正交残差生成黑箱情绪分或自动给出个股买卖建议；禁止把海外/实物参考资产硬编码或用 LLM 自动盲配到用户领域；禁止跳过 `ann_date` / 13F 45 天滞后标注或对缺失字段补零。 | 2026-12-23/24 `/grill-me` 用户拍板、[QDC 深度拓展玻璃箱 SOP](../plans/2026-12-24-qdc-deep-expansion-glassbox-sop.md)、包 `E0–E7` |
 
 ---
 
@@ -49,3 +50,5 @@
 | **`prepare_dataset` vs `materialize`** | 单 Agent 实验室中，`prepare_dataset` 仅登记逻辑选材与推断 schema（零数据复制）；`materialize` 仅在用户批准启动后触发，将派生只读副本写入私有容器 `/inputs`。 | 合成试跑通过只证明代码能在样本上跑通，不证明真实数据质量或结论正确。 |
 | **已退役托管出口 vs 个人知识主库** | 原 `v2/backend/app/knowledge/*` 面向旧托管 Vault（`01_Sources/02_Knowledge`）的补丁/导出器已于包 D1 物理下线；个人主库指 `D:/个人知识库` + `scripts/obsidian_market/*` 的分区入口与 `更新需审核: true` 人工审核体系，前端仅提供纯剪贴板 Markdown 卡片导出。 | 严禁恢复后端写盘导出器指向 `D:/个人知识库`。 |
 | **`partial` vs `blocked`** | `partial` 表示结果可用但存在明确披露的限制/缺项；`blocked` 表示前置输入或门禁不足，无法安全生成目标结果。 | `partial` 绝不能静默升级为 `passed`。 |
+| **玻璃箱拆解卡（Glass-Box）** | `<GlassBoxExplainCard />`（`--glassbox-bg/border/fg`）：统一展示公式、当日数值代入、明细表与 QDC 数据血缘/滞后声明的透明容器；概览页默认折叠，个股尽调/量化检验/外部抽屉默认展开。 | 玻璃箱提供可复核计算过程，严禁在其中输出黑箱打分或投资建议。 |
+| **外部影响源气泡（External Signal Bubble）** | 用户在 4 类研究主体（领域/节点与对象/个股/研究项目）手动挂载的 6 大 QDC 外部参考信号标签（实时摘要 + 个人传导理由 + 点击滑出右侧玻璃箱抽屉），持久于 `serendipity_app.sqlite` 并随 Obsidian 卡片纯剪贴板导出。 | 仅由用户手动选择绑定，系统绝不做自动盲配或自动写盘。 |

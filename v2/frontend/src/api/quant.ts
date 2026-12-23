@@ -325,8 +325,73 @@ export interface QuantSingleFactorEvalResponse {
     rank_ic_mean: number | null;
     rank_icir: number | null;
   }>;
+  extreme_samples?: QuantFactorExtremeSample[];
   elapsed_seconds: number;
   created_at: string;
+}
+
+export interface QuantFactorExtremeSample {
+  side: 'top' | 'bottom';
+  trade_day: string;
+  instrument_id: string;
+  code6: string;
+  name: string;
+  sw_l1_name: string;
+  factor_value: number | null;
+  fwd_ret: number | null;
+}
+
+export interface QuantOrthogonalityCorrelatedItem {
+  column: string;
+  label: string;
+  category: string;
+  mean_spearman_corr: number;
+  abs_spearman_corr: number;
+  valid_days: number;
+  avg_overlap_stocks: number;
+}
+
+export interface QuantOrthogonalityIcStats {
+  valid_days: number;
+  rank_ic_mean: number | null;
+  rank_ic_std: number | null;
+  rank_icir: number | null;
+  rank_ic_win_rate: number | null;
+}
+
+export interface QuantFactorOrthogonalityResponse {
+  status: 'ready' | 'empty' | string;
+  reason?: string;
+  factor_id: string;
+  factor_version?: string;
+  primary_horizon: number;
+  total_qdc_columns: number;
+  candidate_dim_count: number;
+  sample_days: number;
+  sample_start_date?: string;
+  sample_end_date?: string;
+  top_correlated: QuantOrthogonalityCorrelatedItem[];
+  orthogonalized_against: QuantOrthogonalityCorrelatedItem[];
+  mean_ols_r2?: number | null;
+  ic_comparison: {
+    before: QuantOrthogonalityIcStats;
+    after: QuantOrthogonalityIcStats;
+    ic_retention_ratio: number | null;
+    icir_retention_ratio: number | null;
+  } | null;
+  glassbox: {
+    formula: string;
+    substitution: string;
+    lineage: {
+      datasets: string[];
+      as_of_date: string;
+      availability_note: string;
+      limitations: string[];
+    };
+  } | null;
+  elapsed_seconds?: number;
+  writes_performed: boolean;
+  llm_calls: number;
 }
 
 export interface QuantCorrelationMatrixResponse {
@@ -2083,4 +2148,17 @@ export function registerSerendipityBuiltinFactors(payload?: {
     '/api/v2/quant/factors/serendipity-builtin/register',
     payload ?? {},
   );
+}
+
+export function runQuantFactorOrthogonalityCheck(payload: {
+  factor_id: string;
+  factor_version?: string;
+  start_date?: string;
+  end_date?: string;
+  primary_horizon?: number;
+  max_sample_days?: number;
+  top_k?: number;
+  orthogonalize_top_n?: number;
+}) {
+  return postJson<QuantFactorOrthogonalityResponse>('/api/v2/quant/factors/orthogonality-check', payload);
 }

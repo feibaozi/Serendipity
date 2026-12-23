@@ -481,6 +481,64 @@ def _compute_regime_slicing(
     return slices
 
 
+def _extract_extreme_samples(
+    eval_df: pl.DataFrame,
+    *,
+    ret_col: str,
+    top_n: int = 10,
+) -> list[dict[str, Any]]:
+    """Extract Top N & Bottom N factor-value extreme samples on the latest valid trade_day (0 LLM)."""
+    valid = eval_df.filter(pl.col("factor_value").is_finite())
+    if valid.is_empty():
+        return []
+    latest_day = str(valid["trade_day"].max())
+    day_df = valid.filter(pl.col("trade_day") == latest_day)
+    if day_df.is_empty():
+        return []
+
+    cols = ["trade_day", "instrument_id", "factor_value"]
+    if ret_col in day_df.columns:
+        cols.append(ret_col)
+    if "sw_l1_name" in day_df.columns:
+        cols.append("sw_l1_name")
+
+    top_rows = day_df.sort("factor_value", descending=True).head(top_n).select(cols).to_dicts()
+    bot_rows = day_df.sort("factor_value", descending=False).head(top_n).select(cols).to_dicts()
+
+    # Best-effort read-only name lookup from qdc_market.sqlite
+    name_map: dict[str, str] = {}
+    try:
+        from app.quant_studio.etf_passive_flow import _load_stock_name_and_industry_map
+
+        name_map, _ = _load_stock_name_and_industry_map()
+    except Exception:
+        pass
+
+    out: list[dict[str, Any]] = []
+    seen: set[tuple[str, str]] = set()
+    for side, rows in (("top", top_rows), ("bottom", bot_rows)):
+        for r in rows:
+            inst = str(r["instrument_id"])
+            key = (side, inst)
+            if key in seen:
+                continue
+            seen.add(key)
+            code6 = inst[:6]
+            out.append(
+                {
+                    "side": side,
+                    "trade_day": str(r["trade_day"]),
+                    "instrument_id": inst,
+                    "code6": code6,
+                    "name": name_map.get(code6, code6),
+                    "sw_l1_name": str(r.get("sw_l1_name") or ""),
+                    "factor_value": _safe_float(r.get("factor_value"), digits=4),
+                    "fwd_ret": _safe_float(r.get(ret_col), digits=4) if ret_col in r else None,
+                }
+            )
+    return out
+
+
 def _compute_size_and_industry_heatmaps(
     eval_df: pl.DataFrame,
     *,
@@ -717,6 +775,7 @@ def evaluate_single_factor(
 
     # 8. Market-cap tier & Shenwan L1 industry IC heatmap
     size_heatmap, industry_heatmap = _compute_size_and_industry_heatmaps(eval_df, ret_col=prim_col)
+    extreme_samples = _extract_extreme_samples(eval_df, ret_col=prim_col, top_n=10)
 
     # 9. ADR-19 Sample-Adequacy Guard
     valid_days = int(ic_summary["valid_days"])
@@ -748,6 +807,7 @@ def evaluate_single_factor(
         "regime_slices": regime_slices,
         "size_ic_heatmap": size_heatmap,
         "industry_ic_heatmap": industry_heatmap,
+        "extreme_samples": extreme_samples,
         "elapsed_seconds": elapsed,
         "created_at": utc_now_iso(),
     }
