@@ -1754,12 +1754,50 @@ def _run_domain_object_profile_build(config: dict[str, Any]) -> dict[str, Any]:
 
 def _run_domain_object_graph_complete(config: dict[str, Any]) -> dict[str, Any]:
     from app.object_graph.workflow import complete_domain_graph
+    from app.platform_data.queries.common import _resolve_store
+    from app.themes.qdc_snapshot_refresh import refresh_domain_snapshots
 
     domains = config.get("theme_domain_ids") or []
     expected = config.get("object_identity_config_hash")
     if len(domains) != 1 or not expected:
         raise ValueError("graph_completion_requires_one_domain_and_pinned_config")
-    return complete_domain_graph(domains[0], expected_config_hash=expected)
+    result = complete_domain_graph(domains[0], expected_config_hash=expected)
+    if isinstance(result, dict) and result.get("status") == "passed":
+        try:
+            store_path = _resolve_store(None)
+        except Exception:
+            store_path = None
+        if store_path is not None and store_path.exists():
+            try:
+                snap = refresh_domain_snapshots(
+                    domains[0],
+                    lookback_days=30,
+                    store_path=store_path,
+                )
+                result = dict(result)
+                result["qdc_snapshot_refresh"] = {
+                    "status": snap.get("status"),
+                    "days_refreshed": len(snap.get("trade_dates") or []),
+                    "theme_score_count": int(snap.get("theme_score_count") or 0),
+                    "theme_stage_count": int(snap.get("theme_stage_count") or 0),
+                    "chain_opportunity_count": int(snap.get("chain_opportunity_count") or 0),
+                    "llm_calls": 0,
+                }
+            except Exception as exc:
+                result = dict(result)
+                result["qdc_snapshot_refresh"] = {
+                    "status": "skipped",
+                    "reason": f"{exc.__class__.__name__}: {exc}"[:200],
+                    "llm_calls": 0,
+                }
+        else:
+            result = dict(result)
+            result["qdc_snapshot_refresh"] = {
+                "status": "skipped",
+                "reason": "qdc_market_store_unavailable",
+                "llm_calls": 0,
+            }
+    return result
 
 
 

@@ -344,6 +344,8 @@ def test_qdc_snapshot_refresh_and_plan_a_decoupling_idempotent(
     market_db = _build_isolated_market_db(tmp_path, sample_codes=sample_codes, num_days=14)
 
     monkeypatch.setenv("SERENDIPITY_V2_DB_PATH", str(app_db))
+    monkeypatch.setenv("SERENDIPITY_APP_DB", str(app_db))
+    monkeypatch.setenv("SERENDIPITY_MARKET_DB", str(market_db))
     monkeypatch.setenv("SERENDIPITY_MARKET_DB_PATH", str(market_db))
     init_db()
 
@@ -416,6 +418,8 @@ def test_eod_update_includes_domain_snapshots_zero_llm(
     market_db = _build_isolated_market_db(tmp_path, sample_codes=sample_codes, num_days=5)
 
     monkeypatch.setenv("SERENDIPITY_V2_DB_PATH", str(app_db))
+    monkeypatch.setenv("SERENDIPITY_APP_DB", str(app_db))
+    monkeypatch.setenv("SERENDIPITY_MARKET_DB", str(market_db))
     monkeypatch.setenv("SERENDIPITY_MARKET_DB_PATH", str(market_db))
     init_db()
 
@@ -474,6 +478,8 @@ def test_g1_chain_heatmap_catalog_panorama_editor_and_seed_stocks(
     market_db = _build_isolated_market_db(tmp_path, sample_codes=sample_codes, num_days=24)
 
     monkeypatch.setenv("SERENDIPITY_V2_DB_PATH", str(app_db))
+    monkeypatch.setenv("SERENDIPITY_APP_DB", str(app_db))
+    monkeypatch.setenv("SERENDIPITY_MARKET_DB", str(market_db))
     monkeypatch.setenv("SERENDIPITY_MARKET_DB_PATH", str(market_db))
     init_db()
 
@@ -747,3 +753,72 @@ def test_domain_wizard_chat_thinking_budget_and_boundary_prompt(monkeypatch: pyt
         IDENTITY_GENERATION_RULES in str(m.get("content") or "")
         for m in captured_tasks[-1]["messages"]
     )
+
+
+def test_domain_object_graph_complete_auto_refreshes_qdc_snapshots_zero_llm(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.object_graph import workflow as og_workflow
+    from app.scheduler.legacy_tasks import _run_domain_object_graph_complete
+
+    app_db = tmp_path / "app_auto_snap.sqlite"
+    sample_codes = _sample_ai_server_codes(limit=4)
+    market_db = _build_isolated_market_db(tmp_path, sample_codes=sample_codes, num_days=10)
+
+    monkeypatch.setenv("SERENDIPITY_V2_DB_PATH", str(app_db))
+    monkeypatch.setenv("SERENDIPITY_APP_DB", str(app_db))
+    monkeypatch.setenv("SERENDIPITY_MARKET_DB", str(market_db))
+    monkeypatch.setenv("SERENDIPITY_MARKET_DB_PATH", str(market_db))
+    init_db()
+
+    # 1. Partial graph completion MUST NOT trigger QDC snapshot refresh
+    monkeypatch.setattr(
+        og_workflow,
+        "complete_domain_graph",
+        lambda domain_id, expected_config_hash=None: {
+            "status": "partial",
+            "domain_id": domain_id,
+            "llm_calls": 0,
+            "diagnostics": [{"stage": "relations", "code": "account_unavailable"}],
+        },
+    )
+    partial_res = _run_domain_object_graph_complete(
+        {"theme_domain_ids": ["ai_server"], "object_identity_config_hash": "hash-pin"}
+    )
+    assert partial_res["status"] == "partial"
+    assert "qdc_snapshot_refresh" not in partial_res
+
+    # 2. Passed graph completion MUST auto-run 0-LLM QDC snapshot refresh so theme_hot & bottleneck_runtime become ready
+    monkeypatch.setattr(
+        og_workflow,
+        "complete_domain_graph",
+        lambda domain_id, expected_config_hash=None: {
+            "status": "passed",
+            "domain_id": domain_id,
+            "network_id": "net-test-1",
+            "llm_calls": 0,
+        },
+    )
+    passed_res = _run_domain_object_graph_complete(
+        {"theme_domain_ids": ["ai_server"], "object_identity_config_hash": "hash-pin"}
+    )
+    assert passed_res["status"] == "passed"
+    assert passed_res["network_id"] == "net-test-1"
+    snap = passed_res["qdc_snapshot_refresh"]
+    assert snap["status"] == "succeeded"
+    assert snap["llm_calls"] == 0
+    assert snap["days_refreshed"] == 10
+    assert snap["theme_score_count"] > 0
+    assert snap["chain_opportunity_count"] > 0
+
+    conn = get_conn()
+    try:
+        assert conn.execute(
+            "SELECT COUNT(*) FROM theme_score_snapshot_v2 WHERE domain_id='ai_server'"
+        ).fetchone()[0] > 0
+        assert conn.execute(
+            "SELECT COUNT(*) FROM chain_opportunity_snapshot_v2 WHERE domain_id='ai_server'"
+        ).fetchone()[0] > 0
+    finally:
+        conn.close()
