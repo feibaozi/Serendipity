@@ -51,9 +51,11 @@ export interface MarketTerminalViewProps {
   }) => void;
 }
 
-type ChartMode = '1d' | '1w' | '1M' | '1m' | '5m';
+type ChartMode = '1d' | '1w' | '1M' | '1m' | '5m' | '15m' | '30m' | '60m';
 type MainOverlay = 'ma' | 'boll' | 'none';
-type TechPane = 'vol' | 'macd' | 'kdj';
+type TechPane = 'vol' | 'macd' | 'kdj' | 'rsi';
+type IntradayMainOverlay = 'vwap' | 'boll' | 'ma';
+type IntradaySubPane = 'vol' | 'macd' | 'kdj' | 'rsi' | 'flow';
 
 function fmtYuan(val: number | null | undefined): string {
   if (val == null || !Number.isFinite(val)) return '--';
@@ -95,6 +97,8 @@ export default function MarketTerminalView({
   const [mode, setMode] = useState<ChartMode>('1d');
   const [mainOverlay, setMainOverlay] = useState<MainOverlay>('ma');
   const [techPane, setTechPane] = useState<TechPane>('macd');
+  const [intradayMainOverlay, setIntradayMainOverlay] = useState<IntradayMainOverlay>('vwap');
+  const [intradaySubPane, setIntradaySubPane] = useState<IntradaySubPane>('macd');
   const [macroOverlay, setMacroOverlay] = useState<string>('avg_winner_rate');
   const [replayDate, setReplayDate] = useState<string>(tradeDate || '');
   const [intradayDate, setIntradayDate] = useState<string>(tradeDate || '');
@@ -222,6 +226,7 @@ export default function MarketTerminalView({
         tradeDate: intradayDate || replayDate || undefined,
         freq: mode,
         assetType,
+        includeFlow: intradaySubPane === 'flow',
       })
         .then((res) => {
           if (!active) return;
@@ -264,14 +269,10 @@ export default function MarketTerminalView({
           if (active) setLoading(false);
         });
     }
-    const macroLatest = macroRecent.length ? macroRecent[macroRecent.length - 1] : null;
-  const latestMarginDay = [...macroRecent].reverse().find((d) => d.margin_balance != null) ?? null;
-  const latestChipsDay = [...macroRecent].reverse().find((d) => d.avg_winner_rate != null) ?? null;
-
-  return () => {
+    return () => {
       active = false;
     };
-  }, [symbol, assetType, mode, replayDate, intradayDate, macroOverlay]);
+  }, [symbol, assetType, mode, replayDate, intradayDate, macroOverlay, intradaySubPane]);
 
   const isIntraday = mode === '1m' || mode === '5m';
 
@@ -346,6 +347,9 @@ export default function MarketTerminalView({
       const closes = pts.map((p) => p.close);
       const avgs = pts.map((p) => p.avg_price);
       const preClose = intradayData?.pre_close ?? pts[0].close ?? 0;
+      const flowPts = intradayData?.intraday_flow?.points ?? [];
+      const hasFlowData = intradaySubPane === 'flow' && flowPts.length === pts.length;
+      const hasBroadEtfFlow = hasFlowData && flowPts.some((fp) => fp.cum_broad_etf_net != null);
       const vols = pts.map((p, idx) => {
         const prev = idx > 0 ? (pts[idx - 1].close ?? preClose) : preClose;
         const c = p.close ?? prev;
@@ -364,6 +368,134 @@ export default function MarketTerminalView({
       const yMin = Number((preClose - maxDiff * 1.12).toFixed(3));
       const yMax = Number((preClose + maxDiff * 1.12).toFixed(3));
 
+      const intradaySeries: echarts.SeriesOption[] = [
+        {
+          name: '分时价',
+          type: 'line',
+          data: closes,
+          showSymbol: false,
+          lineStyle: { color: accentLine, width: 1.8 },
+          areaStyle: {
+            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+              { offset: 0, color: isDark ? 'rgba(56,189,248,0.22)' : 'rgba(2,132,199,0.16)' },
+              { offset: 1, color: 'rgba(56,189,248,0.0)' },
+            ]),
+          },
+          markLine: {
+            silent: true,
+            symbol: 'none',
+            lineStyle: { type: 'dashed', color: textMuted, width: 1 },
+            label: {
+              formatter: `昨收 ${preClose.toFixed(2)}`,
+              color: textMuted,
+              fontSize: 10,
+            },
+            data: [{ yAxis: preClose }],
+          },
+        },
+      ];
+
+      if (intradayMainOverlay === 'vwap') {
+        intradaySeries.push({
+          name: '均价线',
+          type: 'line',
+          data: avgs,
+          showSymbol: false,
+          lineStyle: { color: avgLineColor, width: 1.3 },
+        });
+      } else if (intradayMainOverlay === 'boll') {
+        intradaySeries.push(
+          { name: 'BOLL中轨', type: 'line', data: pts.map((p) => p.boll_mid ?? null), showSymbol: false, lineStyle: { width: 1.2, color: '#f59e0b' } },
+          { name: 'BOLL上轨', type: 'line', data: pts.map((p) => p.boll_up ?? null), showSymbol: false, lineStyle: { width: 1.1, type: 'dashed', color: '#38bdf8' } },
+          { name: 'BOLL下轨', type: 'line', data: pts.map((p) => p.boll_dn ?? null), showSymbol: false, lineStyle: { width: 1.1, type: 'dashed', color: '#a855f7' } },
+        );
+      } else if (intradayMainOverlay === 'ma') {
+        intradaySeries.push(
+          { name: 'MA5', type: 'line', data: pts.map((p) => p.ma5 ?? null), showSymbol: false, lineStyle: { width: 1.1, color: '#f59e0b' } },
+          { name: 'MA10', type: 'line', data: pts.map((p) => p.ma10 ?? null), showSymbol: false, lineStyle: { width: 1.1, color: '#38bdf8' } },
+          { name: 'MA20', type: 'line', data: pts.map((p) => p.ma20 ?? null), showSymbol: false, lineStyle: { width: 1.1, color: '#a855f7' } },
+          { name: 'MA60', type: 'line', data: pts.map((p) => p.ma60 ?? null), showSymbol: false, lineStyle: { width: 1.1, color: '#ec4899' } },
+        );
+      }
+
+      if (intradaySubPane === 'vol') {
+        intradaySeries.push({
+          name: '成交额',
+          type: 'bar',
+          xAxisIndex: 1,
+          yAxisIndex: 2,
+          data: vols,
+        });
+      } else if (intradaySubPane === 'macd') {
+        intradaySeries.push(
+          {
+            name: 'MACD柱',
+            type: 'bar',
+            xAxisIndex: 1,
+            yAxisIndex: 2,
+            data: pts.map((p) => ({
+              value: p.macd_hist ?? 0,
+              itemStyle: { color: (p.macd_hist ?? 0) >= 0 ? upColor : downColor },
+            })),
+          },
+          { name: 'DIF', type: 'line', xAxisIndex: 1, yAxisIndex: 2, data: pts.map((p) => p.macd_dif ?? null), showSymbol: false, lineStyle: { width: 1.3, color: '#f59e0b' } },
+          { name: 'DEA', type: 'line', xAxisIndex: 1, yAxisIndex: 2, data: pts.map((p) => p.macd_dea ?? null), showSymbol: false, lineStyle: { width: 1.3, color: '#38bdf8' } },
+        );
+      } else if (intradaySubPane === 'kdj') {
+        intradaySeries.push(
+          { name: 'K', type: 'line', xAxisIndex: 1, yAxisIndex: 2, data: pts.map((p) => p.kdj_k ?? null), showSymbol: false, lineStyle: { width: 1.2, color: '#f59e0b' } },
+          { name: 'D', type: 'line', xAxisIndex: 1, yAxisIndex: 2, data: pts.map((p) => p.kdj_d ?? null), showSymbol: false, lineStyle: { width: 1.2, color: '#38bdf8' } },
+          { name: 'J', type: 'line', xAxisIndex: 1, yAxisIndex: 2, data: pts.map((p) => p.kdj_j ?? null), showSymbol: false, lineStyle: { width: 1.2, color: '#a855f7' } },
+        );
+      } else if (intradaySubPane === 'rsi') {
+        intradaySeries.push(
+          { name: 'RSI6', type: 'line', xAxisIndex: 1, yAxisIndex: 2, data: pts.map((p) => p.rsi6 ?? null), showSymbol: false, lineStyle: { width: 1.3, color: '#f59e0b' } },
+          { name: 'RSI12', type: 'line', xAxisIndex: 1, yAxisIndex: 2, data: pts.map((p) => p.rsi12 ?? null), showSymbol: false, lineStyle: { width: 1.2, color: '#38bdf8' } },
+          { name: 'RSI24', type: 'line', xAxisIndex: 1, yAxisIndex: 2, data: pts.map((p) => p.rsi24 ?? null), showSymbol: false, lineStyle: { width: 1.2, color: '#a855f7' } },
+        );
+      } else if (hasFlowData) {
+        intradaySeries.push(
+          {
+            name: '主力累计净买',
+            type: 'line',
+            xAxisIndex: 1,
+            yAxisIndex: 2,
+            data: flowPts.map((fp) => fp.cum_main_net),
+            showSymbol: false,
+            lineStyle: { width: 2, color: upColor },
+          },
+          {
+            name: '超大单累计',
+            type: 'line',
+            xAxisIndex: 1,
+            yAxisIndex: 2,
+            data: flowPts.map((fp) => fp.cum_mega_net),
+            showSymbol: false,
+            lineStyle: { width: 1.3, type: 'dashed', color: '#f59e0b' },
+          },
+          {
+            name: '小单累计',
+            type: 'line',
+            xAxisIndex: 1,
+            yAxisIndex: 2,
+            data: flowPts.map((fp) => fp.cum_small_net),
+            showSymbol: false,
+            lineStyle: { width: 1.2, type: 'dotted', color: '#38bdf8' },
+          },
+        );
+        if (hasBroadEtfFlow) {
+          intradaySeries.push({
+            name: '宽基ETF护盘流',
+            type: 'line',
+            xAxisIndex: 1,
+            yAxisIndex: 2,
+            data: flowPts.map((fp) => fp.cum_broad_etf_net),
+            showSymbol: false,
+            lineStyle: { width: 1.8, color: '#10b981' },
+          });
+        }
+      }
+
       return {
         animation: false,
         tooltip: {
@@ -380,18 +512,41 @@ export default function MarketTerminalView({
             if (!pt) return '';
             const pctStr = fmtPct(pt.pct_chg);
             const pctClr = (pt.pct_chg ?? 0) >= 0 ? upColor : downColor;
-            return [
+            const lines = [
               `<div style="font-weight:700;margin-bottom:4px">${intradayData?.trade_date || ''} ${pt.time}</div>`,
               `<div>现价：<b>${pt.close?.toFixed(3) ?? '--'}</b> <span style="color:${pctClr};font-weight:700">${pctStr}</span></div>`,
-              `<div>均价：<b style="color:${avgLineColor}">${pt.avg_price?.toFixed(3) ?? '--'}</b></div>`,
-              `<div>区间成交额：<b>${fmtAmountPlain(pt.amount)}</b></div>`,
-            ].join('');
+              `<div>均价：<b style="color:${avgLineColor}">${pt.avg_price?.toFixed(3) ?? '--'}</b> · 区间额：<b>${fmtAmountPlain(pt.amount)}</b></div>`,
+            ];
+            if (intradaySubPane === 'macd') {
+              lines.push(
+                `<div style="margin-top:3px">MACD：DIF <b>${pt.macd_dif?.toFixed(3) ?? '--'}</b> · DEA <b>${pt.macd_dea?.toFixed(3) ?? '--'}</b> · 柱 <b>${pt.macd_hist?.toFixed(3) ?? '--'}</b></div>`,
+              );
+            } else if (intradaySubPane === 'kdj') {
+              lines.push(
+                `<div style="margin-top:3px">KDJ：K <b>${pt.kdj_k?.toFixed(1) ?? '--'}</b> · D <b>${pt.kdj_d?.toFixed(1) ?? '--'}</b> · J <b>${pt.kdj_j?.toFixed(1) ?? '--'}</b></div>`,
+              );
+            } else if (intradaySubPane === 'rsi') {
+              lines.push(
+                `<div style="margin-top:3px">RSI：6 <b>${pt.rsi6?.toFixed(1) ?? '--'}</b> · 12 <b>${pt.rsi12?.toFixed(1) ?? '--'}</b> · 24 <b>${pt.rsi24?.toFixed(1) ?? '--'}</b></div>`,
+              );
+            } else if (hasFlowData && flowPts[idx]) {
+              const fp = flowPts[idx];
+              lines.push(
+                `<div style="margin-top:3px">主力累计：<b style="color:${(fp.cum_main_net ?? 0) >= 0 ? upColor : downColor}">${fmtYuan(fp.cum_main_net)}</b> · 超大单 <b>${fmtYuan(fp.cum_mega_net)}</b></div>`,
+              );
+              if (fp.cum_broad_etf_net != null) {
+                lines.push(
+                  `<div>宽基ETF护盘流：<b style="color:#10b981">${fmtYuan(fp.cum_broad_etf_net)}</b></div>`,
+                );
+              }
+            }
+            return lines.join('');
           },
         },
         axisPointer: { link: [{ xAxisIndex: 'all' }] },
         grid: [
-          { left: 62, right: 56, top: 18, height: '62%' },
-          { left: 62, right: 56, top: '72%', height: '20%' },
+          { left: 62, right: 56, top: 18, height: '58%' },
+          { left: 62, right: 56, top: '69%', height: '24%' },
         ],
         xAxis: [
           {
@@ -441,59 +596,26 @@ export default function MarketTerminalView({
           {
             type: 'value',
             gridIndex: 1,
+            scale: intradaySubPane !== 'vol',
             splitNumber: 2,
             splitLine: { lineStyle: { color: gridLine } },
             axisLabel: {
               color: textMuted,
               fontSize: 10,
-              formatter: (v: number) => fmtAmountPlain(v),
+              formatter: (v: number) =>
+                intradaySubPane === 'vol'
+                  ? fmtAmountPlain(v)
+                  : intradaySubPane === 'flow'
+                    ? fmtYuan(v)
+                    : v.toFixed(1),
             },
           },
         ],
-        series: [
-          {
-            name: '分时价',
-            type: 'line',
-            data: closes,
-            showSymbol: false,
-            lineStyle: { color: accentLine, width: 1.8 },
-            areaStyle: {
-              color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-                { offset: 0, color: isDark ? 'rgba(56,189,248,0.22)' : 'rgba(2,132,199,0.16)' },
-                { offset: 1, color: 'rgba(56,189,248,0.0)' },
-              ]),
-            },
-            markLine: {
-              silent: true,
-              symbol: 'none',
-              lineStyle: { type: 'dashed', color: textMuted, width: 1 },
-              label: {
-                formatter: `昨收 ${preClose.toFixed(2)}`,
-                color: textMuted,
-                fontSize: 10,
-              },
-              data: [{ yAxis: preClose }],
-            },
-          },
-          {
-            name: '均价线',
-            type: 'line',
-            data: avgs,
-            showSymbol: false,
-            lineStyle: { color: avgLineColor, width: 1.3 },
-          },
-          {
-            name: '成交额',
-            type: 'bar',
-            xAxisIndex: 1,
-            yAxisIndex: 2,
-            data: vols,
-          },
-        ],
+        series: intradaySeries,
       };
     }
 
-    // Multi-timeframe K-line mode (1d / 1w / 1M)
+    // Multi-timeframe K-line mode (15m / 30m / 60m / 1d / 1w / 1M)
     const bars = barsData?.bars ?? [];
     if (!bars.length) return null;
     const days = bars.map((b) => b.trade_day);
@@ -502,7 +624,7 @@ export default function MarketTerminalView({
     const overlayByDay = new Map<string, number | null>(
       (barsData?.overlay_series ?? []).map((p) => [p.trade_day, p.value]),
     );
-    const overlayValues = days.map((d) => overlayByDay.get(d) ?? null);
+    const overlayValues = days.map((d) => overlayByDay.get(d.slice(0, 10)) ?? null);
 
     const grids = hasOverlay
       ? [
@@ -638,6 +760,12 @@ export default function MarketTerminalView({
         { name: 'D', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: bars.map((b) => b.kdj_d), showSymbol: false, lineStyle: { width: 1.2, color: '#38bdf8' } },
         { name: 'J', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: bars.map((b) => b.kdj_j), showSymbol: false, lineStyle: { width: 1.2, color: '#a855f7' } },
       );
+    } else if (techPane === 'rsi') {
+      series.push(
+        { name: 'RSI6', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: bars.map((b) => b.rsi6 ?? null), showSymbol: false, lineStyle: { width: 1.3, color: '#f59e0b' } },
+        { name: 'RSI12', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: bars.map((b) => b.rsi12 ?? null), showSymbol: false, lineStyle: { width: 1.2, color: '#38bdf8' } },
+        { name: 'RSI24', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: bars.map((b) => b.rsi24 ?? null), showSymbol: false, lineStyle: { width: 1.2, color: '#a855f7' } },
+      );
     }
 
     if (hasOverlay) {
@@ -688,7 +816,7 @@ export default function MarketTerminalView({
           const b = bars[idx];
           if (!b) return '';
           const pctClr = (b.pct_chg ?? 0) >= 0 ? upColor : downColor;
-          const ovVal = overlayByDay.get(b.trade_day);
+          const ovVal = overlayByDay.get(b.trade_day.slice(0, 10));
           const ovLine =
             hasOverlay && ovVal != null
               ? `<div style="margin-top:3px;color:#10b981">${barsData?.overlay?.label}：<b>${
@@ -730,7 +858,7 @@ export default function MarketTerminalView({
       yAxis: yAxes,
       series,
     };
-  }, [barsData, intradayData, isIntraday, isDark, mainOverlay, techPane, mode, symbol]);
+  }, [barsData, intradayData, isIntraday, isDark, mainOverlay, techPane, intradayMainOverlay, intradaySubPane, mode, symbol]);
 
   // Mount & update ECharts SVG instance + click-to-drill-intraday listener
   useEffect(() => {
@@ -1007,6 +1135,9 @@ export default function MarketTerminalView({
               options={[
                 { id: '1m', label: '分时 1m' },
                 { id: '5m', label: '分时 5m' },
+                { id: '15m', label: '15m' },
+                { id: '30m', label: '30m' },
+                { id: '60m', label: '60m' },
                 { id: '1d', label: '日K' },
                 { id: '1w', label: '周K' },
                 { id: '1M', label: '月K' },
@@ -1075,6 +1206,55 @@ export default function MarketTerminalView({
           </div>
         )}
 
+        {/* Intraday Indicator & Tick-Level Flow Controls */}
+        {isIntraday && (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <span style={{ color: 'var(--fg-muted)' }}>分时主图：</span>
+              {(['vwap', 'boll', 'ma'] as IntradayMainOverlay[]).map((ov) => (
+                <button
+                  key={ov}
+                  type="button"
+                  onClick={() => setIntradayMainOverlay(ov)}
+                  className="px-2 py-0.5 rounded-md border text-[11px] font-semibold cursor-pointer"
+                  style={{
+                    background: intradayMainOverlay === ov ? 'var(--accent-soft)' : 'transparent',
+                    color: intradayMainOverlay === ov ? 'var(--accent)' : 'var(--fg-secondary)',
+                    borderColor: intradayMainOverlay === ov ? 'var(--accent)' : 'var(--border-subtle)',
+                  }}
+                >
+                  {ov === 'vwap' ? '均价 VWAP' : ov === 'boll' ? 'BOLL 布林' : 'MA 均线'}
+                </button>
+              ))}
+              <span className="ml-2" style={{ color: 'var(--fg-muted)' }}>分时副图：</span>
+              {(['vol', 'macd', 'kdj', 'rsi', 'flow'] as IntradaySubPane[]).map((sp) => (
+                <button
+                  key={sp}
+                  type="button"
+                  onClick={() => setIntradaySubPane(sp)}
+                  className="px-2 py-0.5 rounded-md border text-[11px] font-semibold cursor-pointer"
+                  style={{
+                    background: intradaySubPane === sp ? 'var(--accent-soft)' : 'transparent',
+                    color: intradaySubPane === sp ? 'var(--accent)' : 'var(--fg-secondary)',
+                    borderColor: intradaySubPane === sp ? 'var(--accent)' : 'var(--border-subtle)',
+                  }}
+                >
+                  {sp === 'vol'
+                    ? '成交额'
+                    : sp === 'flow'
+                      ? '分时资金流'
+                      : `分时 ${sp.toUpperCase()}`}
+                </button>
+              ))}
+            </div>
+            <span className="text-[11px]" style={{ color: 'var(--fg-muted)' }}>
+              {intradaySubPane === 'flow'
+                ? 'QDC 分笔主动买卖分层聚合（0 写入）'
+                : '跨交易日 65 根 EMA 预热对齐'}
+            </span>
+          </div>
+        )}
+
         {/* Technical & Market-Wide Overlay Controls (K-line mode) */}
         {!isIntraday && (
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -1096,7 +1276,7 @@ export default function MarketTerminalView({
                 </button>
               ))}
               <span className="ml-2" style={{ color: 'var(--fg-muted)' }}>技术副图：</span>
-              {(['vol', 'macd', 'kdj'] as TechPane[]).map((tp) => (
+              {(['vol', 'macd', 'kdj', 'rsi'] as TechPane[]).map((tp) => (
                 <button
                   key={tp}
                   type="button"
@@ -1155,9 +1335,57 @@ export default function MarketTerminalView({
         <div
           ref={chartHostRef}
           className="w-full"
-          style={{ height: !isIntraday && macroOverlay ? 540 : 420 }}
+          style={{ height: !isIntraday && macroOverlay ? 540 : 440 }}
           data-testid="market-terminal-svg-chart"
         />
+
+        {/* Intraday Tick-Level Flow Summary Strip */}
+        {isIntraday && intradaySubPane === 'flow' && intradayData?.intraday_flow?.ready && (
+          <div
+            className="rounded-xl border p-3 space-y-2 text-xs"
+            style={{ background: 'var(--surface-2)', borderColor: 'var(--border-subtle)' }}
+            data-panel="intraday-tick-flow-summary"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold" style={{ color: 'var(--fg-primary)' }}>
+                {intradayData.intraday_flow.scope_label}（{intradayData.intraday_flow.tick_count.toLocaleString('zh-CN')} 笔）
+              </span>
+              <span className="text-[11px]" style={{ color: 'var(--fg-muted)' }}>
+                红线=主力(超大+大) · 橙虚线=超大单 · 蓝点线=小单
+                {intradayData.intraday_flow.summary.broad_etf_net != null ? ' · 绿线=宽基ETF护盘流' : ''}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 tabular">
+              {[
+                { label: '主力累计净买', val: intradayData.intraday_flow.summary.main_net },
+                { label: '超大单(≥100万)', val: intradayData.intraday_flow.summary.mega_net },
+                { label: '大单(20-100万)', val: intradayData.intraday_flow.summary.large_net },
+                { label: '中单(4-20万)', val: intradayData.intraday_flow.summary.mid_net },
+                { label: '小单(<4万)', val: intradayData.intraday_flow.summary.small_net },
+                intradayData.intraday_flow.summary.broad_etf_net != null
+                  ? { label: '核心宽基ETF净买', val: intradayData.intraday_flow.summary.broad_etf_net }
+                  : { label: '全量主动净买', val: intradayData.intraday_flow.summary.total_net },
+              ].map((cell) => (
+                <div
+                  key={cell.label}
+                  className="rounded-lg px-2.5 py-1.5 border"
+                  style={{ background: 'var(--surface-1)', borderColor: 'var(--border-subtle)' }}
+                >
+                  <div className="text-[10px]" style={{ color: 'var(--fg-muted)' }}>{cell.label}</div>
+                  <div
+                    className="text-xs font-extrabold mt-0.5"
+                    style={{ color: (cell.val ?? 0) >= 0 ? 'var(--up)' : 'var(--down)' }}
+                  >
+                    {fmtYuan(cell.val)}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="text-[10px]" style={{ color: 'var(--fg-muted)' }}>
+              {intradayData.intraday_flow.methodology_note}
+            </div>
+          </div>
+        )}
       </MagicCard>
 
       {/* Selected Replay Day Macro Snapshot Strip */}

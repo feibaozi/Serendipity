@@ -218,6 +218,7 @@ def workspace_cockpit_intraday(
     trade_date: str | None = Query(default=None, max_length=10),
     freq: str = Query(default="1m", max_length=4),
     asset_type: str = Query(default="auto", max_length=12),
+    include_flow: bool = Query(default=False),
 ) -> WorkspaceResponse:
     try:
         data = get_instrument_intraday(
@@ -225,6 +226,7 @@ def workspace_cockpit_intraday(
             trade_date=trade_date,
             freq=freq,
             asset_type=asset_type,
+            include_flow=include_flow,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

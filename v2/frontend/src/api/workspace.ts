@@ -520,13 +520,16 @@ export interface CockpitBarPoint {
   kdj_k: number | null;
   kdj_d: number | null;
   kdj_j: number | null;
+  rsi6?: number | null;
+  rsi12?: number | null;
+  rsi24?: number | null;
 }
 
 export interface CockpitBarsData {
   symbol: string;
   name: string;
   asset_type: 'index' | 'etf';
-  period: '1d' | '1w' | '1M';
+  period: '1d' | '1w' | '1M' | '15m' | '30m' | '60m';
   latest_bar: CockpitBarPoint | null;
   bars: CockpitBarPoint[];
   overlay?: CockpitOverlayOption | null;
@@ -546,6 +549,56 @@ export interface CockpitIntradayPoint {
   volume: number | null;
   amount: number | null;
   pct_chg: number | null;
+  ma5?: number | null;
+  ma10?: number | null;
+  ma20?: number | null;
+  ma60?: number | null;
+  boll_mid?: number | null;
+  boll_up?: number | null;
+  boll_dn?: number | null;
+  macd_dif?: number | null;
+  macd_dea?: number | null;
+  macd_hist?: number | null;
+  kdj_k?: number | null;
+  kdj_d?: number | null;
+  kdj_j?: number | null;
+  rsi6?: number | null;
+  rsi12?: number | null;
+  rsi24?: number | null;
+}
+
+export interface CockpitIntradayFlowPoint {
+  time: string;
+  bar_main_net: number | null;
+  cum_main_net: number | null;
+  cum_mega_net: number | null;
+  cum_large_net: number | null;
+  cum_mid_net: number | null;
+  cum_small_net: number | null;
+  cum_total_net: number | null;
+  cum_broad_etf_net: number | null;
+}
+
+export interface CockpitIntradayFlowSummary {
+  main_net: number | null;
+  mega_net: number | null;
+  large_net: number | null;
+  mid_net: number | null;
+  small_net: number | null;
+  total_net: number | null;
+  active_buy_amt: number | null;
+  active_sell_amt: number | null;
+  broad_etf_net: number | null;
+}
+
+export interface CockpitIntradayFlowData {
+  ready: boolean;
+  scope: 'market_all_a' | 'etf_single';
+  scope_label: string;
+  tick_count: number;
+  summary: CockpitIntradayFlowSummary;
+  points: CockpitIntradayFlowPoint[];
+  methodology_note: string;
 }
 
 export interface CockpitIntradayData {
@@ -559,6 +612,7 @@ export interface CockpitIntradayData {
   next_trade_date: string | null;
   total_amount_yuan?: number | null;
   points: CockpitIntradayPoint[];
+  intraday_flow?: CockpitIntradayFlowData | null;
   writes_performed: boolean;
   llm_calls: number;
 }
@@ -632,7 +686,7 @@ export function fetchCockpitInstruments(
 
 export function fetchCockpitBars(params: {
   symbol: string;
-  period?: '1d' | '1w' | '1M';
+  period?: '1d' | '1w' | '1M' | '15m' | '30m' | '60m';
   endDate?: string;
   limit?: number;
   assetType?: 'auto' | 'index' | 'etf';
@@ -655,6 +709,7 @@ export function fetchCockpitIntraday(params: {
   tradeDate?: string;
   freq?: '1m' | '5m';
   assetType?: 'auto' | 'index' | 'etf';
+  includeFlow?: boolean;
 }): Promise<ApiResponse<CockpitIntradayData>> {
   return getJson<ApiResponse<CockpitIntradayData>>(
     `/api/v2/workspace/cockpit/intraday${buildQuery({
@@ -662,6 +717,7 @@ export function fetchCockpitIntraday(params: {
       trade_date: params.tradeDate,
       freq: params.freq || '1m',
       asset_type: params.assetType || 'auto',
+      include_flow: params.includeFlow ? 'true' : undefined,
     })}`,
   );
 }

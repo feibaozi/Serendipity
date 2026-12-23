@@ -121,7 +121,7 @@ function App() {
   const [adminPageSync, setAdminPageSync] = useState<{ page?: string; seq: number }>({ seq: 0 });
   const [terminalSync, setTerminalSync] = useState<{
     symbol?: string;
-    mode?: '1d' | '1w' | '1M' | '1m' | '5m';
+    mode?: '1d' | '1w' | '1M' | '1m' | '5m' | '15m' | '30m' | '60m';
     intradayDate?: string;
     seq: number;
   }>({ seq: 0 });
@@ -199,7 +199,7 @@ function App() {
         try {
           const parsedUrl = new URL(entry.url, window.location.origin);
           const tSym = parsedUrl.searchParams.get('t_sym') || undefined;
-          const tMode = parsedUrl.searchParams.get('t_mode') as '1d' | '1w' | '1M' | '1m' | '5m' | null;
+          const tMode = parsedUrl.searchParams.get('t_mode') as '1d' | '1w' | '1M' | '1m' | '5m' | '15m' | '30m' | '60m' | null;
           const tDay = parsedUrl.searchParams.get('t_day') || undefined;
           setTerminalSync((prev) => ({
             symbol: tSym,

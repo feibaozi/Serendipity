@@ -127,6 +127,42 @@ def _resolve_intraday_parquet_files(qdc_root: Path, dataset: str, trade_date: st
     return [p.as_posix() for p in all_f]
 
 
+BROAD_ETF_TICK_CODES: tuple[str, ...] = ("510300", "510050", "510500", "512100", "588000", "159915")
+
+
+def _resolve_minute_kline_parquet_files(
+    qdc_root: Path,
+    dataset: str,
+    end_date: str | None,
+    max_files: int = 35,
+) -> list[str]:
+    ds_dir = qdc_root / dataset
+    if not ds_dir.exists():
+        return []
+    files = sorted(ds_dir.rglob("*.parquet"))
+    if not files:
+        return []
+    if not end_date:
+        return [f.as_posix() for f in files[-max_files:]]
+    target = end_date[:10]
+    target_ym = target[:7]
+    target_y = target[:4]
+    eligible: list[Path] = []
+    for f in files:
+        stem = f.stem
+        if stem == "all":
+            eligible.append(f)
+        elif len(stem) == 10 and stem <= target:
+            eligible.append(f)
+        elif len(stem) == 7 and stem <= target_ym:
+            eligible.append(f)
+        elif len(stem) == 4 and stem.isdigit() and stem <= target_y:
+            eligible.append(f)
+    if not eligible:
+        return [f.as_posix() for f in files[-max_files:]]
+    return [f.as_posix() for f in eligible[-max_files:]]
+
+
 def _resolve_series_parquet_files(qdc_root: Path, dataset: str, end_date: str | None, lookback_years: int = 4) -> list[str]:
     ds_dir = qdc_root / dataset
     if not ds_dir.exists():
@@ -158,7 +194,7 @@ def _clean_float(val: Any, digits: int = 4) -> float | None:
 
 
 def _compute_technical_indicators(bars: list[dict[str, Any]]) -> None:
-    """Enrich OHLCV bars in-place with MA(5/10/20/60), BOLL(20,2), MACD(12,26,9), KDJ(9,3,3)."""
+    """Enrich OHLCV bars in-place with MA(5/10/20/60), BOLL(20,2), MACD(12,26,9), KDJ(9,3,3), RSI(6,12,24)."""
     closes = [b["close"] for b in bars]
     highs = [b["high"] for b in bars]
     lows = [b["low"] for b in bars]
@@ -169,6 +205,9 @@ def _compute_technical_indicators(bars: list[dict[str, Any]]) -> None:
     dea: float | None = None
     k_val = 50.0
     d_val = 50.0
+    rsi_periods = (6, 12, 24)
+    rsi_avg_gain: dict[int, float] = {p: 0.0 for p in rsi_periods}
+    rsi_avg_loss: dict[int, float] = {p: 0.0 for p in rsi_periods}
 
     for i in range(n):
         c = closes[i]
@@ -219,6 +258,28 @@ def _compute_technical_indicators(bars: list[dict[str, Any]]) -> None:
         bars[i]["kdj_k"] = _clean_float(k_val, 2)
         bars[i]["kdj_d"] = _clean_float(d_val, 2)
         bars[i]["kdj_j"] = _clean_float(j_val, 2)
+
+        # RSI(6, 12, 24) - Wilder smoothing
+        delta = (c - prev_c) if prev_c is not None else 0.0
+        gain = max(delta, 0.0)
+        loss = max(-delta, 0.0)
+        for p in rsi_periods:
+            if i == 0:
+                bars[i][f"rsi{p}"] = None
+            elif i < p:
+                rsi_avg_gain[p] += gain
+                rsi_avg_loss[p] += loss
+                bars[i][f"rsi{p}"] = None
+            elif i == p:
+                rsi_avg_gain[p] = (rsi_avg_gain[p] + gain) / p
+                rsi_avg_loss[p] = (rsi_avg_loss[p] + loss) / p
+                denom = rsi_avg_gain[p] + rsi_avg_loss[p]
+                bars[i][f"rsi{p}"] = _clean_float(100.0 * rsi_avg_gain[p] / denom, 2) if denom > 0 else 50.0
+            else:
+                rsi_avg_gain[p] = (rsi_avg_gain[p] * (p - 1) + gain) / p
+                rsi_avg_loss[p] = (rsi_avg_loss[p] * (p - 1) + loss) / p
+                denom = rsi_avg_gain[p] + rsi_avg_loss[p]
+                bars[i][f"rsi{p}"] = _clean_float(100.0 * rsi_avg_gain[p] / denom, 2) if denom > 0 else 50.0
 
 
 def get_cockpit_status(db_path: Path | None = None) -> dict[str, Any]:
@@ -352,21 +413,32 @@ def get_instrument_bars(
     qdc_root: Path | None = None,
     db_path: Path | None = None,
 ) -> dict[str, Any]:
-    if period not in ("1d", "1w", "1M"):
-        raise ValueError("period must be one of 1d, 1w, 1M")
+    if period not in ("1d", "1w", "1M", "15m", "30m", "60m"):
+        raise ValueError("period must be one of 1d, 1w, 1M, 15m, 30m, 60m")
     sym, resolved_type = normalize_qdc_symbol(symbol, asset_type=asset_type)
     root = (qdc_root or default_qdc_root()).resolve()
+    is_minute_kline = period in ("15m", "30m", "60m")
     dataset_map = {
         ("index", "1d"): "cn_index_1d",
         ("index", "1w"): "cn_index_weekly",
         ("index", "1M"): "cn_index_monthly",
+        ("index", "15m"): "cn_index_15m",
+        ("index", "30m"): "cn_index_30m",
+        ("index", "60m"): "cn_index_60m",
         ("etf", "1d"): "cn_etf_1d",
         ("etf", "1w"): "cn_etf_weekly",
         ("etf", "1M"): "cn_etf_monthly",
+        ("etf", "15m"): "cn_etf_15m",
+        ("etf", "30m"): "cn_etf_30m",
+        ("etf", "60m"): "cn_etf_60m",
     }
     dataset = dataset_map[(resolved_type, period)]
-    lookback_years = 3 if period == "1d" and limit <= 360 else 10
-    files = _resolve_series_parquet_files(root, dataset, end_date, lookback_years=lookback_years)
+    if is_minute_kline:
+        max_files = 45 if period == "60m" else 30 if period == "30m" else 22
+        files = _resolve_minute_kline_parquet_files(root, dataset, end_date, max_files=max_files)
+    else:
+        lookback_years = 3 if period == "1d" and limit <= 360 else 10
+        files = _resolve_series_parquet_files(root, dataset, end_date, lookback_years=lookback_years)
     if not files:
         return {
             "symbol": sym,
@@ -379,51 +451,81 @@ def get_instrument_bars(
             "llm_calls": 0,
         }
 
-    # Fetch extra 65 bars for warm-up of MA60 / MACD / BOLL
+    # Fetch extra 65 bars for warm-up of MA60 / MACD / BOLL / RSI
     fetch_limit = min(max(limit, 20), 2500) + 65
-    end_clause = ""
-    params: dict[str, Any] = {"files": files, "sym": sym, "lim": fetch_limit}
-    if end_date:
-        end_clause = "AND strftime(to_timestamp(ts / 1000.0) + INTERVAL 8 HOUR, '%Y-%m-%d') <= $end_date"
-        params["end_date"] = end_date[:10]
-
     con = duckdb.connect()
     try:
-        rows = con.execute(
-            f"""
-            SELECT
-                strftime(to_timestamp(ts / 1000.0) + INTERVAL 8 HOUR, '%Y-%m-%d') AS trade_day,
-                LAST(open) AS open,
-                MAX(high) AS high,
-                MIN(low) AS low,
-                LAST(close) AS close,
-                MAX(volume) AS volume,
-                MAX(amount) AS amount
-            FROM read_parquet($files, union_by_name=true)
-            WHERE symbol = $sym AND close IS NOT NULL {end_clause}
-            GROUP BY 1
-            ORDER BY 1 DESC
-            LIMIT $lim
-            """,
-            params,
-        ).fetchall()
+        if is_minute_kline:
+            params: dict[str, Any] = {"files": files, "sym": sym, "lim": fetch_limit}
+            end_clause = ""
+            if end_date:
+                end_dt = datetime.fromisoformat(f"{end_date[:10]}T00:00:00+08:00") + timedelta(days=1)
+                end_clause = "AND ts < $ts_max"
+                params["ts_max"] = int(end_dt.timestamp() * 1000)
+            raw_rows = con.execute(
+                f"""
+                SELECT ts, open, high, low, close, volume, amount
+                FROM read_parquet($files, union_by_name=true)
+                WHERE symbol = $sym AND close IS NOT NULL {end_clause}
+                ORDER BY ts DESC
+                LIMIT $lim
+                """,
+                params,
+            ).fetchall()
+            raw_rows.reverse()
+            bars = [
+                {
+                    "trade_day": datetime.fromtimestamp(int(r[0]) / 1000.0, SHANGHAI_TZ).strftime("%Y-%m-%d %H:%M"),
+                    "open": _clean_float(r[1], 3),
+                    "high": _clean_float(r[2], 3),
+                    "low": _clean_float(r[3], 3),
+                    "close": _clean_float(r[4], 3),
+                    "volume": _clean_float(r[5], 2),
+                    "amount": _clean_float(r[6], 2),
+                }
+                for r in raw_rows
+                if r[1] is not None and r[4] is not None
+            ]
+        else:
+            params = {"files": files, "sym": sym, "lim": fetch_limit}
+            end_clause = ""
+            if end_date:
+                end_clause = "AND strftime(to_timestamp(ts / 1000.0) + INTERVAL 8 HOUR, '%Y-%m-%d') <= $end_date"
+                params["end_date"] = end_date[:10]
+            rows = con.execute(
+                f"""
+                SELECT
+                    strftime(to_timestamp(ts / 1000.0) + INTERVAL 8 HOUR, '%Y-%m-%d') AS trade_day,
+                    LAST(open) AS open,
+                    MAX(high) AS high,
+                    MIN(low) AS low,
+                    LAST(close) AS close,
+                    MAX(volume) AS volume,
+                    MAX(amount) AS amount
+                FROM read_parquet($files, union_by_name=true)
+                WHERE symbol = $sym AND close IS NOT NULL {end_clause}
+                GROUP BY 1
+                ORDER BY 1 DESC
+                LIMIT $lim
+                """,
+                params,
+            ).fetchall()
+            rows.reverse()
+            bars = [
+                {
+                    "trade_day": r[0],
+                    "open": _clean_float(r[1], 3),
+                    "high": _clean_float(r[2], 3),
+                    "low": _clean_float(r[3], 3),
+                    "close": _clean_float(r[4], 3),
+                    "volume": _clean_float(r[5], 2),
+                    "amount": _clean_float(r[6], 2),
+                }
+                for r in rows
+                if r[1] is not None and r[4] is not None
+            ]
     finally:
         con.close()
-
-    rows.reverse()
-    bars = [
-        {
-            "trade_day": r[0],
-            "open": _clean_float(r[1], 3),
-            "high": _clean_float(r[2], 3),
-            "low": _clean_float(r[3], 3),
-            "close": _clean_float(r[4], 3),
-            "volume": _clean_float(r[5], 2),
-            "amount": _clean_float(r[6], 2),
-        }
-        for r in rows
-        if r[1] is not None and r[4] is not None
-    ]
     _compute_technical_indicators(bars)
     trimmed = bars[-limit:] if len(bars) > limit else bars
 
@@ -435,8 +537,8 @@ def get_instrument_bars(
         if cpath.exists():
             conn = connect_cockpit_ro(cpath)
             try:
-                start_d = trimmed[0]["trade_day"]
-                end_d = trimmed[-1]["trade_day"]
+                start_d = trimmed[0]["trade_day"][:10]
+                end_d = trimmed[-1]["trade_day"][:10]
                 ov_rows = conn.execute(
                     f"SELECT trade_day, {overlay} AS val FROM market_daily_macro_panel "
                     "WHERE trade_day BETWEEN ? AND ? ORDER BY trade_day ASC",
@@ -480,12 +582,209 @@ def get_instrument_bars(
     }
 
 
+def _compute_intraday_tick_flow(
+    con: duckdb.DuckDBPyConnection,
+    qdc_root: Path,
+    *,
+    sym: str,
+    resolved_type: str,
+    target_day: str,
+    point_times: list[str],
+) -> dict[str, Any] | None:
+    """Aggregate intraday active buy/sell tiered net inflow from QDC tick parquets.
+
+    Verified QDC tick polarity & units:
+    - `bs = 0`: active buy (外盘, +)
+    - `bs = 1`: active sell (内盘, -)
+    - `bs = 2 / 5`: call auction / neutral
+    - `cn_tick`: volume in lots (100 shares), amount = price * volume * 100
+    - `cn_etf_tick`: volume in shares (1 share), amount = price * volume
+    """
+    if not point_times:
+        return None
+
+    code6 = sym.split(".", 1)[0]
+    if resolved_type == "etf":
+        tick_files = _resolve_intraday_parquet_files(qdc_root, "cn_etf_tick", target_day)
+        if not tick_files:
+            return None
+        scope = "etf_single"
+        scope_label = f"{NAME_BY_SYMBOL.get(sym, sym)} 分笔主动资金流"
+        rows = con.execute(
+            """
+            WITH raw AS (
+                SELECT
+                    substr(CAST(t AS VARCHAR), 1, 5) AS hhmm,
+                    CAST(price AS DOUBLE) * CAST(volume AS DOUBLE) AS amt,
+                    CASE WHEN bs = 0 THEN 1 WHEN bs = 1 THEN -1 ELSE 0 END AS sign
+                FROM read_parquet($files, union_by_name=true)
+                WHERE code = $code AND CAST(trade_date AS VARCHAR) = $td
+            )
+            SELECT
+                hhmm,
+                SUM(CASE WHEN amt >= 1000000 THEN amt * sign ELSE 0 END) AS mega_net,
+                SUM(CASE WHEN amt >= 200000 AND amt < 1000000 THEN amt * sign ELSE 0 END) AS large_net,
+                SUM(CASE WHEN amt >= 40000 AND amt < 200000 THEN amt * sign ELSE 0 END) AS mid_net,
+                SUM(CASE WHEN amt < 40000 THEN amt * sign ELSE 0 END) AS small_net,
+                SUM(CASE WHEN sign = 1 THEN amt ELSE 0 END) AS buy_amt,
+                SUM(CASE WHEN sign = -1 THEN amt ELSE 0 END) AS sell_amt,
+                COUNT(*) AS tick_count
+            FROM raw
+            GROUP BY 1
+            ORDER BY 1 ASC
+            """,
+            {"files": tick_files, "code": code6, "td": target_day},
+        ).fetchall()
+        broad_etf_rows: list[tuple[Any, ...]] = []
+    else:
+        tick_files = _resolve_intraday_parquet_files(qdc_root, "cn_tick", target_day)
+        if not tick_files:
+            return None
+        scope = "market_all_a"
+        scope_label = "全市场A股分笔主动资金流 + 核心宽基ETF护盘流"
+        rows = con.execute(
+            """
+            WITH raw AS (
+                SELECT
+                    substr(CAST(t AS VARCHAR), 1, 5) AS hhmm,
+                    CAST(price AS DOUBLE) * CAST(volume AS DOUBLE) * 100.0 AS amt,
+                    CASE WHEN bs = 0 THEN 1 WHEN bs = 1 THEN -1 ELSE 0 END AS sign
+                FROM read_parquet($files, union_by_name=true)
+                WHERE CAST(trade_date AS VARCHAR) = $td
+            )
+            SELECT
+                hhmm,
+                SUM(CASE WHEN amt >= 1000000 THEN amt * sign ELSE 0 END) AS mega_net,
+                SUM(CASE WHEN amt >= 200000 AND amt < 1000000 THEN amt * sign ELSE 0 END) AS large_net,
+                SUM(CASE WHEN amt >= 40000 AND amt < 200000 THEN amt * sign ELSE 0 END) AS mid_net,
+                SUM(CASE WHEN amt < 40000 THEN amt * sign ELSE 0 END) AS small_net,
+                SUM(CASE WHEN sign = 1 THEN amt ELSE 0 END) AS buy_amt,
+                SUM(CASE WHEN sign = -1 THEN amt ELSE 0 END) AS sell_amt,
+                COUNT(*) AS tick_count
+            FROM raw
+            GROUP BY 1
+            ORDER BY 1 ASC
+            """,
+            {"files": tick_files, "td": target_day},
+        ).fetchall()
+
+        etf_tick_files = _resolve_intraday_parquet_files(qdc_root, "cn_etf_tick", target_day)
+        if etf_tick_files:
+            broad_etf_rows = con.execute(
+                """
+                SELECT
+                    substr(CAST(t AS VARCHAR), 1, 5) AS hhmm,
+                    SUM(
+                        CASE
+                            WHEN bs = 0 THEN CAST(price AS DOUBLE) * CAST(volume AS DOUBLE)
+                            WHEN bs = 1 THEN -CAST(price AS DOUBLE) * CAST(volume AS DOUBLE)
+                            ELSE 0
+                        END
+                    ) AS broad_etf_net
+                FROM read_parquet($files, union_by_name=true)
+                WHERE CAST(trade_date AS VARCHAR) = $td
+                  AND code IN ('510300', '510050', '510500', '512100', '588000', '159915')
+                GROUP BY 1
+                ORDER BY 1 ASC
+                """,
+                {"files": etf_tick_files, "td": target_day},
+            ).fetchall()
+        else:
+            broad_etf_rows = []
+
+    if not rows:
+        return None
+
+    # Two-pointer alignment onto exact intraday `point_times` (works seamlessly for 1m & 5m)
+    flow_points: list[dict[str, Any]] = []
+    cum_mega = 0.0
+    cum_large = 0.0
+    cum_mid = 0.0
+    cum_small = 0.0
+    cum_buy = 0.0
+    cum_sell = 0.0
+    cum_broad_etf = 0.0
+    total_ticks = 0
+
+    r_idx = 0
+    r_len = len(rows)
+    e_idx = 0
+    e_len = len(broad_etf_rows)
+    n_pts = len(point_times)
+
+    for p_i, hhmm in enumerate(point_times):
+        is_last = p_i == n_pts - 1
+        bar_mega = 0.0
+        bar_large = 0.0
+        bar_mid = 0.0
+        bar_small = 0.0
+        bar_etf = 0.0
+        while r_idx < r_len and (is_last or str(rows[r_idx][0]) <= hhmm):
+            r = rows[r_idx]
+            bar_mega += float(r[1] or 0.0)
+            bar_large += float(r[2] or 0.0)
+            bar_mid += float(r[3] or 0.0)
+            bar_small += float(r[4] or 0.0)
+            cum_buy += float(r[5] or 0.0)
+            cum_sell += float(r[6] or 0.0)
+            total_ticks += int(r[7] or 0)
+            r_idx += 1
+        while e_idx < e_len and (is_last or str(broad_etf_rows[e_idx][0]) <= hhmm):
+            bar_etf += float(broad_etf_rows[e_idx][1] or 0.0)
+            e_idx += 1
+
+        cum_mega += bar_mega
+        cum_large += bar_large
+        cum_mid += bar_mid
+        cum_small += bar_small
+        cum_broad_etf += bar_etf
+        bar_main = bar_mega + bar_large
+        cum_main = cum_mega + cum_large
+        cum_total = cum_main + cum_mid + cum_small
+
+        flow_points.append({
+            "time": hhmm,
+            "bar_main_net": _clean_float(bar_main, 2),
+            "cum_main_net": _clean_float(cum_main, 2),
+            "cum_mega_net": _clean_float(cum_mega, 2),
+            "cum_large_net": _clean_float(cum_large, 2),
+            "cum_mid_net": _clean_float(cum_mid, 2),
+            "cum_small_net": _clean_float(cum_small, 2),
+            "cum_total_net": _clean_float(cum_total, 2),
+            "cum_broad_etf_net": _clean_float(cum_broad_etf, 2) if resolved_type == "index" and e_len > 0 else None,
+        })
+
+    return {
+        "ready": True,
+        "scope": scope,
+        "scope_label": scope_label,
+        "tick_count": total_ticks,
+        "summary": {
+            "main_net": _clean_float(cum_mega + cum_large, 2),
+            "mega_net": _clean_float(cum_mega, 2),
+            "large_net": _clean_float(cum_large, 2),
+            "mid_net": _clean_float(cum_mid, 2),
+            "small_net": _clean_float(cum_small, 2),
+            "total_net": _clean_float(cum_mega + cum_large + cum_mid + cum_small, 2),
+            "active_buy_amt": _clean_float(cum_buy, 2),
+            "active_sell_amt": _clean_float(cum_sell, 2),
+            "broad_etf_net": _clean_float(cum_broad_etf, 2) if resolved_type == "index" and e_len > 0 else None,
+        },
+        "points": flow_points,
+        "methodology_note": (
+            "基于 QDC 分笔成交（bs=0主动买 / bs=1主动卖）按单笔成交额分层聚合"
+            "（超大单≥100万 / 大单20-100万 / 中单4-20万 / 小单<4万），用于观察盘中资金拐点与护盘节奏（非交易所 L2 委托还原口径）。"
+        ),
+    }
+
+
 def get_instrument_intraday(
     *,
     symbol: str,
     trade_date: str | None = None,
     freq: str = "1m",
     asset_type: str = "auto",
+    include_flow: bool = False,
     qdc_root: Path | None = None,
     db_path: Path | None = None,
 ) -> dict[str, Any]:
@@ -501,6 +800,8 @@ def get_instrument_intraday(
     pre_close: float | None = None
     prev_trade_date: str | None = None
     next_trade_date: str | None = None
+    warmup_rows: list[tuple[Any, ...]] = []
+    intraday_flow: dict[str, Any] | None = None
 
     con = duckdb.connect()
     try:
@@ -554,6 +855,7 @@ def get_instrument_intraday(
                 "prev_trade_date": None,
                 "next_trade_date": None,
                 "points": [],
+                "intraday_flow": None,
                 "writes_performed": False,
                 "llm_calls": 0,
             }
@@ -571,6 +873,7 @@ def get_instrument_intraday(
                 "prev_trade_date": prev_trade_date,
                 "next_trade_date": next_trade_date,
                 "points": [],
+                "intraday_flow": None,
                 "writes_performed": False,
                 "llm_calls": 0,
             }
@@ -590,51 +893,106 @@ def get_instrument_intraday(
             """,
             {"files": files, "sym": sym, "t0": ts_min, "t1": ts_max},
         ).fetchall()
+
+        # Fetch up to 65 trailing bars from prev_trade_date for accurate cross-day EMA/MACD/KDJ/RSI warm-up
+        if prev_trade_date and rows:
+            prev_files = _resolve_intraday_parquet_files(root, intraday_dataset, prev_trade_date)
+            if prev_files:
+                prev_start = datetime.fromisoformat(f"{prev_trade_date}T00:00:00+08:00")
+                prev_end = prev_start + timedelta(days=1)
+                raw_prev = con.execute(
+                    """
+                    SELECT ts, open, high, low, close, volume, amount
+                    FROM read_parquet($files, union_by_name=true)
+                    WHERE symbol = $sym AND ts >= $t0 AND ts < $t1
+                    ORDER BY ts DESC
+                    LIMIT 65
+                    """,
+                    {
+                        "files": prev_files,
+                        "sym": sym,
+                        "t0": int(prev_start.timestamp() * 1000),
+                        "t1": int(prev_end.timestamp() * 1000),
+                    },
+                ).fetchall()
+                raw_prev.reverse()
+                warmup_rows = raw_prev
+
+        points: list[dict[str, Any]] = []
+        cum_amt = 0.0
+        cum_vol = 0.0
+        cum_weighted_price = 0.0
+        cum_weight = 0.0
+
+        first_open = _clean_float(rows[0][1], 4) if rows and rows[0][1] is not None else None
+        ref_close = pre_close if pre_close and pre_close > 0 else first_open
+
+        for r in rows:
+            ts_ms = int(r[0])
+            hhmm = datetime.fromtimestamp(ts_ms / 1000.0, SHANGHAI_TZ).strftime("%H:%M")
+            o = _clean_float(r[1], 4)
+            h = _clean_float(r[2], 4)
+            lo = _clean_float(r[3], 4)
+            c = _clean_float(r[4], 4)
+            vol = float(r[5] or 0.0)
+            amt = float(r[6] or 0.0)
+            if c is None:
+                continue
+            cum_amt += max(0.0, amt)
+            cum_vol += max(0.0, vol)
+            w = vol if vol > 0 else 1.0
+            cum_weighted_price += c * w
+            cum_weight += w
+            if resolved_type == "etf" and cum_vol > 0 and cum_amt > 0:
+                avg_px = cum_amt / cum_vol
+            else:
+                avg_px = cum_weighted_price / cum_weight if cum_weight > 0 else c
+            pct = ((c - ref_close) / ref_close * 100.0) if ref_close and ref_close > 0 else None
+            points.append({
+                "time": hhmm,
+                "ts": ts_ms,
+                "open": o if o is not None else c,
+                "high": h if h is not None else c,
+                "low": lo if lo is not None else c,
+                "close": c,
+                "avg_price": _clean_float(avg_px, 4),
+                "volume": _clean_float(vol, 2),
+                "amount": _clean_float(amt, 2),
+                "pct_chg": _clean_float(pct, 2),
+            })
+
+        # Compute intraday MA / BOLL / MACD / KDJ / RSI with cross-day warm-up, preserving intraday pct_chg vs pre_close
+        if points:
+            saved_pcts = [p["pct_chg"] for p in points]
+            warmup_bars = [
+                {
+                    "open": _clean_float(r[1], 4) or _clean_float(r[4], 4),
+                    "high": _clean_float(r[2], 4) or _clean_float(r[4], 4),
+                    "low": _clean_float(r[3], 4) or _clean_float(r[4], 4),
+                    "close": _clean_float(r[4], 4),
+                }
+                for r in warmup_rows
+                if r[4] is not None
+            ]
+            combined = warmup_bars + points
+            _compute_technical_indicators(combined)
+            for p, saved_pct in zip(points, saved_pcts):
+                p["pct_chg"] = saved_pct
+
+        if include_flow and points:
+            try:
+                intraday_flow = _compute_intraday_tick_flow(
+                    con,
+                    root,
+                    sym=sym,
+                    resolved_type=resolved_type,
+                    target_day=target_day,
+                    point_times=[p["time"] for p in points],
+                )
+            except Exception:
+                intraday_flow = None
     finally:
         con.close()
-
-    points: list[dict[str, Any]] = []
-    cum_amt = 0.0
-    cum_vol = 0.0
-    cum_weighted_price = 0.0
-    cum_weight = 0.0
-
-    first_open = _clean_float(rows[0][1], 4) if rows and rows[0][1] is not None else None
-    ref_close = pre_close if pre_close and pre_close > 0 else first_open
-
-    for r in rows:
-        ts_ms = int(r[0])
-        hhmm = datetime.fromtimestamp(ts_ms / 1000.0, SHANGHAI_TZ).strftime("%H:%M")
-        o = _clean_float(r[1], 4)
-        h = _clean_float(r[2], 4)
-        lo = _clean_float(r[3], 4)
-        c = _clean_float(r[4], 4)
-        vol = float(r[5] or 0.0)
-        amt = float(r[6] or 0.0)
-        if c is None:
-            continue
-        cum_amt += max(0.0, amt)
-        cum_vol += max(0.0, vol)
-        w = vol if vol > 0 else 1.0
-        cum_weighted_price += c * w
-        cum_weight += w
-        if resolved_type == "etf" and cum_vol > 0 and cum_amt > 0:
-            avg_px = cum_amt / cum_vol
-        else:
-            avg_px = cum_weighted_price / cum_weight if cum_weight > 0 else c
-        pct = ((c - ref_close) / ref_close * 100.0) if ref_close and ref_close > 0 else None
-        points.append({
-            "time": hhmm,
-            "ts": ts_ms,
-            "open": o,
-            "high": h,
-            "low": lo,
-            "close": c,
-            "avg_price": _clean_float(avg_px, 4),
-            "volume": _clean_float(vol, 2),
-            "amount": _clean_float(amt, 2),
-            "pct_chg": _clean_float(pct, 2),
-        })
 
     display_name = NAME_BY_SYMBOL.get(sym)
     if not display_name and resolved_type == "etf":
@@ -662,6 +1020,7 @@ def get_instrument_intraday(
         "next_trade_date": next_trade_date,
         "total_amount_yuan": _clean_float(cum_amt, 2),
         "points": points,
+        "intraday_flow": intraday_flow,
         "writes_performed": False,
         "llm_calls": 0,
     }

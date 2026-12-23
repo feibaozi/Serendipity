@@ -346,3 +346,116 @@ def test_market_cockpit_phase3_sentiment_ladder_and_lhb(tmp_path: Path) -> None:
     assert lhb["institution_stocks"][0]["net_yuan"] == pytest.approx(1.1e8)
     assert lhb["hot_branches"][0]["branch_name"] == "国泰海通上海江苏路营业部"
     assert len(lhb["stock_list"][0]["seats"]) == 2
+
+
+@pytest.mark.core
+def test_market_cockpit_phase4_intraday_indicators_minute_kline_and_tick_flow(tmp_path: Path) -> None:
+    qdc_root = tmp_path / "qdc"
+    _seed_synthetic_qdc(qdc_root)
+    prev_day = date(2026, 11, 14)
+    target_day = date(2026, 11, 15)
+    prev_str = prev_day.isoformat()
+    target_str = target_day.isoformat()
+
+    # Seed previous day 1m bars (30 bars) for cross-day EMA/RSI warm-up
+    prev_ts = [
+        int(datetime(prev_day.year, prev_day.month, prev_day.day, 14, 30 + m, tzinfo=SH_TZ).timestamp() * 1000)
+        for m in range(30)
+    ]
+    _write_pq(
+        qdc_root / "cn_index_1m" / f"{prev_str}.parquet",
+        pa.table({
+            "ts": prev_ts,
+            "symbol": ["000001.XSHG"] * 30,
+            "open": [3540.0 + m * 0.5 for m in range(30)],
+            "high": [3542.0 + m * 0.5 for m in range(30)],
+            "low": [3539.0 + m * 0.5 for m in range(30)],
+            "close": [3541.0 + m * 0.5 for m in range(30)],
+            "volume": [1e7] * 30,
+            "amount": [1e9] * 30,
+            "source": ["test"] * 30,
+        }),
+    )
+
+    # Seed 15m minute K-lines across target_day to verify Shanghai TZ formatting & RSI
+    m15_ts = [
+        int(datetime(target_day.year, target_day.month, target_day.day, 9, 45, tzinfo=SH_TZ).timestamp() * 1000)
+        + i * 15 * 60 * 1000
+        for i in range(10)
+    ]
+    _write_pq(
+        qdc_root / "cn_index_15m" / f"{target_str}.parquet",
+        pa.table({
+            "ts": m15_ts,
+            "symbol": ["000001.XSHG"] * 10,
+            "open": [3560.0 + i for i in range(10)],
+            "high": [3562.0 + i for i in range(10)],
+            "low": [3559.0 + i for i in range(10)],
+            "close": [3561.0 + i for i in range(10)],
+            "volume": [5e7] * 10,
+            "amount": [5e9] * 10,
+            "source": ["test"] * 10,
+        }),
+    )
+
+    # Seed cn_tick (lots * 100) + cn_etf_tick (shares * 1) for target_day
+    _write_pq(
+        qdc_root / "cn_tick" / f"{target_str}.parquet",
+        pa.table({
+            "code": ["600519", "000001", "300750"],
+            "trade_date": [target_day, target_day, target_day],
+            "seq": [1, 2, 3],
+            "t": ["09:31", "09:32", "09:33"],
+            "price": [1500.0, 12.0, 200.0],
+            "volume": [10, 500, 10],  # lots: 1.5M mega buy, 600k large sell, 200k large buy
+            "bs": [0, 1, 0],
+        }),
+    )
+    _write_pq(
+        qdc_root / "cn_etf_tick" / f"{target_str}.parquet",
+        pa.table({
+            "code": ["510300", "510300"],
+            "trade_date": [target_day, target_day],
+            "seq": [1, 2],
+            "t": ["09:31", "09:34"],
+            "price": [4.0, 4.0],
+            "volume": [500000, 100000],  # shares: +2.0M mega buy, -400k large sell
+            "bs": [0, 1],
+        }),
+    )
+
+    # 1. Verify 15m minute K-lines use Shanghai HH:MM (never shifted to 23:xx) & compute RSI6
+    b15 = get_instrument_bars(
+        symbol="000001.XSHG",
+        period="15m",
+        end_date=target_str,
+        limit=20,
+        qdc_root=qdc_root,
+    )
+    assert len(b15["bars"]) == 10
+    assert b15["bars"][0]["trade_day"] == f"{target_str} 09:45"
+    assert b15["bars"][-1]["rsi6"] is not None
+    assert b15["bars"][-1]["macd_dif"] is not None
+
+    # 2. Verify 1m intraday cross-day warm-up + cn_tick & broad ETF tick flow
+    intra = get_instrument_intraday(
+        symbol="000001.XSHG",
+        trade_date=target_str,
+        freq="1m",
+        include_flow=True,
+        qdc_root=qdc_root,
+    )
+    assert len(intra["points"]) == 5
+    # Warmed-up MACD/RSI/BOLL are non-null right at the first bar of target_day!
+    assert intra["points"][0]["macd_dif"] is not None
+    assert intra["points"][0]["rsi6"] is not None
+    assert intra["points"][0]["boll_mid"] is not None
+    flow = intra["intraday_flow"]
+    assert flow is not None and flow["ready"] is True
+    assert flow["scope"] == "market_all_a"
+    assert len(flow["points"]) == 5
+    # mega = +1.5M, large = -600k + 200k = -400k => main_net = +1.1M; broad_etf_net = +2.0M - 400k = +1.6M
+    assert flow["summary"]["mega_net"] == pytest.approx(1_500_000.0)
+    assert flow["summary"]["large_net"] == pytest.approx(-400_000.0)
+    assert flow["summary"]["main_net"] == pytest.approx(1_100_000.0)
+    assert flow["summary"]["broad_etf_net"] == pytest.approx(1_600_000.0)

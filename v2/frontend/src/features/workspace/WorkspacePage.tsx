@@ -101,7 +101,7 @@ export interface WorkspacePageContext {
   ) => void;
   researchFilters: ResearchFilterState;
   onNavigateTo?: (nextView: ViewKey, nextSection?: SectionKey, detail?: { terminalSymbol?: string; terminalMode?: string; terminalIntradayDate?: string; terminalDetail?: string }) => void;
-  terminalSync?: { symbol?: string; mode?: '1d' | '1w' | '1M' | '1m' | '5m'; intradayDate?: string; seq: number };
+  terminalSync?: { symbol?: string; mode?: '1d' | '1w' | '1M' | '1m' | '5m' | '15m' | '30m' | '60m'; intradayDate?: string; seq: number };
 }
 
 export function WorkspacePage({
