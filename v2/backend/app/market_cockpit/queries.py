@@ -67,6 +67,10 @@ ALLOWED_OVERLAY_FIELDS: dict[str, dict[str, str]] = {
     "max_streak": {"label": "最高连板高度(板)", "unit": "count"},
     "prev_limit_up_avg_pct": {"label": "昨涨停今日溢价(%)", "unit": "%"},
     "opt_atm_iv_300": {"label": "沪深300期权IV(%)", "unit": "%"},
+    "erp_pct": {"label": "沪深300股债ERP(%)", "unit": "%", "table": "market_macro_erp_panel"},
+    "cn_10y_yield": {"label": "中债10Y国债收益率(%)", "unit": "%", "table": "market_macro_erp_panel"},
+    "cn_us_10y_spread_bp": {"label": "中美10Y国债利差(bp)", "unit": "bp", "table": "market_macro_erp_panel"},
+    "us_10y_real_yield": {"label": "美债10Y TIPS实际利率(%)", "unit": "%", "table": "market_macro_erp_panel"},
 }
 
 
@@ -537,18 +541,24 @@ def get_instrument_bars(
         if cpath.exists():
             conn = connect_cockpit_ro(cpath)
             try:
-                start_d = trimmed[0]["trade_day"][:10]
-                end_d = trimmed[-1]["trade_day"][:10]
-                ov_rows = conn.execute(
-                    f"SELECT trade_day, {overlay} AS val FROM market_daily_macro_panel "
-                    "WHERE trade_day BETWEEN ? AND ? ORDER BY trade_day ASC",
-                    (start_d, end_d),
-                ).fetchall()
-                overlay_series = [
-                    {"trade_day": r["trade_day"], "value": _clean_float(r["val"], 4)}
-                    for r in ov_rows
-                    if r["val"] is not None
-                ]
+                overlay_table = overlay_meta.get("table", "market_daily_macro_panel")
+                tbl_exists = conn.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+                    (overlay_table,),
+                ).fetchone()
+                if tbl_exists is not None:
+                    start_d = trimmed[0]["trade_day"][:10]
+                    end_d = trimmed[-1]["trade_day"][:10]
+                    ov_rows = conn.execute(
+                        f"SELECT trade_day, {overlay} AS val FROM {overlay_table} "
+                        "WHERE trade_day BETWEEN ? AND ? ORDER BY trade_day ASC",
+                        (start_d, end_d),
+                    ).fetchall()
+                    overlay_series = [
+                        {"trade_day": r["trade_day"], "value": _clean_float(r["val"], 4)}
+                        for r in ov_rows
+                        if r["val"] is not None
+                    ]
             finally:
                 conn.close()
 

@@ -977,3 +977,84 @@ export function fetchCockpitLhb(params?: {
     })}`,
   );
 }
+
+export interface CockpitMacroErpRow {
+  trade_day: string;
+  hs300_pe_ttm: number | null;
+  hs300_earnings_yield_pct: number | null;
+  hs300_dv_ttm: number | null;
+  hs300_member_count: number | null;
+  pe_source: string | null;
+  cn_10y_yield: number | null;
+  cn_1y_yield: number | null;
+  cn_aaa_10y_yield: number | null;
+  erp_pct: number | null;
+  div_spread_pct: number | null;
+  cn_term_spread_bp: number | null;
+  cn_credit_spread_bp: number | null;
+  us_10y_yield: number | null;
+  us_10y_real_yield: number | null;
+  us_breakeven_10y: number | null;
+  cn_us_10y_spread_bp: number | null;
+  usdcnh_close: number | null;
+  erp_pct_rank_5y: number | null;
+  erp_pct_rank_10y: number | null;
+  policy_total: number | null;
+  monetary_cnt: number | null;
+  regulation_cnt: number | null;
+  enforcement_cnt: number | null;
+  policy_total_20d_ma: number | null;
+  monetary_cnt_20d_ma: number | null;
+  regulation_cnt_20d_ma: number | null;
+}
+
+export interface CockpitMacroErpSpreadItem {
+  key: string;
+  label: string;
+  value: number | null;
+  unit: string;
+  components: string;
+}
+
+export interface CockpitMacroErpGlassBox {
+  formula: string;
+  substitution: string;
+  spreads: CockpitMacroErpSpreadItem[];
+  lineage: {
+    datasets: string[];
+    as_of_date: string | null;
+    pe_source: string;
+    pe_source_label: string;
+    availability_note: string;
+    limitations: string[];
+  };
+}
+
+export interface CockpitMacroErpData {
+  status: 'ready' | 'empty' | string;
+  reason?: string;
+  trade_date?: string | null;
+  latest: CockpitMacroErpRow | null;
+  series: CockpitMacroErpRow[];
+  percentile_bands: {
+    p20: number | null;
+    p50: number | null;
+    p80: number | null;
+    sample_days: number;
+  };
+  glassbox: CockpitMacroErpGlassBox | null;
+  writes_performed: boolean;
+  llm_calls: number;
+}
+
+export function fetchCockpitMacroErp(params?: {
+  tradeDate?: string;
+  limit?: number;
+}): Promise<ApiResponse<CockpitMacroErpData>> {
+  return getJson<ApiResponse<CockpitMacroErpData>>(
+    `/api/v2/workspace/cockpit/macro-erp${buildQuery({
+      trade_date: params?.tradeDate,
+      limit: params?.limit ? String(params.limit) : '250',
+    })}`,
+  );
+}

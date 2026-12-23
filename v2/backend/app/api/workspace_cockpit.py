@@ -23,6 +23,7 @@ from app.market_cockpit.capital_queries import (
     get_capital_overview,
     get_etf_flows,
 )
+from app.market_cockpit.macro_erp import get_macro_erp_panel
 from app.market_cockpit.queries import (
     get_cockpit_status,
     get_instrument_bars,
@@ -240,6 +241,18 @@ def workspace_cockpit_macro_series(
 ) -> WorkspaceResponse:
     try:
         data = get_macro_panel_series(end_date=end_date, limit=limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return WorkspaceResponse(ok=True, data=data, error=None)
+
+
+@router.get("/cockpit/macro-erp", response_model=WorkspaceResponse)
+def workspace_cockpit_macro_erp(
+    trade_date: str | None = Query(default=None, max_length=10),
+    limit: int = Query(default=250, ge=5, le=2500),
+) -> WorkspaceResponse:
+    try:
+        data = get_macro_erp_panel(trade_date=trade_date, limit=limit)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return WorkspaceResponse(ok=True, data=data, error=None)

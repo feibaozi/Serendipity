@@ -150,6 +150,36 @@ CREATE TABLE IF NOT EXISTS lhb_daily_detail (
 CREATE INDEX IF NOT EXISTS idx_lhb_day_symbol ON lhb_daily_detail (trade_day, symbol);
 CREATE INDEX IF NOT EXISTS idx_lhb_day_branch ON lhb_daily_detail (trade_day, branch_name);
 CREATE INDEX IF NOT EXISTS idx_lhb_day_inst ON lhb_daily_detail (trade_day, is_institution);
+
+CREATE TABLE IF NOT EXISTS market_macro_erp_panel (
+    trade_day TEXT PRIMARY KEY,
+    hs300_pe_ttm REAL,
+    hs300_earnings_yield_pct REAL,
+    hs300_dv_ttm REAL,
+    hs300_member_count INTEGER,
+    pe_source TEXT,
+    cn_10y_yield REAL,
+    cn_1y_yield REAL,
+    cn_aaa_10y_yield REAL,
+    erp_pct REAL,
+    div_spread_pct REAL,
+    cn_term_spread_bp REAL,
+    cn_credit_spread_bp REAL,
+    us_10y_yield REAL,
+    us_10y_real_yield REAL,
+    us_breakeven_10y REAL,
+    cn_us_10y_spread_bp REAL,
+    usdcnh_close REAL,
+    erp_pct_rank_5y REAL,
+    erp_pct_rank_10y REAL,
+    policy_total INTEGER,
+    monetary_cnt INTEGER,
+    regulation_cnt INTEGER,
+    enforcement_cnt INTEGER,
+    policy_total_20d_ma REAL,
+    monetary_cnt_20d_ma REAL,
+    regulation_cnt_20d_ma REAL
+);
 """
 
 

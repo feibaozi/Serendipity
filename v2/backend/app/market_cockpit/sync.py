@@ -26,6 +26,7 @@ from typing import Any
 
 import duckdb
 
+from app.market_cockpit.macro_erp import sync_macro_erp_panel
 from app.market_cockpit.store import (
     connect_cockpit_rw,
     default_cockpit_db_path,
@@ -1006,13 +1007,21 @@ def sync_market_cockpit(
         since_etf = _effective_since_date(conn, "etf_daily_flow_panel", since_date, full)
         since_ladder = _effective_since_date(conn, "limit_ladder_daily", since_date, full)
         since_lhb = _effective_since_date(conn, "lhb_daily_detail", since_date, full)
+        since_erp = _effective_since_date(conn, "market_macro_erp_panel", since_date, full)
 
         macro_res = _sync_macro_panel(con, conn, qdc_root, since_macro)
         etf_res = _sync_etf_flow_panel(con, conn, qdc_root, since_etf)
         ladder_res = _sync_limit_ladder(con, conn, qdc_root, since_ladder)
         lhb_res = _sync_lhb_detail(con, conn, qdc_root, since_lhb)
+        erp_res = sync_macro_erp_panel(con, conn, qdc_root, since_erp)
 
-        statuses = [macro_res["status"], etf_res["status"], ladder_res["status"], lhb_res["status"]]
+        statuses = [
+            macro_res["status"],
+            etf_res["status"],
+            ladder_res["status"],
+            lhb_res["status"],
+            erp_res["status"],
+        ]
         overall = "succeeded" if any(s == "succeeded" for s in statuses) else "empty"
         size_mb = round(target_db.stat().st_size / (1024 * 1024), 2) if target_db.exists() else 0.0
         return {
@@ -1026,6 +1035,7 @@ def sync_market_cockpit(
                 "etf_daily_flow_panel": etf_res,
                 "limit_ladder_daily": ladder_res,
                 "lhb_daily_detail": lhb_res,
+                "market_macro_erp_panel": erp_res,
             },
         }
     finally:

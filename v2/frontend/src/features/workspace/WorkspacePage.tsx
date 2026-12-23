@@ -44,6 +44,7 @@ import {
 import { useWorkspaceCockpitState } from './useWorkspaceCockpitState';
 
 const WorkspaceDeepAccordions = lazy(() => import('./WorkspaceDeepAccordions'));
+const MacroErpAnchorCard = lazy(() => import('./MacroErpAnchorCard'));
 const MarketTerminalView = lazy(() => import('./MarketTerminalView'));
 const MarketSentimentView = lazy(() => import('./MarketSentimentView'));
 
@@ -442,14 +443,25 @@ export function WorkspacePage({
   );
 
   const lowerWorkbenchSlot = (
-    <React.Suspense
-      fallback={
-        <div className="surface-2-card rounded-xl p-4 text-xs" style={{ color: 'var(--fg-muted)' }}>
-          正在加载工作台 5 手风琴深度折叠矩阵…
-        </div>
-      }
-    >
-      <WorkspaceDeepAccordions
+    <div className="space-y-4">
+      <React.Suspense
+        fallback={
+          <div className="surface-2-card rounded-xl p-4 text-xs" style={{ color: 'var(--fg-muted)' }}>
+            正在加载宏观股债 ERP 定价锚…
+          </div>
+        }
+      >
+        <MacroErpAnchorCard tradeDate={effectiveTradeDate || undefined} />
+      </React.Suspense>
+
+      <React.Suspense
+        fallback={
+          <div className="surface-2-card rounded-xl p-4 text-xs" style={{ color: 'var(--fg-muted)' }}>
+            正在加载工作台 5 手风琴深度折叠矩阵…
+          </div>
+        }
+      >
+        <WorkspaceDeepAccordions
         brief={dailyBrief}
         tradeDate={effectiveTradeDate}
         selectedDomain={selectedDomain}
@@ -487,7 +499,8 @@ export function WorkspacePage({
         }
         onTopSectorsReady={setTopSectorsForExport}
       />
-    </React.Suspense>
+      </React.Suspense>
+    </div>
   );
 
   const isTerminal = section === 'terminal';
