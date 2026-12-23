@@ -15,7 +15,7 @@ import type {
 import type { DomainConfigPanelProps } from '../../components/DomainConfigPanel';
 import { DomainTextEvidence } from '../../components/DomainTextEvidence';
 import { ThemeReviewContextPanel } from '../../components/ThemeReviewContextPanel';
-import { Accordion, AccordionItem } from '../../components/ui';
+import { Accordion, AccordionItem, KeepAlivePane } from '../../components/ui';
 import type { SectionKey } from '../shell/navigation';
 import { ChainHeatmapPanel } from '../domains/ChainHeatmapPanel';
 import { DomainNodeDetailDrawer } from '../domains/DomainNodeDetailDrawer';
@@ -153,14 +153,20 @@ export function DomainPage({
     setDrawerOpen(true);
   }
 
+  const isConfig = section === 'config';
+  const isObjects = section === 'objects';
+  const isMonitor = !isConfig && !isObjects;
+
   return (
     <section className="domain-layout space-y-4">
-      {section === 'config' ? (
+      <KeepAlivePane active={isConfig} paneId="domain-config">
         <Suspense fallback={<div className="panel-loading">加载领域配置与编辑工坊中…</div>}>
           <DomainConfigPanel selectedDomain={selectedDomain} onSaved={handleDomainConfigSaved} />
         </Suspense>
-      ) : section === 'objects' ? (
-        ObjectGraphExplorerTab ? (
+      </KeepAlivePane>
+
+      <KeepAlivePane active={isObjects} paneId="domain-objects">
+        {ObjectGraphExplorerTab ? (
           <Suspense fallback={<div className="panel-loading">加载全局标准对象百科中…</div>}>
             <ObjectGraphExplorerTab
               domains={domains}
@@ -171,9 +177,11 @@ export function DomainPage({
           </Suspense>
         ) : (
           <div className="panel">全局标准对象百科模块加载中…</div>
-        )
-      ) : (
-        <>
+        )}
+      </KeepAlivePane>
+
+      <KeepAlivePane active={isMonitor} paneId="domain-monitor">
+        <div className="space-y-4">
           <DomainOverviewBar
             domains={domains}
             selectedDomain={selectedDomain}
@@ -265,8 +273,8 @@ export function DomainPage({
             onOpenResearch={() => openResearch({ domainId: selectedDomain, themeId: selectedTheme })}
             onOpenResearchEvent={openResearchEvent}
           />
-        </>
-      )}
+        </div>
+      </KeepAlivePane>
     </section>
   );
 }

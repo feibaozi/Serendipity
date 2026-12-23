@@ -20,7 +20,7 @@ import {
   type QuantPitStatus,
   type QuantUniverseItem,
 } from '../../api/quant';
-import { FluidTabs, toast } from '../../components/ui';
+import { FluidTabs, KeepAlivePane, toast } from '../../components/ui';
 import { AttributionAndOverfitTab } from './AttributionAndOverfitTab';
 import { BacktestLabTab } from './BacktestLabTab';
 import { FactorRegistryTab } from './FactorRegistryTab';
@@ -242,47 +242,47 @@ export default function QuantStudioView({ externalTab, onTabChange }: QuantStudi
         </span>
       </div>
 
-      {/* Tab Content */}
-      {activeTab === 'factors' && (
+      {/* Tab Content (Lazy-Mount + Keep-Alive) */}
+      <KeepAlivePane active={activeTab === 'factors'} paneId="quant-factors">
         <FactorRegistryTab
           universes={universes}
           refreshTick={refreshTick}
           onEvaluateFactor={handleOpenInSingleEval}
           onFactorChanged={() => setRefreshTick((t) => t + 1)}
         />
-      )}
+      </KeepAlivePane>
 
-      {activeTab === 'single_eval' && (
+      <KeepAlivePane active={activeTab === 'single_eval'} paneId="quant-single-eval">
         <SingleFactorLabTab
           initialFactorId={selectedFactorForEval}
           universes={universes}
           refreshTick={refreshTick}
           onUniversesChanged={loadHeaderData}
         />
-      )}
+      </KeepAlivePane>
 
-      {activeTab === 'strategies' && (
+      <KeepAlivePane active={activeTab === 'strategies'} paneId="quant-strategies">
         <StrategyBuilderTab
           universes={universes}
           refreshTick={refreshTick}
           onSendToBacktest={handleSendStrategyToBacktest}
         />
-      )}
+      </KeepAlivePane>
 
-      {activeTab === 'backtest' && (
+      <KeepAlivePane active={activeTab === 'backtest'} paneId="quant-backtest">
         <BacktestLabTab
           initialStrategyId={selectedStrategyForBacktest}
           refreshTick={refreshTick}
         />
-      )}
+      </KeepAlivePane>
 
-      {activeTab === 'attribution' && (
+      <KeepAlivePane active={activeTab === 'attribution'} paneId="quant-attribution">
         <AttributionAndOverfitTab refreshTick={refreshTick} />
-      )}
+      </KeepAlivePane>
 
-      {activeTab === 'paper' && (
+      <KeepAlivePane active={activeTab === 'paper'} paneId="quant-paper">
         <PaperTradingTab refreshTick={refreshTick} />
-      )}
+      </KeepAlivePane>
     </div>
   );
 }

@@ -86,11 +86,17 @@ function SvgChartBox({
       chart.clear();
     }
     const resize = () => {
-      if (!chart.isDisposed()) chart.resize();
+      if (!chart.isDisposed() && el.clientWidth > 0 && el.clientHeight > 0) {
+        chart.resize();
+      }
     };
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
     ro?.observe(el);
-    return () => ro?.disconnect();
+    window.addEventListener('resize', resize, { passive: true });
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', resize);
+    };
   }, [option]);
 
   useEffect(() => {

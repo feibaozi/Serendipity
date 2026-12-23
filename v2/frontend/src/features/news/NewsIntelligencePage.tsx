@@ -3,7 +3,7 @@ import { Compass, FileSearch, Inbox, ListChecks, Newspaper } from 'lucide-react'
 import { StandardEvidencePanel } from '../../components/admin/StandardEvidencePanel';
 import { StandardProcessingRecords } from '../../components/admin/StandardProcessingRecords';
 import { NewsInboxPanel } from '../../components/news/NewsInboxPanel';
-import { FluidTabs } from '../../components/ui';
+import { FluidTabs, KeepAlivePane } from '../../components/ui';
 
 const UnmappedEntityCluesPanel = lazy(
   () => import('../../components/news/UnmappedEntityCluesPanel'),
@@ -42,8 +42,10 @@ export function NewsIntelligencePage() {
         />
       </div>
 
-      {tab === 'inbox' && <NewsInboxPanel />}
-      {tab === 'clues' && (
+      <KeepAlivePane active={tab === 'inbox'} paneId="news-inbox">
+        <NewsInboxPanel />
+      </KeepAlivePane>
+      <KeepAlivePane active={tab === 'clues'} paneId="news-clues">
         <div data-tab-panel="news-unmapped-clues">
           <Suspense
             fallback={
@@ -55,17 +57,17 @@ export function NewsIntelligencePage() {
             <UnmappedEntityCluesPanel />
           </Suspense>
         </div>
-      )}
-      {tab === 'impacts' && (
+      </KeepAlivePane>
+      <KeepAlivePane active={tab === 'impacts'} paneId="news-impacts">
         <div data-tab-panel="news-impacts">
           <StandardEvidencePanel />
         </div>
-      )}
-      {tab === 'records' && (
+      </KeepAlivePane>
+      <KeepAlivePane active={tab === 'records'} paneId="news-records">
         <div data-tab-panel="news-records">
           <StandardProcessingRecords />
         </div>
-      )}
+      </KeepAlivePane>
     </section>
   );
 }

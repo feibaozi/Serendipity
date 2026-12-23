@@ -19,7 +19,7 @@ import type {
 } from '../../api/client';
 import type { DailyResearchBriefPanel } from '../../components/DailyResearchBriefPanel';
 import type { FactEvidencePanel } from '../../components/FactEvidencePanel';
-import { toast } from '../../components/ui';
+import { KeepAlivePane, toast } from '../../components/ui';
 import {
   buildDailyWorkbenchObsidianMarkdown,
   copyTextToClipboard,
@@ -490,116 +490,120 @@ export function WorkspacePage({
     </React.Suspense>
   );
 
-  if (section === 'terminal') {
-    return (
-      <div className="workspace-cockpit-shell space-y-4" data-workspace-mode="market-terminal">
-        <React.Suspense
-          fallback={
-            <div className="surface-2-card rounded-xl p-6 text-xs" style={{ color: 'var(--fg-muted)' }}>
-              正在加载行情与资金深度看盘终端…
-            </div>
-          }
-        >
-          <MarketTerminalView
-            initialSymbol={terminalSymbol}
-            tradeDate={effectiveTradeDate || undefined}
-            externalSync={terminalSync}
-            onSelectTradeDate={selectDailyBriefDate}
-            onPickStock={(code) => pickStock(code)}
-            onTerminalStateChange={(detail) => {
-              onNavigateTo?.('workspace', 'terminal', {
-                terminalSymbol: detail.symbol,
-                terminalMode: detail.mode,
-                terminalIntradayDate: detail.intradayDate,
-                terminalDetail: detail.label,
-              });
-            }}
-          />
-        </React.Suspense>
-      </div>
-    );
-  }
-
-  if (section === 'sentiment') {
-    return (
-      <div className="workspace-cockpit-shell space-y-4" data-workspace-mode="market-sentiment">
-        <React.Suspense
-          fallback={
-            <div className="surface-2-card rounded-xl p-6 text-xs" style={{ color: 'var(--fg-muted)' }}>
-              正在加载情绪、连板与龙虎榜战情室…
-            </div>
-          }
-        >
-          <MarketSentimentView
-            tradeDate={effectiveTradeDate || undefined}
-            onSelectTradeDate={selectDailyBriefDate}
-            onPickStock={(code) => pickStock(code)}
-            onAddWatchlist={(code, name) => {
-              void cockpit.upsertWatchlist({ stock_code: code, stock_name: name, group_name: '短线打板' });
-              toast.success(`已加入自选池：${name} (${code})`, { description: '分组：短线打板' });
-            }}
-          />
-        </React.Suspense>
-      </div>
-    );
-  }
+  const isTerminal = section === 'terminal';
+  const isSentiment = section === 'sentiment';
+  const isOverview = !isTerminal && !isSentiment;
 
   return (
-    <div className="workspace-cockpit-shell space-y-4" data-workspace-mode="single-page-cockpit">
-      {/* Layer 1: Full-Station Daily Command Strip */}
-      <CommandStripBar
-        data={cockpit.commandStrip.data}
-        loading={cockpit.commandStrip.loading}
-        error={cockpit.commandStrip.error}
-        onNavigateView={navigateView}
-        onRefresh={cockpit.refreshAll}
-      />
+    <>
+      <KeepAlivePane active={isTerminal} paneId="workspace-terminal">
+        <div className="workspace-cockpit-shell space-y-4" data-workspace-mode="market-terminal">
+          <React.Suspense
+            fallback={
+              <div className="surface-2-card rounded-xl p-6 text-xs" style={{ color: 'var(--fg-muted)' }}>
+                正在加载行情与资金深度看盘终端…
+              </div>
+            }
+          >
+            <MarketTerminalView
+              initialSymbol={terminalSymbol}
+              tradeDate={effectiveTradeDate || undefined}
+              externalSync={terminalSync}
+              onSelectTradeDate={selectDailyBriefDate}
+              onPickStock={(code) => pickStock(code)}
+              onTerminalStateChange={(detail) => {
+                onNavigateTo?.('workspace', 'terminal', {
+                  terminalSymbol: detail.symbol,
+                  terminalMode: detail.mode,
+                  terminalIntradayDate: detail.intradayDate,
+                  terminalDetail: detail.label,
+                });
+              }}
+            />
+          </React.Suspense>
+        </div>
+      </KeepAlivePane>
 
-      {/* Layer 2, Layer 3 & Lower 5-Accordion Matrix */}
-      <section className="workspace-domain-zone" aria-labelledby="workspace-domain-title">
-        <div className="workspace-zone-inner">
-          <div className="workspace-zone-heading domain-zone-heading">
-            <div>
-              <span className="workspace-zone-kicker">全站投研总控台</span>
-              <h2 id="workspace-domain-title">今日工作台 · 单页总控驾驶舱</h2>
+      <KeepAlivePane active={isSentiment} paneId="workspace-sentiment">
+        <div className="workspace-cockpit-shell space-y-4" data-workspace-mode="market-sentiment">
+          <React.Suspense
+            fallback={
+              <div className="surface-2-card rounded-xl p-6 text-xs" style={{ color: 'var(--fg-muted)' }}>
+                正在加载情绪、连板与龙虎榜战情室…
+              </div>
+            }
+          >
+            <MarketSentimentView
+              tradeDate={effectiveTradeDate || undefined}
+              onSelectTradeDate={selectDailyBriefDate}
+              onPickStock={(code) => pickStock(code)}
+              onAddWatchlist={(code, name) => {
+                void cockpit.upsertWatchlist({ stock_code: code, stock_name: name, group_name: '短线打板' });
+                toast.success(`已加入自选池：${name} (${code})`, { description: '分组：短线打板' });
+              }}
+            />
+          </React.Suspense>
+        </div>
+      </KeepAlivePane>
+
+      <KeepAlivePane active={isOverview} paneId="workspace-overview">
+        <div className="workspace-cockpit-shell space-y-4" data-workspace-mode="single-page-cockpit">
+          {/* Layer 1: Full-Station Daily Command Strip */}
+          <CommandStripBar
+            data={cockpit.commandStrip.data}
+            loading={cockpit.commandStrip.loading}
+            error={cockpit.commandStrip.error}
+            onNavigateView={navigateView}
+            onRefresh={cockpit.refreshAll}
+          />
+
+          {/* Layer 2, Layer 3 & Lower 5-Accordion Matrix */}
+          <section className="workspace-domain-zone" aria-labelledby="workspace-domain-title">
+            <div className="workspace-zone-inner">
+              <div className="workspace-zone-heading domain-zone-heading">
+                <div>
+                  <span className="workspace-zone-kicker">全站投研总控台</span>
+                  <h2 id="workspace-domain-title">今日工作台 · 单页总控驾驶舱</h2>
+                </div>
+                <span className="workspace-zone-meta">
+                  30 秒全市场态势 · 宽基/8 风格/HMM 双印证 · 自选池与 5 手风琴深读
+                </span>
+              </div>
+
+              <BriefPanel
+                brief={dailyBrief}
+                marketEnvironment={marketEnvironment}
+                domainName={activeDomainName}
+                tradeDate={dailyBriefDate}
+                loading={dailyBriefLoading}
+                error={dailyBriefError}
+                onRefresh={() => {
+                  refreshDailyBrief();
+                  cockpit.refreshAll();
+                }}
+                onSelectTradeDate={selectDailyBriefDate}
+                onOpenDiscovery={openDiscovery}
+                onOpenAdmin={openAdmin}
+                onOpenNewsCenter={openNewsCenter}
+                causalHmm={cockpit.quantPulse.data?.regime_hmm ?? null}
+                indicesAndStylesSlot={indicesAndStylesSlot}
+                dualWingSlot={dualWingSlot}
+                headerExtraActions={obsidianDailyButton}
+                lowerWorkbenchSlot={lowerWorkbenchSlot}
+              />
             </div>
-            <span className="workspace-zone-meta">
-              30 秒全市场态势 · 宽基/8 风格/HMM 双印证 · 自选池与 5 手风琴深读
-            </span>
-          </div>
+          </section>
 
-          <BriefPanel
-            brief={dailyBrief}
-            marketEnvironment={marketEnvironment}
-            domainName={activeDomainName}
-            tradeDate={dailyBriefDate}
-            loading={dailyBriefLoading}
-            error={dailyBriefError}
-            onRefresh={() => {
-              refreshDailyBrief();
-              cockpit.refreshAll();
-            }}
-            onSelectTradeDate={selectDailyBriefDate}
+          {/* Right-Side Quick-Inspect Slide-Over Drawer */}
+          <WorkspaceQuickInspectDrawer
+            target={inspectTarget}
+            tradeDate={effectiveTradeDate || undefined}
+            onClose={() => setInspectTarget(null)}
+            onPickStock={(code) => pickStock(code)}
             onOpenDiscovery={openDiscovery}
-            onOpenAdmin={openAdmin}
-            onOpenNewsCenter={openNewsCenter}
-            causalHmm={cockpit.quantPulse.data?.regime_hmm ?? null}
-            indicesAndStylesSlot={indicesAndStylesSlot}
-            dualWingSlot={dualWingSlot}
-            headerExtraActions={obsidianDailyButton}
-            lowerWorkbenchSlot={lowerWorkbenchSlot}
           />
         </div>
-      </section>
-
-      {/* Right-Side Quick-Inspect Slide-Over Drawer */}
-      <WorkspaceQuickInspectDrawer
-        target={inspectTarget}
-        tradeDate={effectiveTradeDate || undefined}
-        onClose={() => setInspectTarget(null)}
-        onPickStock={(code) => pickStock(code)}
-        onOpenDiscovery={openDiscovery}
-      />
-    </div>
+      </KeepAlivePane>
+    </>
   );
 }

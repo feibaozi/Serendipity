@@ -770,7 +770,9 @@ export default function MarketTerminalView({
     zr.on('click', onZrClick);
 
     const onResize = () => {
-      if (!chart.isDisposed()) chart.resize();
+      if (!chart.isDisposed() && el.clientWidth > 0 && el.clientHeight > 0) {
+        chart.resize();
+      }
     };
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
     ro?.observe(el);

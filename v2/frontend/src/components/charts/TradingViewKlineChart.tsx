@@ -326,9 +326,16 @@ export default function TradingViewKlineChart({
               chart.applyOptions({ width: Math.floor(rect.width) });
             }
           });
+    const onWindowResize = () => {
+      if (container.clientWidth > 0) {
+        chart.applyOptions({ width: Math.floor(container.clientWidth) });
+      }
+    };
+    window.addEventListener('resize', onWindowResize, { passive: true });
     observer?.observe(container);
 
     return () => {
+      window.removeEventListener('resize', onWindowResize);
       observer?.disconnect();
       chart.remove();
       chartRef.current = null;

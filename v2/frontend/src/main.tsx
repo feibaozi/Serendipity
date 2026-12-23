@@ -17,7 +17,7 @@ import {
   type StockSearchItem,
 } from './api/client';
 import { StandardObjectResearch } from './components/StandardObjectResearch';
-import { SpotlightBackdrop, ToastProvider, toast } from './components/ui';
+import { KeepAlivePane, SpotlightBackdrop, ToastProvider, toast } from './components/ui';
 import { AdminPage } from './pages/AdminPage';
 import { DataSourcesPanel } from './features/admin/DataSourcesPanel';
 import { BacktestView, useBacktestWorkspaceState } from './features/backtests/BacktestView';
@@ -239,8 +239,10 @@ function App() {
     };
   }, []);
 
+  const adminStatusFetchedRef = React.useRef(false);
   useEffect(() => {
-    if (view !== 'admin') return;
+    if (view !== 'admin' || adminStatusFetchedRef.current) return;
+    adminStatusFetchedRef.current = true;
     let active = true;
     fetchSchedulerStatus()
       .then((result) => {
@@ -837,7 +839,11 @@ function App() {
           {!isObjectResearch && <SectionNav view={view} section={section} onChange={changeSection} />}
 
           <DataState loading={loading.boot} error={error && !health ? error : null}>
-            {view === 'workspace' && (
+            {isObjectResearch && objectResearch.id && (
+              <StandardObjectResearch objectId={objectResearch.id} asOf={objectResearch.asOf} />
+            )}
+
+            <KeepAlivePane active={view === 'workspace' && !isObjectResearch} paneId="view-workspace">
               <DailyBriefView
                 context={{
                   section,
@@ -860,9 +866,9 @@ function App() {
                   terminalSync,
                 }}
               />
-            )}
+            </KeepAlivePane>
 
-            {view === 'domain' && (
+            <KeepAlivePane active={view === 'domain' && !isObjectResearch} paneId="view-domain">
               <DomainResearchView
                 context={{
                   section,
@@ -878,19 +884,18 @@ function App() {
                   openResearchEvent,
                 }}
               />
-            )}
+            </KeepAlivePane>
 
-            {isObjectResearch && objectResearch.id && (
-              <StandardObjectResearch objectId={objectResearch.id} asOf={objectResearch.asOf} />
-            )}
-
-            {view === 'news' && (
+            <KeepAlivePane active={view === 'news' && !isObjectResearch} paneId="view-news">
               <React.Suspense fallback={<div className="panel-loading">加载新闻情报中心…</div>}>
                 <NewsIntelligencePage />
               </React.Suspense>
-            )}
+            </KeepAlivePane>
 
-            {(view === 'stock' || (view === 'research' && !isObjectResearch)) && (
+            <KeepAlivePane
+              active={(view === 'stock' || view === 'research') && !isObjectResearch}
+              paneId="view-stock-research"
+            >
               <StockResearchView
                 context={{
                   section: view === 'stock' && section !== 'signals' ? 'profile' : section,
@@ -908,13 +913,17 @@ function App() {
                   ...stockState,
                 }}
               />
-            )}
+            </KeepAlivePane>
 
-            {view === 'discovery' && <MarketDiscoveryView section={section} />}
+            <KeepAlivePane active={view === 'discovery' && !isObjectResearch} paneId="view-discovery">
+              <MarketDiscoveryView section={section} />
+            </KeepAlivePane>
 
-            {view === 'backtest' && <BacktestView section={section} panelProps={backtest.panelProps} />}
+            <KeepAlivePane active={view === 'backtest' && !isObjectResearch} paneId="view-backtest">
+              <BacktestView section={section} panelProps={backtest.panelProps} />
+            </KeepAlivePane>
 
-            {view === 'quant' && (
+            <KeepAlivePane active={view === 'quant' && !isObjectResearch} paneId="view-quant">
               <React.Suspense fallback={<div className="panel-loading">加载量化工作坊…</div>}>
                 <QuantStudioView
                   externalTab={quantTabExternal}
@@ -924,12 +933,12 @@ function App() {
                   }}
                 />
               </React.Suspense>
-            )}
+            </KeepAlivePane>
 
-            {view === 'admin' && (
+            <KeepAlivePane active={view === 'admin' && !isObjectResearch} paneId="view-admin">
               <AdminPage>
                 <DataSourcesPanel
-                  isActive={view === 'admin'}
+                  isActive={view === 'admin' && !isObjectResearch}
                   onAdminPageNavigate={(page) => {
                     navHistory.commitNavigation({ view: 'admin', section: 'overview', filters: researchFilters, adminPage: page }, 'push');
                   }}
@@ -941,7 +950,7 @@ function App() {
                   onStartQdcEodUpdate={startQdcEod}
                 />
               </AdminPage>
-            )}
+            </KeepAlivePane>
           </DataState>
         </section>
       </main>
