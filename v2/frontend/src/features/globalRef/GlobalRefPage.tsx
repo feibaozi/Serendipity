@@ -88,10 +88,14 @@ function CategoryWorkspacePane({
   );
 
   useEffect(() => {
+    let cancelCatalog: (() => void) | undefined;
     const timer = window.setTimeout(() => {
-      loadCatalog(query);
+      cancelCatalog = loadCatalog(query);
     }, query ? 220 : 0);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      cancelCatalog?.();
+    };
   }, [loadCatalog, query]);
 
   useEffect(() => {

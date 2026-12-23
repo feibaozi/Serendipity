@@ -254,39 +254,91 @@ def search_catalog(
         con.close()
 
 
+def _fmt_eia_period(raw: str) -> str:
+    s = str(raw or "").strip()
+    if len(s) == 8 and s.isdigit():
+        return f"{s[:4]}-{s[4:6]}-{s[6:8]}"
+    if len(s) == 6 and s.isdigit():
+        return f"{s[:4]}-{s[4:6]}"
+    return s[:10]
+
+
 def _catalog_shipping_energy(con: duckdb.DuckDBPyConnection, root: Path, needle: str, lim: int) -> list[dict[str, str]]:
     out: list[dict[str, str]] = []
+    low = needle.lower()
     ship = _files(root, "imai_shipping")
     if ship:
         rows = con.execute(
-            "SELECT index_code, MAX(index_name), COUNT(*) FROM read_parquet($f, union_by_name=true) GROUP BY 1 ORDER BY 3 DESC",
+            """
+            SELECT index_code, MAX(index_name), MAX(CAST(ref_date AS VARCHAR)) AS max_d, COUNT(*) AS cnt
+            FROM read_parquet($f, union_by_name=true)
+            GROUP BY 1
+            ORDER BY max_d DESC, cnt DESC
+            """,
             {"f": ship},
         ).fetchall()
-        for code, name, cnt in rows:
+        ship_items: list[dict[str, str]] = []
+        for code, name, max_d, cnt in rows:
             if int(cnt or 0) < 5:
                 continue
-            if not needle or needle.lower() in str(code).lower() or needle in str(name or ""):
-                out.append(_item("shipping_energy", f"SHIP:{code}", f"{name} {code}", "航运运价指数"))
+            if not needle and str(max_d or "")[:10] < "2020-01-01":
+                continue
+            if not needle or low == "ship" or low in str(code).lower() or needle in str(name or ""):
+                ship_items.append(_item("shipping_energy", f"SHIP:{code}", f"{name} {code}", f"航运运价指数 · 截至 {str(max_d or '')[:10]}"))
+        out.extend(ship_items[: (8 if not needle else lim)])
+
     eia = _files(root, "imai_eia/eia_series")
+    eia_obs = _files(root, "imai_eia/eia_obs")
     if eia:
-        pat = f"%{needle}%" if needle else "%U.S. Ending Stocks%Weekly%"
-        rows = con.execute(
-            "SELECT series_id, series_name, unit FROM read_parquet($f, union_by_name=true) WHERE series_name ILIKE $p OR series_id ILIKE $p LIMIT 12",
-            {"f": eia, "p": pat},
-        ).fetchall()
-        for sid, sname, unit in rows:
-            out.append(_item("shipping_energy", f"EIA:{sid}", str(sname), f"EIA 能源 · {unit or ''}"))
+        pat = "%U.S. Ending Stocks%Weekly%" if (not needle or low == "eia") else f"%{needle}%"
+        eia_cap = 6 if not needle else min(lim, 12)
+        if eia_obs:
+            rows = con.execute(
+                """
+                WITH mx AS (
+                    SELECT series_id, MAX(CAST(period AS VARCHAR)) AS max_p, COUNT(*) AS n
+                    FROM read_parquet($o, union_by_name=true)
+                    WHERE val IS NOT NULL
+                    GROUP BY 1
+                )
+                SELECT s.series_id, s.series_name, s.unit, mx.max_p
+                FROM read_parquet($f, union_by_name=true) s
+                INNER JOIN mx ON s.series_id = mx.series_id
+                WHERE s.series_name ILIKE $p OR s.series_id ILIKE $p
+                ORDER BY mx.max_p DESC, mx.n DESC
+                LIMIT $cap
+                """,
+                {"f": eia, "o": eia_obs, "p": pat, "cap": eia_cap},
+            ).fetchall()
+            for sid, sname, unit, max_p in rows:
+                out.append(
+                    _item(
+                        "shipping_energy",
+                        f"EIA:{sid}",
+                        str(sname),
+                        f"EIA 能源 · {unit or ''} · {_fmt_eia_period(str(max_p or ''))}".strip(" ·"),
+                    )
+                )
+        else:
+            rows = con.execute(
+                "SELECT series_id, series_name, unit FROM read_parquet($f, union_by_name=true) WHERE series_name ILIKE $p OR series_id ILIKE $p LIMIT $cap",
+                {"f": eia, "p": pat, "cap": eia_cap},
+            ).fetchall()
+            for sid, sname, unit in rows:
+                out.append(_item("shipping_energy", f"EIA:{sid}", str(sname), f"EIA 能源 · {unit or ''}".strip(" ·")))
+
     usda = _files(root, "imai_usda")
     if usda:
-        pat = f"%{needle}%" if needle else "%"
+        pat = "%" if (not needle or low == "usda") else f"%{needle}%"
+        usda_cap = 6 if not needle else min(lim, 10)
         rows = con.execute(
             """
             SELECT CAST(Commodity_Code AS VARCHAR), MAX(Commodity_Description), COUNT(*) AS n
             FROM read_parquet($f, union_by_name=true)
-            WHERE Commodity_Description ILIKE $p
-            GROUP BY 1 ORDER BY n DESC LIMIT 8
+            WHERE Commodity_Description ILIKE $p OR CAST(Commodity_Code AS VARCHAR) ILIKE $p
+            GROUP BY 1 ORDER BY n DESC LIMIT $cap
             """,
-            {"f": usda, "p": pat},
+            {"f": usda, "p": pat, "cap": usda_cap},
         ).fetchall()
         for code, desc, _n in rows:
             out.append(_item("shipping_energy", f"USDA:{code}", f"USDA {desc}", "农产品供需平衡表"))
@@ -356,17 +408,28 @@ def _catalog_tariff_sanction(con: duckdb.DuckDBPyConnection, root: Path, needle:
         for eco, hs6 in rows:
             out.append(_item("tariff_sanction", f"TARIFF:{eco}:{hs6}", f"{eco} HS{hs6}", "HS6 现行关税"))
     sanc = _files(root, "intl_trade_measures/sanction_entity")
+    gta = _files(root, "intl_trade_measures/gta_interventions")
+    low = needle.lower()
+    if gta and low == "gta":
+        rows = con.execute(
+            "SELECT CAST(intervention_id AS VARCHAR), state_act_title FROM read_parquet($f, union_by_name=true) LIMIT $lim",
+            {"f": gta, "lim": lim},
+        ).fetchall()
+        for iid, title in rows:
+            out.append(_item("tariff_sanction", f"GTA:{iid}", str(title)[:90], "GTA 贸易干预措施"))
+        return out[:lim]
+
+    sanc_cap = max(1, lim - 6) if (gta and lim > 6) else lim
     if sanc and not needle.isdigit():
         rows = con.execute(
             """
             SELECT CAST(_id AS VARCHAR), name, source FROM read_parquet($f, union_by_name=true)
-            WHERE name ILIKE $p OR alt_names ILIKE $p LIMIT $lim
+            WHERE name ILIKE $p OR alt_names ILIKE $p LIMIT $cap
             """,
-            {"f": sanc, "p": f"%{needle}%", "lim": lim},
+            {"f": sanc, "p": f"%{needle}%", "cap": sanc_cap},
         ).fetchall()
         for sid, name, source in rows:
             out.append(_item("tariff_sanction", f"SANCTION:{sid}", str(name), f"制裁清单 · {str(source)[:48]}"))
-    gta = _files(root, "intl_trade_measures/gta_interventions")
     if gta and not needle.isdigit():
         rows = con.execute(
             "SELECT CAST(intervention_id AS VARCHAR), state_act_title FROM read_parquet($f, union_by_name=true) WHERE state_act_title ILIKE $p LIMIT 6",
@@ -396,7 +459,7 @@ def get_item_detail(
         raise ValueError("key is required")
     root = Path(qdc_root).resolve() if qdc_root else default_qdc_root()
     if category == "macro_rate":
-        return _macro_detail(k, cockpit_db_path, series_limit)
+        return _macro_detail(k, root, cockpit_db_path, series_limit)
     con = duckdb.connect()
     try:
         if category == "commodity":
@@ -618,7 +681,7 @@ def _eia_detail(con: duckdb.DuckDBPyConnection, root: Path, series_id: str, seri
     if not rows:
         return _empty("shipping_energy", key, "eia_no_observations")
     rows.reverse()
-    pts = [(str(p), float(v)) for p, v in rows]
+    pts = [(_fmt_eia_period(str(p)), float(v)) for p, v in rows]
     cur_p, cur_v = pts[-1]
     prev_v = pts[-2][1] if len(pts) > 1 else None
     window = [v for _p, v in pts[-260:]]
@@ -667,34 +730,118 @@ def _usda_detail(con: duckdb.DuckDBPyConnection, root: Path, code: str) -> dict[
     ).fetchone()
     if not desc or not desc[0]:
         return _empty("shipping_energy", key, "usda_commodity_not_found")
-    stock_rows = con.execute(
-        """
-        SELECT CAST(Market_Year AS VARCHAR), CAST(Value AS DOUBLE) FROM (
-            SELECT *, ROW_NUMBER() OVER (PARTITION BY Market_Year ORDER BY Calendar_Year DESC, Month DESC) rn
-            FROM read_parquet($f, union_by_name=true)
-            WHERE CAST(Commodity_Code AS VARCHAR)=$c AND Country_Name='World' AND Attribute_Description='Ending Stocks'
-        ) WHERE rn=1 ORDER BY Market_Year ASC
-        """,
+
+    has_world_row = con.execute(
+        "SELECT COUNT(*) FROM read_parquet($f, union_by_name=true) WHERE CAST(Commodity_Code AS VARCHAR)=$c AND Country_Name='World'",
         {"f": files, "c": code},
-    ).fetchall()
-    latest = con.execute(
-        """
-        WITH base AS (
-            SELECT * FROM read_parquet($f, union_by_name=true)
-            WHERE CAST(Commodity_Code AS VARCHAR)=$c AND Country_Name='World'
-        ), mx AS (SELECT MAX(Market_Year) AS my FROM base),
-        mm AS (SELECT MAX(Calendar_Year * 100 + Month) AS cm FROM base, mx WHERE base.Market_Year = mx.my)
-        SELECT Attribute_Description, Unit_Description, CAST(Market_Year AS VARCHAR), CAST(Value AS DOUBLE)
-        FROM base, mx, mm
-        WHERE base.Market_Year = mx.my AND (base.Calendar_Year * 100 + base.Month) = mm.cm
-        ORDER BY Attribute_Description
-        """,
-        {"f": files, "c": code},
-    ).fetchall()
+    ).fetchone()
+    use_world = bool(has_world_row and int(has_world_row[0] or 0) > 0)
+    scope_label = "World 官方汇总" if use_world else "全球汇总(分国别聚合)"
+
+    if use_world:
+        stock_rows = con.execute(
+            """
+            SELECT CAST(Market_Year AS VARCHAR), TRY_CAST(Value AS DOUBLE) FROM (
+                SELECT
+                    Market_Year,
+                    Value,
+                    ROW_NUMBER() OVER (
+                        PARTITION BY Market_Year
+                        ORDER BY TRY_CAST(Calendar_Year AS INTEGER) DESC, TRY_CAST(Month AS INTEGER) DESC
+                    ) AS rn
+                FROM read_parquet($f, union_by_name=true)
+                WHERE CAST(Commodity_Code AS VARCHAR)=$c AND Country_Name='World' AND Attribute_Description='Ending Stocks'
+            ) WHERE rn=1 ORDER BY TRY_CAST(Market_Year AS INTEGER) ASC, Market_Year ASC
+            """,
+            {"f": files, "c": code},
+        ).fetchall()
+        latest = con.execute(
+            """
+            WITH base AS (
+                SELECT
+                    Attribute_Description,
+                    Unit_Description,
+                    CAST(Market_Year AS VARCHAR) AS my,
+                    TRY_CAST(Market_Year AS INTEGER) AS my_int,
+                    COALESCE(TRY_CAST(Calendar_Year AS INTEGER), 0) * 100 + COALESCE(TRY_CAST(Month AS INTEGER), 0) AS cm,
+                    TRY_CAST(Value AS DOUBLE) AS val
+                FROM read_parquet($f, union_by_name=true)
+                WHERE CAST(Commodity_Code AS VARCHAR)=$c AND Country_Name='World'
+            ),
+            mx AS (SELECT MAX(my_int) AS max_my FROM base),
+            mm AS (SELECT MAX(cm) AS max_cm FROM base, mx WHERE base.my_int = mx.max_my)
+            SELECT Attribute_Description, Unit_Description, my, val
+            FROM base, mx, mm
+            WHERE base.my_int = mx.max_my AND base.cm = mm.max_cm
+            ORDER BY Attribute_Description
+            """,
+            {"f": files, "c": code},
+        ).fetchall()
+    else:
+        stock_rows = con.execute(
+            """
+            WITH ranked AS (
+                SELECT
+                    CAST(Market_Year AS VARCHAR) AS my,
+                    TRY_CAST(Market_Year AS INTEGER) AS my_int,
+                    Country_Code,
+                    TRY_CAST(Value AS DOUBLE) AS val,
+                    ROW_NUMBER() OVER (
+                        PARTITION BY Market_Year, Country_Code
+                        ORDER BY TRY_CAST(Calendar_Year AS INTEGER) DESC, TRY_CAST(Month AS INTEGER) DESC
+                    ) AS rn
+                FROM read_parquet($f, union_by_name=true)
+                WHERE CAST(Commodity_Code AS VARCHAR)=$c
+                  AND Attribute_Description='Ending Stocks'
+                  AND TRY_CAST(Value AS DOUBLE) IS NOT NULL
+            )
+            SELECT my, SUM(val) AS total_val
+            FROM ranked
+            WHERE rn = 1
+            GROUP BY my, my_int
+            ORDER BY my_int ASC, my ASC
+            """,
+            {"f": files, "c": code},
+        ).fetchall()
+        latest = con.execute(
+            """
+            WITH base AS (
+                SELECT
+                    Attribute_Description,
+                    Unit_Description,
+                    Country_Code,
+                    CAST(Market_Year AS VARCHAR) AS my,
+                    TRY_CAST(Market_Year AS INTEGER) AS my_int,
+                    COALESCE(TRY_CAST(Calendar_Year AS INTEGER), 0) * 100 + COALESCE(TRY_CAST(Month AS INTEGER), 0) AS cm,
+                    TRY_CAST(Value AS DOUBLE) AS val
+                FROM read_parquet($f, union_by_name=true)
+                WHERE CAST(Commodity_Code AS VARCHAR)=$c
+                  AND TRY_CAST(Value AS DOUBLE) IS NOT NULL
+            ),
+            mx AS (SELECT MAX(my_int) AS max_my FROM base),
+            ranked AS (
+                SELECT
+                    b.*,
+                    ROW_NUMBER() OVER (
+                        PARTITION BY b.Attribute_Description, b.Country_Code
+                        ORDER BY b.cm DESC
+                    ) AS rn
+                FROM base b, mx
+                WHERE b.my_int = mx.max_my
+            )
+            SELECT Attribute_Description, MAX(Unit_Description), MAX(my), SUM(val)
+            FROM ranked
+            WHERE rn = 1
+            GROUP BY Attribute_Description
+            ORDER BY Attribute_Description
+            """,
+            {"f": files, "c": code},
+        ).fetchall()
+
     series = [{"date": f"{my}", "value": _clean(v, 2)} for my, v in stock_rows if v is not None]
     tables = [
         {
-            "title": f"最新市场年度 World 平衡表（{latest[0][2] if latest else '--'}）",
+            "title": f"最新市场年度 {scope_label} 平衡表（{latest[0][2] if latest else '--'}）",
             "columns": ["属性", "单位", "市场年度", "数值"],
             "rows": [[r[0], r[1], r[2], _clean(r[3], 2)] for r in latest],
         }
@@ -709,18 +856,21 @@ def _usda_detail(con: duckdb.DuckDBPyConnection, root: Path, code: str) -> dict[
         "label": f"USDA {desc[0]}",
         "as_of": series[-1]["date"] if series else None,
         "series": series[-40:],
-        "series_label": "World 期末库存（各市场年度最新月报）",
+        "series_label": f"{scope_label} 期末库存（各市场年度最新月报）",
         "metrics": {"ending_stocks_latest": series[-1]["value"] if series else None, "ending_stocks_yoy_pct": chg},
         "tables": tables,
         "tone": "down" if (chg or 0) > 0 else ("up" if (chg or 0) < 0 else "flat"),
         "summary_text": f"USDA {desc[0]} 期末库存 {series[-1]['value'] if series else '--'}" + (f" · 同比 {chg:+.1f}%" if chg is not None else ""),
         "glassbox": {
             "formula": "期末库存同比% = (本市场年度期末库存 / 上市场年度期末库存 - 1) × 100（取各年度最近一次 WASDE 月报）",
-            "substitution": f"{desc[0]}：本年度 {series[-1]['value'] if series else '缺失'}，上年度 {series[-2]['value'] if len(series) > 1 else '缺失'}，同比 {_fmt(chg, 2)}%",
+            "substitution": f"{desc[0]}（{scope_label}）：本年度 {series[-1]['value'] if series else '缺失'}，上年度 {series[-2]['value'] if len(series) > 1 else '缺失'}，同比 {_fmt(chg, 2)}%",
             "lineage": {
                 "datasets": ["imai_usda"],
                 "as_of_date": series[-1]["date"] if series else None,
-                "availability_note": "USDA PSD 数据按月修订，取每个市场年度最近一次报告值。",
+                "availability_note": (
+                    "USDA PSD 数据按月修订，取每个市场年度最近一次报告值。"
+                    + ("" if use_world else "本 QDC 分区为分国别明细，系统按各国最新月报求和汇总为全球口径。")
+                ),
                 "limitations": ["库存同比上升通常对应供应宽松，反之偏紧；需结合需求端独立判断。"],
             },
         },
@@ -1139,7 +1289,120 @@ def _gta_detail(con: duckdb.DuckDBPyConnection, root: Path, key: str, iid: str) 
 
 # ---- macro ----
 
-def _macro_detail(key: str, cockpit_db_path: str | Path | None, series_limit: int) -> dict[str, Any]:
+def _macro_live_qdc_series(
+    root: Path,
+    mkey: str,
+) -> tuple[list[tuple[str, float]], list[str], str]:
+    """Read-only DuckDB fallback for 7 rate/spread/FX series when market_macro_erp_panel is not synced."""
+    from app.market_cockpit.macro_erp import CN_AAA_CURVE, CN_GOV_CURVE, _lookup_with_calendar_ffill
+
+    if mkey == "CN_ERP_300":
+        return [], [], ""
+
+    con = duckdb.connect()
+    try:
+        bond_f = _files(root, "cn_rate_cn/bond_yield")
+        us_nom_f = _files(root, "cn_rate_cn/us_treasury_yield")
+        us_real_f = _files(root, "cn_rate_cn/us_real_yield")
+        fx_f = _files(root, "cn_fx_1d")
+
+        if mkey in ("CN_10Y", "CN_TERM_SPREAD", "CN_CREDIT_SPREAD", "CN_US_10Y_SPREAD"):
+            if not bond_f:
+                return [], [], ""
+            b_rows = con.execute(
+                """
+                SELECT substr(CAST(date AS VARCHAR), 1, 10) AS d, curve, tenor, AVG(CAST(yield AS DOUBLE)) AS y
+                FROM read_parquet($f, union_by_name=true)
+                WHERE (curve = $gov AND tenor IN ('1年', '10年'))
+                   OR (curve = $aaa AND tenor = '10年')
+                GROUP BY 1, 2, 3
+                ORDER BY 1 ASC
+                """,
+                {"f": bond_f, "gov": CN_GOV_CURVE, "aaa": CN_AAA_CURVE},
+            ).fetchall()
+            c10: dict[str, float] = {}
+            c1: dict[str, float] = {}
+            caaa: dict[str, float] = {}
+            for d, curve, tenor, y in b_rows:
+                if y is None or not math.isfinite(float(y)):
+                    continue
+                if curve == CN_GOV_CURVE and tenor == "10年":
+                    c10[str(d)] = float(y)
+                elif curve == CN_GOV_CURVE and tenor == "1年":
+                    c1[str(d)] = float(y)
+                elif curve == CN_AAA_CURVE and tenor == "10年":
+                    caaa[str(d)] = float(y)
+
+            if mkey == "CN_10Y":
+                return sorted(c10.items()), ["cn_rate_cn/bond_yield"], "中债10Y国债到期收益率 (%)"
+            if mkey == "CN_TERM_SPREAD":
+                pts = [(d, (c10[d] - c1[d]) * 100.0) for d in sorted(set(c10) & set(c1))]
+                return pts, ["cn_rate_cn/bond_yield"], "期限利差 = (中债10Y - 中债1Y) × 100bp"
+            if mkey == "CN_CREDIT_SPREAD":
+                pts = [(d, (caaa[d] - c10[d]) * 100.0) for d in sorted(set(caaa) & set(c10))]
+                return pts, ["cn_rate_cn/bond_yield"], "AAA 信用利差 = (AAA中票10Y - 国债10Y) × 100bp"
+            if mkey == "CN_US_10Y_SPREAD":
+                if not us_nom_f:
+                    return [], [], ""
+                u_rows = con.execute(
+                    "SELECT substr(CAST(date AS VARCHAR), 1, 10) AS d, AVG(CAST(yield AS DOUBLE)) FROM read_parquet($f, union_by_name=true) WHERE tenor='10年' GROUP BY 1 ORDER BY 1 ASC",
+                    {"f": us_nom_f},
+                ).fetchall()
+                u10 = {str(d): float(y) for d, y in u_rows if y is not None and math.isfinite(float(y))}
+                u_days = sorted(u10.keys())
+                pts = []
+                for d in sorted(c10.keys()):
+                    uv = _lookup_with_calendar_ffill(u_days, u10, d)
+                    if uv is not None:
+                        pts.append((d, (c10[d] - uv) * 100.0))
+                return pts, ["cn_rate_cn/bond_yield", "cn_rate_cn/us_treasury_yield"], "中美10Y利差 = (中债10Y - 美债10Y) × 100bp"
+
+        if mkey == "US_10Y_REAL":
+            if not us_real_f:
+                return [], [], ""
+            rows = con.execute(
+                "SELECT substr(CAST(date AS VARCHAR), 1, 10) AS d, AVG(CAST(yield AS DOUBLE)) FROM read_parquet($f, union_by_name=true) WHERE tenor='10Y' GROUP BY 1 ORDER BY 1 ASC",
+                {"f": us_real_f},
+            ).fetchall()
+            pts = [(str(d), float(y)) for d, y in rows if y is not None and math.isfinite(float(y))]
+            return pts, ["cn_rate_cn/us_real_yield"], "美债10Y TIPS 实际利率 (%)"
+
+        if mkey == "US_BEI_10Y":
+            if not us_nom_f or not us_real_f:
+                return [], [], ""
+            n_rows = con.execute(
+                "SELECT substr(CAST(date AS VARCHAR), 1, 10) AS d, AVG(CAST(yield AS DOUBLE)) FROM read_parquet($f, union_by_name=true) WHERE tenor='10年' GROUP BY 1 ORDER BY 1 ASC",
+                {"f": us_nom_f},
+            ).fetchall()
+            r_rows = con.execute(
+                "SELECT substr(CAST(date AS VARCHAR), 1, 10) AS d, AVG(CAST(yield AS DOUBLE)) FROM read_parquet($f, union_by_name=true) WHERE tenor='10Y' GROUP BY 1 ORDER BY 1 ASC",
+                {"f": us_real_f},
+            ).fetchall()
+            u10 = {str(d): float(y) for d, y in n_rows if y is not None and math.isfinite(float(y))}
+            ur = {str(d): float(y) for d, y in r_rows if y is not None and math.isfinite(float(y))}
+            pts = [(d, u10[d] - ur[d]) for d in sorted(set(u10) & set(ur))]
+            return pts, ["cn_rate_cn/us_treasury_yield", "cn_rate_cn/us_real_yield"], "美债10Y盈亏平衡通胀 = 美债10Y名义 - 美债10Y TIPS实际"
+
+        if mkey == "USDCNH":
+            if not fx_f:
+                return [], [], ""
+            rows = con.execute(
+                "SELECT substr(CAST(date AS VARCHAR), 1, 10) AS d, AVG(CAST(close AS DOUBLE)) FROM read_parquet($f, union_by_name=true) WHERE symbol='USDCNH' GROUP BY 1 ORDER BY 1 ASC",
+                {"f": fx_f},
+            ).fetchall()
+            pts = [(str(d), float(c)) for d, c in rows if c is not None and math.isfinite(float(c))]
+            return pts, ["cn_fx_1d"], "离岸人民币 USDCNH 日收盘价"
+    finally:
+        con.close()
+    return [], [], ""
+
+
+def _macro_detail(
+    key: str,
+    root: Path,
+    cockpit_db_path: str | Path | None,
+    series_limit: int,
+) -> dict[str, Any]:
     from app.market_cockpit.macro_erp import get_macro_erp_panel
 
     spec = next((m for m in MACRO_ITEMS if m[0] == key.upper()), None)
@@ -1147,11 +1410,26 @@ def _macro_detail(key: str, cockpit_db_path: str | Path | None, series_limit: in
         return _empty("macro_rate", key, "macro_key_not_found")
     mkey, label, col, unit = spec
     panel = get_macro_erp_panel(limit=2500, db_path=Path(cockpit_db_path) if cockpit_db_path else None)
-    if panel.get("status") != "ready":
-        return _empty("macro_rate", mkey, panel.get("reason") or "macro_panel_not_ready")
-    series_rows = [(r["trade_day"], r.get(col)) for r in panel["series"] if r.get(col) is not None]
+    series_rows: list[tuple[str, float]] = []
+    g: dict[str, Any] = {}
+    live_datasets: list[str] = []
+    live_formula = ""
+    used_live_fallback = False
+
+    if panel.get("status") == "ready":
+        series_rows = [(str(r["trade_day"])[:10], float(r[col])) for r in panel["series"] if r.get(col) is not None]
+        g = panel.get("glassbox") or {}
+
     if not series_rows:
-        return _empty("macro_rate", mkey, "macro_series_empty")
+        pts_live, live_datasets, live_formula = _macro_live_qdc_series(root, mkey)
+        if pts_live:
+            series_rows = pts_live[-2500:]
+            used_live_fallback = True
+        else:
+            empty_res = _empty("macro_rate", mkey, panel.get("reason") or "macro_series_empty")
+            empty_res["label"] = label
+            return empty_res
+
     vals = [float(v) for _d, v in series_rows]
     cur_d, cur_v = series_rows[-1][0], float(series_rows[-1][1])
     pts = [(d[:10], float(v)) for d, v in series_rows]
@@ -1163,7 +1441,16 @@ def _macro_detail(key: str, cockpit_db_path: str | Path | None, series_limit: in
         "rank_10y": _pct_rank(vals[-2500:], cur_v),
         "chg_4w": _clean(cur_v - base20, 4) if base20 is not None else None,
     }
-    g = panel.get("glassbox") or {}
+    lineage = (
+        {
+            "datasets": live_datasets,
+            "as_of_date": cur_d,
+            "availability_note": "由 QDC 原始利率/汇率分区零拷贝只读直出（market_macro_erp_panel 尚未盘后同步时的透明降级路径）。",
+            "limitations": ["仅呈现客观利率/利差/汇率与历史分位，不构成买卖建议。"],
+        }
+        if used_live_fallback
+        else (g.get("lineage") or {"datasets": ["market_macro_erp_panel"], "as_of_date": cur_d, "availability_note": "", "limitations": []})
+    )
     return {
         "category": "macro_rate",
         "key": mkey,
@@ -1177,9 +1464,13 @@ def _macro_detail(key: str, cockpit_db_path: str | Path | None, series_limit: in
         "tone": "flat",
         "summary_text": f"{label} · {cur_v:.2f}{unit}",
         "glassbox": {
-            "formula": g.get("formula") or "",
-            "substitution": g.get("substitution") or f"{label} 当前 {cur_v:.4f}{unit}；5Y 分位 {_fmt(metrics['rank_5y'], 1)}%，10Y 分位 {_fmt(metrics['rank_10y'], 1)}%",
-            "lineage": (g.get("lineage") or {"datasets": ["market_macro_erp_panel"], "as_of_date": cur_d, "availability_note": "", "limitations": []}),
+            "formula": live_formula if used_live_fallback else (g.get("formula") or ""),
+            "substitution": (
+                f"{label} 当前 {cur_v:.4f}{unit}；5Y 分位 {_fmt(metrics['rank_5y'], 1)}%，10Y 分位 {_fmt(metrics['rank_10y'], 1)}%"
+                if used_live_fallback
+                else (g.get("substitution") or f"{label} 当前 {cur_v:.4f}{unit}；5Y 分位 {_fmt(metrics['rank_5y'], 1)}%，10Y 分位 {_fmt(metrics['rank_10y'], 1)}%")
+            ),
+            "lineage": lineage,
         },
     }
 

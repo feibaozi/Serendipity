@@ -55,7 +55,13 @@ export function GlobalRefDetailView({
 
   useEffect(() => {
     const el = chartRef.current;
-    if (!el || !detail.series || detail.series.length === 0) return;
+    if (!el || detail.status !== 'available' || !detail.series || detail.series.length === 0) {
+      if (chartInstRef.current) {
+        chartInstRef.current.dispose();
+        chartInstRef.current = null;
+      }
+      return;
+    }
 
     if (chartInstRef.current && chartInstRef.current.getDom() !== el) {
       chartInstRef.current.dispose();
@@ -145,10 +151,17 @@ export function GlobalRefDetailView({
     );
 
     const onResize = () => {
-      if (!chart.isDisposed() && el.clientWidth > 0) chart.resize();
+      if (!chart.isDisposed() && el.clientWidth > 0 && el.clientHeight > 0) {
+        chart.resize();
+      }
     };
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
+    ro?.observe(el);
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', onResize);
+    };
   }, [detail, isDark]);
 
   useEffect(() => {
@@ -214,20 +227,42 @@ export function GlobalRefDetailView({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setAiConfirmOpen((prev) => !prev)}
-          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium border transition-colors motion-reduce:transition-none"
+        {detail.status === 'available' ? (
+          <button
+            type="button"
+            onClick={() => setAiConfirmOpen((prev) => !prev)}
+            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium border transition-colors motion-reduce:transition-none"
+            style={{
+              background: 'var(--surface-2)',
+              borderColor: 'var(--border-strong)',
+              color: 'var(--accent)',
+            }}
+          >
+            <Sparkles size={13} />
+            <span>按需 AI 专题点评（403 门禁）</span>
+          </button>
+        ) : null}
+      </div>
+
+      {detail.status !== 'available' ? (
+        <div
+          className="rounded-xl px-3.5 py-3 text-xs border space-y-1"
           style={{
             background: 'var(--surface-2)',
-            borderColor: 'var(--border-strong)',
-            color: 'var(--accent)',
+            borderColor: 'var(--border-subtle)',
+            color: 'var(--fg-secondary)',
           }}
         >
-          <Sparkles size={13} />
-          <span>按需 AI 专题点评（403 门禁）</span>
-        </button>
-      </div>
+          <div className="font-semibold" style={{ color: 'var(--fg-primary)' }}>
+            该外部参考标的当前暂不可用（状态：{detail.status}）
+          </div>
+          <p className="m-0 text-[11px]" style={{ color: 'var(--fg-muted)' }}>
+            {detail.reason === 'macro_erp_table_not_synced'
+              ? '沪深300 股债 ERP 面板尚未执行盘后同步，请前往「01 盘面总控 / 07 系统管理」执行一次盘后同步后查看（遵循 ADR-02 不补零、不伪造）。'
+              : `原因：${detail.reason || 'QDC 原始分区缺失或未匹配到有效观测记录（遵循 ADR-02 不补零）。'}`}
+          </p>
+        </div>
+      ) : null}
 
       {/* Optional User Rationale Banner (when opened from a bubble in E6) */}
       {userRationale && userRationale.trim() ? (

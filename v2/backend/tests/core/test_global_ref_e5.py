@@ -231,3 +231,111 @@ def test_global_ref_ai_brief_requires_confirm_paid_llm_403_gate() -> None:
     res = api_global_ref_snapshots(SnapshotsBatchRequest(items=[]))
     assert res.ok is True
     assert res.data is not None and res.data["llm_calls"] == 0
+
+
+def test_global_ref_usda_varchar_country_agg_eia_freshness_gta_quota_and_macro_fallback(tmp_path: Path) -> None:
+    qdc = tmp_path / "qdc"
+
+    # 1. Real-schema imai_usda: VARCHAR Calendar_Year/Month/Value & country-level rows (no World row)
+    _wpq(
+        qdc / "imai_usda/full/all.parquet",
+        pd.DataFrame(
+            [
+                {"Commodity_Code": "0410000", "Commodity_Description": "Wheat", "Country_Code": "CH", "Country_Name": "China", "Market_Year": "2025", "Calendar_Year": "2025", "Month": "12", "Attribute_Description": "Ending Stocks", "Unit_Description": "(1000 MT)", "Value": "100000.0"},
+                {"Commodity_Code": "0410000", "Commodity_Description": "Wheat", "Country_Code": "US", "Country_Name": "United States", "Market_Year": "2025", "Calendar_Year": "2025", "Month": "12", "Attribute_Description": "Ending Stocks", "Unit_Description": "(1000 MT)", "Value": "20000.0"},
+                {"Commodity_Code": "0410000", "Commodity_Description": "Wheat", "Country_Code": "CH", "Country_Name": "China", "Market_Year": "2026", "Calendar_Year": "2026", "Month": "12", "Attribute_Description": "Ending Stocks", "Unit_Description": "(1000 MT)", "Value": "110000.0"},
+                {"Commodity_Code": "0410000", "Commodity_Description": "Wheat", "Country_Code": "US", "Country_Name": "United States", "Market_Year": "2026", "Calendar_Year": "2026", "Month": "12", "Attribute_Description": "Ending Stocks", "Unit_Description": "(1000 MT)", "Value": "22000.0"},
+            ]
+        ),
+    )
+
+    # 2. EIA: stale 2010 series vs active 2026 series -> active series must rank first & format YYYY-MM-DD
+    _wpq(
+        qdc / "imai_eia/eia_series/all.parquet",
+        pd.DataFrame(
+            [
+                {"series_id": "PET.OLD.W", "series_name": "U.S. Ending Stocks of Old Oil, Weekly", "unit": "Thousand Barrels", "freq": "W"},
+                {"series_id": "PET.NEW.W", "series_name": "U.S. Ending Stocks of Crude Oil, Weekly", "unit": "Thousand Barrels", "freq": "W"},
+            ]
+        ),
+    )
+    _wpq(
+        qdc / "imai_eia/eia_obs/all.parquet",
+        pd.DataFrame(
+            [
+                {"series_id": "PET.OLD.W", "period": "20100528", "val": 0.0},
+                {"series_id": "PET.NEW.W", "period": "20261204", "val": 420000.0},
+                {"series_id": "PET.NEW.W", "period": "20261211", "val": 425000.0},
+            ]
+        ),
+    )
+
+    # 3. Tariff/Sanction/GTA search quota preserves GTA even when many sanctions match
+    _wpq(
+        qdc / "intl_trade_measures/sanction_entity/all.parquet",
+        pd.DataFrame(
+            [
+                {"_id": f"s{i}", "name": f"CHIP CORP {i}", "alt_names": "", "source": "BIS"}
+                for i in range(15)
+            ]
+        ),
+    )
+    _wpq(
+        qdc / "intl_trade_measures/gta_interventions/all.parquet",
+        pd.DataFrame(
+            [{"intervention_id": "9001", "state_act_title": "USA: Chip export restriction", "gta_evaluation": "Red", "implementing_jurisdictions": "USA", "affected_jurisdictions": "China", "intervention_type": "Export control", "mast_chapter": "P", "affected_sectors": "8542", "intervention_url": "https://example.org"}]
+        ),
+    )
+
+    # 4. Macro QDCData live fallback (no market_cockpit.sqlite synced yet)
+    _wpq(
+        qdc / "cn_rate_cn/bond_yield/all.parquet",
+        pd.DataFrame(
+            [
+                {"date": date(2026, 12, 1) + timedelta(days=i), "curve": "中债国债收益率曲线", "tenor": "10年", "yield": 1.60 + i * 0.01}
+                for i in range(25)
+            ]
+            + [
+                {"date": date(2026, 12, 1) + timedelta(days=i), "curve": "中债国债收益率曲线", "tenor": "1年", "yield": 1.10}
+                for i in range(25)
+            ]
+        ),
+    )
+    _wpq(
+        qdc / "cn_fx_1d/full/2026.parquet",
+        pd.DataFrame(
+            [{"date": date(2026, 12, 1) + timedelta(days=i), "symbol": "USDCNH", "close": 7.20 + i * 0.002} for i in range(25)]
+        ),
+    )
+
+    # Verify USDA VARCHAR + country aggregation & catalog discoverability
+    usda_cat = search_catalog("shipping_energy", q="USDA", limit=20, qdc_root=qdc)
+    assert any(x["key"] == "USDA:0410000" for x in usda_cat)
+    usda_det = get_item_detail("shipping_energy", "USDA:0410000", qdc_root=qdc)
+    assert usda_det["status"] == "available"
+    assert usda_det["metrics"]["ending_stocks_latest"] == pytest.approx(132000.0, abs=1e-2)
+    assert usda_det["metrics"]["ending_stocks_yoy_pct"] == pytest.approx(10.0, abs=1e-2)
+
+    # Verify EIA freshness ordering & ISO date formatting
+    se_cat = search_catalog("shipping_energy", limit=20, qdc_root=qdc)
+    eia_keys = [x["key"] for x in se_cat if x["key"].startswith("EIA:")]
+    assert eia_keys[0] == "EIA:PET.NEW.W"
+    eia_det = get_item_detail("shipping_energy", "EIA:PET.NEW.W", qdc_root=qdc)
+    assert eia_det["as_of"] == "2026-12-11"
+
+    # Verify GTA quota preserved alongside sanctions
+    ts_cat = search_catalog("tariff_sanction", q="chip", limit=12, qdc_root=qdc)
+    assert any(x["key"] == "GTA:9001" for x in ts_cat)
+
+    # Verify macro_rate read-only DuckDB fallback works without synced cockpit DB
+    missing_db = tmp_path / "unsynced_cockpit.sqlite"
+    cn10 = get_item_detail("macro_rate", "CN_10Y", qdc_root=qdc, cockpit_db_path=missing_db)
+    assert cn10["status"] == "available"
+    assert cn10["metrics"]["value"] == pytest.approx(1.84, abs=1e-3)
+    tspr = get_item_detail("macro_rate", "CN_TERM_SPREAD", qdc_root=qdc, cockpit_db_path=missing_db)
+    assert tspr["status"] == "available"
+    assert tspr["metrics"]["value"] == pytest.approx(74.0, abs=1e-2)
+    fx = get_item_detail("macro_rate", "USDCNH", qdc_root=qdc, cockpit_db_path=missing_db)
+    assert fx["status"] == "available"
+    erp = get_item_detail("macro_rate", "CN_ERP_300", qdc_root=qdc, cockpit_db_path=missing_db)
+    assert erp["status"] == "not_found" and erp["label"] == "沪深300股债ERP"
