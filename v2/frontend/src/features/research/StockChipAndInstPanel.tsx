@@ -18,6 +18,99 @@ function fmtNum(val: number | null | undefined, suffix = '', digits = 2): string
   return `${val.toFixed(digits)}${suffix}`;
 }
 
+function HolderCountStepChart({
+  periods,
+  isDark,
+}: {
+  periods: StockChipInstIntelData['holder_num']['periods'];
+  isDark: boolean;
+}) {
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const instRef = useRef<echarts.ECharts | null>(null);
+
+  useEffect(() => {
+    const el = hostRef.current;
+    if (!el || periods.length === 0) return;
+
+    if (instRef.current && (instRef.current.isDisposed() || instRef.current.getDom() !== el)) {
+      instRef.current.dispose();
+      instRef.current = null;
+    }
+    if (!instRef.current) {
+      instRef.current = echarts.init(el, undefined, { renderer: 'svg' });
+    }
+    const chart = instRef.current;
+    const textColor = isDark ? '#94a3b8' : '#475569';
+    const splitColor = isDark ? 'rgba(148,163,184,0.14)' : 'rgba(15,23,42,0.08)';
+    const lineColor = isDark ? '#38bdf8' : '#0284c7';
+
+    chart.setOption(
+      {
+        animation: false,
+        tooltip: {
+          trigger: 'axis',
+          backgroundColor: isDark ? 'rgba(15,23,36,0.94)' : 'rgba(255,255,255,0.96)',
+          borderColor: isDark ? 'rgba(148,163,184,0.28)' : 'rgba(15,23,42,0.16)',
+          textStyle: { color: isDark ? '#f1f5f9' : '#0f172a', fontSize: 11 },
+        },
+        grid: { left: 52, right: 16, top: 18, bottom: 24 },
+        xAxis: {
+          type: 'category',
+          data: periods.map((p) => p.report_date),
+          axisLabel: { color: textColor, fontSize: 10 },
+          axisLine: { lineStyle: { color: splitColor } },
+        },
+        yAxis: {
+          type: 'value',
+          axisLabel: {
+            color: textColor,
+            fontSize: 10,
+            formatter: (v: number) => (v >= 10000 ? `${(v / 10000).toFixed(1)}万` : String(v)),
+          },
+          splitLine: { lineStyle: { color: splitColor } },
+          scale: true,
+        },
+        series: [
+          {
+            name: '股东户数',
+            type: 'line',
+            step: 'end',
+            data: periods.map((p) => p.holder_count),
+            lineStyle: { width: 2, color: lineColor },
+            itemStyle: { color: lineColor },
+            areaStyle: {
+              color: isDark ? 'rgba(56,189,248,0.10)' : 'rgba(2,132,199,0.08)',
+            },
+          },
+        ],
+      },
+      true,
+    );
+
+    const onResize = () => {
+      if (!chart.isDisposed() && el.clientWidth > 0 && el.clientHeight > 0) {
+        chart.resize();
+      }
+    };
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
+    ro?.observe(el);
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', onResize);
+    };
+  }, [periods, isDark]);
+
+  useEffect(() => {
+    return () => {
+      instRef.current?.dispose();
+      instRef.current = null;
+    };
+  }, []);
+
+  return <div ref={hostRef} className="w-full" style={{ height: 145 }} />;
+}
+
 export default function StockChipAndInstPanel({ symbol, asOfDate }: StockChipAndInstPanelProps) {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
@@ -25,9 +118,6 @@ export default function StockChipAndInstPanel({ symbol, asOfDate }: StockChipAnd
   const [data, setData] = useState<StockChipInstIntelData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-
-  const chartRef = useRef<HTMLDivElement | null>(null);
-  const chartInstRef = useRef<echarts.ECharts | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -53,71 +143,6 @@ export default function StockChipAndInstPanel({ symbol, asOfDate }: StockChipAnd
       active = false;
     };
   }, [symbol, asOfDate]);
-
-  useEffect(() => {
-    const el = chartRef.current;
-    const periods = data?.holder_num.periods ?? [];
-    if (!el || periods.length === 0) return;
-
-    if (!chartInstRef.current) {
-      chartInstRef.current = echarts.init(el, undefined, { renderer: 'svg' });
-    }
-    const chart = chartInstRef.current;
-    const textColor = isDark ? '#94a3b8' : '#475569';
-    const splitColor = isDark ? 'rgba(148,163,184,0.14)' : 'rgba(15,23,42,0.08)';
-    const lineColor = isDark ? '#38bdf8' : '#0284c7';
-
-    chart.setOption({
-      animation: false,
-      tooltip: {
-        trigger: 'axis',
-        backgroundColor: isDark ? 'rgba(15,23,36,0.94)' : 'rgba(255,255,255,0.96)',
-        borderColor: isDark ? 'rgba(148,163,184,0.28)' : 'rgba(15,23,42,0.16)',
-        textStyle: { color: isDark ? '#f1f5f9' : '#0f172a', fontSize: 11 },
-      },
-      grid: { left: 52, right: 16, top: 18, bottom: 24 },
-      xAxis: {
-        type: 'category',
-        data: periods.map((p) => p.report_date),
-        axisLabel: { color: textColor, fontSize: 10 },
-        axisLine: { lineStyle: { color: splitColor } },
-      },
-      yAxis: {
-        type: 'value',
-        axisLabel: {
-          color: textColor,
-          fontSize: 10,
-          formatter: (v: number) => (v >= 10000 ? `${(v / 10000).toFixed(1)}万` : String(v)),
-        },
-        splitLine: { lineStyle: { color: splitColor } },
-        scale: true,
-      },
-      series: [
-        {
-          name: '股东户数',
-          type: 'line',
-          step: 'end',
-          data: periods.map((p) => p.holder_count),
-          lineStyle: { width: 2, color: lineColor },
-          itemStyle: { color: lineColor },
-          areaStyle: {
-            color: isDark ? 'rgba(56,189,248,0.10)' : 'rgba(2,132,199,0.08)',
-          },
-        },
-      ],
-    });
-
-    const onResize = () => chart.resize();
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, [data, isDark]);
-
-  useEffect(() => {
-    return () => {
-      chartInstRef.current?.dispose();
-      chartInstRef.current = null;
-    };
-  }, []);
 
   if (loading) {
     return (
@@ -373,7 +398,7 @@ export default function StockChipAndInstPanel({ symbol, asOfDate }: StockChipAnd
                     暂无已公告的股东户数记录。
                   </div>
                 ) : (
-                  <div ref={chartRef} className="w-full" style={{ height: 145 }} />
+                  <HolderCountStepChart periods={data.holder_num.periods} isDark={isDark} />
                 )}
               </div>
 

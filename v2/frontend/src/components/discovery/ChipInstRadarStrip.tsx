@@ -10,9 +10,16 @@ type RadarTabKey = 'broker' | 'survey' | 'unlock';
 
 export interface ChipInstRadarStripProps {
   tradeDate?: string;
+  onPickStock?: (code: string) => void;
 }
 
-export default function ChipInstRadarStrip({ tradeDate }: ChipInstRadarStripProps) {
+export default function ChipInstRadarStrip({ tradeDate, onPickStock }: ChipInstRadarStripProps) {
+  const handleStockLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, code: string) => {
+    if (!onPickStock) return;
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    onPickStock(code);
+  };
   const [tab, setTab] = useState<RadarTabKey>('broker');
   const [data, setData] = useState<MarketChipInstRadarsData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -124,6 +131,7 @@ export default function ChipInstRadarStrip({ tradeDate }: ChipInstRadarStripProp
                       <td className="py-1.5 pr-3 font-mono">
                         <a
                           href={`?view=stock&symbol=${encodeURIComponent(item.code6)}`}
+                          onClick={(e) => handleStockLinkClick(e, item.code6)}
                           style={{ color: 'var(--accent)', textDecoration: 'none' }}
                         >
                           {item.code6}
@@ -176,6 +184,7 @@ export default function ChipInstRadarStrip({ tradeDate }: ChipInstRadarStripProp
                       <td className="py-1.5 pr-3 font-mono">
                         <a
                           href={`?view=stock&symbol=${encodeURIComponent(item.code6)}`}
+                          onClick={(e) => handleStockLinkClick(e, item.code6)}
                           style={{ color: 'var(--accent)', textDecoration: 'none' }}
                         >
                           {item.code6}
@@ -219,6 +228,7 @@ export default function ChipInstRadarStrip({ tradeDate }: ChipInstRadarStripProp
                       <td className="py-1.5 pr-3 font-mono">
                         <a
                           href={`?view=stock&symbol=${encodeURIComponent(item.code6)}`}
+                          onClick={(e) => handleStockLinkClick(e, item.code6)}
                           style={{ color: 'var(--up)', textDecoration: 'none' }}
                         >
                           {item.code6}

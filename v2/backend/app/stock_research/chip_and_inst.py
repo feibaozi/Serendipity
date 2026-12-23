@@ -245,20 +245,25 @@ def get_stock_chip_and_inst_intel(
             w_disc_den = 0.0
             for td, cpx, tpx, disc, cnt, vol, amt, mratio in rows:
                 amt_v = float(amt) if amt is not None and math.isfinite(float(amt)) else 0.0
-                disc_v = float(disc) if disc is not None and math.isfinite(float(disc)) else None
+                # QDC `cn_block_trade.discount_rate` is a decimal fraction (e.g. -0.1590 = -15.90%)
+                disc_pct = (
+                    float(disc) * 100.0
+                    if disc is not None and math.isfinite(float(disc))
+                    else None
+                )
                 mr_v = float(mratio) if mratio is not None and math.isfinite(float(mratio)) else 0.0
                 block_summary["trade_count"] += int(cnt or 1)
                 block_summary["total_amount_wan"] += amt_v
                 block_summary["cum_float_mcap_ratio_pct"] += mr_v
-                if disc_v is not None and amt_v > 0:
-                    w_disc_num += disc_v * amt_v
+                if disc_pct is not None and amt_v > 0:
+                    w_disc_num += disc_pct * amt_v
                     w_disc_den += amt_v
                 block_items.append(
                     {
                         "trade_date": str(td),
                         "close": _clean_float(cpx, 3),
                         "trade_price": _clean_float(tpx, 3),
-                        "discount_rate_pct": _clean_float(disc_v, 2),
+                        "discount_rate_pct": _clean_float(disc_pct, 2),
                         "trade_count": int(cnt or 1),
                         "volume_wan_shares": _clean_float(vol, 2),
                         "amount_wan": _clean_float(amt_v, 2),
@@ -271,8 +276,9 @@ def get_stock_chip_and_inst_intel(
                 block_summary["weighted_discount_rate_pct"] = round(w_disc_num / w_disc_den, 2)
 
         # 3. Recent Major Shareholder Increases/Decreases (strict PIT: ann_date <= as_of)
+        # Read ONLY `stk_holdertrade` so `repurchase`/`pledge`/`buyback` rows are never misclassified as reductions
         equity_events: list[dict[str, Any]] = []
-        eq_files = _parquet_files(root, "cn_equity_events")
+        eq_files = _parquet_files(root, "cn_equity_events/stk_holdertrade")
         if eq_files:
             rows = con.execute(
                 """
@@ -280,13 +286,15 @@ def get_stock_chip_and_inst_intel(
                     substr(CAST(ann_date AS VARCHAR), 1, 10) AS ad,
                     CAST(holder_name AS VARCHAR) AS hname,
                     CAST(holder_type AS VARCHAR) AS htype,
-                    CAST(in_de AS VARCHAR) AS in_de,
+                    UPPER(CAST(in_de AS VARCHAR)) AS in_de,
                     CAST(change_vol AS DOUBLE) AS cvol,
                     CAST(change_ratio AS DOUBLE) AS cratio,
                     CAST(avg_price AS DOUBLE) AS avg_px
                 FROM read_parquet($files, union_by_name=true)
                 WHERE substr(CAST(ts_code AS VARCHAR), 1, 6) = $code6
                   AND ann_date IS NOT NULL
+                  AND in_de IS NOT NULL
+                  AND UPPER(CAST(in_de AS VARCHAR)) IN ('IN', 'DE')
                   AND substr(CAST(ann_date AS VARCHAR), 1, 10) <= $as_of
                   AND substr(CAST(ann_date AS VARCHAR), 1, 10) >= $past_180d
                 ORDER BY ad DESC
@@ -613,7 +621,7 @@ def get_stock_chip_and_inst_intel(
                 "datasets": [
                     "cn_restricted_release/share_float",
                     "cn_block_trade",
-                    "cn_equity_events",
+                    "cn_equity_events/stk_holdertrade",
                     "cn_holder_num",
                     "cn_governance/stk_surv",
                     "cn_governance/broker_recommend",

@@ -56,8 +56,12 @@ export default function MacroErpAnchorCard({ tradeDate }: MacroErpAnchorCardProp
 
   useEffect(() => {
     const el = chartRef.current;
-    if (!el || !data || data.status !== 'ready' || data.series.length === 0) return;
+    if (loading || !el || !data || data.status !== 'ready' || data.series.length === 0) return;
 
+    if (instanceRef.current && (instanceRef.current.isDisposed() || instanceRef.current.getDom() !== el)) {
+      instanceRef.current.dispose();
+      instanceRef.current = null;
+    }
     if (!instanceRef.current) {
       instanceRef.current = echarts.init(el, undefined, { renderer: 'svg' });
     }
@@ -84,78 +88,88 @@ export default function MacroErpAnchorCard({ tradeDate }: MacroErpAnchorCardProp
       markLines.push({ yAxis: bands.p20, name: `20%分位 ${bands.p20.toFixed(2)}%`, lineStyle: { color: isDark ? '#fb7185' : '#dc2626', type: 'dashed' } });
     }
 
-    chart.setOption({
-      animation: false,
-      tooltip: {
-        trigger: 'axis',
-        backgroundColor: isDark ? 'rgba(15,23,36,0.94)' : 'rgba(255,255,255,0.96)',
-        borderColor: isDark ? 'rgba(148,163,184,0.28)' : 'rgba(15,23,42,0.16)',
-        textStyle: { color: isDark ? '#f1f5f9' : '#0f172a', fontSize: 11 },
-      },
-      legend: {
-        top: 0,
-        right: 4,
-        textStyle: { color: textColor, fontSize: 11 },
-        itemWidth: 12,
-        itemHeight: 8,
-      },
-      grid: { left: 46, right: 48, top: 28, bottom: 24 },
-      xAxis: {
-        type: 'category',
-        data: dates,
-        axisLabel: { color: textColor, fontSize: 10 },
-        axisLine: { lineStyle: { color: splitColor } },
-      },
-      yAxis: [
-        {
-          type: 'value',
-          name: 'ERP(%)',
-          nameTextStyle: { color: textColor, fontSize: 10 },
+    chart.setOption(
+      {
+        animation: false,
+        tooltip: {
+          trigger: 'axis',
+          backgroundColor: isDark ? 'rgba(15,23,36,0.94)' : 'rgba(255,255,255,0.96)',
+          borderColor: isDark ? 'rgba(148,163,184,0.28)' : 'rgba(15,23,42,0.16)',
+          textStyle: { color: isDark ? '#f1f5f9' : '#0f172a', fontSize: 11 },
+        },
+        legend: {
+          top: 0,
+          right: 4,
+          textStyle: { color: textColor, fontSize: 11 },
+          itemWidth: 12,
+          itemHeight: 8,
+        },
+        grid: { left: 46, right: 48, top: 28, bottom: 24 },
+        xAxis: {
+          type: 'category',
+          data: dates,
           axisLabel: { color: textColor, fontSize: 10 },
-          splitLine: { lineStyle: { color: splitColor } },
-          scale: true,
+          axisLine: { lineStyle: { color: splitColor } },
         },
-        {
-          type: 'value',
-          name: '10Y国债(%)',
-          nameTextStyle: { color: bondColor, fontSize: 10 },
-          axisLabel: { color: bondColor, fontSize: 10 },
-          splitLine: { show: false },
-          scale: true,
-        },
-      ],
-      series: [
-        {
-          name: '沪深300 ERP(%)',
-          type: 'line',
-          yAxisIndex: 0,
-          data: erpVals,
-          showSymbol: false,
-          lineStyle: { width: 2, color: erpColor },
-          itemStyle: { color: erpColor },
-          areaStyle: {
-            color: isDark ? 'rgba(45,212,191,0.10)' : 'rgba(15,118,110,0.08)',
+        yAxis: [
+          {
+            type: 'value',
+            name: 'ERP(%)',
+            nameTextStyle: { color: textColor, fontSize: 10 },
+            axisLabel: { color: textColor, fontSize: 10 },
+            splitLine: { lineStyle: { color: splitColor } },
+            scale: true,
           },
-          markLine: markLines.length > 0 ? { symbol: 'none', silent: true, label: { fontSize: 9, color: textColor, formatter: '{b}' }, data: markLines } : undefined,
-        },
-        {
-          name: '中债10Y(%)',
-          type: 'line',
-          yAxisIndex: 1,
-          data: cn10yVals,
-          showSymbol: false,
-          lineStyle: { width: 1.5, color: bondColor, type: 'dotted' },
-          itemStyle: { color: bondColor },
-        },
-      ],
-    });
+          {
+            type: 'value',
+            name: '10Y国债(%)',
+            nameTextStyle: { color: bondColor, fontSize: 10 },
+            axisLabel: { color: bondColor, fontSize: 10 },
+            splitLine: { show: false },
+            scale: true,
+          },
+        ],
+        series: [
+          {
+            name: '沪深300 ERP(%)',
+            type: 'line',
+            yAxisIndex: 0,
+            data: erpVals,
+            showSymbol: false,
+            lineStyle: { width: 2, color: erpColor },
+            itemStyle: { color: erpColor },
+            areaStyle: {
+              color: isDark ? 'rgba(45,212,191,0.10)' : 'rgba(15,118,110,0.08)',
+            },
+            markLine: markLines.length > 0 ? { symbol: 'none', silent: true, label: { fontSize: 9, color: textColor, formatter: '{b}' }, data: markLines } : undefined,
+          },
+          {
+            name: '中债10Y(%)',
+            type: 'line',
+            yAxisIndex: 1,
+            data: cn10yVals,
+            showSymbol: false,
+            lineStyle: { width: 1.5, color: bondColor, type: 'dotted' },
+            itemStyle: { color: bondColor },
+          },
+        ],
+      },
+      true,
+    );
 
-    const onResize = () => chart.resize();
-    window.addEventListener('resize', onResize);
+    const onResize = () => {
+      if (!chart.isDisposed() && el.clientWidth > 0 && el.clientHeight > 0) {
+        chart.resize();
+      }
+    };
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
+    ro?.observe(el);
+    window.addEventListener('resize', onResize, { passive: true });
     return () => {
+      ro?.disconnect();
       window.removeEventListener('resize', onResize);
     };
-  }, [data, isDark]);
+  }, [data, isDark, loading]);
 
   useEffect(() => {
     return () => {

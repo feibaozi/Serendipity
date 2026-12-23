@@ -445,7 +445,13 @@ function CandidateReview({ candidate, collaboration, collaborationLoading, colla
 
 type MarketDiscoverySection = 'radar' | 'candidates';
 
-export function MarketDiscoveryPanel({ section = 'radar' }: { section?: MarketDiscoverySection }) {
+export function MarketDiscoveryPanel({
+  section = 'radar',
+  onPickStock,
+}: {
+  section?: MarketDiscoverySection;
+  onPickStock?: (code: string) => void;
+}) {
   const [tradeDate, setTradeDate] = useState('');
   const [sectorType, setSectorType] = useState<'all' | 'industry' | 'concept'>('all');
 
@@ -948,7 +954,7 @@ export function MarketDiscoveryPanel({ section = 'radar' }: { section?: MarketDi
 
       {section === 'radar' && <>
       <Suspense fallback={<div className="panel-loading">加载筹码排雷与机构暗线三榜单雷达…</div>}>
-        <ChipInstRadarStrip tradeDate={tradeDate} />
+        <ChipInstRadarStrip tradeDate={tradeDate} onPickStock={onPickStock} />
       </Suspense>
       <section className={`market-discovery-readiness market-discovery-readiness-${publishedBoardReadiness?.status ?? 'passed'}`}>
         <div className="market-discovery-readiness-head">

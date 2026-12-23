@@ -1033,7 +1033,7 @@ function App() {
             </KeepAlivePane>
 
             <KeepAlivePane active={view === 'discovery' && !isObjectResearch} paneId="view-discovery">
-              <MarketDiscoveryView section={section} />
+              <MarketDiscoveryView section={section} onPickStock={(code) => pickStock(code)} />
             </KeepAlivePane>
 
             <KeepAlivePane active={view === 'backtest' && !isObjectResearch} paneId="view-backtest">

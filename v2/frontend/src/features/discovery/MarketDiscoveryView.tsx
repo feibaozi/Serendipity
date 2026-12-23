@@ -8,11 +8,17 @@ const MarketDiscoveryPanel = lazy(() =>
   })),
 );
 
-export function MarketDiscoveryView({ section }: { section: SectionKey }) {
+export function MarketDiscoveryView({
+  section,
+  onPickStock,
+}: {
+  section: SectionKey;
+  onPickStock?: (code: string) => void;
+}) {
   return (
     <DiscoveryPage
       components={{ MarketDiscoveryPanel }}
-      context={{ section }}
+      context={{ section, onPickStock }}
     />
   );
 }

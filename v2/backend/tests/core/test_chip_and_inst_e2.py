@@ -65,7 +65,7 @@ def test_chip_and_inst_strict_pit_no_future_leakage(tmp_path: Path) -> None:
                     "pct_chg": 1.2,
                     "close": 120.0,
                     "trade_price": 114.0,
-                    "discount_rate": -5.0,
+                    "discount_rate": -0.05,  # QDC stores decimal fraction (-0.05 = -5.0%)
                     "trade_count": 2,
                     "volume": 10.0,
                     "amount": 1140.0,
@@ -79,12 +79,45 @@ def test_chip_and_inst_strict_pit_no_future_leakage(tmp_path: Path) -> None:
                     "pct_chg": 0.0,
                     "close": 120.0,
                     "trade_price": 100.0,
-                    "discount_rate": -16.0,
+                    "discount_rate": -0.16,
                     "trade_count": 1,
                     "volume": 50.0,
                     "amount": 5000.0,
                     "turnover_to_circulating_market_cap": 0.5,
                 },
+            ]
+        ),
+    )
+
+    # 2b. cn_equity_events: seed BOTH repurchase (must NOT pollute as 减持!) and stk_holdertrade
+    _write_parquet(
+        qdc / "cn_equity_events/repurchase/all.parquet",
+        pd.DataFrame(
+            [
+                {
+                    "ts_code": "300308.SZ",
+                    "ann_date": date(2026, 5, 25),
+                    "proc": "实施",
+                    "vol": 500_000.0,
+                    "amount": 60_000_000.0,
+                }
+            ]
+        ),
+    )
+    _write_parquet(
+        qdc / "cn_equity_events/stk_holdertrade/all.parquet",
+        pd.DataFrame(
+            [
+                {
+                    "ts_code": "300308.SZ",
+                    "ann_date": date(2026, 5, 22),
+                    "holder_name": "核心高管甲",
+                    "holder_type": "G",
+                    "in_de": "IN",
+                    "change_vol": 100_000.0,
+                    "change_ratio": 0.01,
+                    "avg_price": 115.5,
+                }
             ]
         ),
     )
@@ -178,6 +211,12 @@ def test_chip_and_inst_strict_pit_no_future_leakage(tmp_path: Path) -> None:
     # Unlock PIT check: only 4.5% (not 29.5%)
     assert res["unlocks"]["summary"]["ratio_30d_pct"] == pytest.approx(4.5, abs=1e-4)
     assert [it["holder_name"] for it in res["unlocks"]["items"]] == ["已知解禁股东A"]
+    # Block trade decimal -> pct check (-0.05 -> -5.0%)
+    assert res["block_trades"]["summary"]["weighted_discount_rate_pct"] == pytest.approx(-5.0, abs=1e-2)
+    # Equity events check: repurchase must NOT appear as fake 减持; only stk_holdertrade IN appears
+    assert len(res["equity_events"]) == 1
+    assert res["equity_events"][0]["holder_name"] == "核心高管甲"
+    assert res["equity_events"][0]["direction"] == "增持"
 
     # Block trade PIT check: only 1140 wan, -5.0% discount
     assert res["block_trades"]["summary"]["total_amount_wan"] == pytest.approx(1140.0, abs=1e-2)
