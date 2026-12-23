@@ -27,3 +27,8 @@ export {
   type AccordionType,
   type AccordionVariant,
 } from './Accordion';
+export {
+  KeepAlivePane,
+  usePaneActive,
+  type KeepAlivePaneProps,
+} from './KeepAlivePane';
