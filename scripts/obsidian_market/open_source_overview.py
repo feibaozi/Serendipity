@@ -261,6 +261,8 @@ def publish(stage, control):
 
 def allowed_output(name):
     return name in {"首页.md", README, BASE, OVERVIEW, CHART, MANIFEST, f"{ZONE}/{SKILL}"} or (
-        name.startswith((f"{ZONE}/项目档案/", f"{ZONE}/来源/导入原件/")) or
+        name.startswith((f"{ZONE}/项目档案/", f"{ZONE}/来源/导入原件/",
+                         f"{ZONE}/skills/starred-repo-library/", f"{ZONE}/维护记录/GitHub 星标 ")) or
+        name == f"{ENTRY}/GitHub 星标待办.json" or
         name == f"{ZONE}/长期页/前端制作类项目.md" or
         name.startswith(f"{ENTRY}/第") and name.endswith("批.md"))
