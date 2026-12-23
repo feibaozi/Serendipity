@@ -118,6 +118,7 @@ function App() {
   const [error, setError] = useState<string | null>(null);
   const [commandOpen, setCommandOpen] = useState(false);
   const [quantTabExternal, setQuantTabExternal] = useState<string | undefined>(undefined);
+  const [adminPageSync, setAdminPageSync] = useState<{ page?: string; seq: number }>({ seq: 0 });
   const [terminalSync, setTerminalSync] = useState<{
     symbol?: string;
     mode?: '1d' | '1w' | '1M' | '1m' | '5m';
@@ -179,12 +180,20 @@ function App() {
         setSelectedDomain(entry.domainId);
       }
       if (entry.view === 'stock' && entry.symbol) {
-        stockState.setStockSymbol(entry.symbol);
-        stockState.setStockSelectedCode(entry.symbol);
-        stockState.loadStock(entry.symbol, entry.domainId, stockState.stockObservationDate || todayDateValue(), '');
+        if (entry.symbol !== stockState.stockSelectedCode) {
+          stockState.setStockSymbol(entry.symbol);
+          stockState.setStockSelectedCode(entry.symbol);
+          stockState.loadStock(entry.symbol, entry.domainId, stockState.stockObservationDate || todayDateValue(), '');
+        }
       }
-      if (entry.view === 'quant' && entry.quantTab) {
-        setQuantTabExternal(entry.quantTab);
+      if (entry.view === 'quant') {
+        setQuantTabExternal(entry.quantTab || 'factors');
+      }
+      if (entry.view === 'admin') {
+        setAdminPageSync((prev) => ({
+          page: entry.adminPage || 'operations',
+          seq: prev.seq + 1,
+        }));
       }
       if (entry.view === 'workspace' && entry.section === 'terminal') {
         try {
@@ -192,14 +201,12 @@ function App() {
           const tSym = parsedUrl.searchParams.get('t_sym') || undefined;
           const tMode = parsedUrl.searchParams.get('t_mode') as '1d' | '1w' | '1M' | '1m' | '5m' | null;
           const tDay = parsedUrl.searchParams.get('t_day') || undefined;
-          if (tSym || tMode) {
-            setTerminalSync((prev) => ({
-              symbol: tSym,
-              mode: tMode || '1d',
-              intradayDate: tDay,
-              seq: prev.seq + 1,
-            }));
-          }
+          setTerminalSync((prev) => ({
+            symbol: tSym,
+            mode: tMode || '1d',
+            intradayDate: tDay,
+            seq: prev.seq + 1,
+          }));
         } catch {
           // ignore malformed url
         }
@@ -1049,6 +1056,7 @@ function App() {
               <AdminPage>
                 <DataSourcesPanel
                   isActive={view === 'admin' && !isObjectResearch}
+                  externalAdminSync={adminPageSync}
                   onAdminPageNavigate={(page) => {
                     navHistory.commitNavigation({ view: 'admin', section: 'overview', filters: researchFilters, adminPage: page }, 'push');
                   }}

@@ -127,10 +127,18 @@ export function BackgroundTasksProvider({
   children,
 }: BackgroundTasksProviderProps) {
   const [tasks, setTasks] = useState<BackgroundTaskItem[]>(loadStoredTasks);
+  const tasksRef = useRef<BackgroundTaskItem[]>(tasks);
   const currentViewRef = useRef<ViewKey | undefined>(currentView);
   const currentSectionRef = useRef<SectionKey | undefined>(currentSection);
   const navigateRef = useRef<((task: BackgroundTaskItem) => void) | undefined>(onNavigateToTask);
   const notifiedTerminalRef = useRef<Set<string>>(new Set());
+
+  const commitTasks = useCallback((updater: (prev: BackgroundTaskItem[]) => BackgroundTaskItem[]) => {
+    const next = updater(tasksRef.current);
+    tasksRef.current = next;
+    setTasks(next);
+    return next;
+  }, []);
 
   useEffect(() => {
     currentViewRef.current = currentView;
@@ -199,23 +207,26 @@ export function BackgroundTasksProvider({
     [],
   );
 
-  const registerTask = useCallback((input: RegisterBackgroundTaskInput): string => {
-    const nextItem: BackgroundTaskItem = {
-      ...input,
-      status: input.status ?? 'running',
-      startedAt: input.startedAt ?? Date.now(),
-    };
-    setTasks((prev) => {
-      const filtered = prev.filter((item) => item.id !== nextItem.id);
-      return [nextItem, ...filtered].slice(0, BG_TASKS_MAX_ITEMS);
-    });
-    return nextItem.id;
-  }, []);
+  const registerTask = useCallback(
+    (input: RegisterBackgroundTaskInput): string => {
+      const nextItem: BackgroundTaskItem = {
+        ...input,
+        status: input.status ?? 'running',
+        startedAt: input.startedAt ?? Date.now(),
+      };
+      commitTasks((prev) => {
+        const filtered = prev.filter((item) => item.id !== nextItem.id);
+        return [nextItem, ...filtered].slice(0, BG_TASKS_MAX_ITEMS);
+      });
+      return nextItem.id;
+    },
+    [commitTasks],
+  );
 
   const updateTask = useCallback(
     (id: string, patch: Partial<Omit<BackgroundTaskItem, 'id'>>) => {
       let transitioned: BackgroundTaskItem | null = null;
-      setTasks((prev) =>
+      commitTasks((prev) =>
         prev.map((item) => {
           if (item.id !== id) return item;
           const next: BackgroundTaskItem = { ...item, ...patch };
@@ -230,13 +241,13 @@ export function BackgroundTasksProvider({
         notifyIfAway(transitioned);
       }
     },
-    [notifyIfAway],
+    [commitTasks, notifyIfAway],
   );
 
   const completeTask = useCallback(
     (id: string, patch?: Partial<Pick<BackgroundTaskItem, 'title' | 'stageText' | 'progressPct'>>) => {
       let completed: BackgroundTaskItem | null = null;
-      setTasks((prev) =>
+      commitTasks((prev) =>
         prev.map((item) => {
           if (item.id !== id) return item;
           const next: BackgroundTaskItem = {
@@ -246,7 +257,9 @@ export function BackgroundTasksProvider({
             progressPct: patch?.progressPct ?? 100,
             finishedAt: Date.now(),
           };
-          completed = next;
+          if (item.status === 'running') {
+            completed = next;
+          }
           return next;
         }),
       );
@@ -254,13 +267,13 @@ export function BackgroundTasksProvider({
         notifyIfAway(completed);
       }
     },
-    [notifyIfAway],
+    [commitTasks, notifyIfAway],
   );
 
   const failTask = useCallback(
     (id: string, error: string, patch?: Partial<Pick<BackgroundTaskItem, 'title' | 'stageText'>>) => {
       let failed: BackgroundTaskItem | null = null;
-      setTasks((prev) =>
+      commitTasks((prev) =>
         prev.map((item) => {
           if (item.id !== id) return item;
           const next: BackgroundTaskItem = {
@@ -270,7 +283,9 @@ export function BackgroundTasksProvider({
             error,
             finishedAt: Date.now(),
           };
-          failed = next;
+          if (item.status === 'running') {
+            failed = next;
+          }
           return next;
         }),
       );
@@ -278,16 +293,19 @@ export function BackgroundTasksProvider({
         notifyIfAway(failed);
       }
     },
-    [notifyIfAway],
+    [commitTasks, notifyIfAway],
   );
 
-  const dismissTask = useCallback((id: string) => {
-    setTasks((prev) => prev.filter((item) => item.id !== id));
-  }, []);
+  const dismissTask = useCallback(
+    (id: string) => {
+      commitTasks((prev) => prev.filter((item) => item.id !== id));
+    },
+    [commitTasks],
+  );
 
   const clearFinished = useCallback(() => {
-    setTasks((prev) => prev.filter((item) => item.status === 'running'));
-  }, []);
+    commitTasks((prev) => prev.filter((item) => item.status === 'running'));
+  }, [commitTasks]);
 
   const runningCount = useMemo(() => tasks.filter((item) => item.status === 'running').length, [tasks]);
 

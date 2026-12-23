@@ -453,6 +453,7 @@ def test_eod_update_includes_domain_snapshots_zero_llm(
                 "include_news_import": False,
                 "include_brief_check": False,
                 "include_domain_snapshots": True,
+                "include_cockpit_sync": False,
             }
         }
     )

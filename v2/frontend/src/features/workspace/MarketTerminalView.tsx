@@ -123,8 +123,9 @@ export default function MarketTerminalView({
   // Restore terminal state when navigating via Back/Forward history
   useEffect(() => {
     if (!externalSync || externalSync.seq <= 0) return;
-    if (externalSync.symbol) {
-      setSymbol(externalSync.symbol);
+    const targetSymbol = externalSync.symbol || initialSymbol;
+    if (targetSymbol) {
+      setSymbol(targetSymbol);
       setAssetType('auto');
     }
     if (externalSync.mode) {
@@ -138,7 +139,7 @@ export default function MarketTerminalView({
         setDrilledFromDaily(false);
       }
     }
-  }, [externalSync]);
+  }, [externalSync, initialSymbol]);
 
   // Sync external tradeDate if changed from top-level brief
   useEffect(() => {

@@ -6,7 +6,7 @@ import { EvidenceWorkspace } from '../../components/admin/EvidenceWorkspace';
 import { OverseasFactsPanel } from '../../components/admin/OverseasFactsPanel';
 import { PersonalBackupCard } from '../../components/admin/PersonalBackupCard';
 import { QdcWatermarkPanel } from '../../components/admin/QdcWatermarkPanel';
-import { useAdminNavigation } from '../../hooks/useAdminNavigation';
+import { useAdminNavigation, type AdminExternalSync } from '../../hooks/useAdminNavigation';
 import { ResearchRoutesPanel } from './ResearchRoutesPanel';
 
 const DataBrowserPanel = lazy(() =>
@@ -25,6 +25,7 @@ const SectorTaxonomyCrosswalkPanel = lazy(() =>
 
 export type DataSourcesPanelProps = {
   isActive?: boolean;
+  externalAdminSync?: AdminExternalSync;
   onAdminPageNavigate?: (page: string) => void;
   pipelineRun: PipelineRun | null;
   pipelineLoading: boolean;
@@ -41,6 +42,7 @@ export type DataSourcesPanelProps = {
 
 export function DataSourcesPanel({
   isActive = true,
+  externalAdminSync,
   onAdminPageNavigate,
   pipelineRun,
   pipelineLoading,
@@ -49,7 +51,11 @@ export function DataSourcesPanel({
   onStartQdcSync,
   onStartQdcEodUpdate,
 }: DataSourcesPanelProps) {
-  const [adminNavigation, updateAdminNavigation] = useAdminNavigation(isActive, onAdminPageNavigate);
+  const [adminNavigation, updateAdminNavigation] = useAdminNavigation(
+    isActive,
+    onAdminPageNavigate,
+    externalAdminSync,
+  );
   const { page: sourcePage, evidenceWorkspace } = adminNavigation;
 
   return (
