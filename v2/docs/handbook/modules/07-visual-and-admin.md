@@ -1,7 +1,7 @@
 # 模块 07 · 可视化工作台与系统管理 / 调度编排
 
-> **前端入口**：顶栏「工具与运维」下拉菜单统一收口（100% 保留全部独立 URL 直达）：`图谱工作台`（`/?tool=visual-workbench`）、`单 Agent 研究实验室`（`/?tool=research-lab`）、`系统管理`（`/?view=admin&admin_page=...`：QDC 9 域与 `quant_lake` 5 年 PIT 水位 + 盘后 5 步总控 + 个人数字资产一键冷备 `PersonalBackupCard` + **DPAPI 加密统一 LLM 凭证池 & 4-Tab 图谱式节点路由** + 简化 2-Tab 脱敏槽位体检 + 真·双库只读数据浏览器）  
-> **核对日期**：2026-12-23（在 `v3.0-serendipity-os` 基础上完成：全站 6 通道统一 DPAPI LLM 凭证管理中心 + 4-Tab 图谱节点主/备路由与 22 节点推荐提示 + `text_research.py` `6 -> 13` 路由 + `api/data_browser.py` 兼容表分组修复 + `scheduler/runtime.py` 默认 `qdc_eod_update` 对齐）  
+> **前端入口**：顶栏「工具与运维」下拉菜单统一收口（100% 保留全部独立 URL 直达）：`图谱工作台`（`/?tool=visual-workbench`）、`单 Agent 研究实验室`（`/?tool=research-lab`）、`系统管理`（`/?view=admin&admin_page=...`：QDC 9 域与 `quant_lake` 5 年 PIT 水位 + 盘后 5 步总控 + 个人数字资产一键冷备 `PersonalBackupCard` + **DPAPI 加密统一 LLM 凭证池 & 4-Tab 图谱式节点路由** + 简化 2-Tab 脱敏槽位体检 + 真·双库只读数据浏览器）；全站应用壳另配备顶栏 **`←/→/历史下拉` 导航栈（`Alt+←/→`）、9 大主视图 + 4 处二级子 Tab `<KeepAlivePane>` 两级保活与 `<BackgroundTaskTray />` 后台任务中心（`N0–N4`）**  
+> **核对日期**：2026-12-24（同步全站导航历史/Keep-Alive/后台任务中心 `N0–N4`、全站 `364` 活跃路由及 `EG1` 正式库幂等补表脚本 `migrate_eg1_formal_dbs.py` 闭环）  
 > **动态进度参考**：[../05-status-and-gaps.md](../05-status-and-gaps.md)
 
 ---
@@ -43,7 +43,7 @@
 | 图谱工作台（`rev=4` 边角色着色/筛选、M2 纯度、3D/2D/子图、可拖拽三栏、模块化拆解） | `代码已实现` + `隔离双库双主题真浏览器已验` + `离线单测全绿` | `VisualWorkbench.tsx` 由 `1,067L` 瘦身至 `430L`；隔离浏览器验通 `rev=4`（90 对象 / 196 边）、着色切换、`demand_pull` 过滤（118 边）、`寒武纪` 纯度 `核心 Core · 100%` 与 `rev=4` 边角色/时滞徽章 |
 | 系统管理盘后 5 步总控 + `quant_lake` 水位 + 脱敏槽位/任务门禁总览 | `代码已实现` + `隔离双库双主题真浏览器已验` + `离线单测全绿` | 进入管理页严格 `non-GET=0`；9/9 域（`6,806,471` 行）+ `quant_lake` `2026 年 (222.09 MB)` 正常渲染；`include_quant_pit_refresh` 默认未勾选；8 项核心任务门禁一览零密钥泄露 |
 | 真·双库只读数据浏览器（`qdc_market` ↔ `serendipity_app`） | `代码已实现` + `隔离双库双主题真浏览器已验` + `离线单测全绿` | `qdc_market` `14/14` 表（`stock_daily` `1,298,445` 行含 `amount_yuan`）与 `serendipity_app` `55/55` 表（`matching_network_snapshot_v2` `4` 行含 `rev=4`）切换预览全通，SQLi 白名单拒收，暗夜/浅色双主题样式已对齐 |
-| 前端单体守线与懒加载 | `已完成（D2–v3.0+）` | `VisualWorkbench.tsx` **`430L < 450L`**、`client.ts`（11L）/`styles.css`（10L）薄出口；接入 React Bits Pro 视觉壳（`CoverLanding` / `OrbitalBrandCard` / `RibbonTitleBanner`）后主包 `index-*.js = 434.51 kB < 500 KB`，17 个 M7 文件 `0 ': any'` |
+| 前端单体守线与懒加载 | `已完成（D2–E7）` | `VisualWorkbench.tsx` **`430L < 450L`**、`client.ts`（11L）/`styles.css`（10L）薄出口；接入 `N0–N4` 导航历史/Keep-Alive/后台任务胶囊与 `E0–E7` 全部玻璃箱/外部参考/正交照妖镜懒加载后，主包 `index-*.js = 482.87 kB < 500 KB`，新增文件 `0 ': any'` |
 | 实时光点并发活动与大规模图谱 GPU 压测 | `空闲与隔离已验` · **真实高并发未实测** | 空闲状态确认通过，真实高并发排队与上千对象图谱性能待按需实测 |
 
 ---
@@ -61,7 +61,7 @@
 - **双库只读透视**：`workbench.py` 与 `data_browser.py` 强制 `?mode=ro` + `PRAGMA query_only=ON` 读取 `qdc_market.sqlite`（9 域 14 白名单表）与 `serendipity_app.sqlite`（活跃核心表 + 历史兼容表）。
 - **主库运维表**：`scheduler_runtime_v2`、`pipeline_run_v2`、`data_source_{audit_run,audit_item,audit_job,baseline}_v2`、`data_exception_case_v2`、`llm_task_run_v2` 及异步作业表。
 - **独立库与列式湖**：`news_observation.sqlite3`（可视化 `/workbench/live` 只读）；`D:\数据\SerendipityDATAbase\quant_lake\`（`get_quant_lake_status` 只读文件系统扫描）。
-- **核心 API（全站 `336` 条活跃路由）**：
+- **核心 API（全站 `364` 条活跃路由）**：
   - `/api/v2/workbench/{live,articles,graph,trace}`（4 端点，全只读）；
   - `/api/v2/scheduler/*`（**33** 端点：含 `GET /qdc-watermarks` 附带 `quant_lake_status`、`qdc_platform_sync`、`qdc_eod_update` 5 步总控及 `GET /personal-backups` / `POST /personal-backups/create` 个人冷备）；
   - `/api/v2/data-browser/{catalog,records}`（2 端点，支持 `db_target=app|market`）、`/api/v2/history/*`（7）、`/api/v2/universe/*`（8）、`/api/v2/text-research/*`（**13** 端点：含 `slot-health` 及 7 条 DPAPI LLM 凭证与节点路由端点）。

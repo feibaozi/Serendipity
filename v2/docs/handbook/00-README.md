@@ -1,7 +1,7 @@
 # Serendipity V2 系统设计与接手手册（Handbook）
 
 > **状态**：当前权威基线（静动分离版）  
-> **建立与核对日期**：2026-12-09 建立 · **2026-12-23 同步至 `v3.0-serendipity-os` 及后续稳固基线**  
+> **建立与核对日期**：2026-12-09 建立 · **2026-12-24 同步至 `v3.0-serendipity-os` 及盘面总控 M1-P1~P4 / 全站导航历史与保活 `N0–N4` / QDC 深度玻璃箱与外部参考 `E0–E7` + `EG1` 正式库补表基线**  
 > **核对方式**：全仓源码静态审计（`v2/backend/`、`v2/frontend/`、`v2/db/schema_app_core.sql`、`scripts/obsidian_market/`、`config/`）+ 既有权威设计/SOP/合同/进度页交叉核验；**未读取 `.env` 密钥、未修改业务代码/数据库、未发起外部请求或模型调用**。  
 > **适用边界**：本套文档是面向后续接手开发与架构演进的**单一事实清晰视图**；不替代用户的具体授权审批，也不改写 `v2/docs/audits/` 与 `v2/docs/evidence/` 中的原始审计证据。
 
@@ -43,9 +43,9 @@
 |---|---|---|---|
 | 00 | [00-README.md](00-README.md) | 总导航、阅读路径与维护约定 | 仅结构变动时 |
 | 01 | [01-project-overview.md](01-project-overview.md) | 项目设计初衷、解决的问题、预期效果、总架构、数据层总览与九大模块全景 | 架构演进时 |
-| 02 | [02-data-layer-and-apis.md](02-data-layer-and-apis.md) | 数据层架构（D 盘统一双库 `qdc_market.sqlite` 9 域 + `serendipity_app.sqlite` `84` 核心表/`74` 兼容表 + `quant_lake/` 5 年 PIT 列式湖）、铺设标准、默认 `336` 活跃 API 清单与异常处理标准 | Schema/合同/接口变更时 |
-| 03 | [03-end-to-end-flows.md](03-end-to-end-flows.md) | 6 条跨模块核心端到端业务链路时序/流程图，明确标出当前真实断点 | 链路打通或改道时 |
-| 04 | [04-decisions-and-glossary.md](04-decisions-and-glossary.md) | 已拍板架构决议录（ADR-01~ADR-21）与核心术语表（三时间、局部缺失、评分、权限、统一 LLM 凭证与量化口径） | 新拍板口径时 |
+| 02 | [02-data-layer-and-apis.md](02-data-layer-and-apis.md) | 数据层架构（D 盘统一双库 `qdc_market.sqlite` 9 域 + `serendipity_app.sqlite` `86` 核心表/`74` 兼容表 + `market_cockpit.sqlite` `6` 表 + `quant_lake/` 5 年 PIT 列式湖/ETF 被动流/微观结构）、铺设标准、默认 `364` 活跃 API 清单与异常处理标准 | Schema/合同/接口变更时 |
+| 03 | [03-end-to-end-flows.md](03-end-to-end-flows.md) | 7 条跨模块核心端到端业务链路时序/流程图（含 ADR-22 `06 外部参考` 与 4 类主体人工气泡闭环），明确标出当前真实边界 | 链路打通或改道时 |
+| 04 | [04-decisions-and-glossary.md](04-decisions-and-glossary.md) | 已拍板架构决议录（ADR-01~ADR-22）与核心术语表（三时间、局部缺失、评分、权限、统一 LLM 凭证、量化与玻璃箱/外部参考解耦口径） | 新拍板口径时 |
 | 05 | [05-status-and-gaps.md](05-status-and-gaps.md) | **唯一动态台账（精简版）**：全模块实现度矩阵、正式启用边界、真实缺口清单、旧文档冲突修正与黄金里程碑索引 | **每次施工后更新** |
 | 06 | [06-operations-and-guardrails.md](06-operations-and-guardrails.md) | 三大隔离运行环境与多端口拓扑、环境变量清单、LLM 路由配置、运维脚本、安全红线与人工授权关口 | 环境或权限变化时 |
 
@@ -53,15 +53,15 @@
 
 | 序号 | 文档 | 覆盖模块 | 更新频率 |
 |---|---|---|---|
-| M1 | [modules/01-market-tracking.md](modules/01-market-tracking.md) | 市场跟踪、机会发现与今日工作台单页总控驾驶舱（指挥条、9 宽基/8 风格、自选池、5 手风琴与东财 4 切片轮动） | 模块设计/缺口变动时 |
+| M1 | [modules/01-market-tracking.md](modules/01-market-tracking.md) | 盘面总控 4 子视图与板块发现雷达（驾驶舱宏观 ERP 锚、行情与分时 MACD/KDJ/RSI/BOLL 与分笔主动资金流、资金矩阵与 ETF 被动流、东财人气四象限与涨停生态、东财 1,094 板块轮动） | 模块设计/缺口变动时 |
 | M2 | [modules/02-domain-and-graph.md](modules/02-domain-and-graph.md) | 领域配置、正向/反向统一创建与全局标准对象/产业链研究图谱 | 模块设计/缺口变动时 |
 | M3 | [modules/03-news-and-events.md](modules/03-news-and-events.md) | 新闻采集、时间守卫、多通道筛选、轻导航/按需精读与宏观共享解释 | 模块设计/缺口变动时 |
-| M4 | [modules/04-stock-research-backtest.md](modules/04-stock-research-backtest.md) | 个股评价、研究事件/篮子/T+5/10/20 结算、对象报告与题材快检（原回测复盘） | 模块设计/缺口变动时 |
+| M4 | [modules/04-stock-research-backtest.md](modules/04-stock-research-backtest.md) | 个股验证（QDC 5 域 v3 + 4 座免费富矿 + 筹码供给/ETF 穿透/热词与转债 `1m` T+0 默认展开玻璃箱 + 个人备注与外部影响源气泡）、假设账本与题材快检 | 模块设计/缺口变动时 |
 | M5 | [modules/05-research-lab.md](modules/05-research-lab.md) | 单 Agent 量化研究实验室（Docker 隔离与审批计算主链；多 Agent 封存边界） | 模块设计/缺口变动时 |
-| M6 | [modules/06-obsidian-knowledge.md](modules/06-obsidian-knowledge.md) | Obsidian 个人知识主库、动态/固定图表、手动剪藏与 Serendipity 受控出口 | 模块设计/缺口变动时 |
-| M7 | [modules/07-visual-and-admin.md](modules/07-visual-and-admin.md) | 可视化工作台（3D/2D 图谱与实时流水线）与系统管理/调度编排 | 模块设计/缺口变动时 |
+| M6 | [modules/06-obsidian-knowledge.md](modules/06-obsidian-knowledge.md) | Obsidian 个人知识主库、动态/固定图表、手动剪藏与前端纯剪贴板卡片（含 4 类主体个人备注与气泡富集） | 模块设计/缺口变动时 |
+| M7 | [modules/07-visual-and-admin.md](modules/07-visual-and-admin.md) | 可视化工作台（3D/2D 图谱与实时流水线）、全站导航历史/Keep-Alive/后台任务中心与系统管理/DPAPI 统一 LLM 凭证 | 模块设计/缺口变动时 |
 | M8 | [modules/08-cloud-and-runtime.md](modules/08-cloud-and-runtime.md) | 本地多运行环境、脚本工具链与个人云端部署规划（C0–C8） | 环境/部署推进时 |
-| M9 | [modules/09-quant-studio.md](modules/09-quant-studio.md) | 独立量化工作坊（`/?view=quant`）：PIT 数据湖、5 入口因子中心、声明式/CVXPY/BL/Python SDK/AI 策略、双引擎与多资产回测、Lite-Barra/CPCV 归因与盘后模拟盘 | 模块设计/缺口变动时 |
+| M9 | [modules/09-quant-studio.md](modules/09-quant-studio.md) | 独立量化工作坊（`/?view=quant`）：PIT 数据湖、6 独门开箱 PIT 因子、微观结构 6 特征蒸馏、183 维防换皮正交照妖镜、极值跳 `1m` 分时、双引擎/多资产回测、AI 副驾与盘后模拟盘 | 模块设计/缺口变动时 |
 
 #### 3. 演进与拓展构想暂存池（`backlog/` · 按日期累积）
 

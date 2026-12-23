@@ -1,7 +1,7 @@
 # 01 · Serendipity V2 项目整体设计
 
 > **文档角色**：项目级架构总纲（设计初衷、问题定义、预期效果、数据底座总览与九大模块设计方案）  
-> **核对日期**：2026-12-23（`v3.0-serendipity-os` 及后续稳固演进：Serendipity OS 5 大认知主战区一体化终端 + React Bits Pro 交互壳与独立官网 `website/` + 中英双语产品 `README` + DPAPI 加密统一 LLM 凭证与 6 通道收敛 + 解除人为成本硬帽 + M1–M8 QDC 双库对齐与 16 线程并行建图 + 5 个独门开箱 PIT 因子 + 个人资产 WAL 在线冷备 + `quant_lake` 2022–2026 5 年 `1,194` 交易日 PIT 底座）  
+> **核对日期**：2026-12-24（`v3.0-serendipity-os` 及后续全栈演进：**6 大认知主战区**一体化终端（新增独立一级展区 `06 外部参考`）+ 全站 `←/→` 导航历史/Keep-Alive 保活/后台任务胶囊（`N0–N4`）+ 盘面总控 4 子视图与分时指标/分笔主动资金流（`M1-P1~P4`）+ **QDC 深度数据拓展与玻璃箱研究终端（`E0–E7` · ADR-22 + `EG1` 正式库补表完成）**：宏观 ERP 锚、筹码供给/ETF 穿透/热词转债默认展开玻璃箱、4 类主体个人研判备注与外部影响源气泡抽屉、微观结构 6 特征蒸馏与 183 维防换皮正交照妖镜 + DPAPI 加密统一 LLM 凭证池 + `quant_lake` 2022–2026 5 年 `1,194` 交易日 PIT 底座）  
 > **实时进度与缺口**：不在此文堆叠，统一查阅 [05-status-and-gaps.md](05-status-and-gaps.md)
 
 ---
@@ -38,9 +38,12 @@
 5. **局部缺失显式透明、不静默造值**：
    - 单股、单日或单字段缺失只标记受影响项（`partial` / `blocked` / `known_exception`），不阻断无依赖关系的其他数据展示，也不静默填 0（`stock_fact_rule_v3` 支持局部缺失重归一化权重）或伪造完整分母（东财 `expected_member_count=NULL`）。
 6. **三大系统各自闭环、受控连接**：
-   - **Serendipity 主平台**：负责日常事实、图谱、量化、轻量文本导航、研究跟踪与快捷动作总线；
+   - **Serendipity 主平台**：负责日常事实、图谱、量化、轻量文本导航、研究跟踪、独立 `06 外部参考` 展区与快捷动作总线；
    - **单 Agent 研究实验室**：负责高自由度量化假设检验，采用“方案 A `.venv` 受控桥接交互 → 自主探索与合成试跑 → 用户审批具体计划 → 隔离容器真实计算 → 交付复核 → 人工结项”强审批边界；
-   - **Obsidian 个人知识主库**：负责长期可读文档、主动收藏与人工沉淀，前端仅提供纯剪贴板 Markdown 卡片复制（零自动写盘），`D:/个人知识库` 由 `scripts/obsidian_market/` 手动维护，**绝不反向污染平台评分或自动覆盖用户手写内容**。
+   - **Obsidian 个人知识主库**：负责长期可读文档、主动收藏与人工沉淀，前端仅提供纯剪贴板 Markdown 卡片复制（零自动写盘，支持自动富集 4 类主体个人研判备注与外部影响源气泡），`D:/个人知识库` 由 `scripts/obsidian_market/` 手动维护，**绝不反向污染平台评分或自动覆盖用户手写内容**。
+7. **玻璃箱透明宪法与外部参考人工解耦（[ADR-22](04-decisions-and-glossary.md)）**：
+   - 拒绝一切黑箱打分与黑箱评语：所有深度计算模块（宏观 ERP、筹码供给、ETF 被动资金、热词与转债、183 维正交照妖镜等）均强制通过 `<GlassBoxExplainCard />`（深度页默认展开 + `--glassbox-bg` 弱对比底框）展示公式、参数、当日原始数据代入、统计口径与局限说明；
+   - 实物大宗、航运/农业/能源、美股 13F、港股 CCASS、关税制裁与海外利率独立沉淀在 **`06 外部参考`（`/?view=global_ref`）**，严禁靠脆弱关键词自动硬挂领域或个股；与具体研究主体的关联完全交由用户在个人备注区手动挂载外部影响源气泡（`user_research_note_v1` / `user_external_signal_link_v1`）。
 
 ### 2.2 预期目标体验（Target State）
 - **日常盘后**：在管理页手动执行一次 `qdc_eod_update`（0 LLM），同步 9 域最新事实与本地 `imai_news` 去转发入库；打开「今日工作台」30 秒看清市场温度计、宽度、板块与 Top 5 高信号 Citations（完整原文/宏观影响按需滑出右侧抽屉）。
@@ -60,38 +63,44 @@ flowchart TB
         EXT["可选辅助源<br/>(Choice 板块可选 / Tushare Relay / 海外宏观)"]
     end
 
-    subgraph DATA["D 盘统一双库 + 量化列式湖 (D:/数据/SerendipityDATAbase/)"]
-        M_DB["qdc_market.sqlite (~1.68 GB)<br/>9 核心域 · 605万+修订行 · amount_yuan · 东财 1,094 板块<br/>写: platform_data/sync/ · 读: platform_data/queries/ (?mode=ro)"]
-        A_DB["serendipity_app.sqlite (~1.64 GB)<br/>默认 schema_app_core.sql (84核心表 · 含20张quant_*与自选池)<br/>按需 schema_legacy_compat.sql (74兼容表/1视图)"]
-        PARQ["quant_lake/ + QDC Parquet 直读<br/>(DuckDB+Polars PIT面板/8风格/本地NLP因子/回测流水/ML产物)"]
+    subgraph DATA["D 盘统一双库 + 盘面派生库 + 量化列式湖 (D:/数据/SerendipityDATAbase/)"]
+        M_DB["qdc_market.sqlite (~1.76 GB)<br/>9 核心域 · 605万+修订行 · amount_yuan · 东财 1,094 板块<br/>写: platform_data/sync/ · 读: platform_data/queries/ (?mode=ro)"]
+        C_DB["market_cockpit.sqlite (~604 MB)<br/>6 派生表 (盘面宏观/龙虎榜/涨停天梯/ETF流/宏观ERP 2,797行)"]
+        A_DB["serendipity_app.sqlite (~1.76 GB)<br/>默认 schema_app_core.sql (86核心表 · 含20张quant_*、自选池与备注/气泡2表)<br/>按需 schema_legacy_compat.sql (74兼容表/1视图)"]
+        PARQ["quant_lake/ + QDC Parquet 直读<br/>(DuckDB+Polars PIT面板/8风格/ETF被动流/微观结构6特征/本地NLP/ML产物)"]
     end
 
-    subgraph CORE["核心引擎与服务层 (FastAPI /api/v2 · 23 活跃模块 / 336 默认路由)"]
-        MKT["① 盘面总控、机会发现与全局导航 (含9条workspace路由)<br/>宽度/环境/简报/指挥条/9宽基/HMM双印证/自选池/东财1,094板块/全局跨库检索/盘后4步动线"]
+    subgraph CORE["核心引擎与服务层 (FastAPI /api/v2 · 25 活跃模块 / 364 默认路由)"]
+        MKT["① 盘面总控、机会发现与全局导航 (workspace 23路由)<br/>4子视图(驾驶舱宏观ERP/行情分时指标与主动流/资金矩阵与ETF流/情绪四象限)/东财1,094板块/跨库检索/盘后4步动线"]
         GRP["② 产业图谱与标准对象图谱<br/>统一创建/纯度权重/rev=4 边角色/量化扩散矩阵/QDC 0-LLM 快照"]
         NEWS["③ 新闻情报与事件分析<br/>QDC 0-LLM 四桶收件箱/时间守卫/v4解析/DeepSeek&JEV筛选/一站式深读抽屉/未入图实体线索"]
-        STK["④ 个股验证：深度尽调、假设账本与题材快检<br/>QDC 5域 v3评价+4座免费富矿+M2纯度/rev=4传导/快捷建档与T+5·10·20结算/纯度选篮与周·月调仓"]
-        QUANT["⑨ 独立量化工作坊 Quant Studio (85路由)<br/>5入口因子+5独门开箱PIT因子/单因子与CAR/CVXPY·BL·Python SDK/双引擎/Lite-Barra·CPCV/ML·CUDA DL/AI副驾·本地NLP·因果HMM·DFL·Bandit/模拟盘"]
-        VIS["⑦ 可视化投影、个人冷备与系统运维 (scheduler 33路由)<br/>3D·2D图谱/实时光点/QDC 9域水位/盘后一键更新/个人资产WAL在线冷备/LLM 槽位健康"]
+        STK["④ 个股验证：深度尽调、假设账本与题材快检 (stocks 8路由)<br/>QDC 5域 v3+4座免费富矿+筹码供给/ETF穿透/热词转债默认展开玻璃箱/纯度选篮与T+5·10·20结算"]
+        QUANT["⑤ 独立量化工作坊 Quant Studio (88路由)<br/>6独门开箱PIT因子/微观结构6特征/183维正交照妖镜与1m跳转/CVXPY·BL·SDK/双引擎/ML·CUDA DL/AI副驾/模拟盘"]
+        GREF["⑥ 06 外部参考与4类主体人工气泡 (global-ref 4 + research-notes 4)<br/>6大QDC只读全球参考+0-LLM规则解读/403门禁AI点评/个人研判备注与外部影响源气泡抽屉"]
+        VIS["⑦ 可视化投影、个人冷备与系统运维 (scheduler 33路由)<br/>3D·2D图谱/实时光点/QDC 9域水位/盘后一键更新/个人资产WAL在线冷备/DPAPI统一LLM凭证与槽位健康"]
     end
 
     subgraph ISOLATED["独立受控运行环"]
-        LAB["⑤ 单 Agent 量化研究实验室<br/>(主后端方案 A 受控桥接 .venv → Docker 无网容器)"]
-        OBS["⑥ Obsidian 个人知识主库 D:/个人知识库<br/>(scripts/obsidian_market · 动态图8874 / 剪藏 / 人工审核)"]
+        LAB["单 Agent 量化研究实验室<br/>(主后端方案 A 受控桥接 .venv → Docker 无网容器)"]
+        OBS["Obsidian 个人知识主库 D:/个人知识库<br/>(scripts/obsidian_market · 动态图8874 / 剪藏 / 人工审核)"]
     end
 
-    UI["React 19 + Vite 8 + Tailwind v4 双主题前端工作台 (127.0.0.1:5173 → 8703)<br/>5 大认知主战区 (100% 旧 URL 兼容) + 工具运维菜单 + React Bits 视觉壳 + 研究动作总线 + Ctrl+K"]
+    UI["React 19 + Vite 8 + Tailwind v4 双主题前端工作台 (127.0.0.1:5173 → 8703)<br/>6 大认知主战区 (100% 旧 URL 兼容) + ←/→历史与Keep-Alive保活 + 后台任务胶囊 + Ctrl+K"]
 
     QDC -->|sync_engine 幂等发布| M_DB
+    QDC -->|DuckDB 增量同步| C_DB
     QDC -->|DuckDB/Polars 零拷贝直读| PARQ
+    QDC -->|DuckDB 只读直查| GREF
     EXT -.->|受控可选辅助| A_DB
 
     M_DB -->|"?mode=ro" 全域直读| MKT
+    C_DB -->|"?mode=ro" 盘面派生直读| MKT
     M_DB -->|"?mode=ro" 5域直读| STK
     M_DB -->|"?mode=ro" 覆盖核验| GRP
     M_DB -->|只读快照/目录| LAB
     M_DB -->|live_chart.py ?mode=ro| OBS
     PARQ --> QUANT
+    PARQ --> STK
     PARQ --> LAB
     PARQ --> OBS
 
@@ -100,6 +109,7 @@ flowchart TB
     A_DB --> NEWS
     A_DB --> STK
     A_DB --> QUANT
+    A_DB --> GREF
     A_DB --> VIS
 
     GRP -->|发布图谱/config_hash| MKT
@@ -108,30 +118,35 @@ flowchart TB
     NEWS -->|只读投影| GRP
     NEWS -->|只读投影| STK
     QUANT -.->|ADR-05 只读风格分位卡| STK
+    GREF -.->|ADR-22 人工气泡只读抽屉| GRP
+    GREF -.->|ADR-22 人工气泡只读抽屉| STK
 
     MKT --> UI
     GRP --> UI
     NEWS --> UI
     STK --> UI
     QUANT --> UI
+    GREF --> UI
     VIS --> UI
     LAB <-->|方案 A 桥接 API| UI
     UI -.->|纯剪贴板 Markdown 复制| OBS
 ```
 
-### 3.2 数据层铺设方式（统一双库 + 量化列式湖三层架构）
+### 3.2 数据层铺设方式（统一双库 + 盘面派生库 + 量化列式湖四层存储）
 
-详细表结构、API 清单与特殊规则见 [02-data-layer-and-apis.md](02-data-layer-and-apis.md)，总体铺设分四类存储：
+详细表结构、API 清单与特殊规则见 [02-data-layer-and-apis.md](02-data-layer-and-apis.md)，总体铺设分五类存储：
 
-1. **QDC 统一市场事实库（`D:\数据\SerendipityDATAbase\qdc_market.sqlite`，约 1.68 GB）**：
+1. **QDC 统一市场事实库（`D:\数据\SerendipityDATAbase\qdc_market.sqlite`，约 1.76 GB）**：
    - `platform_data/market_store.py` + `sync/`（7 子模块）+ `queries/`（7 业务查询子模块含 `market_pulse.py` + `common.py`）统一管辖 **9 大核心域**（证券身份/日历、参考事件/复权/ST/停牌、股票日线含 `amount_yuan`、指数日线、涨跌停状态、东财 1,094 板块与内容寻址成员、估值与主力资金、当前财务、海外宏观）；
    - 全站行情/基准/板块/估值/财务只读读取强制走 `?mode=ro` + `PRAGMA query_only=ON`，保持精简（0 量化膨胀表），绝不回退旧 SQL 或外部行情 API。
-2. **精简业务应用库（`D:\数据\SerendipityDATAbase\serendipity_app.sqlite`，约 1.64 GB）**：
+2. **盘面总控派生库（`D:\数据\SerendipityDATAbase\market_cockpit.sqlite`，约 604 MB，6 业务表）**：
+   - 经 `SERENDIPITY_COCKPIT_DB` 配置，物化 `cockpit_sync_watermark`、`market_daily_macro_panel`、`lhb_daily_detail`、`limit_ladder_daily`、`etf_daily_flow_panel` 与 **`market_macro_erp_panel`**（`2,797` 行 `2016-01-04..2026-12-22`，含沪深 300 ERP、中债/美债/信用利差、汇率与政策气候），支撑盘面总控毫秒级查询。
+3. **精简业务应用库（`D:\数据\SerendipityDATAbase\serendipity_app.sqlite`，约 1.76 GB）**：
    - 由原 `40.1 GB` 历史库经包 S2 选择性迁移 28 张白名单核心表压缩而来（早期 `data/serendipity_v2.db` 已于 2026-12-22 经授权退役删除，容灾由 `D:\数据\SerendipityDATAbase\backups\` 与 `v3.0` 个人资产冷备承接）；
-   - 默认 `init_db()` 仅建 `v2/db/schema_app_core.sql`（**84 张核心表**：含 20 张量化工作坊 `quant_*` 元数据/账本/模拟盘/AI/副驾表与 1 张个人自选池表 `user_watchlist_item_v1`）；`schema_legacy_compat.sql`（74 兼容表 + 1 视图）仅在开启封存多 Agent 或兼容标记时按需加载。
-3. **量化派生列式湖（`D:\数据\SerendipityDATAbase\quant_lake/`）**：
-   - 经 `SERENDIPITY_QUANT_LAKE_ROOT` 配置，通过进程内 DuckDB + Polars 零拷贝直读只读 `D:\数据\QDCData`（109 SKUs / 29.92 GB Parquet），落盘按年分区 PIT 面板（`pit_panels/2026.parquet`）、8 大 Lite-Barra 风格缓存、风险协方差、回测明细流水与 AI/ML 模型产物（ADR-17）。
-4. **实验室与实时观测独立存储**：
+   - 默认 `init_db()` 仅建 `v2/db/schema_app_core.sql`（**86 张核心表**：含 20 张量化工作坊 `quant_*` 表、1 张个人自选池表 `user_watchlist_item_v1` 及 **E0/E6 新增的 `user_research_note_v1` & `user_external_signal_link_v1`**）；`schema_legacy_compat.sql`（74 兼容表 + 1 视图）仅在开启封存多 Agent 或兼容标记时按需加载。
+4. **量化派生列式湖（`D:\数据\SerendipityDATAbase\quant_lake/`）**：
+   - 经 `SERENDIPITY_QUANT_LAKE_ROOT` 配置，通过进程内 DuckDB + Polars 零拷贝直读只读 `D:\数据\QDCData`（109 SKUs / 29.92 GB Parquet），落盘按年分区 PIT 面板（`pit_panels/2022–2026.parquet`）、**ETF 每日 PCF 被动资金流（`etf_passive_flow/`）**、**高频微观结构 6 特征日频蒸馏（`microstructure/`）**、8 大 Lite-Barra 风格缓存、风险协方差、回测明细流水与 AI/ML 模型产物（ADR-17）。
+5. **实验室与实时观测独立存储**：
    - 单 Agent 会话目录 `data/single_agent/<session>/` 存放独立检查点 `checkpoint.sqlite`、`plan.json`、`turn_status.json`、`closure.json` 及审批后物化的不可变成果；
    - 可视化实时流水线只读独立观测库 `news_observation.sqlite3`，避免阻塞业务主库锁。
 
@@ -139,17 +154,18 @@ flowchart TB
 
 ## 四、前端主导航与九大模块设计全景
 
-前端入口位于 [v2/frontend/src/main.tsx](../../frontend/src/main.tsx)（基于 URL query 参数分发，采用 Tailwind v4 + Motion + React Bits Pro 暗夜金融终端 / 浅色专业研报双主题、主包 `<500 KB`；含 `CoverLanding` 封面入口、`OrbitalBrandCard` 侧栏装饰与自适应 `RibbonTitleBanner`），布局重组为 **5 大认知主战区（100% 兼容旧 URL）+ 顶栏「工具与运维」菜单 + `Ctrl+K` 全局直达 + 全站研究动作总线**（另配套独立产品官网 `website/` 与双语 `README.md`/`README.zh-CN.md`）：
+前端入口位于 [v2/frontend/src/main.tsx](../../frontend/src/main.tsx)（基于 URL query 参数分发，采用 Tailwind v4 + Motion + React Bits Pro 暗夜金融终端 / 浅色专业研报双主题、主包 `<500 KB`；含 `CoverLanding` 封面入口、`OrbitalBrandCard` 侧栏装饰、自适应 `RibbonTitleBanner`、全站 `←/→/历史下拉` 导航栈、`KeepAlivePane` 两级保活与顶栏 `<BackgroundTaskTray />` 后台任务胶囊），布局演进为 **6 大认知主战区（100% 兼容旧 URL）+ 顶栏「工具与运维」菜单 + `Ctrl+K` 全局直达 + 全站研究动作总线**（另配套独立产品官网 `website/` 与双语 `README.md`/`README.zh-CN.md`）：
 
 | 导航入口 / URL | 对应模块文档 | 核心功能概览 | 当前实现与启用概况（摘要） |
 |---|---|---|---|
-| **盘面总控** (`?view=workspace`)<br>双切：今日驾驶舱 ↔ 板块发现雷达（兼容 `?view=discovery`） | [M1 市场跟踪与机会发现](modules/01-market-tracking.md) | 单页全站总控驾驶舱（5 项只读指挥条 + 情绪温度计与因果 HMM 双印证 + 9 宽基纯 SVG + 个人自选池 + 量化模拟盘快览 + 下半区 5 手风琴含折叠 Lite-Barra 8 风格 + 快查/新闻抽屉 + Obsidian 完整日报剪贴板）；东财 1,094 板块 Treemap + 多周期资金轮动矩阵 + 直出反向候选 | **正式上线（`v3.0-serendipity-os`）**：全 QDC 东财一等驱动、0 付费 LLM 偷跑；`qdc-sector-rotation` 热启 `<500 ms`；`workspace_cockpit.py` 共 `9` 路由含 `/global-search` 与 `/daily-ritual-status` |
-| **领域图谱** (`?view=domain`) | [M2 领域配置与图谱](modules/02-domain-and-graph.md) | 模式 A 零重叠三 Tab：**领域作战图**（QDC 产业链等权/纯度加权实时热力 + 0 LLM 快照刷新/30 日回填 + 主线排行 + 右侧深读抽屉 + 手风琴）、**全局对象百科**（对象筛选与 `rev=4` 边角色色标一跳传导漫游）、**领域配置与编辑**（可视化树形纯度编辑器 + Diff 预览 + 东财种子股 + QDC 原生覆盖核验 + 参考节点自动规范化 + 16 线程并行建图） | **正式上线**：两域联合图 `revision 4`（90 对象/57 绑定/196 边，全量角色补标）；已实现跨领域 `validate_current` 发布域隔离、6 阶段 `object_graph/` 16 线程并行与 CNInfo 8 线程补齐 |
-| **新闻情报** (`?view=news`) | [M3 新闻与事件分析](modules/03-news-and-events.md) | QDC `imai_news` 0-LLM 四桶收件箱（`direct/graph/macro/rest` + `failed`）、勾选 1–50 篇手动盘后轻导航、一站式 `NewsDetailDrawer`（`rev=4` 边角色/单篇断点重试/多轮按需精读 `<= 32,000` 字符）与懒加载未入图高频实体线索反哺 M2 向导 | **正式上线**：0-LLM 四桶分流接入 `eod_update`，单篇真模型 `imai_news` 闭环已验，盘中硬阻断 0 泄漏 |
-| **个股验证** (`?view=stock`)<br>三 Tab：个股尽调 ↔ 假设账本 ↔ 题材快检（兼容 `?view=research` / `?view=backtest`） | [M4 个股评价、研究与题材快检](modules/04-stock-research-backtest.md) | `stock_fact_rule_v3`（TradingView K 线 + 3D 五维雷达 + QDC 4 座免费富矿懒加载面板 + M2 纯度/`rev=4` 传导卡 + 自选/快捷假设/产业链快检动作条）；清爽研究假设台账 + `ResearchEventDrawer`（403 门禁与 `slot_health`）+ 折叠深度统计矩阵；题材快检 M2 纯度过滤 + 周/月调仓 + 一键推送研究事件与导池至量化工作坊（原冗余 `signals` 子页已退役） | **正式上线**：彻底拆解两大历史单体（`2,656L -> 233L` / `1,028L -> 238L`），全面完成 M4 旧宇宙 `qdc_native_all_a` 脱钩与 QDC `industry_curve` 对齐 |
-| **量化工作坊** (`?view=quant`) | [M9 独立量化工作坊](modules/09-quant-studio.md) | 6 大工作台全 SVG 懒加载：5 入口因子中心（含 5 个独门开箱 PIT 因子 / Paper-to-Factor 副驾最多 5 轮自修复 / Alpha-Evolve 最多 100 轮 / 本地 RTX 5060 NLP 因子）、单因子检验 & Event Study CAR & 微观结构、声明式/CVXPY/HRP/BL/Python SDK/Purged ML & CUDA DL & DFL/因果 HMM/GP/Multi-Pod（含 Bandit）、双引擎回测 & 多资产对冲 & 投委会诊断、Lite-Barra/CPCV/PBO 归因、手工盘后模拟盘 | **全栈收官（`v3.0-serendipity-os`）**：后端 57 模块 / **85** 路由、5 年 `2022–2026`（`1,194` 交易日）PIT 面板与 5 供应商统一副驾网关；全 6 Tab 全 SVG |
+| **01 盘面总控** (`?view=workspace`)<br>4 子视图：今日驾驶舱 / 行情与资金深度 / 资金矩阵与大盘结构 / 市场情绪与涨停生态 + 板块发现雷达（兼容 `?view=discovery`） | [M1 市场跟踪与机会发现](modules/01-market-tracking.md) | 驾驶舱（指挥条、宏观股债 ERP 锚 `MacroErpAnchorCard`、情绪×HMM 双印证、9 宽基、自选池、模拟盘、5 手风琴与 Obsidian 日报）；行情深度（指数/ETF/**A 股个股**日周月 & `1m–60m`、分时 MACD/KDJ/RSI/BOLL、分笔主动资金流与 `ERP` 叠加）；资金矩阵（六路资金、龙虎榜、两融与 ETF 被动流行业汇总）；情绪页（连板天梯与东财人气拥挤度四象限）；板块发现（东财 1,094 板块 Treemap + 解禁/大宗/调研雷达） | **正式上线（`EG1` 补表完成）**：`workspace_cockpit.py` 共 **`23`** 路由，`market_macro_erp_panel` 覆盖 `2,797` 日（2016–2026），`0` 付费 LLM 偷跑 |
+| **02 领域图谱** (`?view=domain`) | [M2 领域配置与图谱](modules/02-domain-and-graph.md) | 模式 A 零重叠三 Tab：**领域作战图**（QDC 产业链等权/纯度加权实时热力 + 0 LLM 快照刷新/30 日回填 + 主线排行 + 个人备注与外部影响源气泡）、**全局对象百科**（对象筛选与 `rev=4` 边角色色标一跳传导漫游 + 对象个人备注与气泡）、**领域配置与编辑**（可视化树形纯度编辑器 + Diff 预览 + 东财种子股 + QDC 原生覆盖核验 + 参考节点自动规范化 + 16 线程并行建图） | **正式上线**：两域联合图 `revision 4`（90 对象/57 绑定/196 边，全量角色补标）；已实现跨领域 `validate_current` 发布域隔离、6 阶段 `object_graph/` 16 线程并行与 CNInfo 8 线程补齐 |
+| **03 新闻情报** (`?view=news`) | [M3 新闻与事件分析](modules/03-news-and-events.md) | QDC `imai_news` 0-LLM 四桶收件箱（`direct/graph/macro/rest` + `failed`）、勾选 1–50 篇手动盘后轻导航、一站式 `NewsDetailDrawer`（`rev=4` 边角色/单篇断点重试/多轮按需精读 `<= 32,000` 字符）与懒加载未入图高频实体线索反哺 M2 向导 | **正式上线**：0-LLM 四桶分流接入 `eod_update`，单篇真模型 `imai_news` 闭环已验，盘中硬阻断 0 泄漏 |
+| **04 个股验证** (`?view=stock`)<br>三 Tab：个股尽调 ↔ 假设账本 ↔ 题材快检（兼容 `?view=research` / `?view=backtest`） | [M4 个股评价、研究与题材快检](modules/04-stock-research-backtest.md) | `stock_fact_rule_v3`（TradingView K 线 + 3D 五维雷达 + QDC 4 座免费富矿 + **默认展开弱底框三大玻璃箱**：筹码供给与机构暗线 / ETF 每日 PCF 被动资金穿透 / 东财逻辑热词 & 可转债 `1m` T+0 + 个人研判备注与外部影响源气泡）；清爽研究假设台账 + `ResearchEventDrawer`（含假设备注与气泡）+ 折叠深度统计；题材快检 M2 纯度过滤 + 周/月调仓 + 推研究事件与导池量化 | **正式上线（`EG1` 补表完成）**：`stocks` 共 **`8`** 路由；4 类主体个人备注/气泡已正式建表并自动富集 Obsidian 剪贴板卡片 |
+| **05 量化工作坊** (`?view=quant`) | [M9 独立量化工作坊](modules/09-quant-studio.md) | 6 大工作台全 SVG 懒加载：5 入口因子中心（含 **6 个独门开箱 PIT 因子** + 高频微观结构 6 特征蒸馏 / Paper-to-Factor / Alpha-Evolve / 本地 RTX 5060 NLP）、单因子检验（**默认展开 183 维防换皮正交照妖镜** + 极值样本一键跳 `1m` 分时回放 + CAR）、声明式/CVXPY/HRP/BL/SDK/ML·CUDA DL·DFL/因果 HMM/GP/Multi-Pod、双引擎与多资产回测、Lite-Barra/CPCV 归因、盘后模拟盘 | **全栈收官（`E7` 收口）**：后端 **`88`** 路由、5 年 `2022–2026`（`1,194` 交易日）PIT 面板 + `etf_passive_flow/` + `microstructure/`；全 6 Tab 全 SVG |
+| **06 外部参考** (`?view=global_ref`) | [02 接口契约](02-data-layer-and-apis.md) · [ADR-22](04-decisions-and-glossary.md) | 独立一级全球参考与宏观信号展区（6 大 QDC 只读分类：大宗商品 56 品种 / 航运·EIA·USDA / 美股 13F 45 天滞后 / 港股 CCASS / 关税·制裁原文·GTA / 宏观利率 QDC 只读降级）；全量 0-LLM 规则解读与板块字典 + 403 门禁可选 AI 点评；供 4 类研究主体手动挂载为外部影响源气泡与右侧详情抽屉 | **正式上线（`E5–E6` + `EG1`）**：`global-ref` `4` 路由 + `research-notes` `4` 路由，全只读零拷贝、严守 ADR-22 零硬挂污染 |
 | **独立工具：研究实验室** (`?tool=research-lab`) | [M5 单 Agent 研究实验室](modules/05-research-lab.md) | 方案 A 受控 `.venv` 桥接：新建研究 + 模板/URL 预填 + 多轮对话 + `submit_plan` 审批卡 + 无网 Docker 计算 + 人工结项（已接入统一 DPAPI UI LLM 凭证配置） | **主前端正式上线**：支持完整前后端闭环（并发互斥、脱敏报错）；与量化工作坊零耦合，多 Agent 112 路由默认 0 挂载 |
-| **Obsidian 个人知识主库** (`D:/个人知识库`) | [M6 Obsidian 知识库](modules/06-obsidian-knowledge.md) | 个人主库四重点页与差异审核、`live_chart.py` 动态图（已切 `qdc_market.sqlite`）、剪藏、开源项目分区受控导入、前端纯剪贴板 Markdown 卡片复制 | **隔离与手动维护运行**：旧后端 `app/knowledge/*` 已物理下线，前端卡片复制零自动写盘 |
+| **Obsidian 个人知识主库** (`D:/个人知识库`) | [M6 Obsidian 知识库](modules/06-obsidian-knowledge.md) | 个人主库四重点页与差异审核、`live_chart.py` 动态图（已切 `qdc_market.sqlite`）、剪藏、开源项目分区受控导入、前端纯剪贴板 Markdown 卡片复制（含个人备注与气泡富集） | **隔离与手动维护运行**：旧后端 `app/knowledge/*` 已物理下线，前端卡片复制零自动写盘 |
 | **独立工具：图谱工作台** (`?tool=visual-workbench`)<br>**系统管理** (`?view=admin`) | [M7 可视化与系统管理](modules/07-visual-and-admin.md) | 图谱工作台（`rev=4` 边角色/极性着色与过滤、M2 纯度透传、3D/2D/子图、可拖拽三栏、`MagicCard` 与深链聚焦）；盘后 5 步总控 + 个人数字资产 WAL 一键冷备 + 真·双库只读数据浏览器 + **DPAPI 加密统一 LLM 凭证池与 4-Tab 图谱式节点路由（含主/备 402/429 切换与 22 节点推荐提示）** | **正式上线**：`VisualWorkbench.tsx=430L`、进入管理页 `non-GET=0`；全站 6 条外部 LLM 通道已收敛至统一 DPAPI UI 配置中心（零密钥明文泄露） |
 | 本地三运行环 + 云端规划 | [M8 云端与运行环境](modules/08-cloud-and-runtime.md) | 宿主 8703/5173（含量化工作坊与桌面启动器）vs 独立 `.venv`（方案 A 桥接）vs Docker 3.12 无网容器；云端 4C16G 方案 C0–C8 | 本地三环已全量贯通；**个人云端 C0–C8 保持仅设计规划，未施工** |
 
@@ -157,7 +173,7 @@ flowchart TB
 
 ## 五、当前系统整体成熟度与留存演进边界
 
-经过 `v2.0-qdc-unified` → `v3.0-serendipity-os` 十五个黄金里程碑及后续稳固演进（DPAPI 统一 LLM 凭证路由中心、全站 M1–M8 历史遗留深度清理、16 线程并行图谱构建、独立官网与双语 README），**主客观产业投研翼、独立量化工作坊 Q1–Q6 + O1 全栈与单 Agent 探索环已全部建成收口**。当前仅保留以下受控边界与按需演进项（明细见 [05-status-and-gaps.md](05-status-and-gaps.md)）：
+经过 `v2.0-qdc-unified` → `v3.0-serendipity-os` 十五个黄金里程碑及后续全栈升级（DPAPI 统一 LLM 凭证中心、盘面总控 M1-P1~P4、全站导航历史/Keep-Alive/后台任务中心 `N0–N4`、QDC 深度数据拓展与玻璃箱研究终端 `E0–E7` + `EG1` 正式库补表），**6 大认知主战区、独立量化工作坊与单 Agent 探索环已全部建成收口**。当前仅保留以下受控边界与按需演进项（明细见 [05-status-and-gaps.md](05-status-and-gaps.md)）：
 
 1. **人为保留的常驻安全开关**：自动后台调度保持关闭（`scheduler_runtime_v2.enabled=False`）；付费 LLM（所有写/对话/建图/导航/副驾/单 Agent 入口）均须显式 `confirm_paid_llm=true` 门禁确认；盘后模拟盘严禁接入自动下单；多 Agent 源码与 492 测试保持物理封存隔离。
 2. **数据跨度与日常实操观察**：`quant_lake` 已扩充至 2022–2026 5 年 `1,194` 交易日 PIT 底座（ADR-19 `Sample-Adequacy Guard` 仍对 `<250` 日窄窗实验生效）；LLM 密钥统一由管理页 DPAPI 加密凭证池管理（支持节点级主/备 402/429 自动容灾），无需手改 `.env`；正式 `8703/5173` 日常使用与 Obsidian 桌面内嵌目视持续按需观察确认。

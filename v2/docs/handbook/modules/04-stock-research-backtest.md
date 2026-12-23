@@ -1,7 +1,7 @@
 # 模块 04 · 个股深度尽调、研究假设账本、对象报告与题材快检（原回测复盘）
 
-> **前端入口**：`个股验证`（`/?view=stock`，5 大主战区第 4 入口，顶部 3 Tab 统一收口「个股尽调」↔「假设账本」↔「题材快检」，100% 兼容旧 `?view=research`、`?view=backtest`、`?view=research&section=profile` URL 直达，已清理退役 `signals` 冗余子页；支持 ADR-05 只读 `StockQuantReferenceCard`、`StockGraphExposureCard`、懒加载 `StockQdcIntelPanel`、`ResearchEventLedger` + `ResearchEventDrawer` 与 M2 纯度选篮回测）  
-> **核对日期**：2026-12-23（在 `v3.0-serendipity-os` 基础上完成：`backtests/industry_curve.py` 与 `themes/{service,opportunities}.py` / `scoring/snapshots.py` 全面对齐只读 QDC 双库 `qdc_native:all_a`、退役冗余 `signals` 子页并清理旧 `BacktestView.tsx` 死代码）  
+> **前端入口**：`04 个股验证`（`/?view=stock`，6 大主战区第 4 入口，顶部 3 Tab 统一收口「个股尽调」↔「假设账本」↔「题材快检」，100% 兼容旧 `?view=research`、`?view=backtest`、`?view=research&section=profile` URL 直达；支持 `StockQuantReferenceCard`、`StockGraphExposureCard`、懒加载 `StockQdcIntelPanel`、**`E2–E4` 默认展开弱底框三大玻璃箱面板（筹码供给与机构暗线 / ETF 被动资金穿透 / 逻辑热词与转债 `1m` T+0）**、`E6` 个人研判备注与外部影响源气泡抽屉、`ResearchEventLedger` + `ResearchEventDrawer` 与 M2 纯度选篮回测）  
+> **核对日期**：2026-12-24（在 `v3.0-serendipity-os` 基础上完成 `E2–E4` 个股深度玻璃箱三件套、`E6` 个人研判备注与外部影响源气泡及 Obsidian 富集、`EG1` 正式库补表 `user_research_note_v1` / `user_external_signal_link_v1`；`/api/v2/stocks/*` 扩展至 **`8`** 路由）  
 > **动态进度参考**：[../05-status-and-gaps.md](../05-status-and-gaps.md)
 
 ---
@@ -35,6 +35,11 @@
   4. `broker_research`（`imai_research/full/*.parquet`）：近 15 篇卖方研报（评级/变动/3 年 EPS/目标价）；
   5. `news_heat_30d`（`imai_infolayer/panel_news_symbol_daily/full/all.parquet`）：近 30 个交易日个股声量与风险脉冲（纯 SVG 柱图，`0 <canvas>`）。
 - **M2 产业链纯度与 `rev=4` 一跳传导暴露（`GET /api/v2/stocks/{symbol}/graph-exposure`，0 LLM）**：只读扫描 `config/chains/*.json` 与最新已发布 `matching_network_snapshot_v2`（`rev=4`），展示 `domain_exposures`（所属领域节点与 `exposure_weight / exposure_tier` 核心·兼营·概念徽标）、`standard_object` 摘要及 `relation_neighbors`（一跳上下游有向邻居含 `role_type / polarity / lag / mechanism / condition`）。
+- **QDC 深度玻璃箱三件套（`E2–E4` · 严格 ADR-05/22 `formal_score_impact=False`、`defaultExpanded={true}` 弱底框展示）**：
+  1. **筹码供给与机构暗线（`GET /api/v2/stocks/{symbol}/chip-inst-intel` · `StockChipAndInstPanel.tsx`）**：严格按 `ann_date <= as_of` PIT 披露口径展示解禁减持、大宗交易（含折溢价率）、股东户数趋势、高管/重要股东增减持、回购与机构调研记录；
+  2. **ETF 每日 PCF 被动资金穿透（`GET /api/v2/stocks/{symbol}/etf-passive-flow` · `StockEtfPassiveFlowPanel.tsx`）**：基于每日 ETF PCF 申购赎回篮子与净申赎份数精确拆解每只挂钩 ETF 对该股的隐含被动买卖额与占比；
+  3. **东财逻辑热词 & 存续可转债 `1m` T+0 领先滞后（`GET /api/v2/stocks/{symbol}/heat-and-cb` · `StockHeatAndCbPanel.tsx`）**：展示人气热词标签、筹码胜率（`cyq_perf`），并对存续可转债自动回退最近可用交易日拉取 `cn_cb_1m` 展示正股 vs 转债 `1m` T+0 价格/溢价率共振图。
+- **个人研判备注与外部影响源气泡区（`E6` · `ResearchNoteAndSignalsCard.tsx` + `ExternalSignalDetailDrawer.tsx`）**：在个股尽调与假设账本中支持编写结构化个人研判备注、手动勾选 `06 外部参考` 指标挂载为气泡（实时展示最新摘要，点击滑出右侧详情抽屉并可直达 `06 外部参考` 且经 `←` 秒退回保活），复制 Obsidian 卡片时自动富集备注与气泡。
 - **硬保护**：命中 `individual_boundary` 财务边界仍返回 `total_score=None / action_label="excluded"` 且拒绝持久化。
 
 ### 2.2 研究假设账本激活、快捷建档、T+5/10/20 结算与深度统计折叠
@@ -82,8 +87,8 @@
 ## 五、与数据层的交互
 
 - **QDC 只读市场库（`qdc_market.sqlite`）与 Parquet 原卷（`D:\数据\QDCData`）**：`stock_daily`、`stock_adj_factor`、`stock_st_status`、`stock_suspension`、`index_daily`、`limit_status`、`valuation_mainflow`、`financial_current`、`board_member`；只读 Parquet：`cn_revenue_segment`、`imai_events/{disclosure_rt,forecast_value,fulfillment,revision}`、`imai_research`、`imai_infolayer/panel_news_symbol_daily`。
-- **应用库（`serendipity_app.sqlite`，0 新增表）**：`stock_score_snapshot_v2`、`trade_signal_snapshot_v2`、`research_event_v2`、`research_basket_v2`、`research_basket_return_v2`、`research_event_ai_report{_feedback}_v2`、`backtest_{run,position,order_fact,equity_curve,analytics}_v2`、`user_watchlist_item_v1`、`data_exception_case_v2`。
-- **核心 API**：`/api/v2/stocks/*`（**5**，新增 `/{symbol}/qdc-intel` 与 `/{symbol}/graph-exposure`）、`/api/v2/scores/*`（6）、`/api/v2/signals/*`（6）、`/api/v2/research/*`（**27**，新增 `POST /events/quick-create` 与 `ai-report`/`daily-brief-comment` 403 门禁）、`/api/v2/backtests/*`（23，`POST /resolve-basket` 新增 `min_exposure_weight`）。
+- **应用库（`serendipity_app.sqlite`）**：`stock_score_snapshot_v2`、`trade_signal_snapshot_v2`、`research_event_v2`、`research_basket_v2`、`research_basket_return_v2`、`research_event_ai_report{_feedback}_v2`、`backtest_{run,position,order_fact,equity_curve,analytics}_v2`、`user_watchlist_item_v1`、`user_research_note_v1`、`user_external_signal_link_v1`、`data_exception_case_v2`。
+- **核心 API**：`/api/v2/stocks/*`（**8**，含 `/{symbol}/{qdc-intel,graph-exposure,chip-inst-intel,etf-passive-flow,heat-and-cb}`）、`/api/v2/research-notes/*`（**4**）、`/api/v2/scores/*`（6）、`/api/v2/signals/*`（6）、`/api/v2/research/*`（**27**，含 `POST /events/quick-create` 与 `ai-report`/`daily-brief-comment` 403 门禁）、`/api/v2/backtests/*`（23，`POST /resolve-basket` 支持 `min_exposure_weight`）。
 
 ---
 

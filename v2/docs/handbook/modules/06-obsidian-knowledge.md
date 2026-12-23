@@ -1,7 +1,7 @@
 # 模块 06 · Obsidian 个人知识主库与受控知识出口
 
 > **物理主库**：`D:/个人知识库`（手动维护，Obsidian 1.15.1 阅读）；图表本地服务 `127.0.0.1:8874`（隔离 `8896`）  
-> **核对日期**：2026-12-21（`v2.13-workbench-admin-pro` + `f8d6f1e`：旧 `app/knowledge/*` 已物理下线、`live_chart.py` 已切 `qdc_market.sqlite`、完成「开源项目与工具分区」正式首批单次受控导入并关闭许可、前端全业务面含工作台 8 段完整盘后日报与量化投委会诊断卡均走纯剪贴板复制）  
+> **核对日期**：2026-12-24（在 `v2.13` + `f8d6f1e` 基础上同步 `E6` 进展：4 类研究主体纯前端剪贴板 Obsidian Markdown 卡片已支持自动富集个人研判备注与外部影响源气泡，仍严守 ADR-10 零自动写盘与零触碰 `D:/个人知识库`）  
 > **权威设计与 SOP**：[../../2026-11-28-obsidian-personal-knowledge-design.md](../../2026-11-28-obsidian-personal-knowledge-design.md) · [../../obsidian-personal-knowledge-current-sop.md](../../obsidian-personal-knowledge-current-sop.md)
 
 ---

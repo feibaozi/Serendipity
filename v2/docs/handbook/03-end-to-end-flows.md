@@ -1,7 +1,7 @@
 # 03 · 跨模块核心端到端链路与当前边界图集
 
-> **文档角色**：串联 Serendipity V2 六条核心跨模块业务闭环，并在图上直接标明**当前已贯通环节与受控/待验边界**  
-> **核对日期**：2026-12-23（`v3.0-serendipity-os` 及后续稳固演进核实：5 大认知主战区一体化终端、统一 DPAPI LLM 凭证与 6 通道收敛、M1–M8 QDC 对齐清理、16 线程并行图谱构建、5 个独门开箱 PIT 因子与个人资产在线冷备详见 [modules/01-market-tracking.md](modules/01-market-tracking.md)、[modules/02-domain-and-graph.md](modules/02-domain-and-graph.md)、[modules/04-stock-research-backtest.md](modules/04-stock-research-backtest.md)、[modules/07-visual-and-admin.md](modules/07-visual-and-admin.md) 与 [modules/09-quant-studio.md](modules/09-quant-studio.md)）
+> **文档角色**：串联 Serendipity V2 七条核心跨模块业务闭环，并在图上直接标明**当前已贯通环节与受控/待验边界**  
+> **核对日期**：2026-12-24（核实 `v3.0-serendipity-os` 及盘面总控 M1-P1~P4、全站导航历史/保活 `N0–N4`、QDC 深度玻璃箱与外部参考 `E0–E7` + `EG1` 正式库补表；模块详规见 [modules/01-market-tracking.md](modules/01-market-tracking.md)、[modules/02-domain-and-graph.md](modules/02-domain-and-graph.md)、[modules/04-stock-research-backtest.md](modules/04-stock-research-backtest.md)、[modules/07-visual-and-admin.md](modules/07-visual-and-admin.md) 与 [modules/09-quant-studio.md](modules/09-quant-studio.md)）
 
 ---
 
@@ -23,7 +23,7 @@ flowchart LR
 ```
 
 **已通与边界核实**：
-- **已通**：9 域统一建库、单页全站总控驾驶舱（W0–W4：5 项只读指挥条、9 宽基与 2 剪刀差、隔夜海外宏观、个人自选池、5 手风琴折叠与东财 4 切片轮动）、东财 1,094 板块轮动与 Treemap（U2/P4）、个股深度尽调台（S4/P2/R0–R3：`stock_fact_rule_v3` + QDC 4 座免费 Parquet 富矿 + M2 纯度/`rev=4` 一跳传导 + 一键自选/快捷建档 `quick-create`/产业链快检）、清爽研究假设账本（T+5/10/20 `hfq` 结算 + `ResearchEventDrawer` 403 门禁与 `slot_health` + 折叠深度统计）、题材快检（M2 `min_exposure_weight` 纯度选篮 + `hfq/raw` 周/月调仓 + 一键推送研究事件，M4 全程 `qdc_native_all_a` 脱钩旧宇宙表）、`qdc_eod_update` 盘后一键闭环（0 LLM）全部打通。
+- **已通**：9 域统一建库 + `market_cockpit.sqlite` 6 派生表（`EG1` 已同步 `market_macro_erp_panel` `2,797` 行 2016–2026）、盘面总控 4 子视图（驾驶舱宏观 ERP 锚与 5 手风琴、行情与资金深度含指数/ETF/A 股个股 `1m–60m` 与分时 MACD/KDJ/RSI/BOLL 及分笔主动资金流、资金矩阵与 ETF 被动流、东财人气拥挤度四象限与涨停生态）、东财 1,094 板块轮动与解禁/大宗/调研雷达、个股深度尽调台（`stock_fact_rule_v3` + QDC 4 座免费富矿 + 筹码供给/ETF 穿透/热词与转债 `1m` T+0 默认展开玻璃箱 + M2 纯度/`rev=4` 传导）、清爽研究假设账本、题材快检与 `qdc_eod_update` 盘后一键闭环（0 LLM）全部打通。
 - **边界**：自动调度保持关闭（`enabled=False`）；东财历史完整分母未知按 ADR-02 固定 `expected_member_count=NULL, member_ranking_ready=False`；2026-12-09 之后新交易日到货待连续多日 `qdc_eod_update` 观察。
 
 ---
@@ -125,18 +125,19 @@ flowchart LR
 ```
 
 **已通与边界核实**：
-- **已通**：旧后端 `app/knowledge/*` 已于包 D1 物理下线并加防误写护栏；`live_chart.py` 已切换只读 `qdc_market.sqlite` 并实测 225 日收盘/元成交额与归档去重；主站全业务面（含 `v2.7` 量化投委会诊断卡片与 `v2.8` 工作台 8 段完整盘后日报）均支持纯前端剪贴板 Obsidian Markdown 导出（零写盘）。
+- **已通**：旧后端 `app/knowledge/*` 已于包 D1 物理下线并加防误写护栏；`live_chart.py` 已切换只读 `qdc_market.sqlite` 并实测 225 日收盘/元成交额与归档去重；主站全业务面（含 `v2.7` 量化投委会诊断卡片、`v2.8` 工作台 8 段完整盘后日报与 `E6` 4 类主体个人研判备注/外部影响源气泡富集）均支持纯前端剪贴板 Obsidian Markdown 导出（零写盘）。
 - **边界**：常态自动新闻投递保持关闭；`private` 禁读严格执行；Obsidian 1.15.1 桌面端内嵌动态图目视与 2026-12-01 原油待审差异处置标为`未核实`。
 
 ---
 
-## 链路六：独立量化工作坊全栈闭环与工作台单向只读桥（`/?view=quant` · `v2.7-quant-ai` → `v2.8-workbench-cockpit`）
+## 链路六：独立量化工作坊全栈闭环、183 维正交照妖镜与 `1m` 分时联动（`/?view=quant` · `v2.7` → `E7`）
 
 ```mermaid
 flowchart LR
-    QDC["D盘 QDCData (109 SKUs)<br/>+ 5m/cn_tick + 本地 Qwen3-Embedding-0.6B"] -->|"DuckDB ASOF JOIN + RTX 5060 离线 NLP"| LAKE["quant_lake/ PIT 面板与缓存<br/>(2022–2026 5年 1,194日 / 628万行 + 8 Lite-Barra + 5独门因子 + 本地NLP)"]
-    LEFT["左翼主观投研与单页工作台<br/>(自选池/题材快检/领域/东财板块/冻结情报)"] -.->|"一键导池 + 冻结情报→BL 草案(人工审批)"| QS1["Tab 1-2 · 5 入口因子中心与单因子检验<br/>(Paper-to-Factor/Alpha-Evolve/本地 NLP/未来函数安检门/CAR)"]
+    QDC["D盘 QDCData (109 SKUs)<br/>+ 1m/5m/cn_tick + cn_factor_daily 183维 + 本地 Qwen3"] -->|"DuckDB ASOF JOIN + 流式蒸馏 + RTX 5060 NLP"| LAKE["quant_lake/ PIT 面板与派生湖<br/>(5年 PIT + ETF被动流 + 微观结构6特征 + 8 Lite-Barra + 6独门因子 + 本地NLP)"]
+    LEFT["左翼主观投研与盘面总控<br/>(自选池/题材快检/领域/东财板块/冻结情报)"] -.->|"一键导池 + 冻结情报→BL 草案(人工审批)"| QS1["Tab 1-2 · 5 入口因子中心、单因子检验与183维正交照妖镜<br/>(Paper-to-Factor/Alpha-Evolve/本地NLP/Rank-OLS正交对比/极值跳1m分时)"]
     LAKE --> QS1
+    QS1 -.->|"点击极值样本→盘面总控1m分时 (←保活退回)"| LEFT
     QS1 -->|"因果合成 + 血缘 DAG"| QS2["Tab 3 · 策略构建器<br/>(声明式/CVXPY/HRP/BL/SDK/ML·CUDA DL·DFL/因果 HMM/Multi-Pod Bandit)"]
     QS2 -->|"TargetIntent"| QS3["Tab 4-5 · 双引擎回测与深度归因<br/>(向量化/A股高保真/期货对冲/投委会 AI 诊断/DSR·CPCV·Lite-Barra)"]
     QS2 -->|"冻结版本"| QS4["Tab 6 · 手工盘后模拟盘<br/>(Implementation Shortfall + 明日调仓单)"]
@@ -145,5 +146,26 @@ flowchart LR
 ```
 
 **已通与边界核实**：
-- **已通**：`Q1A–Q6F` + `O1`（5 独门开箱 PIT 因子）全部完成后端（57 模块 / **85** 路由 / 20 张 `quant_*` 表）与前端全 6 Tab（全 SVG `0 <canvas>`）闭环，并经本机 RTX 5060 CUDA 实测（`Qwen3-Embedding-0.6B` / DFL / GRU / GAT，退出显存均归零 `0.0 MB`）与真实 `stocks_5m` / `cn_tick` 流式聚合冒烟；`quant_lake/pit_panels/` 已覆盖 `2022–2026` 5 年 `1,194` 交易日（`6,286,910` 行）；统一副驾网关支持 5 供应商并接入 DPAPI UI 凭证；与单 Agent 实验室保持 0 耦合，严守零自动下单、自动调度关闭与 ADR-05 主观总分零污染。
+- **已通**：`Q1A–Q6F` + `O1` + `E3/E7` 全部完成后端（**`88`** 路由 / 20 张 `quant_*` 表）与前端全 6 Tab（全 SVG `0 <canvas>`）闭环：含 **6 个独门开箱 PIT 因子**（含 E3 `etf_passive_flow_5d_ratio`）、E7 **高频微观结构 6 特征日频蒸馏**（`quant_lake/microstructure/`）与 **`cn_factor_daily` 183 维防换皮正交照妖镜**（Top 5 Spearman + Top 3 Rank-OLS 剥离前后 RankIC/ICIR 玻璃箱默认展开，支持极值样本一键跳盘面总控 `1m` 分时回放并经顶栏 `←` 保活退回）；`quant_lake/pit_panels/` 已覆盖 `2022–2026` 5 年 `1,194` 交易日（`6,286,910` 行）；统一副驾网关支持 5 供应商并接入 DPAPI UI 凭证；严守零自动下单、自动调度关闭与 ADR-05 主观总分零污染。
 - **边界**：任意 `< 250` 交易日的窄窗口实验仍受 ADR-19 `Sample-Adequacy Guard` 门禁保护（禁短样本 ML/DL/DFL 直上模拟盘）；真模型副驾调用必须由用户显式勾选 `confirm_paid_llm=true` 触发。
+
+---
+
+## 链路七：`06 外部参考` 独立展区 → 4 类研究主体人工研判备注与外部影响源气泡闭环（ADR-22 · `E5–E6`）
+
+```mermaid
+flowchart LR
+    QDC["D盘 QDCData 只读 Parquet<br/>(大宗56品种 / 航运·EIA·USDA / 美股13F 45天滞后 / 港股CCASS / 关税·制裁·GTA / 宏观利率)"] -->|"DuckDB 零拷贝只读 + 0-LLM 规则与板块映射"| GREF["06 外部参考 (/?view=global_ref)<br/>GET /api/v2/global-ref/{categories,items,item}<br/>可选 POST /ai-brief (confirm_paid_llm=true 否则403)"]
+    SUBJ["4 类研究主体页面<br/>(领域 / 节点与标准对象 / 个股尽调 / 研究假设账本)"] -->|"手动编写备注 + 勾选外部影响源"| NOTES["个人备注与气泡持久化 (serendipity_app.sqlite)<br/>user_research_note_v1 + user_external_signal_link_v1<br/>GET/PUT /api/v2/research-notes/{subject} + POST/DELETE /signals"]
+    NOTES -->|"气泡实时摘要 + 点击滑出右侧抽屉"| DRAWER["ExternalSignalDetailDrawer (懒加载)<br/>完整指标走势 + 0-LLM 规则与板块提示 + 直达 06 外部参考"]
+    DRAWER -.->|"一键直达 (写入 navHistory · 点 ← 秒退回并保活备注与气泡)"| GREF
+    NOTES -.->|"纯前端剪贴板富集"| OBS["Obsidian 个人知识库"]
+
+    style GREF fill:#e6f4ea,stroke:#1e8e3e
+    style NOTES fill:#e6f4ea,stroke:#1e8e3e
+    style DRAWER fill:#e6f4ea,stroke:#1e8e3e
+```
+
+**已通与边界核实**：
+- **已通**：严守 [ADR-22](04-decisions-and-glossary.md)，外部参考与研究主体彻底解耦（绝不靠关键词自动硬挂）；`06 外部参考` 6 大分类全程只读零拷贝、0-LLM 规则与板块提示已通；`EG1` 已在正式 `serendipity_app.sqlite` 幂等建表 `user_research_note_v1` & `user_external_signal_link_v1`（`PRAGMA quick_check=ok`）；隔离双主题浏览器已验通 4 类主体备注持久化、气泡实时摘要、抽屉滑出、直达 `06 外部参考` 与顶栏 `←` 秒退回完整保活，以及 Obsidian 剪贴板富集。
+- **边界**：`POST /api/v2/global-ref/ai-brief` 严格要求 `confirm_paid_llm=true`（默认 403 拒发，0 偷跑付费 LLM）；美股 13F 严格标注 45 天披露滞后口径。
