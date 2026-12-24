@@ -1080,23 +1080,48 @@ export function fetchStockPeerComps(
   return postJson<ApiResponse<PeerCompsData>>('/api/v2/stocks/peer-comps', payload);
 }
 
-/* ---------- Wave 2 · R3: Multi-Stock Compare Workbench ---------- */
+/* ---------- Universal Multi-Asset Compare Engine (C1–C4) ---------- */
+
+export type CompareAssetType = 'stock' | 'index' | 'etf';
+export type CompareFreq = '1d' | '1w' | '1M' | '1m' | '5m';
+export type ComparePresetWindow = 'ytd' | '1y' | '3y';
+export type CompareMetricKind = 'timeseries' | 'snapshot' | 'matrix' | 'macro_anchor';
 
 export interface StockComparePayload {
-  symbols: string[];
-  window_days?: 20 | 60 | 120 | 250;
-  benchmark?: '000300.XSHG' | 'none';
+  symbols: Array<string | { symbol: string; asset_type?: CompareAssetType | 'auto' }>;
+  window_days?: number;
+  preset_window?: ComparePresetWindow | null;
+  start_date?: string | null;
+  end_date?: string | null;
+  freq?: CompareFreq;
+  intraday_date?: string | null;
+  benchmark?: string;
   adjust?: 'hfq' | 'raw';
-  as_of_date?: string;
+  as_of_date?: string | null;
+  metrics?: string[];
+  include_radar?: boolean;
 }
 
 export interface StockCompareItem {
   code6: string;
   symbol: string;
   name: string;
+  asset_type?: CompareAssetType;
   industry: string | null;
+  pct_return_series?: Array<number | null>;
   nav_series: Array<number | null>;
   excess_series: Array<number | null>;
+  drawdown_series?: Array<number | null>;
+  close_series?: Array<number | null>;
+  ohlc_summary?: {
+    start_close: number | null;
+    end_close: number | null;
+    high: number | null;
+    low: number | null;
+    total_volume: number | null;
+    total_amount_yuan: number | null;
+    bar_count: number;
+  };
   risk: {
     period_return_pct: number | null;
     excess_return_pct: number | null;
@@ -1118,7 +1143,7 @@ export interface StockCompareItem {
     capital_flow: number;
     chip_profit: number;
     missing_dims: string[];
-  };
+  } | null;
   metrics: {
     close: number | null;
     market_cap_yuan: number | null;
@@ -1136,21 +1161,154 @@ export interface StockCompareItem {
   };
 }
 
+export interface CompareCorrelationMatrix {
+  symbols: string[];
+  matrix: Array<Array<number | null>>;
+}
+
 export interface StockCompareData {
   window_days: number;
+  preset_window?: string | null;
+  freq?: CompareFreq;
+  start_date?: string | null;
+  end_date?: string | null;
+  intraday_date?: string | null;
   benchmark: string;
+  benchmark_is_member?: boolean;
   adjust: string;
   as_of_date: string | null;
   dates: string[];
   benchmark_nav: Array<number | null>;
+  benchmark_pct_return?: Array<number | null>;
   benchmark_return_pct: number | null;
+  requested_metrics?: string[];
   stocks: StockCompareItem[];
+  assets?: StockCompareItem[];
+  timeseries?: Record<string, Record<string, Array<number | null>>>;
+  snapshots?: Record<string, Record<string, number | null>>;
+  macro_anchors?: Record<string, Array<number | null>>;
+  correlation_matrix?: CompareCorrelationMatrix | null;
   contract: {
     writes_performed: boolean;
     llm_calls: number;
     missing_policy: string;
+    pit_policy?: string;
     sources: string[];
+    scanned_modules?: string[];
   };
+}
+
+export interface CompareMetricGroup {
+  id: string;
+  label: string;
+  color: string;
+}
+
+export interface CompareMetricMeta {
+  key: string;
+  label: string;
+  group: string;
+  kind: CompareMetricKind;
+  unit: string;
+  asset_scope: 'all' | 'stock' | 'etf' | 'market' | string;
+  default_chart_type: 'line' | 'bar' | 'heatmap' | string;
+  description: string;
+}
+
+export interface CompareBuiltinPreset {
+  id: string;
+  name: string;
+  description: string;
+  main_mode: 'pct_return' | 'nav' | 'excess' | 'drawdown' | 'close';
+  benchmark: string;
+  metrics: string[];
+}
+
+export interface CompareIndexPack {
+  pack_id: string;
+  name: string;
+  description: string;
+  symbols: string[];
+}
+
+export interface CompareCatalogData {
+  groups: CompareMetricGroup[];
+  metrics: CompareMetricMeta[];
+  builtin_presets: CompareBuiltinPreset[];
+  index_packs: CompareIndexPack[];
+  supported_freqs: CompareFreq[];
+  supported_windows: number[];
+  supported_preset_windows: ComparePresetWindow[];
+  contract: {
+    writes_performed: boolean;
+    llm_calls: number;
+  };
+}
+
+export interface CompareResolvedItem {
+  symbol: string;
+  code6: string;
+  name: string;
+  asset_type: CompareAssetType;
+}
+
+export interface CompareResolveGroupPayload {
+  source_type: 'watchlist_group' | 'domain_node' | 'eastmoney_board' | 'index_pack';
+  pack_id?: string;
+  group_name?: string;
+  domain_id?: string;
+  node_id?: string;
+  board_code?: string;
+  as_of_date?: string;
+  limit?: number;
+}
+
+export interface CompareResolveGroupData {
+  source_type: string;
+  label: string;
+  count: number;
+  items: CompareResolvedItem[];
+  contract: {
+    writes_performed: boolean;
+    llm_calls: number;
+  };
+}
+
+export interface ComparePresetItem {
+  preset_id: number;
+  name: string;
+  description: string;
+  symbols: Array<string | { symbol: string; asset_type?: string }>;
+  metrics: string[];
+  config: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ComparePresetListData {
+  items: ComparePresetItem[];
+  count: number;
+  table_ready: boolean;
+  contract: {
+    writes_performed: boolean;
+    llm_calls: number;
+  };
+}
+
+export interface ComparePresetCreatePayload {
+  name: string;
+  description?: string;
+  symbols: Array<string | { symbol: string; asset_type?: string }>;
+  metrics?: string[];
+  config?: Record<string, unknown>;
+}
+
+export interface ComparePresetUpdatePayload {
+  name?: string;
+  description?: string;
+  symbols?: Array<string | { symbol: string; asset_type?: string }>;
+  metrics?: string[];
+  config?: Record<string, unknown>;
 }
 
 export function fetchStockCompare(
