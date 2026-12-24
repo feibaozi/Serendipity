@@ -31,6 +31,7 @@ import { FluidTabs, MagicCard, ResearchActionBar, toast } from '../ui';
 import type { EastmoneyBoardRow } from './SectorTreemapPanel';
 
 const SectorTreemapPanel = lazy(() => import('./SectorTreemapPanel'));
+const PeerCompsTable = lazy(() => import('../research/PeerCompsTable'));
 
 interface EastmoneySectorWorkbenchProps {
   tradeDate: string;
@@ -124,6 +125,7 @@ export function EastmoneySectorWorkbench({
   const [pctFilter, setPctFilter] = useState<PctThreshold>('all');
   const [sorting, setSorting] = useState<SortingState>([{ id: 'pct_change', desc: true }]);
   const [selectedBoardCode, setSelectedBoardCode] = useState<string>('');
+  const [rightPaneTab, setRightPaneTab] = useState<'capital' | 'peer_comps'>('capital');
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
@@ -772,6 +774,17 @@ export function EastmoneySectorWorkbench({
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2">
+              <FluidTabs<'capital' | 'peer_comps'>
+                size="sm"
+                layoutId="eastmoney-right-pane-tab"
+                ariaLabel="板块右侧成员视图切换"
+                value={rightPaneTab}
+                onChange={setRightPaneTab}
+                options={[
+                  { id: 'capital', label: '成员资金明细' },
+                  { id: 'peer_comps', label: '同行估值与基本面对比' },
+                ]}
+              />
               <button
                 type="button"
                 className="quiet-button inline-flex items-center gap-1.5 text-xs"
@@ -816,7 +829,22 @@ export function EastmoneySectorWorkbench({
               }}
             />
 
-            {/* Observed Members Capital Table */}
+            {/* Observed Members Capital Table OR Peer Comps Matrix */}
+            {rightPaneTab === 'peer_comps' ? (
+              <Suspense
+                fallback={
+                  <div className="p-6 text-center text-xs" style={{ color: 'var(--fg-muted)' }}>
+                    正在按需加载同行估值与基本面对比表…
+                  </div>
+                }
+              >
+                <PeerCompsTable
+                  boardCode={selectedBoard.board_code}
+                  asOfDate={tradeDate}
+                  compact
+                />
+              </Suspense>
+            ) : (
             <div
               className="rounded-xl border overflow-auto"
               style={{
@@ -892,6 +920,7 @@ export function EastmoneySectorWorkbench({
                 </div>
               )}
             </div>
+            )}
           </div>
 
           <div className="pt-2 border-t space-y-2" style={{ borderColor: 'var(--border-subtle)' }}>

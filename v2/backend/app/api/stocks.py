@@ -2,11 +2,13 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.data_history.stock_basic import search_stock_basic_records
 from app.db.connection import get_market_db_path
 from app.stock_research.chip_and_inst import get_stock_chip_and_inst_intel
+from app.stock_research.fundamentals_deep import get_stock_fundamentals_deep
+from app.stock_research.peer_comps import get_stock_peer_comps
 from app.quant_studio.etf_passive_flow import get_stock_etf_passive_flow
 from app.stock_research.graph_exposure import get_stock_graph_exposure
 from app.stock_research.heat_and_cb import get_stock_heat_and_cb
@@ -26,6 +28,15 @@ class StockSearchResponse(BaseModel):
     ok: bool
     data: dict | None = None
     error: str | None = None
+
+
+class PeerCompsRequest(BaseModel):
+    symbols: list[str] | None = Field(default=None, max_length=60)
+    domain_id: str | None = Field(default=None, max_length=100)
+    node_id: str | None = Field(default=None, max_length=120)
+    board_code: str | None = Field(default=None, max_length=40)
+    as_of_date: str | None = Field(default=None, max_length=10)
+    qdc_root: str | None = Field(default=None, max_length=300)
 
 
 router = APIRouter(prefix="/stocks", tags=["stocks"])
@@ -163,6 +174,45 @@ def stock_heat_and_cb(
     """Read-only stock Eastmoney logic keywords and CB 1m T+0 lead-lag analysis (0 LLM)."""
     try:
         data = get_stock_heat_and_cb(symbol, trade_date=trade_date, cb_symbol=cb_symbol, qdc_root=qdc_root)
+    except ValueError as exc:
+        return StockProfileResponse(ok=False, data=None, error=str(exc))
+    return StockProfileResponse(ok=True, data=data, error=None)
+
+
+@router.get("/{symbol}/fundamentals-deep", response_model=StockProfileResponse)
+def stock_fundamentals_deep(
+    symbol: str,
+    years: int = Query(default=5, ge=1, le=10),
+    quarters: int = Query(default=12, ge=4, le=20),
+    as_of_date: str | None = Query(default=None, max_length=10),
+    qdc_root: str | None = Query(default=None, max_length=300),
+) -> StockProfileResponse:
+    """Read-only 3-5Y PE/PB/PS valuation percentile bands, 8-12Q financial trends & revenue structure (0 LLM)."""
+    try:
+        data = get_stock_fundamentals_deep(
+            symbol,
+            years=years,
+            quarters=quarters,
+            as_of_date=as_of_date,
+            qdc_root=qdc_root,
+        )
+    except ValueError as exc:
+        return StockProfileResponse(ok=False, data=None, error=str(exc))
+    return StockProfileResponse(ok=True, data=data, error=None)
+
+
+@router.post("/peer-comps", response_model=StockProfileResponse)
+def stock_peer_comps(payload: PeerCompsRequest) -> StockProfileResponse:
+    """Read-only batch Peer Comps Matrix by symbols, domain node (M2 purity), or Eastmoney board (0 LLM)."""
+    try:
+        data = get_stock_peer_comps(
+            symbols=payload.symbols,
+            domain_id=payload.domain_id,
+            node_id=payload.node_id,
+            board_code=payload.board_code,
+            as_of_date=payload.as_of_date,
+            qdc_root=payload.qdc_root,
+        )
     except ValueError as exc:
         return StockProfileResponse(ok=False, data=None, error=str(exc))
     return StockProfileResponse(ok=True, data=data, error=None)

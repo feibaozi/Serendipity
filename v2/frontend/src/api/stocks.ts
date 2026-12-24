@@ -864,3 +864,209 @@ export function fetchStockHeatAndCb(
     `/api/v2/stocks/${encodeURIComponent(symbol)}/heat-and-cb${qs}`,
   );
 }
+
+/* ---------- Wave 1 · R1: Stock Deep Fundamentals & Valuation Bands ---------- */
+
+export interface ValuationMetricBand {
+  metric: 'pe_ttm' | 'pb' | 'ps_ttm' | string;
+  current: number | null;
+  p20: number | null;
+  p50: number | null;
+  p80: number | null;
+  min: number | null;
+  max: number | null;
+  current_percentile: number | null;
+  sample_count: number;
+  zone: 'undervalued' | 'low' | 'fair' | 'high' | 'overvalued' | 'unavailable' | string;
+  zone_label: string;
+  price_band: {
+    p20: number | null;
+    p50: number | null;
+    p80: number | null;
+  };
+}
+
+export interface ValuationDailyPoint {
+  trade_day: string;
+  close: number | null;
+  pe_ttm: number | null;
+  pb: number | null;
+  ps_ttm: number | null;
+  market_cap: number | null;
+}
+
+export interface FinancialTrendPeriod {
+  report_date: string;
+  period_label: string;
+  report_type: string;
+  notice_date: string | null;
+  cum_revenue: number | null;
+  cum_parent_netprofit: number | null;
+  cum_deducted_netprofit: number | null;
+  cum_revenue_yoy_pct: number | null;
+  cum_parent_netprofit_yoy_pct: number | null;
+  cum_deducted_netprofit_yoy_pct: number | null;
+  q_revenue: number | null;
+  q_parent_netprofit: number | null;
+  q_deducted_netprofit: number | null;
+  q_operating_cashflow: number | null;
+  q_revenue_yoy_pct: number | null;
+  q_deducted_netprofit_yoy_pct: number | null;
+  gross_margin_pct: number | null;
+  net_margin_pct: number | null;
+  roe_pct: number | null;
+  debt_to_assets_pct: number | null;
+  ocf_to_netprofit: number | null;
+  eps: number | null;
+  bps: number | null;
+}
+
+export interface RevenueSegmentItem {
+  report_date: string;
+  category_type: string;
+  name: string;
+  operating_revenue: number | null;
+  revenue_ratio_pct: number | null;
+  gross_margin_pct: number | null;
+}
+
+export interface KlineEventAnchor {
+  date: string;
+  kind: 'earnings' | 'unlock';
+  label: string;
+  report_date?: string;
+  float_ratio_pct?: number | null;
+}
+
+export interface StockFundamentalsDeepData {
+  symbol: string;
+  code6: string;
+  ts_code: string;
+  years: number;
+  quarters: number;
+  as_of_date: string | null;
+  valuation: {
+    summary_text: string;
+    point_count: number;
+    start_date: string | null;
+    end_date: string | null;
+    bands: {
+      pe_ttm: ValuationMetricBand;
+      pb: ValuationMetricBand;
+      ps_ttm: ValuationMetricBand;
+    };
+    series: ValuationDailyPoint[];
+  };
+  financial_trends: {
+    available: boolean;
+    count: number;
+    periods: FinancialTrendPeriod[];
+  };
+  revenue_structure: {
+    available: boolean;
+    report_date: string | null;
+    category_type: string | null;
+    items: RevenueSegmentItem[];
+  };
+  kline_anchors: {
+    earnings: KlineEventAnchor[];
+    unlocks: KlineEventAnchor[];
+  };
+  contract: {
+    writes_performed: boolean;
+    llm_calls: number;
+    time_mode: string;
+    missing_policy: string;
+    sources: string[];
+  };
+}
+
+export function fetchStockFundamentalsDeep(
+  symbol: string,
+  options?: { years?: number; quarters?: number; asOfDate?: string },
+): Promise<ApiResponse<StockFundamentalsDeepData>> {
+  const params = new URLSearchParams();
+  if (options?.years != null) params.set('years', String(options.years));
+  if (options?.quarters != null) params.set('quarters', String(options.quarters));
+  if (options?.asOfDate) params.set('as_of_date', options.asOfDate);
+  const qs = params.toString() ? `?${params.toString()}` : '';
+  return getJson<ApiResponse<StockFundamentalsDeepData>>(
+    `/api/v2/stocks/${encodeURIComponent(symbol)}/fundamentals-deep${qs}`,
+  );
+}
+
+/* ---------- Wave 1 · R2: Peer Comps Matrix ---------- */
+
+export interface PeerCompRow {
+  code6: string;
+  symbol: string;
+  name: string;
+  industry: string | null;
+  exposure_weight: number | null;
+  exposure_tier: string | null;
+  market_cap_yuan: number | null;
+  pe_ttm: number | null;
+  pe_3y_percentile: number | null;
+  pb: number | null;
+  consensus_pe_fy1: number | null;
+  revenue_yoy_pct: number | null;
+  netprofit_yoy_pct: number | null;
+  gross_margin_pct: number | null;
+  roe_pct: number | null;
+  pct_1d: number | null;
+  pct_5d: number | null;
+  pct_20d: number | null;
+  main_net_5d_yuan: number | null;
+  etf_passive_5d_yuan: number | null;
+  inst_survey_90d_count: number | null;
+}
+
+export interface PeerCompsMedianRow {
+  market_cap_yuan: number | null;
+  pe_ttm: number | null;
+  pe_3y_percentile: number | null;
+  pb: number | null;
+  consensus_pe_fy1: number | null;
+  revenue_yoy_pct: number | null;
+  netprofit_yoy_pct: number | null;
+  gross_margin_pct: number | null;
+  roe_pct: number | null;
+  pct_1d: number | null;
+  pct_5d: number | null;
+  pct_20d: number | null;
+  main_net_5d_yuan: number | null;
+  etf_passive_5d_yuan: number | null;
+  inst_survey_90d_count: number | null;
+}
+
+export interface PeerCompsData {
+  source_mode: 'symbols' | 'domain_node' | 'board_code';
+  scope_label: string;
+  as_of_date: string | null;
+  count: number;
+  has_exposure_weight: boolean;
+  rows: PeerCompRow[];
+  median: PeerCompsMedianRow;
+  contract: {
+    writes_performed: boolean;
+    llm_calls: number;
+    missing_policy: string;
+    expected_member_count?: number | null;
+    member_ranking_ready?: boolean;
+    sources: string[];
+  };
+}
+
+export interface PeerCompsPayload {
+  symbols?: string[];
+  domain_id?: string;
+  node_id?: string;
+  board_code?: string;
+  as_of_date?: string;
+}
+
+export function fetchStockPeerComps(
+  payload: PeerCompsPayload,
+): Promise<ApiResponse<PeerCompsData>> {
+  return postJson<ApiResponse<PeerCompsData>>('/api/v2/stocks/peer-comps', payload);
+}

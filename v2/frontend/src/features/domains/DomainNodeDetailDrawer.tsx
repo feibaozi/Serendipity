@@ -13,12 +13,13 @@ import {
 } from '../../api/client';
 import { EvidencePanel } from '../../components/EvidencePanel';
 import { StandardTargetImpacts } from '../../components/StandardTargetImpacts';
-import { SlideOverDrawer, toast } from '../../components/ui';
+import { SlideOverDrawer, FluidTabs, toast } from '../../components/ui';
 import { numberValue, textValue } from '../../utils/display';
 import { compactNumber } from '../shell/navigation';
 import { ThemeFactScoreSummaryPanel } from './ThemeRankPanel';
 
 const ResearchNoteAndSignalsCard = lazy(() => import('../../components/research/ResearchNoteAndSignalsCard'));
+const PeerCompsTable = lazy(() => import('../../components/research/PeerCompsTable'));
 
 export function ThemeScoreHistoryPanel({ history }: { history: ThemeScoreHistory | null }) {
   const snaps = history?.snapshots ?? [];
@@ -176,6 +177,7 @@ export function ThemeDetailPanel({
   onOpenResearchEvent?: (eventId: string) => void;
 }) {
   const [watchlistBusy, setWatchlistBusy] = useState(false);
+  const [drawerTab, setDrawerTab] = useState<'overview' | 'peer_comps'>('overview');
 
   const theme = detail?.theme ?? null;
   if (!theme) {
@@ -208,6 +210,30 @@ export function ThemeDetailPanel({
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
+        <FluidTabs<'overview' | 'peer_comps'>
+          size="sm"
+          layoutId={`node-drawer-tab-${domainId}-${theme.theme_id}`}
+          ariaLabel="节点抽屉视图切换"
+          value={drawerTab}
+          onChange={setDrawerTab}
+          options={[
+            { id: 'overview', label: '节点深度解析' },
+            { id: 'peer_comps', label: `同行横向对比 (${mappedStocks.length})` },
+          ]}
+        />
+      </div>
+
+      {drawerTab === 'peer_comps' ? (
+        <Suspense fallback={<div className="data-state">正在加载同行可比横向对比表…</div>}>
+          <PeerCompsTable
+            domainId={domainId}
+            nodeId={theme.theme_id}
+            onPickStock={onPickStock}
+          />
+        </Suspense>
+      ) : (
+        <>
       <div className="flex flex-wrap items-center gap-2">
         {onCreateResearch && (
           <div className="inline-flex items-center gap-1.5">
@@ -415,6 +441,8 @@ export function ThemeDetailPanel({
           )}
         </div>
       )}
+        </>
+      )}
     </div>
   );
 }
@@ -479,7 +507,7 @@ export function DomainNodeDetailDrawer({
       onClose={onClose}
       title={title}
       subtitle={subtitle}
-      widthClassName="w-full max-w-[720px]"
+      widthClassName="w-full max-w-[840px]"
     >
       {loading ? (
         <div className="data-state">加载节点详情与历史曲线中…</div>
