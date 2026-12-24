@@ -231,7 +231,7 @@ def compare_stocks(
         raise ValueError("Must provide at least 2 distinct A-share symbols")
 
     inst_ids = [p[1] for p in parsed]
-    db_path = Path(market_db_path) if market_db_path else get_market_db_path(configured_only=True)
+    db_path = Path(market_db_path) if market_db_path else get_market_db_path(configured_only=False)
     root = Path(qdc_root).resolve() if qdc_root else default_qdc_root()
 
     names_map: dict[str, str] = {}
