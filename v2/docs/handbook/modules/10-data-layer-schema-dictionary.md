@@ -8,7 +8,7 @@
 1. [四层存储架构全景与并发隔离红线](#一四层存储架构全景与并发隔离红线)
 2. [QDC 统一市场事实库 `qdc_market.sqlite`（21 表全字段）](#二qdc-统一市场事实库-qdc_marketsqlite21-表全字段)
 3. [盘面总控派生库 `market_cockpit.sqlite`（6 业务表全字段）](#三盘面总控派生库-market_cockpitsqlite6-业务表全字段)
-4. [V2 精简业务应用库 `serendipity_app.sqlite`（86 张活跃核心表全字段）](#四v2-精简业务应用库-serendipity_appsqlite86-张活跃核心表全字段)
+4. [V2 精简业务应用库 `serendipity_app.sqlite`（87 张活跃核心表全字段）](#四v2-精简业务应用库-serendipity_appsqlite87-张活跃核心表全字段)
 5. [量化列式湖 `quant_lake/` Parquet 分区与列定义](#五量化列式湖-quant_lake-parquet-分区与列定义)
 6. [只读原卷 `D:\数据\QDCData` 活跃 SKU 与模块直读血缘图](#六只读原卷-d数据qdcdata-活跃-sku-与模块直读血缘图)
 7. [独立轻量存储与封存历史兼容表精简索引（74 表 + 1 视图）](#七独立轻量存储与封存历史兼容表精简索引74-表--1-视图)
@@ -22,13 +22,13 @@ flowchart TB
     L0["Layer 0 · 原始只读数据湖<br/>D:/数据/QDCData (110 目录 / Parquet 原卷 · 全程只读)"]
     L1["Layer 1 · 统一市场事实底座<br/>qdc_market.sqlite (21 表 · 9 核心域 · 单写者发布 / 读路径 ?mode=ro)"]
     L2["Layer 2 · 盘面派生加速库<br/>market_cockpit.sqlite (6 业务表 · 宏观宽表/ERP 2,797行/龙虎榜/天梯/ETF流)"]
-    L3["Layer 3 · 业务状态与用户资产库<br/>serendipity_app.sqlite (86 核心表 + 按需 74 兼容表/1 视图 · WAL + 30s busy_timeout)"]
+    L3["Layer 3 · 业务状态与用户资产库<br/>serendipity_app.sqlite (87 核心表 + 按需 74 兼容表/1 视图 · WAL + 30s busy_timeout)"]
     L4["Layer 4 · 量化派生列式湖<br/>quant_lake/ (PIT 5年面板 100列 / 8风格 / ETF被动流 / 微观结构6特征 / 本地NLP / 回测流水)"]
     L5["独立隔离存储<br/>news_observation.sqlite3 (实时光点只读) · data/single_agent/ (单Agent容器会话) · .secrets/llm_profiles.dpapi.json"]
     L0 -->|"sync_engine 幂等发布"| L1
     L0 -->|"DuckDB 增量聚合"| L2
     L0 -->|"DuckDB/Polars 零拷贝 ASOF JOIN"| L4
-    L0 -.->|"DuckDB/PyArrow 直读 (06外部参考/个股富矿/1m分时/183维正交)"| APP["FastAPI /api/v2 (364 活跃路由)"]
+    L0 -.->|"DuckDB/PyArrow 直读 (06外部参考/个股富矿/估值财务/催化日历/1m分时/183维正交)"| APP["FastAPI /api/v2 (371 活跃路由)"]
     L1 -->|"?mode=ro"| APP
     L2 -->|"?mode=ro"| APP
     L3 <-->|"WAL 读写"| APP
@@ -552,12 +552,12 @@ flowchart TB
 
 ---
 
-## 四、V2 精简业务应用库 `serendipity_app.sqlite`（86 张活跃核心表全字段）
+## 四、V2 精简业务应用库 `serendipity_app.sqlite`（87 张活跃核心表全字段）
 
 > **物理路径**：`D:\数据\SerendipityDATAbase\serendipity_app.sqlite`（环境变量 `SERENDIPITY_APP_DB`）  
-> **DDL 源码**：[schema_app_core.sql](../../../db/schema_app_core.sql)（默认 `init_db()` 仅建这 86 张活跃核心表；WAL 模式 + 30s `busy_timeout` + `foreign_keys=ON`）
+> **DDL 源码**：[schema_app_core.sql](../../../db/schema_app_core.sql)（默认 `init_db()` 仅建这 87 张活跃核心表；WAL 模式 + 30s `busy_timeout` + `foreign_keys=ON`）
 
-### A. 市场环境、板块发现与跨源映射（11 表）
+### A. 市场环境、板块发现与跨源映射（13 表）
 
 #### `market_snapshot_daily_v2`
 - **用途**：全市场日频盘面快照（简报与历史复盘缓存）
@@ -1349,7 +1349,7 @@ flowchart TB
 | `answer_hash` | `TEXT` | NOT NULL, DEFAULT `''` | SHA-256 内容/配置指纹哈希 |
 | `attempts_json` | `TEXT` | NOT NULL, DEFAULT `'[]'` | 结构化 JSON 载荷（`attempts` 详情） |
 
-### D. 个股评分、研究假设账本、回测与个人资产（19 表）
+### D. 个股评分、研究假设账本、回测与个人资产（21 表）
 
 #### `stock_score_snapshot_v2`
 - **用途**：个股评分历史快照（stock_fact_rule_v3 / 兼容历史规则）
@@ -1766,14 +1766,32 @@ flowchart TB
 | `updated_at` | `TEXT` | NOT NULL | 记录最后更新时间（UTC ISO-8601） |
 
 #### `user_research_note_v1`
-- **用途**：E0/E6 4 类研究主体个人研判备注主表（PK: subject_type + subject_id）
-- **列数**：4 ｜ **主键**：`subject_type`, `subject_key`
+- **用途**：E0/E6 + R4 4 类研究主体个人研判备注与结构化逻辑证伪红线主表（PK: subject_type + subject_key）
+- **列数**：5 ｜ **主键**：`subject_type`, `subject_key`
 
 | 字段名 | 类型 | 约束 / 默认值 | 说明 |
 | :--- | :--- | :--- | :--- |
-| `subject_type` | `TEXT` | PK#1, NOT NULL | 研究主体类型（domain / object / stock / research_event） |
-| `subject_key` | `TEXT` | PK#2, NOT NULL | 业务字段（见对应模块源码契约） |
+| `subject_type` | `TEXT` | PK#1, NOT NULL | 研究主体类型（domain / chain_node / standard_object / stock / research_event） |
+| `subject_key` | `TEXT` | PK#2, NOT NULL | 主体标识（领域 ID / 节点 ID / 对象 ID / 6 位股票代码 / 事件 ID） |
 | `note_markdown` | `TEXT` | NOT NULL, DEFAULT `''` | 用户手写个人研判备注（Markdown 正文） |
+| `thesis_json` | `TEXT` | NULLABLE | `R4` 结构化投资逻辑与证伪红线 JSON（`core_thesis` / `tracking_metrics` / `target_valuation` / `kill_criteria` / `status`） |
+| `updated_at` | `TEXT` | NOT NULL | 记录最后更新时间（UTC ISO-8601） |
+
+#### `user_catalyst_event_v1`
+- **用途**：R4 未来 30 天催化日历自定义行业大会/调研/产品发布事件表
+- **列数**：10 ｜ **主键**：`event_id` ｜ **索引**：`idx_user_catalyst_event_date` (event_date ASC, event_id ASC)
+
+| 字段名 | 类型 | 约束 / 默认值 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `event_id` | `INTEGER` | PK AUTOINCREMENT | 主记录唯一标识 ID |
+| `event_date` | `TEXT` | NOT NULL | 事件发生日期（YYYY-MM-DD） |
+| `title` | `TEXT` | NOT NULL | 催化事件标题 |
+| `category` | `TEXT` | NOT NULL | 分类枚举（`custom` / `conference` / `survey` / `product` / `policy` / `other`） |
+| `symbol` | `TEXT` | NULLABLE | 可选关联 A 股代码 |
+| `domain_id` | `TEXT` | NULLABLE | 可选关联领域 ID |
+| `importance` | `TEXT` | NOT NULL, DEFAULT `'normal'` | 重要度枚举（`high` / `normal` / `low`） |
+| `note` | `TEXT` | NOT NULL, DEFAULT `''` | 补充说明 |
+| `created_at` | `TEXT` | NOT NULL | 记录创建时间（UTC ISO-8601） |
 | `updated_at` | `TEXT` | NOT NULL | 记录最后更新时间（UTC ISO-8601） |
 
 #### `user_external_signal_link_v1`

@@ -1,7 +1,7 @@
 # 模块 01 · 市场跟踪、机会发现与每日简报
 
 > **前端入口**：`01 盘面总控`（`/?view=workspace`，6 大主战区第 1 入口，4 子视图「今日驾驶舱 / 行情与资金深度 / 资金矩阵与大盘结构 / 市场情绪与涨停生态」+「板块发现雷达」，100% 兼容旧 `?view=discovery` 与 `?view=workspace&section=market|domain`；顶栏集成 `←/→/历史下拉`、`Ctrl+K` 全局直达、`盘后 4 步动线` 与后台任务胶囊）  
-> **核对日期**：2026-12-24（同步盘面总控 M1-P1~P4 + `E1–E4` 全市场玻璃箱扩展 + `EG1` 正式库 `market_macro_erp_panel` 同步：`workspace_cockpit.py` 共 **`23`** 路由，`market_cockpit.sqlite` 共 **`6`** 业务表）  
+> **核对日期**：2026-12-25（同步盘面总控 M1-P1~P4 + `E1–E4` + 东财动态板块轮动 `RRG/日历/节奏` + 券商研究所级投研终端 `R1–R6`：`workspace_cockpit.py` 共 **`26`** 路由、`market_discovery.py` 共 **`19`** 路由、`market_cockpit.sqlite` 共 **`6`** 业务表）  
 > **动态进度参考**：[../05-status-and-gaps.md](../05-status-and-gaps.md)
 
 ---
@@ -23,8 +23,8 @@
   - 规则版 `market_regime_rule_score_v1`，按 5 因子加权：`market_breadth (0.30)`、`liquidity (0.20)`、`risk_appetite (0.20)`、`index_trend (0.15)`、`sentiment_cycle (0.15)`（流动性分位数至少需 5 日历史），输出 `total_score`、`regime_label`、`quality_status`、`confidence`。
 
 ### 2.2 板块异动雷达、轮动矩阵与反向候选协同
-- **QDC 东财 1,094 板块一等发现（`platform_data/queries/sector_rotation.py`、`board_reader.py`）**：
-  - 默认以 D 盘 `qdc_market.sqlite` 东财 1,094 板块为雷达主轴：提供 `GET /api/v2/market-discovery/qdc-sector-rotation`（1D/5D/10D/20D 涨幅与相对沪深 300 超额、上涨扩散度、1D/5D 主力净流入及 Top 3 领涨股）、ECharts Treemap 面积热力图、`react-resizable-panels` 可拖拽双栏、TanStack 数据表与多周期资金轮动矩阵；
+- **QDC 东财 1,094 板块一等发现与动态轮动实验室（`platform_data/queries/sector_rotation.py`、`board_reader.py`）**：
+  - 默认以 D 盘 `qdc_market.sqlite` 东财 1,094 板块为雷达主轴，前端收编为 **4 个清晰子 Tab**：① `面积热力图 & 成员`（ECharts Treemap + 可拖拽双栏 + `R2` 东财成分同行对比 `PeerCompsTable`）；② `多周期资金轮动矩阵`（`GET /api/v2/market-discovery/qdc-sector-rotation`：1D/5D/10D/20D 涨幅与相对沪深 300 超额、上涨扩散度、1D/5D 主力净流入及 Top 3 领涨股）；③ `动态轮动（RRG / 日历 / 节奏）`（`GET /api/v2/market-discovery/qdc-sector-rotation/dynamics`：默认东财行业板块且支持切全部/概念，内置宽基/属性伪概念过滤，提供 JdK Z-score 标准化四象限 RRG 相对旋转图、日历 N 日排位/热力矩阵、全池 Spearman 轮动速度 × Top 5 成交额拥挤度双曲线及 0-LLM 节奏规则建议）；④ `个股暗线与排雷`（原顶部 `ChipInstRadarStrip` 解禁/大宗/调研三榜单收编至此，让板块视图直出首屏）；
   - 严格遵守 [ADR-02](../04-decisions-and-glossary.md)：未知历史完整名单分母时固定返回 `expected_member_count=None`、`member_ranking_ready=False`，绝不冒充全体分母。
 - **东财板块直出候选 & Choice 可选诊断（`candidates.py`、`readiness.py`）**：
   - 支持直接勾选 1–3 个 QDC 东财板块通过 `POST /api/v2/market-discovery/qdc-candidates` 生成反向发现候选草稿并进入「候选协同」治理流转与领域配置向导；
@@ -32,14 +32,15 @@
 
 ### 2.3 盘面总控 4 子视图、宏观 ERP 定价锚与全市场深度看盘（`M1-P1~P4` + `E1–E4`）
 - **后端总控聚合、盘面派生库与自选池（`v2/backend/app/workspace/{cockpit_service,watchlist_service}.py`、`app/market_cockpit/{store,queries,sync_engine,macro_erp,etf_passive_flow,heat_crowding}.py`、`api/workspace_cockpit.py`）**：
-  - **`workspace_cockpit.py` 共 `23` 条 `/api/v2/workspace/*` 接口**（涵盖原 9 条脉搏/自选/全局检索/盘后动线接口，以及盘面总控 M1-P1~P4 与 `E1–E4` 新增的 14 条只读看盘/派生同步/玻璃箱端点，`llm_calls=0`）：
+  - **`workspace_cockpit.py` 共 `26` 条 `/api/v2/workspace/*` 接口**（涵盖原 9 条脉搏/自选/全局检索/盘后动线接口、盘面总控 M1-P1~P4 与 `E1–E4` 的 14 条只读看盘/派生同步/玻璃箱端点，以及 `R4` 未来 30 天催化日历 3 条端点，`llm_calls=0`）：
     - `GET /command-strip`：5 项只读待办脉冲（QDC 日线水位比对 `<50ms`、近 7 日新闻待导航条数、到期未结算研究篮子数、量化模拟盘活跃与待推进 EOD 记账数、单 Agent `awaiting_approval` 待审批与未结项数，0 启 `.venv`）；
     - `GET /market-pulse`、`GET /cross-domain-pulse`、`GET /quant-pulse`、`GET/POST /watchlist`、`DELETE /watchlist/{item_id}`、`GET /global-search`、`GET /daily-ritual-status`；
     - **`E1` 宏观股债定价锚（`GET /macro-erp`、`market_cockpit.sqlite:market_macro_erp_panel`）**：同步 `2016-01-04..2026-12-22`（`2,797` 行），计算沪深 300 市值加权盈利收益率减中债 10Y 收益率（ERP）及 5Y/10Y 分位、股息率利差、期限/信用/中美利差、汇率与政策气候，全部附带玻璃箱公式与当日原始值代入；
-    - **行情与资金深度（`GET /terminal/bars`、`/terminal/intraday`、`/terminal/chip-profile`）**：支持指数、ETF 与 **A 股个股**（含从量化工作坊极值样本一键跳转 `1m` 回放）的日/周/月 K 线与 `1m/5m/15m/30m/60m` 分时，支持分时 **MACD / KDJ / RSI / BOLL** 技术指标、基于 `cn_tick` 的单标的/六路分笔主动资金流、筹码峰及 `ERP` 副图叠加；
-    - **资金矩阵与情绪生态（`GET /capital-matrix`、`/etf-passive-flow/market`、`/sentiment-ladder`、`/heat-crowding`、`/chip-inst-radar`）**：汇总六路资金流、龙虎榜、两融、连板天梯、ETF 每日 PCF 被动买盘 Top 20 与申万行业汇总（`E3`）、东财人气拥挤度四象限与概念 Top 15（`E4`），以及近期解禁/大宗/增减持/机构调研雷达带（`E2`）。
-- **前端 4 子视图 + 发现雷达（`WorkspacePage.tsx`、`features/workspace/{MacroErpAnchorCard,MarketTerminalView,MarketCapitalMatrix,MarketSentimentView,HeatCrowdingQuadrantCard,ChipInstRadarStrip,WorkspaceDeepAccordions}.tsx`）**：
-  - **今日驾驶舱**：Layer 1 指挥条 → Layer 2 情绪×因果 HMM 双印证 Bento + **`MacroErpAnchorCard` 宏观股债 ERP 玻璃箱卡** + 9 宽基纯 SVG → Layer 3 自选池 & 量化模拟盘快览 → 下半区 5 有效手风琴矩阵（Lite-Barra 8 风格自动对齐、跨领域主线题材、东财 4 切片轮动、五维市场环境 QDC 现算拆解、今日规则判断与受控 AI 短评；已彻底清理退役「公共事实依据」/旧快照/旧动作复盘/重复海外手风琴）+ 右侧快查/新闻抽屉 + Obsidian 完整日报纯剪贴板卡片；
+    - **行情与资金深度（`GET /cockpit/{bars,intraday,...}`）**：支持指数、ETF 与 **A 股个股**（含从量化工作坊极值样本一键跳转 `1m` 回放及顶栏「进入该股深度尽调 →」按钮）的日/周/月 K 线与 `1m/5m/15m/30m/60m` 分时，支持右侧像素对齐移动筹码峰 `ChipProfileStrip`、分时 **MACD / KDJ / RSI / BOLL** 技术指标、基于 `cn_tick` 的单标的/六路分笔主动资金流及 `ERP` 副图叠加；
+    - **资金矩阵与情绪生态（`GET /cockpit/{capital-overview,etf-flows,etf-passive-leaders,sentiment-ladder,heat-crowding,chip-inst-radars}`）**：汇总六路资金流、龙虎榜、两融、连板天梯、ETF 每日 PCF 被动买盘 Top 20 与申万行业汇总（`E3`）、东财人气拥挤度四象限与概念 Top 15（`E4`，顶部增补「获利盘冰点/过热 + 宽基 ETF 护盘」跨视角印证条），以及解禁/大宗/调研排雷三榜单（`E2`）；
+    - **`R4` 未来 30 天催化日历（`GET /catalyst-calendar`、`POST/DELETE /catalyst-calendar/custom*`）**：DuckDB 零拷贝只读汇聚财报预约/预告/大额解禁/分红除权/宏观政策事件 + `user_catalyst_event_v1` 用户自定义行业大会/调研催化，支持按 `watchlist/domain/all/symbol` 精准过滤。
+- **前端 4 子视图 + 发现雷达（`WorkspacePage.tsx`、`features/workspace/{MacroErpAnchorCard,MarketTerminalView,MarketCapitalMatrix,MarketSentimentView,HeatCrowdingQuadrantCard,WorkspaceDeepAccordions}.tsx`、`components/research/{CatalystCalendarCard,TearSheetModal}.tsx`）**：
+  - **今日驾驶舱**：Layer 1 指挥条 + 每日复盘一页纸 `TearSheetModal` → Layer 2 情绪×因果 HMM 双印证 Bento + `MacroErpAnchorCard` 宏观股债 ERP 玻璃箱卡 + 9 宽基纯 SVG → Layer 3 自选池 & 量化模拟盘快览 + **未来 30 天催化日历** → 下半区 5 手风琴矩阵（东财轮动与跨领域脉搏升级为 **30 秒摘要卡** + 一键深钻专属页，工程口径收纳进 `<DataAuditBadge />`）+ 右侧快查/新闻抽屉 + Obsidian 完整日报纯剪贴板卡片；
   - **行情与资金深度 / 资金矩阵与大盘结构 / 市场情绪与涨停生态 / 板块发现雷达**：均接入 `<KeepAlivePane>` 保活切换，切子视图不丢图元与筛选态，全量遵循 ADR-22 玻璃箱透明规范。
 
 ### 2.4 预期效果
@@ -74,10 +75,10 @@
 
 ### 主要读写表与存储
 - **QDC 平台库与盘面派生库（只读 `SERENDIPITY_MARKET_DB` + `SERENDIPITY_COCKPIT_DB`）**：`query_facade.py`（`queries/{boards,sector_rotation,market_cross_section,market_pulse}.py`）与 `market_cockpit/queries.py` 只读 `qdc_market.sqlite`、`market_cockpit.sqlite`（6 业务表含 `market_macro_erp_panel` `2,797` 行）及 `D:\数据\QDCData`（`stocks_1m`/`stocks_5m`/`cn_tick`/`cn_index_1m`/`cn_etf_1m`/ETF PCF/人气榜 Parquet）；另通过 ADR-05/16/19/20 单向只读读取 `quant_lake` 8 风格与因果 HMM 摘要。
-- **应用库读/写（`serendipity_app.sqlite`）**：`user_watchlist_item_v1`、`market_environment_snapshot_v2`、`sector_anomaly_snapshot_v2`、`market_discovery_candidate{_message,_revision}_v2`、`candidate_governance_event_v2`、`theme_{score,stage}_snapshot_v2`、`chain_opportunity_snapshot_v2`、`daily_brief_comment_v2`（以及可选 Choice 诊断表）。
+- **应用库读/写（`serendipity_app.sqlite`）**：`user_watchlist_item_v1`、`user_catalyst_event_v1`、`market_environment_snapshot_v2`、`sector_anomaly_snapshot_v2`、`market_discovery_candidate{_message,_revision}_v2`、`candidate_governance_event_v2`、`theme_{score,stage}_snapshot_v2`、`chain_opportunity_snapshot_v2`、`daily_brief_comment_v2`（以及可选 Choice 诊断表）。
 - **核心 API 清单**：
-  - `/api/v2/workspace/*`（**23** 端点：含 9 条总控脉搏/自选/跨库检索/盘后动线端点 + 14 条盘面深度 K 线/分时指标/资金矩阵/情绪天梯/宏观 ERP/ETF 被动流/东财人气四象限/筹码雷达端点）；
-  - `GET /api/v2/market-discovery/{readiness,qdc-sector-rotation,anomalies,anomaly-snapshots*,historical-evaluation*,candidates*}`、`POST /api/v2/market-discovery/{qdc-candidates,anomaly-runs,candidates*}`；
+  - `/api/v2/workspace/*`（**26** 端点：含 9 条总控脉搏/自选/跨库检索/盘后动线端点 + 14 条盘面深度 K 线/分时指标/资金矩阵/情绪天梯/宏观 ERP/ETF 被动流/东财人气四象限/筹码雷达端点 + 3 条 `R4` 未来 30 天催化日历与自定义事件端点）；
+  - `GET /api/v2/market-discovery/{readiness,qdc-sector-rotation,qdc-sector-rotation/dynamics,anomalies,anomaly-snapshots*,historical-evaluation*,candidates*}`、`POST /api/v2/market-discovery/{qdc-candidates,anomaly-runs,candidates*}`（**19** 端点）；
   - `GET/POST /api/v2/scores/market-environment`、`GET /api/v2/market/snapshot`；
   - `GET /api/v2/research/daily-brief`、`GET/POST /api/v2/research/daily-brief-comment`。
 
