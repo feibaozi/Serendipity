@@ -11,7 +11,10 @@ from app.market_discovery.candidates import (
     get_candidate_draft,
     list_candidate_drafts,
 )
-from app.platform_data.query_facade import get_qdc_sector_rotation
+from app.platform_data.query_facade import (
+    get_qdc_sector_rotation,
+    get_qdc_sector_rotation_dynamics,
+)
 from app.market_discovery.candidate_validation import validate_candidate
 from app.market_discovery.collaboration import (
     get_candidate_collaboration,
@@ -343,6 +346,27 @@ def get_market_discovery_qdc_sector_rotation(
             sector_type=sector_type,
             limit=limit,
             sort_by=sort_by,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return MarketDiscoveryResponse(ok=True, data=data, error=None)
+
+
+@router.get("/qdc-sector-rotation/dynamics", response_model=MarketDiscoveryResponse)
+def get_market_discovery_qdc_sector_rotation_dynamics(
+    trade_date: str | None = Query(default=None, min_length=8, max_length=10),
+    sector_type: str = Query(default="industry", pattern="^(all|industry|concept)$"),
+    window_days: int = Query(default=15, ge=5, le=30),
+    top_n: int = Query(default=15, ge=6, le=30),
+    select_by: str = Query(default="amount", pattern="^(amount|ret_5d|ret_1d)$"),
+) -> MarketDiscoveryResponse:
+    try:
+        data = get_qdc_sector_rotation_dynamics(
+            trade_date=trade_date,
+            sector_type=sector_type,
+            window_days=window_days,
+            top_n=top_n,
+            select_by=select_by,
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

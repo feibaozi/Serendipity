@@ -742,7 +742,7 @@ def test_n0n1_route_counts_320_and_news_policy_19(monkeypatch: pytest.MonkeyPatc
     app = create_app()
     v2_routes = [r for r in app.routes if getattr(r, "path", "").startswith("/api/v2")]
     np_routes = [r for r in v2_routes if getattr(r, "path", "").startswith("/api/v2/news-policy")]
-    assert len(v2_routes) == 364
+    assert len(v2_routes) == 365
     assert len(np_routes) == 19
     assert "app.api.research_lab" not in sys.modules
     assert "app.api.research_result_dialogue" not in sys.modules

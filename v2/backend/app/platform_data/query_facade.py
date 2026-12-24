@@ -41,6 +41,7 @@ from app.platform_data.queries.market_pulse import (
 )
 from app.platform_data.queries.sector_rotation import (
     get_qdc_sector_rotation,
+    get_qdc_sector_rotation_dynamics,
 )
 from app.platform_data.queries.stock_series import (
     get_backtest_price_grid,
@@ -76,6 +77,7 @@ __all__ = [
     "get_open_trade_days",
     "get_overseas_daily",
     "get_qdc_sector_rotation",
+    "get_qdc_sector_rotation_dynamics",
     "get_qdc_watermarks_overview",
     "get_source_observed_days",
     "get_stock_daily",

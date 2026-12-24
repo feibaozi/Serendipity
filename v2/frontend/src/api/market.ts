@@ -1026,6 +1026,94 @@ export function fetchQdcSectorRotation(options: {
   return getJson<ApiResponse<QdcSectorRotationData>>(`/api/v2/market-discovery/qdc-sector-rotation${suffix}`);
 }
 
+export type QdcRotationDynamicsSelectBy = 'amount' | 'ret_5d' | 'ret_1d';
+export type QdcRrgQuadrant = 'leading' | 'weakening' | 'lagging' | 'improving' | 'unknown';
+
+export interface QdcRotationDynamicsPoint {
+  trade_day: string;
+  close: number | null;
+  ret_1d: number | null;
+  amount: number | null;
+  rs_ratio: number | null;
+  rs_momentum: number | null;
+}
+
+export interface QdcRotationDynamicsBoard {
+  board_code: string;
+  name: string;
+  classification: string | null;
+  latest_amount: number | null;
+  ret_1d: number | null;
+  ret_5d: number | null;
+  ret_window: number | null;
+  latest_rs_ratio: number | null;
+  latest_rs_momentum: number | null;
+  latest_quadrant: QdcRrgQuadrant;
+  points: QdcRotationDynamicsPoint[];
+}
+
+export interface QdcRotationSpeedPoint {
+  trade_day: string;
+  rotation_speed: number | null;
+  top5_crowding_pct: number | null;
+  top5_retention_pct: number | null;
+  valid_board_count: number;
+  top1_board_code: string | null;
+  top1_board_name: string | null;
+  top1_ret_1d: number | null;
+}
+
+export interface QdcRotationRegimeSummary {
+  regime_code: 'crowded_mainline' | 'transition' | 'electric_fan' | 'unavailable';
+  regime_label: string;
+  latest_speed: number | null;
+  latest_crowding_pct: number | null;
+  latest_retention_pct: number | null;
+  strategy_hint: string;
+}
+
+export interface QdcSectorRotationDynamicsData {
+  trade_date: string | null;
+  system: string;
+  sector_type: 'all' | 'industry' | 'concept';
+  select_by: QdcRotationDynamicsSelectBy;
+  window_days: number;
+  top_n: number;
+  benchmark_code: string;
+  total_boards: number;
+  days: string[];
+  boards: QdcRotationDynamicsBoard[];
+  speed_series: QdcRotationSpeedPoint[];
+  regime_summary: QdcRotationRegimeSummary;
+  calendar_summary: {
+    top3_king: { board_code: string; name: string; top3_days: number; total_days: number } | null;
+    fastest_riser: { board_code: string; name: string; rank_gain: number } | null;
+    fastest_fader: { board_code: string; name: string; rank_gain: number } | null;
+  };
+  expected_member_count: number | null;
+  member_ranking_ready: boolean;
+  observation_scope_note: string;
+}
+
+export function fetchQdcSectorRotationDynamics(options: {
+  tradeDate?: string;
+  sectorType?: 'all' | 'industry' | 'concept';
+  windowDays?: number;
+  topN?: number;
+  selectBy?: QdcRotationDynamicsSelectBy;
+} = {}): Promise<ApiResponse<QdcSectorRotationDynamicsData>> {
+  const query = new URLSearchParams();
+  if (options.tradeDate) query.set('trade_date', options.tradeDate);
+  if (options.sectorType) query.set('sector_type', options.sectorType);
+  if (options.windowDays != null) query.set('window_days', String(options.windowDays));
+  if (options.topN != null) query.set('top_n', String(options.topN));
+  if (options.selectBy) query.set('select_by', options.selectBy);
+  const suffix = query.toString() ? `?${query.toString()}` : '';
+  return getJson<ApiResponse<QdcSectorRotationDynamicsData>>(
+    `/api/v2/market-discovery/qdc-sector-rotation/dynamics${suffix}`,
+  );
+}
+
 export function createQdcBoardCandidate(params: {
   tradeDate: string;
   boardCodes: string[];

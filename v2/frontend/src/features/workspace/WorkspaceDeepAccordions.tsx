@@ -522,10 +522,20 @@ export default function WorkspaceDeepAccordions({
                 : 'QDC 东财'
           }
           headerActions={
-            <button type="button" className="quiet-button" onClick={onOpenDiscovery}>
-              <ArrowUpRight size={14} />
-              打开市场发现
-            </button>
+            <div className="flex items-center gap-1.5">
+              <a
+                href="?view=discovery&section=radar&radar_tab=dynamics"
+                className="quiet-button"
+                style={{ textDecoration: 'none' }}
+              >
+                <ArrowUpRight size={14} />
+                动态轮动（RRG/日历/节奏）
+              </a>
+              <button type="button" className="quiet-button" onClick={onOpenDiscovery}>
+                <ArrowUpRight size={14} />
+                打开市场发现
+              </button>
+            </div>
           }
         >
           <div className="space-y-3" data-panel="eastmoney-rotation-accordion">

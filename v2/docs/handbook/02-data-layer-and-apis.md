@@ -1,7 +1,7 @@
 # 02 · 数据层架构、铺设标准、接口清单与特殊情况处理
 
 > **文档角色**：全站数据架构、存储契约、后端完整 API 清单、核心实体关系图谱及异常处理标准（如需逐表查询 113 张活跃表全字段/索引及列式湖 100 列定义，见 [modules/10-data-layer-schema-dictionary.md](modules/10-data-layer-schema-dictionary.md)；如需查阅 6 大主战区加工指标公式与玻璃箱解读，见 [modules/11-metrics-and-glassbox-handbook.md](modules/11-metrics-and-glassbox-handbook.md)）  
-> **核对日期**：2026-12-24（`v3.0-serendipity-os` 及盘面总控 M1-P1~P4 / 全站导航历史与保活 `N0–N4` / QDC 深度玻璃箱与外部参考 `E0–E7` + `EG1` 正式库补表核实：D 盘统一双库 `qdc_market.sqlite` + `serendipity_app.sqlite` + `market_cockpit.sqlite` 6 表 + `quant_lake/` 5 年 PIT / ETF 被动流 / 微观结构 6 特征、分离 Schema `schema_app_core.sql` **`86`** 核心表 / `schema_legacy_compat.sql` 74 兼容表、默认 **`364`** 活跃 `/api/v2` 路由）
+> **核对日期**：2026-12-24（`v3.0-serendipity-os` 及盘面总控 M1-P1~P4 / 全站导航历史与保活 `N0–N4` / QDC 深度玻璃箱与外部参考 `E0–E7` + `EG1` 正式库补表核实：D 盘统一双库 `qdc_market.sqlite` + `serendipity_app.sqlite` + `market_cockpit.sqlite` 6 表 + `quant_lake/` 5 年 PIT / ETF 被动流 / 微观结构 6 特征、分离 Schema `schema_app_core.sql` **`86`** 核心表 / `schema_legacy_compat.sql` 74 兼容表、默认 **`365`** 活跃 `/api/v2` 路由）
 
 ---
 
@@ -134,9 +134,9 @@ flowchart LR
 
 ---
 
-## 四、后端有效 API 路由清单（364 个默认活跃路由 + 1 隐藏路由）
+## 四、后端有效 API 路由清单（365 个默认活跃路由 + 1 隐藏路由）
 
-所有活跃业务接口由 `v2/backend/app/main.py` 挂载于 `/api/v2`（**25 个活跃路由模块，共 364 条默认路由**；在 `v3.0-serendipity-os` 329 条基础上，经统一 DPAPI LLM 凭证中心、盘面总控深度看盘 M1-P1~P4 及 QDC 深度拓展 `E0–E7` 合计演进至 364 条）。封存多 Agent 的 4 个路由模块（112 条路由）已于包 D0 改为条件内真正懒加载，默认 `SERENDIPITY_ENABLE_SEALED_MULTI_AGENT=0` 下既不挂载也不加载任何封存模块。
+所有活跃业务接口由 `v2/backend/app/main.py` 挂载于 `/api/v2`（**25 个活跃路由模块，共 365 条默认路由**；在 `v3.0-serendipity-os` 329 条基础上，经统一 DPAPI LLM 凭证中心、盘面总控深度看盘 M1-P1~P4、QDC 深度拓展 `E0–E7` 及东财动态板块轮动轨迹 API 合计演进至 365 条）。封存多 Agent 的 4 个路由模块（112 条路由）已于包 D0 改为条件内真正懒加载，默认 `SERENDIPITY_ENABLE_SEALED_MULTI_AGENT=0` 下既不挂载也不加载任何封存模块。
 
 ### 4.1 主平台活跃路由模块全量清册
 
@@ -147,7 +147,7 @@ flowchart LR
 | `data_history.py` | `/history` | 7 | `GET /qdc-watermarks`、`GET /quality/sector-daily/system`、`GET /quality/gap-jobs`、`POST /quality/financial-gap-jobs`、`POST /quality/gap-jobs/{job_id}/run`、`POST /jobs/stock-daily`、`GET /jobs/stock-daily/{job_id}` | 仅保留 QDC 水位别名、系统板块日线质量与领域配置页补数作业 7 条活跃路由（已下线 61 条旧多源巡检/补数路由） |
 | `market.py` | `/market` | 3 | `GET /snapshot`, `GET/POST /snapshot/evidence` | 盘面快照（直连 `qdc_market.sqlite`） |
 | `market_universe.py` | `/universe` | 8 | `GET /scope`、`GET/POST /sectors/source-audit`、`POST /sectors/full-audit`、`GET /sectors/quality/overview`、`GET /sectors/crosswalk`、`GET /sectors/choice-industry-boundaries`、`GET /sectors/choice-catalog` | 仅保留宇宙作用域、全市场板块与口径对照 8 条活跃路由（已下线 64 条旧宇宙补数/主数据扫描路由） |
-| `market_discovery.py` | `/market-discovery` | 18 | `GET /readiness`（东财默认一等源 + Choice 可选）, `GET /qdc-sector-rotation`（纯读 `qdc_market.sqlite` 东财 1,094 板块 1D/5D/10D/20D 涨幅与相对沪深300超额、上涨扩散度、1D/5D 主力净流入及 Top 3 领涨股，实测 `<500ms`、严格遵循 ADR-02）, `POST /qdc-candidates`（支持 1–3 个 QDC 东财板块直出反向发现候选草稿并接入候选协同与领域向导，0 Choice 依赖）, `GET /anomalies`, `POST /anomaly-runs`, `GET /anomaly-snapshots*`, `GET /historical-evaluation*`, `GET/POST /candidates*` | QDC 东财原生异动轮动雷达与反向发现 |
+| `market_discovery.py` | `/market-discovery` | 19 | `GET /readiness`（东财默认一等源 + Choice 可选）, `GET /qdc-sector-rotation`（纯读 `qdc_market.sqlite` 东财 1,094 板块 1D/5D/10D/20D 涨幅与相对沪深300超额、上涨扩散度、1D/5D 主力净流入及 Top 3 领涨股，实测 `<500ms`、严格遵循 ADR-02）, `GET /qdc-sector-rotation/dynamics`（纯读多日动态轮动轨迹：支持行业/全部/概念切换，返回 JdK-style RRG 相对旋转轨迹、N 日日历排位/热力汇总、全池 Spearman 轮动速度与 Top 5 成交额拥挤度曲线及 0-LLM 节奏规则建议）, `POST /qdc-candidates`（支持 1–3 个 QDC 东财板块直出反向发现候选草稿并接入候选协同与领域向导，0 Choice 依赖）, `GET /anomalies`, `POST /anomaly-runs`, `GET /anomaly-snapshots*`, `GET /historical-evaluation*`, `GET/POST /candidates*` | QDC 东财原生异动轮动雷达与反向发现 |
 | `domains.py` | `/domains` | 24 | `POST /config/{chat,preview,save,diff}`（`chat` 与 `initialization` 强制 `confirm_paid_llm=true` 否则 403；放宽对话历史长度并内置 `chain_quality_repair` 自动补齐 `object_identity` 与非 A 股/海外参考节点自动归入 `structural_group`；`diff` 只读对比草稿与现行配置/可复用绑定数及纯度权重变更 `weight_changes`）、`GET /eastmoney-seed-stocks`（1–3 个东财板块核验种子股，ADR-02 `expected_member_count=NULL, member_ranking_ready=False`）、`GET ""`、`GET /{id}/config/raw`（透传节点 `stock_weights`）、`GET /{id}/chain-market-heatmap`（Layer 0/1/2 QDC 1D/5D/20D 等权与纯度加权实时热力及主力净流入，支持 `min_exposure_weight` 过滤）、`POST /snapshots/refresh-all` & `POST /{id}/snapshots/refresh`（纯只读 QDC 驱动、0 LLM 单日/近 90 日批量幂等刷新，写 `qdc_native_all_a`）、`GET /{id}/qdc-coverage`（支持 `min_exposure_weight`）、`GET/POST /{id}/initialization*`（直连只读 QDC `get_domain_qdc_market_coverage`）、`GET /{id}/{overview,themes,chain-opportunities*}`、`GET/POST /{id}/themes/{tid}/{score-snapshots,stage-history,evidence}` | 领域配置统一创建与可视化编辑、公司纯度权重、QDC 实时产业链热力与覆盖核验、0 LLM 领域快照引擎（方案 A 脱钩旧宇宙表） |
 | `stocks.py` | `/stocks` | 8 | `GET /search`, `GET /{symbol}/profile`, `GET /{symbol}/evaluation`, `GET /{symbol}/qdc-intel`（0-LLM QDC 4 座免费富矿深度情报，`formal_score_impact=False`）, `GET /{symbol}/graph-exposure`（0-LLM M2 纯度/`rev=4` 传导暴露）, **E2/E3/E4 深度尽调扩展（+3 条）**：`GET /{symbol}/chip-and-inst`（筹码解禁/大宗交易/重要股东增减持/户数与机构调研明细，严格 `ann_date` 口径）、`GET /{symbol}/etf-passive-flow`（ETF 每日 PCF 穿透被动资金流拆解，剔除拆分日与 `substitution_flag=2`）、`GET /{symbol}/heat-and-cb`（东财逻辑热词 + 存续可转债 1m T+0 领先滞后与分笔主买主卖，上海时区 UTC+8 精确对齐） | 个股评价与深度尽调核心入口（`stock_fact_rule_v3` + QDC 零拷贝只读多维玻璃箱拆解，0 LLM、0 写正式库） |
 | `scores.py` | `/scores` | 6 | `GET/POST /market-environment`, `GET /stocks/{symbol}/{fact-score,context-score}`, `GET/POST /stocks/{symbol}/evidence` | 市场环境与个股事实分/研究适配分 |

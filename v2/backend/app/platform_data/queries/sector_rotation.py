@@ -499,3 +499,536 @@ def get_qdc_sector_rotation(
         }
     finally:
         conn.close()
+
+
+def _rank_values(values: list[float]) -> list[float]:
+    """Compute average-tie ranks (1-based) for Spearman correlation."""
+    n = len(values)
+    indexed = sorted(enumerate(values), key=lambda pair: pair[1])
+    ranks = [0.0] * n
+    i = 0
+    while i < n:
+        j = i
+        while j + 1 < n and indexed[j + 1][1] == indexed[i][1]:
+            j += 1
+        avg_rank = (i + j) / 2.0 + 1.0
+        for k in range(i, j + 1):
+            ranks[indexed[k][0]] = avg_rank
+        i = j + 1
+    return ranks
+
+
+def _spearman_corr(xs: list[float], ys: list[float]) -> float | None:
+    n = len(xs)
+    if n < 5 or n != len(ys):
+        return None
+    rx = _rank_values(xs)
+    ry = _rank_values(ys)
+    mx = sum(rx) / n
+    my = sum(ry) / n
+    num = sum((rx[i] - mx) * (ry[i] - my) for i in range(n))
+    den_x = sum((rx[i] - mx) ** 2 for i in range(n))
+    den_y = sum((ry[i] - my) ** 2 for i in range(n))
+    if den_x <= 0.0 or den_y <= 0.0:
+        return None
+    return num / ((den_x * den_y) ** 0.5)
+
+
+def _rrg_quadrant(rs_ratio: float | None, rs_momentum: float | None) -> str:
+    if rs_ratio is None or rs_momentum is None:
+        return "unknown"
+    if rs_ratio >= 100.0 and rs_momentum >= 100.0:
+        return "leading"
+    if rs_ratio >= 100.0 and rs_momentum < 100.0:
+        return "weakening"
+    if rs_ratio < 100.0 and rs_momentum < 100.0:
+        return "lagging"
+    return "improving"
+
+
+def get_qdc_sector_rotation_dynamics(
+    *,
+    trade_date: str | None = None,
+    sector_type: str = "industry",
+    window_days: int = 15,
+    top_n: int = 15,
+    select_by: str = "amount",
+    system: str = "eastmoney",
+    store_path: str | Path | None = None,
+) -> dict[str, Any]:
+    """Read-only multi-day sector rotation dynamics (RRG trails, N-day calendar ranks, speed & crowding)."""
+    if sector_type not in {"all", "industry", "concept"}:
+        raise ValueError(f"Unsupported sector_type: {sector_type}")
+    if select_by not in {"amount", "ret_5d", "ret_1d"}:
+        raise ValueError(f"Unsupported select_by: {select_by}")
+    window_days = max(5, min(int(window_days), 30))
+    top_n = max(6, min(int(top_n), 30))
+    if trade_date:
+        date.fromisoformat(trade_date)
+
+    warmup_days = 16
+    conn = connect_ro(_resolve_store(store_path))
+    try:
+        if trade_date:
+            target_day = trade_date
+        else:
+            row = conn.execute(
+                "SELECT MAX(trade_day) FROM board_daily WHERE system=?",
+                (system,),
+            ).fetchone()
+            target_day = str(row[0]) if row and row[0] else None
+
+        empty_payload: dict[str, Any] = {
+            "trade_date": target_day or trade_date,
+            "system": system,
+            "sector_type": sector_type,
+            "select_by": select_by,
+            "window_days": window_days,
+            "top_n": top_n,
+            "benchmark_code": BENCHMARK_INDEX_CODE,
+            "total_boards": 0,
+            "days": [],
+            "boards": [],
+            "speed_series": [],
+            "regime_summary": {
+                "regime_code": "unavailable",
+                "regime_label": "暂无轮动节奏数据",
+                "latest_speed": None,
+                "latest_crowding_pct": None,
+                "latest_retention_pct": None,
+                "strategy_hint": "当前交易日区间暂无足够的东财板块日线历史。",
+            },
+            "calendar_summary": {
+                "top3_king": None,
+                "fastest_riser": None,
+                "fastest_fader": None,
+            },
+            "expected_member_count": None,
+            "member_ranking_ready": False,
+            "observation_scope_note": OBSERVATION_SCOPE_NOTE,
+        }
+
+        if not target_day:
+            return empty_payload
+
+        raw_days = [
+            str(r[0])
+            for r in conn.execute(
+                """
+                SELECT DISTINCT trade_day
+                FROM board_daily
+                WHERE system=? AND trade_day<=?
+                ORDER BY trade_day DESC
+                LIMIT ?
+                """,
+                (system, target_day, window_days + warmup_days),
+            ).fetchall()
+        ]
+        if not raw_days:
+            return empty_payload
+
+        all_days = list(reversed(raw_days))
+        effective_target = all_days[-1]
+        output_days = all_days[-window_days:]
+        output_start_idx = len(all_days) - len(output_days)
+
+        # Fetch board metadata on effective_target (fallback to latest directory day <= effective_target)
+        dir_day_row = conn.execute(
+            "SELECT MAX(trade_day) FROM board_directory WHERE system=? AND trade_day<=?",
+            (system, effective_target),
+        ).fetchone()
+        dir_day = str(dir_day_row[0]) if dir_day_row and dir_day_row[0] else effective_target
+
+        dir_rows = conn.execute(
+            """
+            SELECT board_code, name, classification, directory_pct, publication_id
+            FROM board_directory
+            WHERE system=? AND trade_day=?
+            ORDER BY board_code ASC, publication_id DESC
+            """,
+            (system, dir_day),
+        ).fetchall()
+        dir_map = _dedup_latest_by_first_col(dir_rows)
+
+        # Bulk load board_daily over all_days
+        ph = ",".join("?" for _ in all_days)
+        daily_by_code: dict[str, dict[str, dict[str, float | None]]] = {}
+        for r in conn.execute(
+            f"""
+            SELECT board_code, trade_day, close, price_pct, amount, publication_id
+            FROM board_daily
+            WHERE system=? AND trade_day IN ({ph})
+            ORDER BY board_code ASC, trade_day ASC, publication_id DESC
+            """,
+            [system, *all_days],
+        ).fetchall():
+            bcode = str(r["board_code"])
+            tday = str(r["trade_day"])
+            slot = daily_by_code.setdefault(bcode, {})
+            if tday not in slot:
+                slot[tday] = {
+                    "close": float(r["close"]) if r["close"] is not None else None,
+                    "price_pct": float(r["price_pct"]) if r["price_pct"] is not None else None,
+                    "amount": float(r["amount"]) if r["amount"] is not None else None,
+                }
+
+        # Filter codes by sector_type
+        all_codes = sorted(set(daily_by_code) | set(dir_map))
+        filtered_codes = [
+            code
+            for code in all_codes
+            if _matches_sector_type(
+                dir_map[code]["classification"] if code in dir_map else None,
+                sector_type,
+            )
+            and code in daily_by_code
+        ]
+        if not filtered_codes:
+            empty_payload["trade_date"] = effective_target
+            return empty_payload
+
+        # Load benchmark index_daily over all_days
+        bench_close: dict[str, float] = {}
+        for r in conn.execute(
+            f"""
+            SELECT trade_day, close, publication_id
+            FROM index_daily
+            WHERE index_code=? AND trade_day IN ({ph})
+            ORDER BY trade_day ASC, publication_id DESC
+            """,
+            [BENCHMARK_INDEX_CODE, *all_days],
+        ).fetchall():
+            tday = str(r["trade_day"])
+            if tday not in bench_close and r["close"] is not None:
+                bench_close[tday] = float(r["close"])
+
+        # Precompute per-board daily return series across all_days
+        day_rets_by_code: dict[str, list[float | None]] = {}
+        day_closes_by_code: dict[str, list[float | None]] = {}
+        day_amounts_by_code: dict[str, list[float | None]] = {}
+
+        for code in filtered_codes:
+            series = daily_by_code[code]
+            rets: list[float | None] = []
+            closes: list[float | None] = []
+            amounts: list[float | None] = []
+            prev_close: float | None = None
+            for tday in all_days:
+                rec = series.get(tday)
+                c = rec["close"] if rec else None
+                pct = rec["price_pct"] if rec else None
+                amt = rec["amount"] if rec else None
+                if pct is None and c is not None and prev_close is not None and prev_close > 0:
+                    pct = ((c / prev_close) - 1.0) * 100.0
+                rets.append(round(pct, 2) if pct is not None else None)
+                closes.append(c)
+                amounts.append(amt)
+                if c is not None and c > 0:
+                    prev_close = c
+            day_rets_by_code[code] = rets
+            day_closes_by_code[code] = closes
+            day_amounts_by_code[code] = amounts
+
+        # 1. Market-wide Rotation Speed & Top-5 Crowding over output_days (uses ALL filtered_codes)
+        speed_series: list[dict[str, Any]] = []
+        for idx in range(output_start_idx, len(all_days)):
+            tday = all_days[idx]
+            cur_valid_rets: list[tuple[str, float]] = []
+            cur_amounts: list[float] = []
+            for code in filtered_codes:
+                r_cur = day_rets_by_code[code][idx]
+                if r_cur is not None:
+                    cur_valid_rets.append((code, r_cur))
+                amt = day_amounts_by_code[code][idx]
+                if amt is not None and amt > 0:
+                    cur_amounts.append(amt)
+
+            cur_valid_rets.sort(key=lambda pair: pair[1], reverse=True)
+            top1_code = cur_valid_rets[0][0] if cur_valid_rets else None
+            top1_ret = cur_valid_rets[0][1] if cur_valid_rets else None
+            top1_name = (
+                (dir_map[top1_code]["name"] if top1_code and top1_code in dir_map and dir_map[top1_code]["name"] else top1_code)
+                if top1_code
+                else None
+            )
+
+            rotation_speed: float | None = None
+            top5_retention_pct: float | None = None
+            if idx > 0:
+                xs: list[float] = []
+                ys: list[float] = []
+                prev_valid_rets: list[tuple[str, float]] = []
+                for code in filtered_codes:
+                    r_prev = day_rets_by_code[code][idx - 1]
+                    r_cur = day_rets_by_code[code][idx]
+                    if r_prev is not None:
+                        prev_valid_rets.append((code, r_prev))
+                    if r_prev is not None and r_cur is not None:
+                        xs.append(r_prev)
+                        ys.append(r_cur)
+                rho = _spearman_corr(xs, ys)
+                if rho is not None:
+                    rotation_speed = round(max(0.0, min(100.0, 100.0 * (1.0 - rho) / 2.0)), 1)
+                if len(cur_valid_rets) >= 5 and len(prev_valid_rets) >= 5:
+                    prev_valid_rets.sort(key=lambda pair: pair[1], reverse=True)
+                    cur_top5 = {c for c, _ in cur_valid_rets[:5]}
+                    prev_top5 = {c for c, _ in prev_valid_rets[:5]}
+                    top5_retention_pct = round(len(cur_top5 & prev_top5) / 5.0 * 100.0, 1)
+
+            top5_crowding_pct: float | None = None
+            if len(cur_amounts) >= 5:
+                total_amt = sum(cur_amounts)
+                if total_amt > 0:
+                    cur_amounts.sort(reverse=True)
+                    top5_crowding_pct = round(sum(cur_amounts[:5]) / total_amt * 100.0, 2)
+
+            speed_series.append(
+                {
+                    "trade_day": tday,
+                    "rotation_speed": rotation_speed,
+                    "top5_crowding_pct": top5_crowding_pct,
+                    "top5_retention_pct": top5_retention_pct,
+                    "valid_board_count": len(cur_valid_rets),
+                    "top1_board_code": top1_code,
+                    "top1_board_name": top1_name,
+                    "top1_ret_1d": top1_ret,
+                }
+            )
+
+        # Regime summary from latest valid point
+        latest_speed = next((p["rotation_speed"] for p in reversed(speed_series) if p["rotation_speed"] is not None), None)
+        latest_crowd = next((p["top5_crowding_pct"] for p in reversed(speed_series) if p["top5_crowding_pct"] is not None), None)
+        latest_retention = next((p["top5_retention_pct"] for p in reversed(speed_series) if p["top5_retention_pct"] is not None), None)
+
+        if latest_speed is None:
+            regime_summary = {
+                "regime_code": "unavailable",
+                "regime_label": "轮动样本不足",
+                "latest_speed": None,
+                "latest_crowding_pct": latest_crowd,
+                "latest_retention_pct": latest_retention,
+                "strategy_hint": "缺少连续两日有效板块涨跌数据，暂无法判定轮动节奏。",
+            }
+        elif latest_speed >= 62.0:
+            regime_summary = {
+                "regime_code": "electric_fan",
+                "regime_label": "高速电风扇轮动期",
+                "latest_speed": latest_speed,
+                "latest_crowding_pct": latest_crowd,
+                "latest_retention_pct": latest_retention,
+                "strategy_hint": "板块排序日间反转显著，慎追当日领涨高位板块，优先低吸潜伏或控制仓位等待主线收敛。",
+            }
+        elif latest_speed <= 35.0 and (latest_crowd is None or latest_crowd >= 22.0):
+            regime_summary = {
+                "regime_code": "crowded_mainline",
+                "regime_label": "主线持续抱团期",
+                "latest_speed": latest_speed,
+                "latest_crowding_pct": latest_crowd,
+                "latest_retention_pct": latest_retention,
+                "strategy_hint": "领涨主线持续性较强，可围绕核心前排顺势跟踪；若 Top 5 拥挤度超过 28% 需警惕放量分歧。",
+            }
+        else:
+            regime_summary = {
+                "regime_code": "transition",
+                "regime_label": "过渡切变观察期",
+                "latest_speed": latest_speed,
+                "latest_crowding_pct": latest_crowd,
+                "latest_retention_pct": latest_retention,
+                "strategy_hint": "老主线分歧与新方向试探并存，重点关注 RRG 从「改善 Improving」向右上方突破的板块。",
+            }
+
+        # 2. Select Top-N boards for RRG & Calendar display
+        min_obs_needed = max(3, len(output_days) // 2)
+        scored_candidates: list[tuple[float, str]] = []
+        last_idx = len(all_days) - 1
+        idx_5d = max(0, last_idx - 5)
+
+        for code in filtered_codes:
+            out_rets = [r for r in day_rets_by_code[code][output_start_idx:] if r is not None]
+            if len(out_rets) < min_obs_needed:
+                continue
+            closes = day_closes_by_code[code]
+            amts = [a for a in day_amounts_by_code[code][max(0, last_idx - 4) : last_idx + 1] if a is not None and a > 0]
+            ret_1d_last = day_rets_by_code[code][last_idx]
+            ret_5d_val = _pct_return(closes[last_idx], closes[idx_5d])
+            if select_by == "amount":
+                metric = (sum(amts) / len(amts)) if amts else -1.0
+            elif select_by == "ret_5d":
+                metric = ret_5d_val if ret_5d_val is not None else -1e9
+            else:
+                metric = ret_1d_last if ret_1d_last is not None else -1e9
+            scored_candidates.append((metric, code))
+
+        scored_candidates.sort(key=lambda pair: (-pair[0], pair[1]))
+        selected_codes = [code for _, code in scored_candidates[:top_n]]
+
+        # 3. Compute JdK-style RRG trajectories for selected_codes
+        boards_payload: list[dict[str, Any]] = []
+        for code in selected_codes:
+            drow = dir_map.get(code)
+            name = str(drow["name"]) if drow and drow["name"] else code
+            classification = str(drow["classification"]) if drow and drow["classification"] else None
+            closes = day_closes_by_code[code]
+            rets = day_rets_by_code[code]
+            amounts = day_amounts_by_code[code]
+
+            # Build relative strength raw series vs benchmark
+            rs_raw: list[float | None] = []
+            for i, tday in enumerate(all_days):
+                c = closes[i]
+                bc = bench_close.get(tday)
+                if c is not None and c > 0 and bc is not None and bc > 0:
+                    rs_raw.append(c / bc)
+                else:
+                    rs_raw.append(None)
+
+            # 10D baseline normalization -> 5D SMA => RS-Ratio
+            rs_norm: list[float | None] = []
+            for i in range(len(all_days)):
+                cur = rs_raw[i]
+                if cur is None:
+                    rs_norm.append(None)
+                    continue
+                win = [v for v in rs_raw[max(0, i - 9) : i + 1] if v is not None]
+                mean_w = sum(win) / len(win) if win else 0.0
+                rs_norm.append(100.0 * cur / mean_w if mean_w > 0 else None)
+
+            rs_ratio_all: list[float | None] = []
+            for i in range(len(all_days)):
+                win = [v for v in rs_norm[max(0, i - 4) : i + 1] if v is not None]
+                rs_ratio_all.append(sum(win) / len(win) if win else None)
+
+            # 5D momentum ratio -> 3D SMA => RS-Momentum
+            rs_mom_raw: list[float | None] = []
+            for i in range(len(all_days)):
+                cur = rs_ratio_all[i]
+                if cur is None:
+                    rs_mom_raw.append(None)
+                    continue
+                win = [v for v in rs_ratio_all[max(0, i - 4) : i + 1] if v is not None]
+                mean_w = sum(win) / len(win) if win else 0.0
+                rs_mom_raw.append(100.0 * cur / mean_w if mean_w > 0 else None)
+
+            rs_mom_all: list[float | None] = []
+            for i in range(len(all_days)):
+                win = [v for v in rs_mom_raw[max(0, i - 2) : i + 1] if v is not None]
+                rs_mom_all.append(sum(win) / len(win) if win else None)
+
+            points: list[dict[str, Any]] = []
+            for i in range(output_start_idx, len(all_days)):
+                points.append(
+                    {
+                        "trade_day": all_days[i],
+                        "close": _round_or_none(closes[i], 2),
+                        "ret_1d": rets[i],
+                        "amount": _round_or_none(amounts[i], 2),
+                        "rs_ratio": _round_or_none(rs_ratio_all[i], 2),
+                        "rs_momentum": _round_or_none(rs_mom_all[i], 2),
+                    }
+                )
+
+            latest_pt = points[-1] if points else None
+            ret_5d_val = _pct_return(closes[last_idx], closes[idx_5d])
+            first_out_close = next((c for c in closes[output_start_idx:] if c is not None and c > 0), None)
+            ret_win_val = _pct_return(closes[last_idx], first_out_close)
+            latest_amt = next((a for a in reversed(amounts[output_start_idx:]) if a is not None), None)
+
+            boards_payload.append(
+                {
+                    "board_code": code,
+                    "name": name,
+                    "classification": classification,
+                    "latest_amount": _round_or_none(latest_amt, 2),
+                    "ret_1d": latest_pt["ret_1d"] if latest_pt else None,
+                    "ret_5d": ret_5d_val,
+                    "ret_window": ret_win_val,
+                    "latest_rs_ratio": latest_pt["rs_ratio"] if latest_pt else None,
+                    "latest_rs_momentum": latest_pt["rs_momentum"] if latest_pt else None,
+                    "latest_quadrant": _rrg_quadrant(
+                        latest_pt["rs_ratio"] if latest_pt else None,
+                        latest_pt["rs_momentum"] if latest_pt else None,
+                    ),
+                    "points": points,
+                }
+            )
+
+        # 4. Calendar summaries across selected boards over output_days
+        top3_counts: dict[str, int] = {b["board_code"]: 0 for b in boards_payload}
+        ranks_by_board: dict[str, list[int]] = {b["board_code"]: [] for b in boards_payload}
+        for d_i in range(len(output_days)):
+            day_slice = [
+                (b["board_code"], b["points"][d_i]["ret_1d"])
+                for b in boards_payload
+                if d_i < len(b["points"]) and b["points"][d_i]["ret_1d"] is not None
+            ]
+            day_slice.sort(key=lambda pair: (-float(pair[1]), pair[0]))
+            for r_idx, (bcode, _) in enumerate(day_slice):
+                rank_num = r_idx + 1
+                ranks_by_board[bcode].append(rank_num)
+                if rank_num <= 3:
+                    top3_counts[bcode] = top3_counts.get(bcode, 0) + 1
+
+        name_by_code = {b["board_code"]: b["name"] for b in boards_payload}
+        top3_king = None
+        if top3_counts:
+            king_code = max(top3_counts.keys(), key=lambda c: (top3_counts[c], c))
+            top3_king = {
+                "board_code": king_code,
+                "name": name_by_code.get(king_code, king_code),
+                "top3_days": top3_counts[king_code],
+                "total_days": len(output_days),
+            }
+
+        rank_shifts: list[tuple[float, str]] = []
+        for bcode, rlist in ranks_by_board.items():
+            if len(rlist) < 4:
+                continue
+            half = len(rlist) // 2
+            early_avg = sum(rlist[:half]) / half
+            late_avg = sum(rlist[-half:]) / half
+            rank_shifts.append((round(early_avg - late_avg, 1), bcode))
+        rank_shifts.sort(key=lambda pair: (-pair[0], pair[1]))
+
+        fastest_riser = (
+            {
+                "board_code": rank_shifts[0][1],
+                "name": name_by_code.get(rank_shifts[0][1], rank_shifts[0][1]),
+                "rank_gain": rank_shifts[0][0],
+            }
+            if rank_shifts
+            else None
+        )
+        fastest_fader = (
+            {
+                "board_code": rank_shifts[-1][1],
+                "name": name_by_code.get(rank_shifts[-1][1], rank_shifts[-1][1]),
+                "rank_gain": rank_shifts[-1][0],
+            }
+            if rank_shifts
+            else None
+        )
+
+        return {
+            "trade_date": effective_target,
+            "system": system,
+            "sector_type": sector_type,
+            "select_by": select_by,
+            "window_days": len(output_days),
+            "top_n": len(boards_payload),
+            "benchmark_code": BENCHMARK_INDEX_CODE,
+            "total_boards": len(filtered_codes),
+            "days": output_days,
+            "boards": boards_payload,
+            "speed_series": speed_series,
+            "regime_summary": regime_summary,
+            "calendar_summary": {
+                "top3_king": top3_king,
+                "fastest_riser": fastest_riser,
+                "fastest_fader": fastest_fader,
+            },
+            "expected_member_count": None,
+            "member_ranking_ready": False,
+            "observation_scope_note": OBSERVATION_SCOPE_NOTE,
+        }
+    finally:
+        conn.close()

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, Check, CheckCircle2, ChevronDown, Flame, LayoutGrid, Layers3, ListChecks, Pause, Play, RefreshCw, Send, ShieldAlert, ShieldCheck, Sparkles, X } from 'lucide-react';
+import { Activity, Check, CheckCircle2, ChevronDown, Compass, Flame, LayoutGrid, Layers3, ListChecks, Pause, Play, RefreshCw, Send, ShieldAlert, ShieldCheck, Sparkles, X } from 'lucide-react';
 import {
   createMarketDiscoveryAnomalyRun,
   createMarketDiscoveryCandidate,
@@ -38,6 +38,7 @@ import { FluidTabs } from './ui';
 import { useMarketDiscoveryBoardState } from '../features/discovery/useMarketDiscoveryBoardState';
 
 const ChipInstRadarStrip = lazy(() => import('./discovery/ChipInstRadarStrip'));
+const SectorRotationDynamicsPanel = lazy(() => import('./discovery/SectorRotationDynamicsPanel'));
 
 const FACTOR_LABELS: Record<string, string> = {
   relative_strength: '相对强度',
@@ -511,7 +512,13 @@ export function MarketDiscoveryPanel({
   const [readiness, setReadiness] = useState<MarketDiscoveryReadiness | null>(null);
   const [readinessLoading, setReadinessLoading] = useState(false);
   const [readinessMessage, setReadinessMessage] = useState<string | null>(null);
-  const [radarTab, setRadarTab] = useState<'treemap' | 'rotation'>('treemap');
+  const [radarTab, setRadarTab] = useState<'treemap' | 'rotation' | 'dynamics'>(() => {
+    if (typeof window !== 'undefined') {
+      const p = new URLSearchParams(window.location.search).get('radar_tab');
+      if (p === 'dynamics' || p === 'rotation' || p === 'treemap') return p;
+    }
+    return 'treemap';
+  });
   const [rotationData, setRotationData] = useState<QdcSectorRotationData | null>(null);
   const [rotationLoading, setRotationLoading] = useState(false);
   const [rotationError, setRotationError] = useState<string | null>(null);
@@ -962,10 +969,11 @@ export function MarketDiscoveryPanel({
             <strong><ShieldCheck size={15} />东财 1,094 板块原生异动 &amp; 资金轮动雷达（QDC 一等源）</strong>
             <span>{tradeDate} · 纯读 qdc_market.sqlite（共 {publishedBoardReadiness?.sector_scope.sector_count ?? rotationData?.total_boards ?? 0} 个板块 · 0 外部行情请求）</span>
           </div>
-          <FluidTabs<'treemap' | 'rotation'>
+          <FluidTabs<'treemap' | 'rotation' | 'dynamics'>
             options={[
               { id: 'treemap', label: '面积热力图 & 成员', icon: <LayoutGrid size={13} /> },
               { id: 'rotation', label: '多周期资金轮动矩阵', icon: <Flame size={13} /> },
+              { id: 'dynamics', label: '动态轮动（RRG / 日历 / 节奏）', icon: <Compass size={13} /> },
             ]}
             value={radarTab}
             onChange={setRadarTab}
@@ -1026,7 +1034,7 @@ export function MarketDiscoveryPanel({
               {rotationLoading ? '正在加载 QDC 东财已发布板块…' : '当前交易日暂无 QDC 东财已发布板块观测数据。'}
             </div>
           )
-        ) : (
+        ) : radarTab === 'rotation' ? (
           <SectorRotationHeatmap
             data={rotationData}
             loading={rotationLoading}
@@ -1042,6 +1050,17 @@ export function MarketDiscoveryPanel({
               setRadarTab('treemap');
             }}
           />
+        ) : (
+          <Suspense fallback={<div className="panel-loading">正在加载动态轮动实验室（RRG / 日历排名 / 轮动速度与拥挤度）…</div>}>
+            <SectorRotationDynamicsPanel
+              tradeDate={tradeDate}
+              initialSectorType={sectorType === 'concept' ? 'concept' : sectorType === 'all' ? 'all' : 'industry'}
+              onSelectBoardForDetail={(boardCode) => {
+                setFocusedBoardCode(boardCode);
+                setRadarTab('treemap');
+              }}
+            />
+          </Suspense>
         )}
       </section>
 
