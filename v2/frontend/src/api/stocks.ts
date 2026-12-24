@@ -1087,6 +1087,15 @@ export type CompareFreq = '1d' | '1w' | '1M' | '1m' | '5m';
 export type ComparePresetWindow = 'ytd' | '1y' | '3y';
 export type CompareMetricKind = 'timeseries' | 'snapshot' | 'matrix' | 'macro_anchor';
 
+export interface CompareCarryContext {
+  symbols: string[];
+  freq?: CompareFreq;
+  startDate?: string;
+  endDate?: string;
+  intradayDate?: string;
+  benchmark?: string;
+}
+
 export interface StockComparePayload {
   symbols: Array<string | { symbol: string; asset_type?: CompareAssetType | 'auto' }>;
   window_days?: number;

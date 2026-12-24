@@ -1,5 +1,6 @@
 import React, { lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, Copy, FileText } from 'lucide-react';
+import type { CompareCarryContext } from '../../api/stocks';
 import type {
   DailyBriefCatalyst,
   DailyBriefComment,
@@ -103,7 +104,17 @@ export interface WorkspacePageContext {
     section?: SectionKey,
   ) => void;
   researchFilters: ResearchFilterState;
-  onNavigateTo?: (nextView: ViewKey, nextSection?: SectionKey, detail?: { terminalSymbol?: string; terminalMode?: string; terminalIntradayDate?: string; terminalDetail?: string }) => void;
+  onNavigateTo?: (
+    nextView: ViewKey,
+    nextSection?: SectionKey,
+    detail?: {
+      terminalSymbol?: string;
+      terminalMode?: string;
+      terminalIntradayDate?: string;
+      terminalDetail?: string;
+      compareContext?: CompareCarryContext;
+    },
+  ) => void;
   terminalSync?: { symbol?: string; mode?: '1d' | '1w' | '1M' | '1m' | '5m' | '15m' | '30m' | '60m'; intradayDate?: string; seq: number };
 }
 
@@ -535,6 +546,9 @@ export function WorkspacePage({
               externalSync={terminalSync}
               onSelectTradeDate={selectDailyBriefDate}
               onPickStock={(code) => pickStock(code)}
+              onCarryToCompare={(ctx) => {
+                onNavigateTo?.('stock', 'compare', { compareContext: ctx });
+              }}
               onTerminalStateChange={(detail) => {
                 onNavigateTo?.('workspace', 'terminal', {
                   terminalSymbol: detail.symbol,

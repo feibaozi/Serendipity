@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react';
+import type { CompareCarryContext } from '../../api/stocks';
 import type {
   ChainOpportunity,
   DomainListItem,
@@ -51,6 +52,7 @@ export interface ResearchPageComponents {
 
 export interface ResearchPageContext {
   section: SectionKey;
+  compareContext?: CompareCarryContext;
   researchSampleReadiness: ResearchSampleReadiness | null;
   domains: DomainListItem[];
   researchEvents: ResearchEventSummary[];

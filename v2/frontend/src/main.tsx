@@ -24,6 +24,7 @@ import { BacktestView, useBacktestWorkspaceState } from './features/backtests/Ba
 import { MarketDiscoveryView } from './features/discovery/MarketDiscoveryView';
 import { DomainSelector } from './features/domains/DomainPanels';
 import { DomainResearchView, useDomainWorkspaceState } from './features/domains/DomainResearchView';
+import type { CompareCarryContext } from './api/stocks';
 import { StockResearchView, useResearchTrackingState } from './features/research/StockResearchView';
 import { useStockResearchState, type StockResearchContext } from './features/research/useStockResearchState';
 import { SideNav } from './features/shell/SideNav';
@@ -127,6 +128,7 @@ function App() {
     intradayDate?: string;
     seq: number;
   }>({ seq: 0 });
+  const [compareCarryState, setCompareCarryState] = useState<CompareCarryContext | undefined>(undefined);
 
   const handleBootComplete = useCallback(() => setLoading((prev) => ({ ...prev, boot: false })), []);
   const handleDomainLoadingChange = useCallback((next: boolean) => setLoading((prev) => ({ ...prev, domain: next })), []);
@@ -510,8 +512,12 @@ function App() {
       terminalMode?: string;
       terminalIntradayDate?: string;
       terminalDetail?: string;
+      compareContext?: CompareCarryContext;
     },
   ) {
+    if (detail?.compareContext) {
+      setCompareCarryState(detail.compareContext);
+    }
     const nextFilters =
       nextView === 'research' && !researchFilters.domainId && selectedDomain
         ? { ...researchFilters, domainId: selectedDomain }
@@ -1057,6 +1063,7 @@ function App() {
                   pickStock,
                   selectStockCandidate,
                   backToResearch,
+                  compareContext: compareCarryState,
                   loading,
                   ...researchState,
                   ...stockState,

@@ -29,6 +29,19 @@ import ChipProfileStrip from '../../components/charts/ChipProfileStrip';
 import { FluidTabs, MagicCard } from '../../components/ui';
 import { computeChipDistribution, type ChipBarInput } from '../../utils/chipDistribution';
 import { useTheme } from '../theme/ThemeProvider';
+import {
+  fetchStockCompare,
+  type CompareCarryContext,
+  type CompareFreq,
+  type StockCompareData,
+} from '../../api/stocks';
+import {
+  TERMINAL_OVERLAY_COLORS,
+  TerminalOverlayStatsStrip,
+  TerminalOverlayToolbar,
+  type TerminalMultiLineMetric,
+  type TerminalOverlayMode,
+} from './TerminalOverlayControls';
 
 const MarketCapitalMatrix = lazy(() => import('./MarketCapitalMatrix'));
 
@@ -45,6 +58,7 @@ export interface MarketTerminalViewProps {
   externalSync?: MarketTerminalSyncState;
   onSelectTradeDate?: (nextDate: string) => void;
   onPickStock?: (code: string) => void;
+  onCarryToCompare?: (ctx: CompareCarryContext) => void;
   onTerminalStateChange?: (detail: {
     symbol: string;
     mode: ChartMode;
@@ -89,6 +103,7 @@ export default function MarketTerminalView({
   externalSync,
   onSelectTradeDate,
   onPickStock,
+  onCarryToCompare,
   onTerminalStateChange,
 }: MarketTerminalViewProps) {
   const { theme } = useTheme();
@@ -117,6 +132,13 @@ export default function MarketTerminalView({
   const [macroRecent, setMacroRecent] = useState<CockpitMacroDay[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+
+  // C5: Multi-index / ETF in-place overlay comparison state
+  const [overlaySymbols, setOverlaySymbols] = useState<string[]>([]);
+  const [overlayMode, setOverlayMode] = useState<TerminalOverlayMode>('multi_line');
+  const [overlayMetric, setOverlayMetric] = useState<TerminalMultiLineMetric>('pct_return');
+  const [overlayData, setOverlayData] = useState<StockCompareData | null>(null);
+  const [overlayLoading, setOverlayLoading] = useState<boolean>(false);
 
   const chartHostRef = useRef<HTMLDivElement | null>(null);
   const chartInstanceRef = useRef<echarts.ECharts | null>(null);
@@ -268,6 +290,92 @@ export default function MarketTerminalView({
   }, [symbol, assetType, mode, replayDate, intradayDate, macroOverlay, intradaySubPane]);
 
   const isIntraday = mode === '1m' || mode === '5m';
+  const compareFreq: CompareFreq =
+    mode === '1m' || mode === '5m' || mode === '1w' || mode === '1M' ? mode : '1d';
+
+  // Fetch multi-symbol overlay comparison when >= 1 overlay symbol is active (0 LLM, read-only)
+  const overlayKey = overlaySymbols.join(',');
+  useEffect(() => {
+    if (overlaySymbols.length === 0) {
+      setOverlayData(null);
+      return undefined;
+    }
+    let active = true;
+    setOverlayLoading(true);
+    const allSyms = [symbol, ...overlaySymbols.filter((s) => s !== symbol)];
+    fetchStockCompare({
+      symbols: allSyms,
+      freq: compareFreq,
+      window_days: compareFreq === '1d' ? 120 : 80,
+      end_date: !isIntraday && replayDate ? replayDate : null,
+      intraday_date: isIntraday ? intradayDate || replayDate || null : null,
+      benchmark: symbol,
+      adjust: 'hfq',
+      metrics: ['period_return_pct', 'excess_return_pct', 'max_drawdown_pct', 'amount_yuan'],
+      include_radar: false,
+    })
+      .then((res) => {
+        if (!active) return;
+        if (res.ok && res.data) {
+          setOverlayData(res.data);
+        } else {
+          setOverlayData(null);
+        }
+      })
+      .catch(() => {
+        if (active) setOverlayData(null);
+      })
+      .finally(() => {
+        if (active) setOverlayLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [symbol, overlayKey, compareFreq, isIntraday, replayDate, intradayDate]);
+
+  const overlayNames = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const item of catalog?.indices ?? []) m.set(item.symbol, item.name);
+    for (const item of catalog?.featured_etfs ?? []) m.set(item.symbol, item.name);
+    for (const item of catalog?.active_etfs ?? []) m.set(item.symbol, item.name);
+    for (const a of overlayData?.assets ?? overlayData?.stocks ?? []) m.set(a.symbol, a.name);
+    if (barsData?.name) m.set(symbol, barsData.name);
+    return m;
+  }, [catalog, overlayData, barsData?.name, symbol]);
+
+  const handleToggleOverlaySymbol = useCallback(
+    (targetSym: string) => {
+      if (targetSym === symbol) return;
+      setOverlaySymbols((prev) =>
+        prev.includes(targetSym) ? prev.filter((s) => s !== targetSym) : [...prev, targetSym],
+      );
+    },
+    [symbol],
+  );
+
+  const handleApplyOverlayPack = useCallback(
+    (packSyms: readonly string[]) => {
+      setOverlaySymbols((prev) => {
+        const next = new Set(prev);
+        for (const s of packSyms) {
+          if (s !== symbol) next.add(s);
+        }
+        return Array.from(next);
+      });
+    },
+    [symbol],
+  );
+
+  const carryContext = useMemo<CompareCarryContext>(
+    () => ({
+      symbols: [symbol, ...overlaySymbols.filter((s) => s !== symbol)],
+      freq: compareFreq,
+      endDate: !isIntraday && replayDate ? replayDate : undefined,
+      intradayDate: isIntraday ? intradayDate || replayDate || undefined : undefined,
+      benchmark: symbol,
+    }),
+    [symbol, overlaySymbols, compareFreq, isIntraday, replayDate, intradayDate],
+  );
 
   const recentDates = statusData?.recent_dates ?? [];
   const activeDateIdx = recentDates.indexOf(replayDate);
@@ -332,6 +440,58 @@ export default function MarketTerminalView({
     const tooltipText = isDark ? '#f8fafc' : '#0f172a';
     const accentLine = isDark ? '#38bdf8' : '#0284c7';
     const avgLineColor = '#f59e0b';
+
+    // Mode A: In-place multi-asset same-origin comparison (works for 1d/1w/1M and 1m/5m intraday)
+    if (overlaySymbols.length > 0 && overlayMode === 'multi_line' && overlayData && overlayData.dates.length > 0) {
+      const ovAssets = overlayData.assets ?? overlayData.stocks ?? [];
+      const seriesList: echarts.SeriesOption[] = ovAssets.map((a, idx) => {
+        const c = TERMINAL_OVERLAY_COLORS[idx % TERMINAL_OVERLAY_COLORS.length];
+        const sData =
+          overlayMetric === 'excess'
+            ? a.excess_series
+            : overlayMetric === 'drawdown'
+              ? (a.drawdown_series ?? [])
+              : (a.pct_return_series ?? a.nav_series.map((v) => (v == null ? null : Number((v - 100).toFixed(2)))));
+        return {
+          name: `${a.name} (${a.code6})`,
+          type: 'line',
+          data: sData,
+          showSymbol: false,
+          emphasis: { focus: 'series', lineStyle: { width: 3 } },
+          lineStyle: { color: c, width: a.symbol === symbol ? 2.6 : 1.9 },
+          itemStyle: { color: c },
+        };
+      });
+      return {
+        animation: false,
+        tooltip: {
+          trigger: 'axis',
+          axisPointer: { type: 'cross' },
+          backgroundColor: tooltipBg,
+          borderColor: gridLine,
+          textStyle: { color: tooltipText, fontSize: 12 },
+        },
+        legend: {
+          type: 'scroll',
+          top: 4,
+          textStyle: { color: textMuted, fontSize: 11 },
+        },
+        grid: { left: 56, right: 24, top: 36, bottom: 32 },
+        xAxis: {
+          type: 'category',
+          data: overlayData.dates,
+          axisLine: { lineStyle: { color: gridLine } },
+          axisLabel: { color: textMuted, fontSize: 11 },
+        },
+        yAxis: {
+          type: 'value',
+          scale: true,
+          splitLine: { lineStyle: { color: gridLine } },
+          axisLabel: { color: textMuted, fontSize: 11, formatter: '{value}%' },
+        },
+        series: seriesList,
+      };
+    }
 
     if (isIntraday) {
       const pts = intradayData?.points ?? [];
@@ -794,6 +954,39 @@ export default function MarketTerminalView({
       );
     }
 
+    // Mode B: Main K-line + Right-axis percentage overlay lines for comparison symbols
+    const rightAxisOverlays =
+      overlaySymbols.length > 0 && overlayMode === 'kline_right_axis' && overlayData && overlayData.dates.length > 0
+        ? (overlayData.assets ?? overlayData.stocks ?? []).filter((a) => a.symbol !== symbol)
+        : [];
+    if (rightAxisOverlays.length > 0 && overlayData) {
+      const rightAxisIdx = yAxes.length;
+      yAxes.push({
+        type: 'value',
+        gridIndex: 0,
+        position: 'right',
+        scale: true,
+        splitLine: { show: false },
+        axisLabel: { color: textMuted, fontSize: 10, formatter: '{value}%' },
+      });
+      rightAxisOverlays.forEach((a, idx) => {
+        const c = TERMINAL_OVERLAY_COLORS[(idx + 1) % TERMINAL_OVERLAY_COLORS.length];
+        const pctArr = a.pct_return_series ?? [];
+        const byDay = new Map<string, number | null>();
+        overlayData.dates.forEach((d, i) => byDay.set(d.slice(0, 10), pctArr[i] ?? null));
+        series.push({
+          name: `[右轴] ${a.name}`,
+          type: 'line',
+          xAxisIndex: 0,
+          yAxisIndex: rightAxisIdx,
+          data: days.map((d) => byDay.get(d.slice(0, 10)) ?? null),
+          showSymbol: false,
+          lineStyle: { width: 1.6, color: c, type: 'dashed' },
+          itemStyle: { color: c },
+        });
+      });
+    }
+
     return {
       animation: false,
       tooltip: {
@@ -851,7 +1044,22 @@ export default function MarketTerminalView({
       yAxis: yAxes,
       series,
     };
-  }, [barsData, intradayData, isIntraday, isDark, mainOverlay, techPane, intradayMainOverlay, intradaySubPane, mode, symbol]);
+  }, [
+    barsData,
+    intradayData,
+    isIntraday,
+    isDark,
+    mainOverlay,
+    techPane,
+    intradayMainOverlay,
+    intradaySubPane,
+    mode,
+    symbol,
+    overlaySymbols,
+    overlayMode,
+    overlayMetric,
+    overlayData,
+  ]);
 
   // Mount & update ECharts SVG instance + click-to-drill-intraday listener
   useEffect(() => {
@@ -1221,10 +1429,30 @@ export default function MarketTerminalView({
               </div>
             )}
 
+            {/* C5: Multi-Index / ETF Overlay Toolbar */}
+            <TerminalOverlayToolbar
+              mainSymbol={symbol}
+              overlaySymbols={overlaySymbols}
+              overlayNames={overlayNames}
+              overlayMode={overlayMode}
+              overlayMetric={overlayMetric}
+              loading={overlayLoading}
+              onApplyPack={handleApplyOverlayPack}
+              onRemoveOverlay={(s) => setOverlaySymbols((prev) => prev.filter((x) => x !== s))}
+              onClearOverlays={() => setOverlaySymbols([])}
+              onChangeOverlayMode={setOverlayMode}
+              onChangeOverlayMetric={setOverlayMetric}
+            />
+
             {/* ECharts SVG Canvas + Right Moving Chip Peak Strip (K-line modes) */}
             {(() => {
               const hasOverlay = Boolean(barsData?.overlay && (barsData?.overlay_series?.length ?? 0) > 0);
-              const chartH = !isIntraday && macroOverlay ? 560 : 470;
+              const showRightChip =
+                !isIntraday &&
+                showChipPeak &&
+                chipBars.length >= 2 &&
+                !(overlaySymbols.length > 0 && overlayMode === 'multi_line');
+              const chartH = !isIntraday && macroOverlay && !(overlaySymbols.length > 0 && overlayMode === 'multi_line') ? 560 : 470;
               const klinePlotBottom = Math.round(18 + chartH * (hasOverlay ? 0.44 : 0.54));
               return (
                 <div className="flex w-full min-w-0" style={{ height: chartH }}>
@@ -1234,7 +1462,7 @@ export default function MarketTerminalView({
                     style={{ height: chartH }}
                     data-testid="market-terminal-svg-chart"
                   />
-                  {!isIntraday && showChipPeak && chipBars.length >= 2 && (
+                  {showRightChip && (
                     <ChipProfileStrip
                       distribution={terminalChipDist}
                       priceToY={terminalPriceToY}
@@ -1248,6 +1476,16 @@ export default function MarketTerminalView({
                 </div>
               );
             })()}
+
+            {/* C5: Compact Multi-Index / ETF Comparison Stats Strip + Carry to 04 */}
+            {overlaySymbols.length > 0 && (
+              <TerminalOverlayStatsStrip
+                data={overlayData}
+                mainSymbol={symbol}
+                carryContext={carryContext}
+                onCarryToCompare={onCarryToCompare}
+              />
+            )}
 
             {/* Intraday Tick-Level Flow Summary Strip */}
             {isIntraday && intradaySubPane === 'flow' && intradayData?.intraday_flow?.ready && (
@@ -1338,20 +1576,43 @@ export default function MarketTerminalView({
               <div className="flex flex-wrap gap-1.5">
                 {(catalog?.indices ?? []).map((item) => {
                   const active = item.symbol === symbol;
+                  const overlaid = overlaySymbols.includes(item.symbol);
                   return (
-                    <button
+                    <span
                       key={item.symbol}
-                      type="button"
-                      onClick={() => handleSelectInstrument(item)}
-                      className="px-2 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer transition-colors"
+                      className="inline-flex items-center rounded-lg border overflow-hidden"
                       style={{
-                        background: active ? 'var(--accent)' : 'var(--surface-2)',
-                        color: active ? '#fff' : 'var(--fg-primary)',
-                        borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
+                        borderColor: active ? 'var(--accent)' : overlaid ? 'rgba(56,189,248,0.5)' : 'var(--border-subtle)',
                       }}
                     >
-                      {item.name}
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSelectInstrument(item)}
+                        className="px-2 py-1 text-[11px] font-semibold border-0 cursor-pointer transition-colors"
+                        style={{
+                          background: active ? 'var(--accent)' : 'var(--surface-2)',
+                          color: active ? '#fff' : 'var(--fg-primary)',
+                        }}
+                      >
+                        {item.name}
+                      </button>
+                      {!active && (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleOverlaySymbol(item.symbol)}
+                          title={overlaid ? `取消叠加 ${item.name}` : `叠加 ${item.name}`}
+                          className="px-1.5 py-1 text-[10px] font-bold border-0 border-l cursor-pointer"
+                          style={{
+                            borderColor: 'var(--border-subtle)',
+                            background: overlaid ? 'rgba(56,189,248,0.2)' : 'var(--surface-1)',
+                            color: overlaid ? 'var(--accent)' : 'var(--fg-muted)',
+                          }}
+                          data-testid={`terminal-add-overlay-${item.symbol.split('.')[0]}`}
+                        >
+                          {overlaid ? '✓' : '+'}
+                        </button>
+                      )}
+                    </span>
                   );
                 })}
               </div>
@@ -1364,20 +1625,43 @@ export default function MarketTerminalView({
               <div className="flex flex-wrap gap-1">
                 {(catalog?.featured_etfs ?? []).concat(searchQuery ? (catalog?.active_etfs ?? []).slice(0, 8) : []).map((item) => {
                   const active = item.symbol === symbol;
+                  const overlaid = overlaySymbols.includes(item.symbol);
                   return (
-                    <button
+                    <span
                       key={item.symbol}
-                      type="button"
-                      onClick={() => handleSelectInstrument(item)}
-                      className="px-2 py-0.5 rounded-md text-[11px] font-medium border cursor-pointer"
+                      className="inline-flex items-center rounded-md border overflow-hidden"
                       style={{
-                        background: active ? 'var(--accent-soft)' : 'transparent',
-                        color: active ? 'var(--accent)' : 'var(--fg-secondary)',
-                        borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
+                        borderColor: active ? 'var(--accent)' : overlaid ? 'rgba(56,189,248,0.5)' : 'var(--border-subtle)',
                       }}
                     >
-                      {item.name}
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSelectInstrument(item)}
+                        className="px-2 py-0.5 text-[11px] font-medium border-0 cursor-pointer"
+                        style={{
+                          background: active ? 'var(--accent-soft)' : 'transparent',
+                          color: active ? 'var(--accent)' : 'var(--fg-secondary)',
+                        }}
+                      >
+                        {item.name}
+                      </button>
+                      {!active && (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleOverlaySymbol(item.symbol)}
+                          title={overlaid ? `取消叠加 ${item.name}` : `叠加 ${item.name}`}
+                          className="px-1.5 py-0.5 text-[10px] font-bold border-0 border-l cursor-pointer"
+                          style={{
+                            borderColor: 'var(--border-subtle)',
+                            background: overlaid ? 'rgba(56,189,248,0.2)' : 'var(--surface-1)',
+                            color: overlaid ? 'var(--accent)' : 'var(--fg-muted)',
+                          }}
+                          data-testid={`terminal-add-overlay-${item.symbol.split('.')[0]}`}
+                        >
+                          {overlaid ? '✓' : '+'}
+                        </button>
+                      )}
+                    </span>
                   );
                 })}
               </div>

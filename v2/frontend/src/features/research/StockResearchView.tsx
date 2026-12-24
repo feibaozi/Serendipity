@@ -649,7 +649,10 @@ export function StockResearchView({ context }: { context: ResearchPageContext })
   if (context.section === 'compare') {
     return (
       <Suspense fallback={<div className="data-state">正在按需加载多股同屏对比工作台…</div>}>
-        <StockCompareWorkbench onPickStock={context.pickStock} />
+        <StockCompareWorkbench
+          initialCompareState={context.compareContext}
+          onPickStock={context.pickStock}
+        />
       </Suspense>
     );
   }
