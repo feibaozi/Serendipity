@@ -69,15 +69,19 @@ export function DataSourcesPanel({
       >
         {(sourcePage === 'operations' || sourcePage === 'evidence') && <DailyWorkflowLinks />}
         {sourcePage === 'operations' && (
-          <div className="space-y-4">
-            <QdcWatermarkPanel
-              pipelineRun={pipelineRun}
-              pipelineLoading={pipelineLoading}
-              runtime={runtime}
-              onStartQdcSync={onStartQdcSync}
-              onStartQdcEodUpdate={onStartQdcEodUpdate}
-            />
-            <PersonalBackupCard />
+          <div className="sp-bento-12" data-testid="admin-operations-bento">
+            <div className="sp-col-8 min-w-0" data-testid="admin-watermark-col">
+              <QdcWatermarkPanel
+                pipelineRun={pipelineRun}
+                pipelineLoading={pipelineLoading}
+                runtime={runtime}
+                onStartQdcSync={onStartQdcSync}
+                onStartQdcEodUpdate={onStartQdcEodUpdate}
+              />
+            </div>
+            <aside className="sp-col-4 sp-sticky-rail min-w-0" data-testid="admin-backup-rail">
+              <PersonalBackupCard />
+            </aside>
           </div>
         )}
         {sourcePage === 'routes' && <ResearchRoutesPanel />}

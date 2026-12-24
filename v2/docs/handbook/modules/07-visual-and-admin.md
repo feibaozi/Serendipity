@@ -28,6 +28,10 @@
 ### 2.2 系统管理与双库运维总控
 - **后端**：`v2/backend/app/scheduler/{runs,qdc_runs,runtime,rollout,quality_contract,reading}.py`、`v2/backend/app/platform_data/eod_update.py`、`api/{scheduler,data_history,data_browser,market_universe,overseas_facts}.py`、`app/llm/slot_health.py`
 - **前端**：`v2/frontend/src/pages/AdminPage.tsx`、`features/admin/{DataSourcesPanel,ResearchRoutesPanel}.tsx`、`components/admin/{AdminWorkspaceNav,QdcWatermarkPanel,LlmSlotHealthCard,AdminQualityContextBar,HistoricalLinkageReplayResults}.tsx`、`components/DataBrowserPanel.tsx`
+- **前端空间排版底座（`tokens.css` / `layout.css` / `responsive.css`）**：
+  - 左侧导航固定 `--sidebar-width: 200px`（`repeat(6, minmax(54px, 1fr))` 均分 6 大认知主战区，收紧 `OrbitalBrandCard` 与 `.api-state` 至 `200px` 零溢出），宽屏画布按 `1440 / 1680 / 1920px` 阶梯放宽 `--content-max` 至 `1480 / 1640 / 1760px`；
+  - 统一沉淀 4 套空间布局原语：`.sp-bento-12`（`.sp-col-3..12` 12 列非对称网格）、`.sp-workbench-split`（左 `332px`/`360px` 粘性参数/编辑器控台 + 右结果画布）、`.sp-hero-rail`（左主内容滚动列 + 右粘性研究/读数/EOD 核对轨）、`.sp-master-detail`（主从分栏）与 `.sp-sticky-rail`（`top: var(--sp-sticky-top, 104px)`），在 `< 1280px` 视口下于 `responsive.css` 统一降级为单列并解除 sticky；
+  - 系统管理运维页（`DataSourcesPanel` `operations`）采用 `.sp-bento-12` `8:4` 分栏：左 8 列 `QdcWatermarkPanel`（9 域水位与盘后 5 步总控），右 4 列 `.sp-sticky-rail` 常驻 `PersonalBackupCard`。
 - **核心职责（进入管理页严格 `non-GET=0`）**：
   - **运行与盘后 5 步总控**：QDC 9 域只读水位 + `quant_lake_status`（PIT 列式湖分区/年份/容量/风格与 NLP 因子数只读卡片）+ 显式 `qdc_platform_sync` + **「今日盘后一键更新」（`qdc_eod_update` 0-LLM 工作台：9 域同步 → 五维市场环境快照持久化 → `imai_news` 四桶清洗 → 领域快照刷新 → 简报只读校验 → 量化 PIT 面板刷新（默认关、勾选时自动联动刷新 Lite-Barra 8 风格缓存）→ 盘面派生库同步）**；
   - **统一 LLM 凭证中心与任务路由（ADR-21）**：`ResearchRoutesPanel.tsx` 提供 DPAPI 加密凭证 CRUD、连通性实测（403 门禁）及 **4-Tab 图谱式 22 节点主/备凭证绑定**（402/429 自动故障切换 + `💡 推荐` 提示）；`LlmSlotHealthCard` 收敛为简洁 2-Tab 脱敏健康体检（总览与节点路由门禁一览，严守零密钥泄露）；
@@ -43,7 +47,7 @@
 | 图谱工作台（`rev=4` 边角色着色/筛选、M2 纯度、3D/2D/子图、可拖拽三栏、模块化拆解） | `代码已实现` + `隔离双库双主题真浏览器已验` + `离线单测全绿` | `VisualWorkbench.tsx` 由 `1,067L` 瘦身至 `430L`；隔离浏览器验通 `rev=4`（90 对象 / 196 边）、着色切换、`demand_pull` 过滤（118 边）、`寒武纪` 纯度 `核心 Core · 100%` 与 `rev=4` 边角色/时滞徽章 |
 | 系统管理盘后 5 步总控 + `quant_lake` 水位 + 脱敏槽位/任务门禁总览 | `代码已实现` + `隔离双库双主题真浏览器已验` + `离线单测全绿` | 进入管理页严格 `non-GET=0`；9/9 域（`6,806,471` 行）+ `quant_lake` `2026 年 (222.09 MB)` 正常渲染；`include_quant_pit_refresh` 默认未勾选；8 项核心任务门禁一览零密钥泄露 |
 | 真·双库只读数据浏览器（`qdc_market` ↔ `serendipity_app`） | `代码已实现` + `隔离双库双主题真浏览器已验` + `离线单测全绿` | `qdc_market` `14/14` 表（`stock_daily` `1,298,445` 行含 `amount_yuan`）与 `serendipity_app` `55/55` 表（`matching_network_snapshot_v2` `4` 行含 `rev=4`）切换预览全通，SQLi 白名单拒收，暗夜/浅色双主题样式已对齐 |
-| 前端单体守线与懒加载 | `已完成（D2–E7+）` | `VisualWorkbench.tsx` **`430L < 450L`**、`client.ts`（11L）/`styles.css`（10L）薄出口；完成盘面总控下半区瘦身（`WorkspaceDeepAccordions` `30.42 kB -> 22.29 kB`）后，主包 `index-*.js = 482.53 kB < 500 KB`，`0 ': any'` |
+| 前端单体守线、空间排版原语与懒加载 | `已完成（D2–E7+ / L0–L6）` | `VisualWorkbench.tsx` **`430L < 450L`**、`client.ts`（11L）/`styles.css`（10L）薄出口；完成全站 6 战区与系统管理 `L0–L6` 空间排版重构（`--sidebar-width: 200px`、`--content-max` 至 `1760px`、4 套 `.sp-*` 原语 + `< 1280px` 单列/抽屉安全回退）后，主包 `index-*.js = 475.84 KiB < 500 KB`，`0 ': any'` |
 | 实时光点并发活动与大规模图谱 GPU 压测 | `空闲与隔离已验` · **真实高并发未实测** | 空闲状态确认通过，真实高并发排队与上千对象图谱性能待按需实测 |
 
 ---

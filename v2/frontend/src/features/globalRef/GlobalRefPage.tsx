@@ -127,9 +127,9 @@ function CategoryWorkspacePane({
   }, [category, selectedKey]);
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
       {/* Left Catalog Picker */}
-      <MagicCard className="lg:col-span-4 p-3 space-y-2.5">
+      <MagicCard className="lg:col-span-3 p-3 space-y-2.5 min-w-0">
         <div className="relative">
           <Search
             size={14}
@@ -193,7 +193,7 @@ function CategoryWorkspacePane({
       </MagicCard>
 
       {/* Right Glass-Box Detail Workspace */}
-      <MagicCard className="lg:col-span-8 p-4">
+      <MagicCard className="lg:col-span-9 p-4 min-w-0">
         {detailLoading ? (
           <div className="py-12 text-center text-xs" style={{ color: 'var(--fg-muted)' }}>
             正在零拷贝只读查询 QDC 外部参考明细与本地新闻佐证…

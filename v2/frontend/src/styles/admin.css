@@ -5,7 +5,7 @@
 
 .admin-workspace-nav {
   position: sticky;
-  top: 12px;
+  top: var(--sp-sticky-top, 104px);
   display: grid;
   gap: 16px;
   min-width: 0;
