@@ -52,11 +52,13 @@ function polarityLabel(polarity: number | null | undefined): string {
 
 export interface StockGraphExposureCardProps {
   symbol: string;
+  compact?: boolean;
   onPrimaryDomainResolved?: (domainId: string | null) => void;
 }
 
 export function StockGraphExposureCard({
   symbol,
+  compact = false,
   onPrimaryDomainResolved,
 }: StockGraphExposureCardProps) {
   const [data, setData] = useState<StockGraphExposureData | null>(null);
@@ -152,7 +154,7 @@ export function StockGraphExposureCard({
             </div>
 
             {data.domain_exposures.length > 0 ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              <div className={compact ? 'grid grid-cols-1 gap-2' : 'grid grid-cols-1 md:grid-cols-2 gap-2.5'}>
                 {data.domain_exposures.map((exp) => {
                   const tierStyle = TIER_META[exp.exposure_tier] ?? TIER_META.concept;
                   return (
@@ -252,7 +254,7 @@ export function StockGraphExposureCard({
             </div>
 
             {data.relation_neighbors.length > 0 ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              <div className={compact ? 'grid grid-cols-1 gap-2' : 'grid grid-cols-1 md:grid-cols-2 gap-2.5'}>
                 {data.relation_neighbors.slice(0, 12).map((nb) => {
                   const roleStyle = ROLE_META[nb.role_type ?? 'other'] ?? ROLE_META.other;
                   const peerDomain = nb.peer_domains[0]?.domain_id;

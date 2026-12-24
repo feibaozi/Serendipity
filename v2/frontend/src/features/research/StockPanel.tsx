@@ -242,74 +242,81 @@ export function StockPanel({ nodeOptions, chainNodeId, onChainNodeChange, symbol
   return (
     <section className="stock-layout">
       <article className="panel stock-search-panel">
-        <div className="panel-title">
-          <Search size={18} />
-          <h2>个股研究</h2>
-        </div>
-        <div className="search-box stock-search-box">
-          <div className="stock-search-combobox">
-            <input
-              value={symbol}
-              onChange={(event) => onSymbolChange(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') {
-                  event.preventDefault();
-                  if (!stockSelected && searchCandidates.length === 1) onSelectCandidate(searchCandidates[0]);
-                }
-              }}
-              placeholder="输入股票代码或名称，如 000001 / 平安银行"
-              autoComplete="off"
-              role="combobox"
-              aria-expanded={!stockSelected && symbol.trim().length > 0}
-              aria-autocomplete="list"
-            />
-            {!stockSelected && symbol.trim().length > 0 && (
-              <div className="stock-search-options" role="listbox">
-                {searchLoading && <div className="stock-search-empty">正在搜索库内股票…</div>}
-                {!searchLoading && searchCandidates.map((candidate) => (
-                  <button
-                    type="button"
-                    role="option"
-                    key={candidate.stock_code}
-                    onClick={() => onSelectCandidate(candidate)}
-                  >
-                    <strong>{candidate.stock_code} {candidate.stock_name || ''}</strong>
-                    <small>{candidate.market || candidate.industry || 'A 股标的'}</small>
-                  </button>
-                ))}
-                {!searchLoading && !searchCandidates.length && (
-                  <div className="stock-search-empty">库内未找到匹配股票，请修改代码或名称。</div>
+        <div className="stock-search-toolbar">
+          <div className="stock-search-primary">
+            <div className="panel-title">
+              <Search size={18} />
+              <h2>个股研究</h2>
+            </div>
+            <div className="search-box stock-search-box">
+              <div className="stock-search-combobox">
+                <input
+                  value={symbol}
+                  onChange={(event) => onSymbolChange(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault();
+                      if (!stockSelected && searchCandidates.length === 1) onSelectCandidate(searchCandidates[0]);
+                    }
+                  }}
+                  placeholder="输入股票代码或名称，如 000001 / 平安银行"
+                  autoComplete="off"
+                  role="combobox"
+                  aria-expanded={!stockSelected && symbol.trim().length > 0}
+                  aria-autocomplete="list"
+                />
+                {!stockSelected && symbol.trim().length > 0 && (
+                  <div className="stock-search-options" role="listbox">
+                    {searchLoading && <div className="stock-search-empty">正在搜索库内股票…</div>}
+                    {!searchLoading && searchCandidates.map((candidate) => (
+                      <button
+                        type="button"
+                        role="option"
+                        key={candidate.stock_code}
+                        onClick={() => onSelectCandidate(candidate)}
+                      >
+                        <strong>{candidate.stock_code} {candidate.stock_name || ''}</strong>
+                        <small>{candidate.market || candidate.industry || 'A 股标的'}</small>
+                      </button>
+                    ))}
+                    {!searchLoading && !searchCandidates.length && (
+                      <div className="stock-search-empty">库内未找到匹配股票，请修改代码或名称。</div>
+                    )}
+                  </div>
                 )}
               </div>
-            )}
+              <button type="button" disabled={!stockSelected || loading} onClick={onSearch}>
+                <Search size={16} />
+                查询
+              </button>
+            </div>
           </div>
-          <button type="button" disabled={!stockSelected || loading} onClick={onSearch}>
-            <Search size={16} />
-            查询
-          </button>
-        </div>
-        <div className="stock-observation-control">
-          <div className="stock-observation-control-head">
-            <label htmlFor="stock-observation-date">证据观察日</label>
-            <span>{observationDateLocked ? '信号日已锁定' : '可切换历史日期'}</span>
+          <div className="stock-observation-control">
+            <div className="stock-observation-control-head">
+              <label htmlFor="stock-observation-date">证据观察日</label>
+              <span>{observationDateLocked ? '信号日已锁定' : '可切换历史日期'}</span>
+            </div>
+            <input
+              id="stock-observation-date"
+              type="date"
+              value={observationDate}
+              disabled={observationDateLocked}
+              onChange={(event) => onObservationDateChange(event.target.value)}
+            />
+            <small>
+              观察日与行情基准日分别显示；所有评分使用同一观察截点。
+            </small>
           </div>
-          <input
-            id="stock-observation-date"
-            type="date"
-            value={observationDate}
-            disabled={observationDateLocked}
-            onChange={(event) => onObservationDateChange(event.target.value)}
-          />
-          <small>
-            观察日与行情基准日分别显示；所有评分使用同一观察截点。
-          </small>
+          {nodeOptions.length > 0 && (
+            <label className="stock-node-select-control">
+              <span>研究节点</span>
+              <select value={chainNodeId} onChange={(event) => onChainNodeChange(event.target.value)}>
+                <option value="">请选择研究节点</option>
+                {nodeOptions.map((node) => <option key={node.node_id} value={node.node_id}>{node.name}</option>)}
+              </select>
+            </label>
+          )}
         </div>
-        {nodeOptions.length > 0 && <label>研究节点
-          <select value={chainNodeId} onChange={(event) => onChainNodeChange(event.target.value)}>
-            <option value="">请选择研究节点</option>
-            {nodeOptions.map((node) => <option key={node.node_id} value={node.node_id}>{node.name}</option>)}
-          </select>
-        </label>}
         {stockSelected ? (
           <small className="stock-search-hint">已选择库内股票，可查看个股评分与研究数据。</small>
         ) : symbol.trim() ? (
@@ -350,344 +357,375 @@ export function StockPanel({ nodeOptions, chainNodeId, onChainNodeChange, symbol
         <StandardTargetImpacts targetType="stock" targetId={symbol} />
       )}
       <DataState loading={loading} error={profile ? null : error}>
-        {section === 'profile' && <>
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch" aria-label="个股交互 K 线与 3D 五维雷达">
-          <Suspense
-            fallback={
-              <div className="magic-card rounded-2xl p-6 lg:col-span-8 flex items-center justify-center text-xs" style={{ minHeight: 380, color: 'var(--fg-muted)' }}>
-                正在按需加载 TradingView 专业 K 线引擎…
-              </div>
-            }
-          >
-            <TradingViewKlineChart
-              symbol={textValue(profile?.symbol, symbol)}
-              stockName={textValue(identity.stock_name, textValue(quote.stock_name, ''))}
-              bars={Array.isArray(daily.recent_rows) ? (daily.recent_rows as StockDailyBarInput[]) : []}
-              suspensions={Array.isArray(qdcRisk?.suspensions) ? (qdcRisk.suspensions as Array<Record<string, unknown>>) : []}
-              stIntervals={Array.isArray(qdcRisk?.st_intervals) ? (qdcRisk.st_intervals as Array<Record<string, unknown>>) : []}
-            />
-          </Suspense>
-          <StockRadarCard
-            symbol={textValue(profile?.symbol, symbol)}
-            stockName={textValue(identity.stock_name, textValue(quote.stock_name, symbol))}
-            factScore={factScore?.score ?? score?.score ?? null}
-            qdcDomains={qdcDomains}
-          />
-        </section>
-        <article className="panel stock-main-panel">
-          <div className="stock-header">
-            <div>
-              <span className="muted">{textValue(profile?.symbol)}</span>
-              <h2>{resolvedStockName}</h2>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {resolvedCode6 && (
-                <>
-                  <button
-                    type="button"
-                    className="quiet-button"
-                    data-action="stock-toggle-watchlist"
-                    disabled={watchlistBusy}
-                    onClick={() => void handleToggleWatchlist()}
-                  >
-                    {watchlistItemId ? <BookmarkCheck size={14} /> : <BookmarkPlus size={14} />}
-                    <span>{watchlistBusy ? '处理中…' : watchlistItemId ? '已在自选（点击移出）' : '加入自选池'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="quiet-button"
-                    data-action="stock-open-hypothesis"
-                    onClick={() => {
-                      if (!hypothesisTitle.trim()) {
-                        setHypothesisTitle(`${resolvedStockName} (${resolvedCode6}) 深度跟踪假设`);
-                      }
-                      setHypothesisOpen((prev) => !prev);
-                    }}
-                  >
-                    <FilePlus2 size={14} />
-                    <span>记一笔研究假设</span>
-                  </button>
-                  <a
-                    href={backtestQuickUrl}
-                    className="quiet-button"
-                    data-action="stock-jump-chain-backtest"
-                    style={{ textDecoration: 'none' }}
-                  >
-                    <Play size={14} />
-                    <span>{primaryDomainId ? `产业链快检 (${primaryDomainId})` : '拉起标的快检'}</span>
-                  </a>
-                </>
-              )}
-              <ResearchActionBar
-                compact
-                payload={{
-                  kind: 'stock',
-                  title: `${resolvedStockName} (${textValue(profile?.symbol, symbol)})`,
-                  sourceSurface: '个股研究 · QDC 五维事实',
-                  tradeDate: observationDate || undefined,
-                  domainId: primaryDomainId || researchContext?.domainId || undefined,
-                  symbols: [textValue(profile?.symbol, symbol)],
-                  noteSubject: resolvedCode6
-                    ? { subjectType: 'stock', subjectKey: resolvedCode6 }
-                    : undefined,
-                  facts: [
-                    { label: '股票代码', value: textValue(profile?.symbol, symbol) },
-                    { label: '证据观察日', value: observationDate || '最新交易日' },
-                    ...(factScore?.score?.total_score != null
-                      ? [{ label: 'QDC 事实分', value: numberValue(factScore.score.total_score, 1) }]
-                      : []),
-                  ],
-                }}
-              />
-            </div>
-            <div className="score-large">
-              <span>个股事实评分</span>
-              <strong>{numberValue(score?.score.total_score, 1)}</strong>
-              <em>{score?.score.rating ?? '-'}</em>
-            </div>
-          </div>
-          {hypothesisOpen && resolvedCode6 && (
-            <form
-              onSubmit={(ev) => void handleSubmitHypothesis(ev)}
-              data-panel="stock-quick-hypothesis-form"
-              className="rounded-xl border p-3 my-3 space-y-2.5 text-xs"
-              style={{ background: 'var(--surface-2)', borderColor: 'var(--border-subtle)' }}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <strong style={{ color: 'var(--fg-primary)' }}>
-                  记一笔研究假设（0 LLM · 自动记录当前基准价并接入 T+5/10/20 结算）
-                </strong>
-                <button type="button" className="quiet-button" onClick={() => setHypothesisOpen(false)}>
-                  收起
-                </button>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                <label className="flex flex-col gap-1">
-                  <span style={{ color: 'var(--fg-muted)' }}>假设标题</span>
-                  <input
-                    type="text"
-                    required
-                    maxLength={200}
-                    value={hypothesisTitle}
-                    onChange={(e) => setHypothesisTitle(e.target.value)}
-                    placeholder="如：云端芯片放量催化 20 日超额"
-                    className="rounded-lg border px-2.5 py-1.5"
-                  />
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span style={{ color: 'var(--fg-muted)' }}>核心逻辑与验证观察点（可选）</span>
-                  <input
-                    type="text"
-                    maxLength={500}
-                    value={hypothesisNote}
-                    onChange={(e) => setHypothesisNote(e.target.value)}
-                    placeholder="如：跟踪主营毛利率与 Q4 业绩预告兑现"
-                    className="rounded-lg border px-2.5 py-1.5"
-                  />
-                </label>
-              </div>
-              <div className="flex items-center justify-end gap-2">
-                <button
-                  type="submit"
-                  className="quiet-button"
-                  data-action="stock-submit-hypothesis"
-                  disabled={hypothesisSaving}
-                  style={{ background: 'var(--accent)', color: '#ffffff', borderColor: 'var(--accent)' }}
-                >
-                  <CheckCircle2 size={14} />
-                  <span>{hypothesisSaving ? '保存中…' : '确认记录假设'}</span>
-                </button>
-              </div>
-            </form>
-          )}
-          {createdHypothesisId && (
-            <div
-              className="rounded-xl border px-3 py-2 my-2 text-xs flex items-center justify-between gap-2"
-              data-panel="stock-hypothesis-created-banner"
-              style={{ background: 'rgba(16, 185, 129, 0.12)', borderColor: 'rgba(16, 185, 129, 0.35)', color: 'var(--fg-primary)' }}
-            >
-              <span>研究假设已入账（{createdHypothesisId}），可在研究跟踪页执行 T+5/10/20 后复权结算。</span>
-              <a
-                href={`/?view=research&research_event_id=${encodeURIComponent(createdHypothesisId)}`}
-                className="underline font-semibold"
-                style={{ color: 'var(--accent)' }}
-              >
-                前往研究跟踪 →
-              </a>
-            </div>
-          )}
-          <div className="metric-grid four">
-            <Metric label="最新价" value={numberValue(quote.price, 2)} />
-            <Metric label={daily.latest_volume_unit === 'shares' ? '日成交量（股）' : '日成交量（原单位）'} value={numberValue(daily.latest_volume, 0)} />
-            <Metric label="涨跌幅" value={`${numberValue(quote.pct_change, 2)}%`} />
-            <Metric label="20日收益" value={`${numberValue(daily.return_20d, 2)}%`} />
-            <Metric label="ROE" value={`${numberValue(financial.roe, 2)}%`} />
-          </div>
-          {coverage ? <p className="quality-coverage-note">
-            {coverageLabels[String(coverage.status)]}；已观察 {numberValue(coverage.observed_day_count, 0)} 日，
-            从窗口起点连续观测至 {textValue(coverage.continuous_observed_through)}。
-            {missingObservationDays.length > 0 ? ` 缺观测：${missingObservationDays.join('、')}。` : ''}
-            {unknownCalendarDays.length > 0 ? ` 日历未核：${unknownCalendarDays.length}日。` : ''}
-            {' 此项仅核行情行是否存在，不证明可交易或其他字段完整。'}
-          </p> : null}
-          {dailyProduct?.pause_reason ? <p className="quality-coverage-note">
-            产品暂停推进，保留最后可信发布：{textValue(dailyProduct.pause_reason)}
-          </p> : null}
-          <SourceBadges sources={profile?.source_summary} />
-        </article>
-        {financialBoundary?.is_boundary && (
-          <article className="panel stock-boundary-panel" aria-label="个股财务数据边界">
-            <div className="panel-title split">
-              <span>
-                <ShieldAlert size={18} />
-                <h2>个股财务数据边界</h2>
-              </span>
-              <span className="panel-title-note">不参与评分</span>
-            </div>
-            <p className="quality-coverage-note">
-              已确认 {financialBoundary.cell_count} 个字段单元属于该股票的数据边界，本次不生成伪造分数，也不影响其他股票的聚合结果。
-            </p>
-            <div className="stock-boundary-cells">
-              {financialBoundary.cells.map((cell, index) => (
-                <div className="scope-inline-meta" key={`${cell.report_period}-${cell.field}-${index}`}>
-                  <strong>{cell.report_period || '-'}</strong>
-                  <span>{cell.field || '-'}</span>
-                  <small>核验 {String(cell.last_checked_at || cell.evidence?.verified_at || '-')}</small>
+        {section === 'profile' && <div className="stock-profile-stack">
+        {/* L1 Row 1: Hero 8:4 Bento — Left 8 cols K-line, Right 4 cols Summary Header + 5D Radar */}
+        <section
+          className="sp-bento-12 sp-bento-stretch stock-hero-bento"
+          data-testid="stock-hero-bento"
+          aria-label="个股交互 K 线与摘要雷达"
+        >
+          <div className="sp-col-8 stock-hero-chart-col min-w-0">
+            <Suspense
+              fallback={
+                <div className="magic-card rounded-2xl p-6 h-full flex items-center justify-center text-xs" style={{ minHeight: 420, color: 'var(--fg-muted)' }}>
+                  正在按需加载 TradingView 专业 K 线引擎…
                 </div>
-              ))}
-            </div>
-          </article>
-        )}
-        {qdcDomains && (
-          <article className="panel stock-qdc-five-domains-panel" aria-label="QDC 5 域原生事实">
-            <div className="panel-title split">
-              <span>
-                <Database size={18} />
-                <h2>QDC 5 域原生事实</h2>
-              </span>
-              <span className="panel-title-note">
-                {factScore?.score.score_version ?? 'stock_fact_rule_v3'} · {textValue(factScore?.score.time_mode, 'current_revision')}
-              </span>
-            </div>
-            <div className="scope-inline-meta">
-              <strong>行情交易日</strong>
-              <span>{textValue(factScore?.score.trade_date ?? quote.trade_date, '-')}</span>
-              <strong>平台更新水位</strong>
-              <span>{textValue(factScore?.score.platform_updated_at, '-')}</span>
-              {factScore?.score.weights_renormalized && (
-                <span>ADR-02 局部缺失已重归一化（{factScore.score.available_dimension_count ?? '-'}/{factScore.score.total_dimension_count ?? 4} 维，不填 0）</span>
+              }
+            >
+              <TradingViewKlineChart
+                symbol={textValue(profile?.symbol, symbol)}
+                stockName={textValue(identity.stock_name, textValue(quote.stock_name, ''))}
+                bars={Array.isArray(daily.recent_rows) ? (daily.recent_rows as StockDailyBarInput[]) : []}
+                suspensions={Array.isArray(qdcRisk?.suspensions) ? (qdcRisk.suspensions as Array<Record<string, unknown>>) : []}
+                stIntervals={Array.isArray(qdcRisk?.st_intervals) ? (qdcRisk.st_intervals as Array<Record<string, unknown>>) : []}
+              />
+            </Suspense>
+          </div>
+          <div className="sp-col-4 stock-hero-side-col min-w-0">
+            <article className="panel stock-main-panel stock-hero-summary-card">
+              <div className="stock-header stock-hero-header">
+                <div className="min-w-0">
+                  <span className="muted">{textValue(profile?.symbol)}</span>
+                  <h2 className="truncate">{resolvedStockName}</h2>
+                </div>
+                <div className="score-large stock-hero-score">
+                  <span>个股事实评分</span>
+                  <strong>{numberValue(score?.score.total_score, 1)}</strong>
+                  <em>{score?.score.rating ?? '-'}</em>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {resolvedCode6 && (
+                  <>
+                    <button
+                      type="button"
+                      className="quiet-button"
+                      data-action="stock-toggle-watchlist"
+                      disabled={watchlistBusy}
+                      onClick={() => void handleToggleWatchlist()}
+                    >
+                      {watchlistItemId ? <BookmarkCheck size={14} /> : <BookmarkPlus size={14} />}
+                      <span>{watchlistBusy ? '处理中…' : watchlistItemId ? '已在自选' : '加入自选池'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="quiet-button"
+                      data-action="stock-open-hypothesis"
+                      onClick={() => {
+                        if (!hypothesisTitle.trim()) {
+                          setHypothesisTitle(`${resolvedStockName} (${resolvedCode6}) 深度跟踪假设`);
+                        }
+                        setHypothesisOpen((prev) => !prev);
+                      }}
+                    >
+                      <FilePlus2 size={14} />
+                      <span>记一笔研究假设</span>
+                    </button>
+                    <a
+                      href={backtestQuickUrl}
+                      className="quiet-button"
+                      data-action="stock-jump-chain-backtest"
+                      style={{ textDecoration: 'none' }}
+                    >
+                      <Play size={14} />
+                      <span>{primaryDomainId ? `产业链快检 (${primaryDomainId})` : '拉起标的快检'}</span>
+                    </a>
+                  </>
+                )}
+                <ResearchActionBar
+                  compact
+                  payload={{
+                    kind: 'stock',
+                    title: `${resolvedStockName} (${textValue(profile?.symbol, symbol)})`,
+                    sourceSurface: '个股研究 · QDC 五维事实',
+                    tradeDate: observationDate || undefined,
+                    domainId: primaryDomainId || researchContext?.domainId || undefined,
+                    symbols: [textValue(profile?.symbol, symbol)],
+                    noteSubject: resolvedCode6
+                      ? { subjectType: 'stock', subjectKey: resolvedCode6 }
+                      : undefined,
+                    facts: [
+                      { label: '股票代码', value: textValue(profile?.symbol, symbol) },
+                      { label: '证据观察日', value: observationDate || '最新交易日' },
+                      ...(factScore?.score?.total_score != null
+                        ? [{ label: 'QDC 事实分', value: numberValue(factScore.score.total_score, 1) }]
+                        : []),
+                    ],
+                  }}
+                />
+              </div>
+              {hypothesisOpen && resolvedCode6 && (
+                <form
+                  onSubmit={(ev) => void handleSubmitHypothesis(ev)}
+                  data-panel="stock-quick-hypothesis-form"
+                  className="rounded-xl border p-3 my-1 space-y-2.5 text-xs"
+                  style={{ background: 'var(--surface-2)', borderColor: 'var(--border-subtle)' }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <strong style={{ color: 'var(--fg-primary)' }}>
+                      记一笔研究假设（0 LLM · 自动接入 T+5/10/20）
+                    </strong>
+                    <button type="button" className="quiet-button" onClick={() => setHypothesisOpen(false)}>
+                      收起
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 gap-2">
+                    <label className="flex flex-col gap-1">
+                      <span style={{ color: 'var(--fg-muted)' }}>假设标题</span>
+                      <input
+                        type="text"
+                        required
+                        maxLength={200}
+                        value={hypothesisTitle}
+                        onChange={(e) => setHypothesisTitle(e.target.value)}
+                        placeholder="如：云端芯片放量催化 20 日超额"
+                        className="rounded-lg border px-2.5 py-1.5"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1">
+                      <span style={{ color: 'var(--fg-muted)' }}>核心逻辑与验证观察点（可选）</span>
+                      <input
+                        type="text"
+                        maxLength={500}
+                        value={hypothesisNote}
+                        onChange={(e) => setHypothesisNote(e.target.value)}
+                        placeholder="如：跟踪主营毛利率与 Q4 业绩预告兑现"
+                        className="rounded-lg border px-2.5 py-1.5"
+                      />
+                    </label>
+                  </div>
+                  <div className="flex items-center justify-end gap-2">
+                    <button
+                      type="submit"
+                      className="quiet-button"
+                      data-action="stock-submit-hypothesis"
+                      disabled={hypothesisSaving}
+                      style={{ background: 'var(--accent)', color: '#ffffff', borderColor: 'var(--accent)' }}
+                    >
+                      <CheckCircle2 size={14} />
+                      <span>{hypothesisSaving ? '保存中…' : '确认记录假设'}</span>
+                    </button>
+                  </div>
+                </form>
               )}
-              <small>估值/主力/财务均为当前修订版（current_revision），非历史公告时点版；新文本影响不改量化总分。</small>
-            </div>
-            <div className="metric-grid four">
-              <Metric label="收盘价 / 复权因子" value={`${numberValue(qdcPrice?.close, 2)} / ${numberValue(qdcPrice?.hfq_factor, 4)}`} />
-              <Metric label="当日成交额（元）" value={formatCnyYuan(qdcPrice?.amount_yuan)} />
-              <Metric label="5日/20日/60日(后复权)" value={`${numberValue(qdcPrice?.return_5d_hfq_pct, 2)}% / ${numberValue(qdcPrice?.return_20d_hfq_pct, 2)}% / ${numberValue(qdcPrice?.return_60d_hfq_pct, 2)}%`} />
-              <Metric label="20日年化波动率" value={`${numberValue(qdcPrice?.volatility_20d_pct, 2)}%`} />
-            </div>
-            <div className="metric-grid four">
-              <Metric label="PE_TTM / PB（current_revision）" value={`${numberValue(qdcValuation?.pe_ttm, 2)} / ${numberValue(qdcValuation?.pb, 2)}`} />
-              <Metric label="流通市值" value={formatCnyYuan(qdcValuation?.circulating_market_cap)} />
-              <Metric label="自算流通换手率" value={`${numberValue(qdcValuation?.circulating_turnover_pct, 2)}%`} />
-              <Metric label="主力净流入（超大+大单）" value={`${formatCnyYuan(qdcMainflow?.main_net_amount)} (${numberValue(qdcMainflow?.main_net_ratio, 2)}%)`} />
-            </div>
-            <div className="metric-grid four">
-              <Metric label="近5日主力净流入" value={`${formatCnyYuan(qdcMainflow?.main_net_amount_5d_sum)} (均 ${numberValue(qdcMainflow?.main_net_ratio_5d_avg, 2)}%)`} />
-              <Metric label="财务报告期 / 公告日" value={`${textValue(qdcFinancial?.report_period, '-')} / ${textValue(qdcFinancial?.notice_date, '-')}`} />
-              <Metric label="加权ROE / 毛利率 / 净利率" value={`${numberValue(qdcFinancial?.weighted_roe_pct, 2)}% / ${numberValue(qdcFinancial?.sales_gross_margin_pct, 2)}% / ${numberValue(qdcFinancial?.sales_net_margin_pct, 2)}%`} />
-              <Metric label="营收同比 / 归母净利同比 / 负债率" value={`${numberValue(qdcFinancial?.total_operating_revenue_yoy_pct, 2)}% / ${numberValue(qdcFinancial?.parent_netprofit_yoy_pct, 2)}% / ${numberValue(qdcFinancial?.debt_to_assets_pct, 2)}%`} />
-            </div>
-            <div className="scope-inline-meta">
-              <strong>交易约束与风险状态</strong>
-              <span>{qdcRiskLabel(qdcRisk?.risk_status)}</span>
-              <span>ST：{qdcRisk?.is_st ? '是' : '否'}</span>
-              <span>停牌：{qdcRisk?.is_suspended ? '是' : '否'}</span>
-              <span>涨停/跌停：{qdcRisk?.close_limit_up ? '涨停' : qdcRisk?.close_limit_down ? '跌停' : '否'}</span>
-              {Array.isArray(qdcRisk?.risk_flags) && qdcRisk.risk_flags.length > 0 && (
-                <small>风险标记：{(qdcRisk.risk_flags as string[]).join('、')}</small>
+              {createdHypothesisId && (
+                <div
+                  className="rounded-xl border px-3 py-2 text-xs flex items-center justify-between gap-2"
+                  data-panel="stock-hypothesis-created-banner"
+                  style={{ background: 'rgba(16, 185, 129, 0.12)', borderColor: 'rgba(16, 185, 129, 0.35)', color: 'var(--fg-primary)' }}
+                >
+                  <span>研究假设已入账（{createdHypothesisId}），可在研究跟踪页结算。</span>
+                  <a
+                    href={`/?view=research&research_event_id=${encodeURIComponent(createdHypothesisId)}`}
+                    className="underline font-semibold shrink-0"
+                    style={{ color: 'var(--accent)' }}
+                  >
+                    前往跟踪 →
+                  </a>
+                </div>
               )}
+              <div className="stock-hero-kpi-grid">
+                <Metric label="最新价" value={numberValue(quote.price, 2)} />
+                <Metric label="涨跌幅" value={`${numberValue(quote.pct_change, 2)}%`} />
+                <Metric label="20日收益" value={`${numberValue(daily.return_20d, 2)}%`} />
+                <Metric label="ROE" value={`${numberValue(financial.roe, 2)}%`} />
+                <Metric label={daily.latest_volume_unit === 'shares' ? '成交量(股)' : '日成交量'} value={numberValue(daily.latest_volume, 0)} />
+              </div>
+              {coverage ? <p className="quality-coverage-note stock-hero-coverage-note">
+                {coverageLabels[String(coverage.status)]}；已观察 {numberValue(coverage.observed_day_count, 0)} 日至 {textValue(coverage.continuous_observed_through)}。
+                {missingObservationDays.length > 0 ? ` 缺观测：${missingObservationDays.join('、')}。` : ''}
+                {unknownCalendarDays.length > 0 ? ` 日历未核：${unknownCalendarDays.length}日。` : ''}
+              </p> : null}
+              {dailyProduct?.pause_reason ? <p className="quality-coverage-note stock-hero-coverage-note">
+                产品暂停推进，保留最后可信发布：{textValue(dailyProduct.pause_reason)}
+              </p> : null}
+              <SourceBadges sources={profile?.source_summary} />
+            </article>
+            <StockRadarCard
+              symbol={textValue(profile?.symbol, symbol)}
+              stockName={textValue(identity.stock_name, textValue(quote.stock_name, symbol))}
+              factScore={factScore?.score ?? score?.score ?? null}
+              qdcDomains={qdcDomains}
+            />
+          </div>
+        </section>
+
+        {/* L1 Row 2: Hero-Rail — Left Primary Research Stream (~66%) + Right Sticky Research Rail (~34%) */}
+        <section
+          className="sp-hero-rail stock-research-rail"
+          data-testid="stock-research-rail"
+          style={{ '--sp-aside-w': 'clamp(340px, 34%, 440px)' } as React.CSSProperties}
+          aria-label="个股深度拆解与粘性研究侧栏"
+        >
+          <div className="stock-main-rail space-y-4 min-w-0">
+            {financialBoundary?.is_boundary && (
+              <article className="panel stock-boundary-panel" aria-label="个股财务数据边界">
+                <div className="panel-title split">
+                  <span>
+                    <ShieldAlert size={18} />
+                    <h2>个股财务数据边界</h2>
+                  </span>
+                  <span className="panel-title-note">不参与评分</span>
+                </div>
+                <p className="quality-coverage-note">
+                  已确认 {financialBoundary.cell_count} 个字段单元属于该股票的数据边界，本次不生成伪造分数，也不影响其他股票的聚合结果。
+                </p>
+                <div className="stock-boundary-cells">
+                  {financialBoundary.cells.map((cell, index) => (
+                    <div className="scope-inline-meta" key={`${cell.report_period}-${cell.field}-${index}`}>
+                      <strong>{cell.report_period || '-'}</strong>
+                      <span>{cell.field || '-'}</span>
+                      <small>核验 {String(cell.last_checked_at || cell.evidence?.verified_at || '-')}</small>
+                    </div>
+                  ))}
+                </div>
+              </article>
+            )}
+            {qdcDomains && (
+              <article className="panel stock-qdc-five-domains-panel" aria-label="QDC 5 域原生事实">
+                <div className="panel-title split">
+                  <span>
+                    <Database size={18} />
+                    <h2>QDC 5 域原生事实</h2>
+                  </span>
+                  <span className="panel-title-note">
+                    {factScore?.score.score_version ?? 'stock_fact_rule_v3'} · {textValue(factScore?.score.time_mode, 'current_revision')}
+                  </span>
+                </div>
+                <div className="scope-inline-meta">
+                  <strong>行情交易日</strong>
+                  <span>{textValue(factScore?.score.trade_date ?? quote.trade_date, '-')}</span>
+                  <strong>平台更新水位</strong>
+                  <span>{textValue(factScore?.score.platform_updated_at, '-')}</span>
+                  {factScore?.score.weights_renormalized && (
+                    <span>ADR-02 局部缺失已重归一化（{factScore.score.available_dimension_count ?? '-'}/{factScore.score.total_dimension_count ?? 4} 维，不填 0）</span>
+                  )}
+                  <small>估值/主力/财务均为当前修订版（current_revision），非历史公告时点版；新文本影响不改量化总分。</small>
+                </div>
+                <div className="metric-grid four">
+                  <Metric label="收盘价 / 复权因子" value={`${numberValue(qdcPrice?.close, 2)} / ${numberValue(qdcPrice?.hfq_factor, 4)}`} />
+                  <Metric label="当日成交额（元）" value={formatCnyYuan(qdcPrice?.amount_yuan)} />
+                  <Metric label="5日/20日/60日(后复权)" value={`${numberValue(qdcPrice?.return_5d_hfq_pct, 2)}% / ${numberValue(qdcPrice?.return_20d_hfq_pct, 2)}% / ${numberValue(qdcPrice?.return_60d_hfq_pct, 2)}%`} />
+                  <Metric label="20日年化波动率" value={`${numberValue(qdcPrice?.volatility_20d_pct, 2)}%`} />
+                </div>
+                <div className="metric-grid four">
+                  <Metric label="PE_TTM / PB（current_revision）" value={`${numberValue(qdcValuation?.pe_ttm, 2)} / ${numberValue(qdcValuation?.pb, 2)}`} />
+                  <Metric label="流通市值" value={formatCnyYuan(qdcValuation?.circulating_market_cap)} />
+                  <Metric label="自算流通换手率" value={`${numberValue(qdcValuation?.circulating_turnover_pct, 2)}%`} />
+                  <Metric label="主力净流入（超大+大单）" value={`${formatCnyYuan(qdcMainflow?.main_net_amount)} (${numberValue(qdcMainflow?.main_net_ratio, 2)}%)`} />
+                </div>
+                <div className="metric-grid four">
+                  <Metric label="近5日主力净流入" value={`${formatCnyYuan(qdcMainflow?.main_net_amount_5d_sum)} (均 ${numberValue(qdcMainflow?.main_net_ratio_5d_avg, 2)}%)`} />
+                  <Metric label="财务报告期 / 公告日" value={`${textValue(qdcFinancial?.report_period, '-')} / ${textValue(qdcFinancial?.notice_date, '-')}`} />
+                  <Metric label="加权ROE / 毛利率 / 净利率" value={`${numberValue(qdcFinancial?.weighted_roe_pct, 2)}% / ${numberValue(qdcFinancial?.sales_gross_margin_pct, 2)}% / ${numberValue(qdcFinancial?.sales_net_margin_pct, 2)}%`} />
+                  <Metric label="营收同比 / 归母净利同比 / 负债率" value={`${numberValue(qdcFinancial?.total_operating_revenue_yoy_pct, 2)}% / ${numberValue(qdcFinancial?.parent_netprofit_yoy_pct, 2)}% / ${numberValue(qdcFinancial?.debt_to_assets_pct, 2)}%`} />
+                </div>
+                <div className="scope-inline-meta">
+                  <strong>交易约束与风险状态</strong>
+                  <span>{qdcRiskLabel(qdcRisk?.risk_status)}</span>
+                  <span>ST：{qdcRisk?.is_st ? '是' : '否'}</span>
+                  <span>停牌：{qdcRisk?.is_suspended ? '是' : '否'}</span>
+                  <span>涨停/跌停：{qdcRisk?.close_limit_up ? '涨停' : qdcRisk?.close_limit_down ? '跌停' : '否'}</span>
+                  {Array.isArray(qdcRisk?.risk_flags) && qdcRisk.risk_flags.length > 0 && (
+                    <small>风险标记：{(qdcRisk.risk_flags as string[]).join('、')}</small>
+                  )}
+                </div>
+              </article>
+            )}
+            {!qdcDomains && (
+              <FactEvidencePanel
+                stockCode={textValue(profile?.symbol, symbol)}
+                tradeDate={observationDate || researchContext?.snapshotDate}
+                initialData={factScore?.fact_evidence ?? null}
+                loadWhenMissing={false}
+              />
+            )}
+            {resolvedCode6 && (
+              <Suspense
+                fallback={
+                  <article className="panel">
+                    <p className="text-xs m-0" style={{ color: 'var(--fg-muted)' }}>
+                      正在按需加载筹码供给排雷与机构暗线玻璃箱面板…
+                    </p>
+                  </article>
+                }
+              >
+                <StockChipAndInstPanel
+                  symbol={resolvedCode6}
+                  asOfDate={observationDate || researchContext?.snapshotDate}
+                />
+              </Suspense>
+            )}
+            {resolvedCode6 && (
+              <Suspense
+                fallback={
+                  <article className="panel">
+                    <p className="text-xs m-0" style={{ color: 'var(--fg-muted)' }}>
+                      正在按需加载 ETF 每日 PCF 穿透被动资金流面板…
+                    </p>
+                  </article>
+                }
+              >
+                <StockEtfPassiveFlowPanel
+                  symbol={resolvedCode6}
+                  tradeDate={observationDate || researchContext?.snapshotDate}
+                />
+              </Suspense>
+            )}
+          </div>
+
+          <aside className="sp-sticky-rail stock-aside-rail" data-testid="stock-sticky-rail" aria-label="粘性研究侧栏">
+            {resolvedCode6 && (
+              <Suspense fallback={null}>
+                <ResearchNoteAndSignalsCard
+                  subjectType="stock"
+                  subjectKey={resolvedCode6}
+                  subjectTitle={`${resolvedStockName} (${resolvedCode6})`}
+                  obsidianKind="stock"
+                  symbols={[resolvedCode6]}
+                  domainId={primaryDomainId || undefined}
+                  compact={true}
+                />
+              </Suspense>
+            )}
+            {resolvedCode6 && (
+              <StockGraphExposureCard
+                symbol={resolvedCode6}
+                compact={true}
+                onPrimaryDomainResolved={handlePrimaryDomainResolved}
+              />
+            )}
+            {symbol ? <StockQuantReferenceCard symbol={symbol} /> : null}
+          </aside>
+        </section>
+
+        {/* L1 Row 3: Bottom 6:6 Bento — Left QDC 4D Intel, Right Concept Heat & Convertible Bond 1m */}
+        {resolvedCode6 && (
+          <section className="sp-bento-12 stock-bottom-bento" data-testid="stock-bottom-bento" aria-label="QDC深度情报与热词可转债对照">
+            <div className="sp-col-6 min-w-0">
+              <Suspense
+                fallback={
+                  <article className="panel">
+                    <p className="text-xs m-0" style={{ color: 'var(--fg-muted)' }}>
+                      正在按需加载 QDC 4 维个股深度情报面板（主营构成 / 公告 / 业绩预告 / 研报 / 30日热度）…
+                    </p>
+                  </article>
+                }
+              >
+                <StockQdcIntelPanel symbol={resolvedCode6} />
+              </Suspense>
             </div>
-          </article>
+            <div className="sp-col-6 min-w-0">
+              <Suspense fallback={null}>
+                <StockHeatAndCbPanel
+                  symbol={resolvedCode6}
+                  tradeDate={observationDate || researchContext?.snapshotDate}
+                />
+              </Suspense>
+            </div>
+          </section>
         )}
-        {resolvedCode6 && (
-          <Suspense fallback={null}>
-            <ResearchNoteAndSignalsCard
-              subjectType="stock"
-              subjectKey={resolvedCode6}
-              subjectTitle={`${resolvedStockName} (${resolvedCode6})`}
-              obsidianKind="stock"
-              symbols={[resolvedCode6]}
-              domainId={primaryDomainId || undefined}
-            />
-          </Suspense>
-        )}
-        {resolvedCode6 && (
-          <StockGraphExposureCard
-            symbol={resolvedCode6}
-            onPrimaryDomainResolved={handlePrimaryDomainResolved}
-          />
-        )}
-        {resolvedCode6 && (
-          <Suspense fallback={null}>
-            <StockHeatAndCbPanel
-              symbol={resolvedCode6}
-              tradeDate={observationDate || researchContext?.snapshotDate}
-            />
-          </Suspense>
-        )}
-        {resolvedCode6 && (
-          <Suspense
-            fallback={
-              <article className="panel">
-                <p className="text-xs m-0" style={{ color: 'var(--fg-muted)' }}>
-                  正在按需加载 QDC 4 维个股深度情报面板（主营构成 / 公告 / 业绩预告 / 研报 / 30日热度）…
-                </p>
-              </article>
-            }
-          >
-            <StockQdcIntelPanel symbol={resolvedCode6} />
-          </Suspense>
-        )}
-        {resolvedCode6 && (
-          <Suspense
-            fallback={
-              <article className="panel">
-                <p className="text-xs m-0" style={{ color: 'var(--fg-muted)' }}>
-                  正在按需加载筹码供给排雷与机构暗线玻璃箱面板…
-                </p>
-              </article>
-            }
-          >
-            <StockChipAndInstPanel
-              symbol={resolvedCode6}
-              asOfDate={observationDate || researchContext?.snapshotDate}
-            />
-          </Suspense>
-        )}
-        {resolvedCode6 && (
-          <Suspense
-            fallback={
-              <article className="panel">
-                <p className="text-xs m-0" style={{ color: 'var(--fg-muted)' }}>
-                  正在按需加载 ETF 每日 PCF 穿透被动资金流面板…
-                </p>
-              </article>
-            }
-          >
-            <StockEtfPassiveFlowPanel
-              symbol={resolvedCode6}
-              tradeDate={observationDate || researchContext?.snapshotDate}
-            />
-          </Suspense>
-        )}
-        {!qdcDomains && (
-          <FactEvidencePanel
-            stockCode={textValue(profile?.symbol, symbol)}
-            tradeDate={observationDate || researchContext?.snapshotDate}
-            initialData={factScore?.fact_evidence ?? null}
-            loadWhenMissing={false}
-          />
-        )}
+
         <Accordion
           type="multiple"
           defaultValue={[]}
@@ -772,7 +810,7 @@ export function StockPanel({ nodeOptions, chainNodeId, onChainNodeChange, symbol
             </div>
           </AccordionItem>
         </Accordion>
-        </>}
+        </div>}
         {section === 'signals' && <article className="panel stock-signal-panel">
           <div className="panel-title split">
             <span>
@@ -830,7 +868,7 @@ export function StockPanel({ nodeOptions, chainNodeId, onChainNodeChange, symbol
             <p className="muted">当前暂无交易可执行性结果。</p>
           )}
         </article>}
-        {symbol ? <StockQuantReferenceCard symbol={symbol} /> : null}
+        {section === 'signals' && symbol ? <StockQuantReferenceCard symbol={symbol} /> : null}
       </DataState>
     </section>
   );

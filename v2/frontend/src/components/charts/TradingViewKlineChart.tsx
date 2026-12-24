@@ -159,7 +159,7 @@ export default function TradingViewKlineChart({
 
     const chart = createChart(container, {
       width: Math.max(260, container.clientWidth),
-      height: 330,
+      height: 500,
       layout: {
         background: { type: ColorType.Solid, color: bgColor },
         textColor,
@@ -345,7 +345,7 @@ export default function TradingViewKlineChart({
   const readout = hovered ?? normalized[normalized.length - 1] ?? null;
 
   return (
-    <MagicCard className="p-4 flex flex-col justify-between gap-3 lg:col-span-8">
+    <MagicCard className="p-4 flex flex-col gap-3 h-full min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <div className="text-xs font-semibold" style={{ color: 'var(--fg-muted)' }}>
@@ -419,17 +419,17 @@ export default function TradingViewKlineChart({
 
       {/* TradingView Canvas Container */}
       <div
-        className="rounded-xl overflow-hidden border relative"
+        className="rounded-xl overflow-hidden border relative flex-1"
         style={{
           borderColor: 'var(--border-subtle)',
           background: isLight ? '#ffffff' : '#0f1724',
-          minHeight: 330,
+          minHeight: 500,
         }}
       >
         {normalized.length > 0 ? (
-          <div ref={containerRef} className="w-full h-[330px]" aria-label="交互式 K 线图画布" />
+          <div ref={containerRef} className="w-full h-[500px]" aria-label="交互式 K 线图画布" />
         ) : (
-          <div className="h-[330px] flex items-center justify-center text-xs" style={{ color: 'var(--fg-muted)' }}>
+          <div className="h-[500px] flex items-center justify-center text-xs" style={{ color: 'var(--fg-muted)' }}>
             当前观察日区间内无可用 QDC K 线行情数据。
           </div>
         )}

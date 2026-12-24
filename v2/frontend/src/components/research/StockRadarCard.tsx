@@ -124,8 +124,8 @@ export function StockRadarCard({
   const mainFlow = numOrNull(dFlow?.main_net_amount);
 
   return (
-    <div className="lg:col-span-4 h-full">
-      <TiltCard3D className="p-5 h-full flex flex-col justify-between gap-3">
+    <div className="min-w-0">
+      <TiltCard3D className="p-4 flex flex-col justify-between gap-2.5">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <span
