@@ -10,12 +10,14 @@ import {
 } from 'lucide-react';
 import {
   fetchQuantBacktestBarra,
+  fetchQuantBacktestBrinson,
   fetchQuantBacktests,
   fetchQuantBacktestStressTest,
   runQuantCpcv,
   runQuantParamSweep,
   type QuantBacktestRunItem,
   type QuantBarraAttributionResponse,
+  type QuantBrinsonResponse,
   type QuantCpcvResponse,
   type QuantParamSweepResponse,
   type QuantStressTestResponse,
@@ -51,6 +53,7 @@ export function AttributionAndOverfitTab({ refreshTick }: AttributionAndOverfitT
   const [selectedRunId, setSelectedRunId] = useState('');
   const [loading, setLoading] = useState(false);
   const [barra, setBarra] = useState<QuantBarraAttributionResponse | null>(null);
+  const [brinson, setBrinson] = useState<QuantBrinsonResponse | null>(null);
   const [cpcv, setCpcv] = useState<QuantCpcvResponse | null>(null);
   const [stress, setStress] = useState<QuantStressTestResponse | null>(null);
   const [sweep, setSweep] = useState<QuantParamSweepResponse | null>(null);
@@ -85,12 +88,14 @@ export function AttributionAndOverfitTab({ refreshTick }: AttributionAndOverfitT
             .slice(0, 6)
             .map((r) => r.run_id)
         : [rid];
-      const [bRes, cRes, sRes] = await Promise.allSettled([
+      const [bRes, brRes, cRes, sRes] = await Promise.allSettled([
         fetchQuantBacktestBarra(rid),
+        fetchQuantBacktestBrinson(rid),
         runQuantCpcv({ run_ids: siblingIds.length > 0 ? siblingIds : [rid], n_groups: 6, k_test_groups: 2 }),
         fetchQuantBacktestStressTest(rid),
       ]);
       if (bRes.status === 'fulfilled') setBarra(bRes.value);
+      if (brRes.status === 'fulfilled') setBrinson(brRes.value);
       if (cRes.status === 'fulfilled') setCpcv(cRes.value);
       if (sRes.status === 'fulfilled') setStress(sRes.value);
     } finally {
@@ -168,6 +173,51 @@ export function AttributionAndOverfitTab({ refreshTick }: AttributionAndOverfitT
     };
   }, [barra, textColor, gridLineColor]);
 
+  // Chart 1B: Brinson-Fachler SW-L1 Industry Attribution (SVG)
+  const brinsonOption = useMemo<echarts.EChartsOption | null>(() => {
+    if (!brinson || brinson.sectors.length === 0) return null;
+    const rows = brinson.sectors.slice(0, 12);
+    return {
+      backgroundColor: 'transparent',
+      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+      legend: { top: 4, textStyle: { color: textColor, fontSize: 10.5 } },
+      grid: { left: 82, right: 18, top: 34, bottom: 26 },
+      xAxis: {
+        type: 'value',
+        axisLabel: { color: textColor, fontSize: 10, formatter: '{value}%' },
+        splitLine: { lineStyle: { color: gridLineColor } },
+      },
+      yAxis: {
+        type: 'category',
+        data: rows.map((r) => r.sector_name),
+        axisLabel: { color: textColor, fontSize: 10.5 },
+      },
+      series: [
+        {
+          name: '配置效应',
+          type: 'bar',
+          stack: 'b',
+          itemStyle: { color: '#3b82f6' },
+          data: rows.map((r) => Number((r.allocation_effect * 100).toFixed(3))),
+        },
+        {
+          name: '选股效应',
+          type: 'bar',
+          stack: 'b',
+          itemStyle: { color: '#10b981' },
+          data: rows.map((r) => Number((r.selection_effect * 100).toFixed(3))),
+        },
+        {
+          name: '交互效应',
+          type: 'bar',
+          stack: 'b',
+          itemStyle: { color: '#f59e0b' },
+          data: rows.map((r) => Number((r.interaction_effect * 100).toFixed(3))),
+        },
+      ],
+    };
+  }, [brinson, textColor, gridLineColor]);
+
   // Chart 2: CPCV C(N,k) OOS Equity Path Fan (SVG)
   const cpcvOption = useMemo<echarts.EChartsOption | null>(() => {
     if (!cpcv || cpcv.paths.length === 0) return null;
@@ -243,13 +293,13 @@ export function AttributionAndOverfitTab({ refreshTick }: AttributionAndOverfitT
   }, [sweep, textColor]);
 
   return (
-    <div className="quant-tab-body" data-testid="quant-attribution-tab">
-      {/* Selector Bar */}
-      <div className="quant-section-card">
+    <div className="sp-bento-12" data-testid="quant-attribution-tab">
+      {/* Top 12-col: Strategy / Run Selector Bar */}
+      <div className="quant-section-card sp-col-12" data-testid="quant-attr-selector-bar">
         <div className="quant-card-header">
           <div className="quant-card-title">
             <ShieldAlert size={15} />
-            <span>Lite-Barra 8 风格归因 · CPCV/PBO · 参数热力图 · 压力测试</span>
+            <span>Lite-Barra × Brinson 归因 · CPCV/PBO × 抗压与参数稳健性</span>
           </div>
           <div className="quant-toolbar">
             <select
@@ -288,9 +338,9 @@ export function AttributionAndOverfitTab({ refreshTick }: AttributionAndOverfitT
         </div>
       </div>
 
-      {/* KPI Strip */}
-      {(barra || cpcv) && (
-        <div className="quant-kpi-grid" data-testid="quant-q3-kpi-strip">
+      {/* KPI Strip (12-col) */}
+      {(barra || cpcv || brinson) && (
+        <div className="quant-kpi-grid sp-col-12" data-testid="quant-q3-kpi-strip">
           <div className="quant-kpi-card">
             <span className="quant-kpi-label">PBO 回测过拟合概率</span>
             <strong>{cpcv ? fmtPct(cpcv.pbo_probability, 1) : '—'}</strong>
@@ -319,7 +369,10 @@ export function AttributionAndOverfitTab({ refreshTick }: AttributionAndOverfitT
             </span>
           </div>
           <div className="quant-kpi-card">
-            <span className="quant-kpi-label">ADR-19 样本跨度门禁</span>
+            <span className="quant-kpi-label">Brinson 配置 / 选股效应</span>
+            <strong>
+              {brinson ? `${fmtPct(brinson.allocation_effect)} / ${fmtPct(brinson.selection_effect)}` : '—'}
+            </strong>
             <span className="quant-badge quant-badge-warn" style={{ marginTop: 4 }}>
               {cpcv?.sample_adequacy.badge || stress?.sample_adequacy.badge || '短样本原型验证'}
             </span>
@@ -327,40 +380,114 @@ export function AttributionAndOverfitTab({ refreshTick }: AttributionAndOverfitT
         </div>
       )}
 
-      {/* Charts: Lite-Barra & CPCV */}
-      <div className="quant-charts-two-col">
-        <div className="quant-section-card">
-          <div className="quant-card-header">
-            <div className="quant-card-title">
-              <BarChart3 size={15} />
-              <span>Lite-Barra 8 风格 + 行业 + 特质 Alpha 归因</span>
-            </div>
+      {/* Row 1 (6:6 Bento): Lite-Barra × Brinson */}
+      <div className="quant-section-card sp-col-6" data-testid="quant-q3-barra-card">
+        <div className="quant-card-header">
+          <div className="quant-card-title">
+            <BarChart3 size={15} />
+            <span>Lite-Barra 8 风格 + 行业 + 特质 Alpha 归因</span>
           </div>
-          {barraOption ? (
-            <QuantSvgChart option={barraOption} height={320} testId="quant-q3-barra-chart" />
-          ) : (
-            <div className="quant-empty">选择回测运行后展示 Lite-Barra 归因分解</div>
-          )}
         </div>
-
-        <div className="quant-section-card">
-          <div className="quant-card-header">
-            <div className="quant-card-title">
-              <Activity size={15} />
-              <span>CPCV 样本外净值路径分布（Purge + Embargo）</span>
-            </div>
-          </div>
-          {cpcvOption ? (
-            <QuantSvgChart option={cpcvOption} height={320} testId="quant-q3-cpcv-chart" />
-          ) : (
-            <div className="quant-empty">选择回测运行后展示 CPCV 样本外路径</div>
-          )}
-        </div>
+        {barraOption ? (
+          <QuantSvgChart option={barraOption} height={320} testId="quant-q3-barra-chart" />
+        ) : (
+          <div className="quant-empty">选择回测运行后展示 Lite-Barra 归因分解</div>
+        )}
       </div>
 
-      {/* 2D Parameter Sensitivity Heatmap */}
+      <div className="quant-section-card sp-col-6" data-testid="quant-q3-brinson-card">
+        <div className="quant-card-header">
+          <div className="quant-card-title">
+            <BarChart3 size={15} />
+            <span>Brinson-Fachler 申万一级行业归因</span>
+          </div>
+          {brinson && (
+            <span style={{ fontSize: 11, color: 'var(--fg-muted)' }}>
+              恒等误差 {brinson.identity_error.toExponential(1)}
+            </span>
+          )}
+        </div>
+        {brinsonOption ? (
+          <QuantSvgChart option={brinsonOption} height={320} testId="quant-q3-brinson-chart" />
+        ) : (
+          <div className="quant-empty">选择回测运行后展示 Brinson-Fachler 行业配置/选股分解</div>
+        )}
+      </div>
+
+      {/* Row 2 (6:6 Bento): CPCV/PBO × Stress & Walk-Forward / Parameter Plateau */}
+      <div className="quant-section-card sp-col-6" data-testid="quant-q3-cpcv-card">
+        <div className="quant-card-header">
+          <div className="quant-card-title">
+            <Activity size={15} />
+            <span>CPCV / PBO 样本外净值路径分布（Purge + Embargo）</span>
+          </div>
+        </div>
+        {cpcvOption ? (
+          <QuantSvgChart option={cpcvOption} height={320} testId="quant-q3-cpcv-chart" />
+        ) : (
+          <div className="quant-empty">选择回测运行后展示 CPCV 样本外路径</div>
+        )}
+      </div>
+
+      <div className="quant-section-card sp-col-6" data-testid="quant-q3-stress-card">
+        <div className="quant-card-header">
+          <div className="quant-card-title">
+            <AlertTriangle size={15} />
+            <span>Walk-Forward 样本外危机切片 &amp; 5 状态抗压</span>
+          </div>
+          <span style={{ fontSize: 11, color: 'var(--fg-muted)' }}>
+            ADR-19 未覆盖标 <code>data_not_covered</code>
+          </span>
+        </div>
+
+        {stress ? (
+          <>
+            <div className="flex flex-wrap gap-1.5">
+              {stress.historical_crises.map((c) => (
+                <span
+                  key={c.window_id}
+                  className={`quant-badge ${c.status === 'covered' ? 'quant-badge-ok' : 'quant-badge-warn'}`}
+                >
+                  {c.name} ({c.start_date.slice(0, 4)}): {c.status === 'covered' ? fmtPct(c.metrics?.cumulative_return) : 'data_not_covered'}
+                </span>
+              ))}
+            </div>
+
+            <div className="quant-table-wrap" style={{ maxHeight: 240, overflowY: 'auto' }}>
+              <table className="quant-table">
+                <thead>
+                  <tr>
+                    <th>市场状态</th>
+                    <th>日数</th>
+                    <th>收益</th>
+                    <th>超额</th>
+                    <th>回撤</th>
+                    <th>胜率</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {stress.regime_stress_slices.map((s) => (
+                    <tr key={s.regime_label}>
+                      <td><strong>{s.regime_label}</strong></td>
+                      <td>{s.days}</td>
+                      <td className="font-mono">{fmtPct(s.cumulative_return)}</td>
+                      <td className="font-mono">{fmtPct(s.excess_return)}</td>
+                      <td className="font-mono">{fmtPct(s.max_drawdown)}</td>
+                      <td className="font-mono">{fmtPct(s.daily_win_rate, 1)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        ) : (
+          <div className="quant-empty">选择回测运行后展示样本外危机窗口与市场温度计 5 状态抗压切片</div>
+        )}
+      </div>
+
+      {/* Optional 2D Parameter Sensitivity Heatmap (12-col when run) */}
       {sweep && sweepOption && (
-        <div className="quant-section-card" data-testid="quant-q3-heatmap-card">
+        <div className="quant-section-card sp-col-12" data-testid="quant-q3-heatmap-card">
           <div className="quant-card-header">
             <div className="quant-card-title">
               <Grid3X3 size={15} />
@@ -374,72 +501,19 @@ export function AttributionAndOverfitTab({ refreshTick }: AttributionAndOverfitT
         </div>
       )}
 
-      {/* Stress Test: Historical Crisis Windows (Honest data_not_covered) + 5-Regime Table */}
-      {stress && (
-        <div className="quant-section-card" data-testid="quant-q3-stress-card">
-          <div className="quant-card-header">
-            <div className="quant-card-title">
-              <AlertTriangle size={15} />
-              <span>历史危机窗口核验与 Serendipity 市场温度计 5 状态抗压切片</span>
-            </div>
-            <span style={{ fontSize: 12, color: 'var(--fg-muted)' }}>
-              ADR-19：未覆盖的历史危机显式标 <code>data_not_covered</code>，绝不捏造
-            </span>
-          </div>
-
-          <div className="flex flex-wrap gap-2 mb-2">
-            {stress.historical_crises.map((c) => (
-              <span
-                key={c.window_id}
-                className={`quant-badge ${c.status === 'covered' ? 'quant-badge-ok' : 'quant-badge-warn'}`}
-              >
-                {c.name} ({c.start_date.slice(0, 4)}): {c.status === 'covered' ? fmtPct(c.metrics?.cumulative_return) : 'data_not_covered'}
-              </span>
-            ))}
-          </div>
-
-          <div className="quant-table-wrap">
-            <table className="quant-table">
-              <thead>
-                <tr>
-                  <th>市场环境状态</th>
-                  <th>交易日数</th>
-                  <th>区间收益</th>
-                  <th>超额收益</th>
-                  <th>最大回撤</th>
-                  <th>日胜率</th>
-                  <th>单日最差</th>
-                </tr>
-              </thead>
-              <tbody>
-                {stress.regime_stress_slices.map((s) => (
-                  <tr key={s.regime_label}>
-                    <td><strong>{s.regime_label}</strong></td>
-                    <td>{s.days}</td>
-                    <td>{fmtPct(s.cumulative_return)}</td>
-                    <td>{fmtPct(s.excess_return)}</td>
-                    <td>{fmtPct(s.max_drawdown)}</td>
-                    <td>{fmtPct(s.daily_win_rate, 1)}</td>
-                    <td>{fmtPct(s.worst_day_return)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
       {selectedRunId && (
-        <CopilotPostmortemCard
-          runId={selectedRunId}
-          extraContext={{
-            barra_exposures: barra?.avg_active_style_exposures,
-            cpcv_summary: cpcv
-              ? { pbo_probability: cpcv.pbo_probability, median_oos_sharpe: cpcv.median_oos_sharpe }
-              : undefined,
-          }}
-          testIdPrefix="quant-attr-postmortem"
-        />
+        <div className="sp-col-12">
+          <CopilotPostmortemCard
+            runId={selectedRunId}
+            extraContext={{
+              barra_exposures: barra?.avg_active_style_exposures,
+              cpcv_summary: cpcv
+                ? { pbo_probability: cpcv.pbo_probability, median_oos_sharpe: cpcv.median_oos_sharpe }
+                : undefined,
+            }}
+            testIdPrefix="quant-attr-postmortem"
+          />
+        </div>
       )}
     </div>
   );

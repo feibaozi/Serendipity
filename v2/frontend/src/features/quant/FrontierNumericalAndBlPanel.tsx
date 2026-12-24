@@ -341,7 +341,7 @@ export function FrontierNumericalAndBlPanel() {
             </label>
             <label className="quant-field">
               <span>单票权重上限 / Epochs</span>
-              <div style={{ display: 'flex', gap: 6 }}>
+              <div className="quant-rail-row-2">
                 <input
                   type="number"
                   step="0.02"

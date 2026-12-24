@@ -50,7 +50,6 @@ export function StrategyBuilderTab({
   const [loading, setLoading] = useState(true);
   const [selectedStrategyId, setSelectedStrategyId] = useState<string>('');
   const [detail, setDetail] = useState<QuantStrategyDetail | null>(null);
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const [sdkDrawerOpen, setSdkDrawerOpen] = useState(false);
   const [mlDrawerOpen, setMlDrawerOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -183,7 +182,6 @@ export function StrategyBuilderTab({
         config: cfg,
       });
       toast.success(`已冻结策略版本 ${res.strategy_id}@${res.version}（SHA256: ${res.config_sha256.slice(0, 10)}）`);
-      setDrawerOpen(false);
       setSelectedStrategyId(res.strategy_id);
       await loadList();
     } catch (err) {
@@ -199,229 +197,29 @@ export function StrategyBuilderTab({
   const downstreamNodes = (lineage?.nodes ?? []).filter((n) => n.role === 'downstream');
 
   return (
-    <div className="quant-tab-body" data-testid="quant-strategy-builder-tab">
-      {/* Toolbar */}
-      <div className="quant-section-card">
-        <div className="quant-card-header">
-          <div className="quant-card-title">
-            <Cpu size={15} />
-            <span>策略版本库（{strategies.length} 个策略）</span>
-          </div>
-          <div className="quant-toolbar">
-            <button type="button" className="quant-btn" onClick={() => void loadList()} disabled={loading}>
-              <RefreshCw size={13} />
-              <span>刷新</span>
-            </button>
-            <button
-              type="button"
-              className="quant-btn"
-              onClick={() => setMlDrawerOpen(true)}
-              data-testid="quant-open-ml-drawer"
-            >
-              <Sparkles size={13} />
-              <span>AI 模型工坊 (ML/DL)</span>
-            </button>
-            <button
-              type="button"
-              className="quant-btn"
-              onClick={() => setSdkDrawerOpen(true)}
-              data-testid="quant-open-sdk-drawer"
-            >
-              <Code2 size={13} />
-              <span>+ Python SDK 策略</span>
-            </button>
-            <button
-              type="button"
-              className="quant-btn quant-btn-primary"
-              onClick={() => setDrawerOpen(true)}
-              data-testid="quant-open-strategy-drawer"
-            >
-              <Plus size={13} />
-              <span>+ 新建声明式策略</span>
-            </button>
-          </div>
-        </div>
-
-        {loading ? (
-          <div className="quant-empty">加载策略库中…</div>
-        ) : strategies.length === 0 ? (
-          <div className="quant-empty">
-            尚未注册策略。点击右上角「+ 新建声明式策略」即可基于已注册因子创建多因子策略并自动生成血缘 DAG。
-          </div>
-        ) : (
-          <div className="quant-table-wrap">
-            <table className="quant-table">
-              <thead>
-                <tr>
-                  <th>策略 ID / 名称</th>
-                  <th>版本</th>
-                  <th>类型 / 来源</th>
-                  <th>上游因子</th>
-                  <th>状态</th>
-                  <th>操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                {strategies.map((s) => (
-                  <tr
-                    key={s.strategy_id}
-                    className={selectedStrategyId === s.strategy_id ? 'quant-row-selected' : ''}
-                    onClick={() => setSelectedStrategyId(s.strategy_id)}
-                  >
-                    <td>
-                      <div style={{ fontWeight: 600 }}>{s.name}</div>
-                      <div style={{ fontSize: 11.5, color: 'var(--fg-muted)' }}>{s.strategy_id}</div>
-                    </td>
-                    <td>
-                      <span className="quant-badge quant-badge-ok">{s.active_version || 'v1'}</span>
-                    </td>
-                    <td>
-                      <span style={{ fontSize: 12 }}>{s.strategy_kind} · {s.source_kind}</span>
-                    </td>
-                    <td>
-                      <div className="flex flex-wrap gap-1">
-                        {s.upstream_factors.map((f) => (
-                          <span key={`${f.factor_id}@${f.version}`} className="quant-chip">
-                            {f.factor_id}@{f.version}
-                          </span>
-                        ))}
-                      </div>
-                    </td>
-                    <td>
-                      <span className="quant-badge">{s.status}</span>
-                    </td>
-                    <td>
-                      <div className="quant-toolbar">
-                        <button
-                          type="button"
-                          className="quant-btn"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedStrategyId(s.strategy_id);
-                          }}
-                        >
-                          <GitBranch size={12} />
-                          <span>血缘</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="quant-btn quant-btn-primary"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onSendToBacktest(s.strategy_id);
-                          }}
-                          data-testid={`quant-send-backtest-${s.strategy_id}`}
-                        >
-                          <Play size={12} />
-                          <span>去回测</span>
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {/* Interactive Lineage DAG & Active Version Detail */}
-      {detail && (
-        <div className="quant-section-card" data-testid="quant-strategy-lineage-card">
-          <div className="quant-card-header">
-            <div className="quant-card-title">
-              <GitBranch size={15} />
-              <span>因子 ↔ 策略 ↔ 回测 双向血缘 DAG：{detail.name}（{detail.active_version}）</span>
-            </div>
-            <div className="quant-toolbar">
-              <button
-                type="button"
-                className="quant-btn"
-                onClick={async () => {
-                  const ok = await copyMarkdownToClipboard(buildStrategyArchiveObsidianMarkdown(detail));
-                  if (ok) toast.success('已复制策略 Obsidian 档案卡至剪贴板（零写盘）');
-                }}
-              >
-                <Copy size={12} />
-                <span>复制 Obsidian 档案卡</span>
-              </button>
-              <span style={{ fontSize: 12, color: 'var(--fg-muted)' }}>
-                上游节点 {lineage?.upstream_count ?? 0} · 下游运行 {lineage?.downstream_count ?? 0} · 历史版本 {detail.versions.length}
-              </span>
-            </div>
-          </div>
-
-          <div className="quant-lineage-grid">
-            <div className="quant-lineage-col">
-              <div className="quant-lineage-col-title">上游数据源 / 股票池 / 因子</div>
-              {upstreamNodes.length === 0 ? (
-                <div className="quant-empty-sm">暂无上游节点</div>
-              ) : (
-                upstreamNodes.map((n) => (
-                  <div key={n.node_key} className="quant-lineage-node quant-lineage-up">
-                    <span className="quant-badge">{n.kind}</span>
-                    <strong>{n.id}</strong>
-                    {n.version && <span style={{ fontSize: 11, color: 'var(--fg-muted)' }}>@{n.version}</span>}
-                  </div>
-                ))
-              )}
-            </div>
-
-            <div className="quant-lineage-arrow">
-              <ArrowRight size={18} />
-            </div>
-
-            <div className="quant-lineage-col">
-              <div className="quant-lineage-col-title">当前策略版本（SHA-256 不可变）</div>
-              {rootNodes.map((n) => (
-                <div key={n.node_key} className="quant-lineage-node quant-lineage-root">
-                  <span className="quant-badge quant-badge-ok">{n.kind}</span>
-                  <strong>{n.id}@{n.version}</strong>
-                  {detail.versions[0] && (
-                    <div style={{ fontSize: 11, color: 'var(--fg-muted)', marginTop: 4 }}>
-                      宇宙 {detail.versions[0].config.universe_id} · {detail.versions[0].config.rebalance_freq} · Rank Buffer{' '}
-                      {detail.versions[0].config.buy_rank_limit}/{detail.versions[0].config.hold_rank_limit} ·{' '}
-                      {detail.versions[0].config.weighting_method} · 温度计缩放{' '}
-                      {detail.versions[0].config.use_regime_scaler ? '开' : '关'}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-
-            <div className="quant-lineage-arrow">
-              <ArrowRight size={18} />
-            </div>
-
-            <div className="quant-lineage-col">
-              <div className="quant-lineage-col-title">下游回测运行（Backtest Runs）</div>
-              {downstreamNodes.length === 0 ? (
-                <div className="quant-empty-sm">尚未在回测实验室运行</div>
-              ) : (
-                downstreamNodes.map((n) => (
-                  <div key={n.node_key} className="quant-lineage-node quant-lineage-down">
-                    <span className="quant-badge">{n.version || n.kind}</span>
-                    <strong>{n.id}</strong>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Declarative Strategy Builder SlideOverDrawer */}
-      <SlideOverDrawer
-        open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-        title="声明式无代码策略构建器（StrategyContract）"
+    <div
+      className="sp-workbench-split"
+      style={{ '--sp-rail-w': '360px' } as React.CSSProperties}
+      data-testid="quant-strategy-builder-tab"
+    >
+      {/* Left 360px Sticky Strategy Weights & Risk Editor */}
+      <aside
+        className="quant-section-card quant-rail-card sp-sticky-rail"
+        data-testid="quant-strategy-editor-rail"
       >
-        <div className="quant-drawer-form">
-          <div className="quant-form-grid">
+        <div className="quant-card-header" style={{ marginBottom: 2 }}>
+          <div className="quant-card-title" style={{ fontSize: 14 }}>
+            <Plus size={15} />
+            <span>声明式策略配比 / 风控编辑器</span>
+          </div>
+        </div>
+
+        <div className="quant-rail-form">
+          <div className="quant-rail-row-2">
             <label className="quant-field">
               <span>策略 ID</span>
               <input
-                className="quant-input"
+                className="quant-input font-mono"
                 value={strategyId}
                 onChange={(e) => setStrategyId(e.target.value)}
                 data-testid="quant-strat-id-input"
@@ -447,9 +245,9 @@ export function StrategyBuilderTab({
             />
           </label>
 
-          <div className="quant-form-grid">
+          <div className="quant-rail-row-2">
             <label className="quant-field">
-              <span>股票池（含题材快检导池）</span>
+              <span>股票池宇宙</span>
               <select className="quant-select" value={universeId} onChange={(e) => setUniverseId(e.target.value)}>
                 <optgroup label="内置宽基指数（月末前向填充）">
                   {universes.builtins.map((u) => (
@@ -471,16 +269,16 @@ export function StrategyBuilderTab({
             </label>
 
             <label className="quant-field">
-              <span>来源溯源分类</span>
+              <span>来源溯源</span>
               <select
                 className="quant-select"
                 value={sourceKind}
                 onChange={(e) => setSourceKind(e.target.value as typeof sourceKind)}
               >
-                <option value="in_house">自研策略 (in_house)</option>
-                <option value="academic_paper">学术论文 (academic_paper)</option>
-                <option value="broker_report">券商研报 (broker_report)</option>
-                <option value="paid_vendor">付费因子库 (paid_vendor)</option>
+                <option value="in_house">自研策略</option>
+                <option value="academic_paper">学术论文</option>
+                <option value="broker_report">券商研报</option>
+                <option value="paid_vendor">付费因子库</option>
               </select>
             </label>
           </div>
@@ -491,7 +289,7 @@ export function StrategyBuilderTab({
               <Layers size={12} style={{ display: 'inline', marginRight: 4 }} />
               选择合成因子（已选 {selectedFactorIds.length} 个）
             </span>
-            <div className="quant-factor-picker">
+            <div className="quant-factor-picker" style={{ maxHeight: 112 }}>
               {factors.map((f) => {
                 const active = selectedFactorIds.includes(f.factor_id);
                 return (
@@ -501,25 +299,25 @@ export function StrategyBuilderTab({
                     className={`quant-chip-btn ${active ? 'quant-chip-active' : ''}`}
                     onClick={() => toggleFactorSelection(f.factor_id)}
                   >
-                    {f.name} ({f.factor_id})
+                    {f.name}
                   </button>
                 );
               })}
             </div>
           </div>
 
-          <div className="quant-form-grid">
+          <div className="quant-rail-row-2">
             <label className="quant-field">
-              <span>多因子加权方式（严格 ≤T 防前视）</span>
+              <span>多因子加权 (≤T)</span>
               <select
                 className="quant-select"
                 value={combineMethod}
                 onChange={(e) => setCombineMethod(e.target.value as typeof combineMethod)}
               >
-                <option value="equal">等权合成 (equal)</option>
-                <option value="rolling_ic">滚动 IC 加权 (rolling_ic)</option>
-                <option value="rolling_icir">滚动 ICIR 加权 (rolling_icir)</option>
-                <option value="half_life_icir">半衰期 ICIR 加权 (half_life_icir)</option>
+                <option value="equal">等权合成</option>
+                <option value="rolling_ic">滚动 IC</option>
+                <option value="rolling_icir">滚动 ICIR</option>
+                <option value="half_life_icir">半衰期 ICIR</option>
               </select>
             </label>
 
@@ -530,14 +328,14 @@ export function StrategyBuilderTab({
                 value={orthogonalize}
                 onChange={(e) => setOrthogonalize(e.target.value as typeof orthogonalize)}
               >
-                <option value="none">不正交 (none)</option>
-                <option value="symmetric">对称正交 Löwdin (symmetric)</option>
-                <option value="gram_schmidt">施密特正交 (gram_schmidt)</option>
+                <option value="none">不正交</option>
+                <option value="symmetric">对称正交 Löwdin</option>
+                <option value="gram_schmidt">施密特正交</option>
               </select>
             </label>
           </div>
 
-          <div className="quant-form-grid">
+          <div className="quant-rail-row-2">
             <label className="quant-field">
               <span>调仓频率</span>
               <select
@@ -545,10 +343,10 @@ export function StrategyBuilderTab({
                 value={rebalanceFreq}
                 onChange={(e) => setRebalanceFreq(e.target.value as typeof rebalanceFreq)}
               >
-                <option value="daily">日频 (daily)</option>
-                <option value="weekly">周频 (weekly)</option>
-                <option value="biweekly">双周 (biweekly)</option>
-                <option value="monthly">月频 (monthly)</option>
+                <option value="daily">日频</option>
+                <option value="weekly">周频</option>
+                <option value="biweekly">双周</option>
+                <option value="monthly">月频</option>
               </select>
             </label>
 
@@ -559,40 +357,38 @@ export function StrategyBuilderTab({
                 value={weightingMethod}
                 onChange={(e) => setWeightingMethod(e.target.value as typeof weightingMethod)}
               >
-                <option value="equal">等权 (equal)</option>
-                <option value="score_linear">打分线性 (score_linear)</option>
-                <option value="softmax">Softmax 权重 (softmax)</option>
-                <option value="market_cap">市值加权 (market_cap)</option>
-                <option value="inv_volatility">波动率倒数 1/σ (inv_volatility)</option>
-                <option value="mvo_cvxpy">CVXPY 凸优化 MVO (mvo_cvxpy)</option>
-                <option value="hrp">分层风险平价 HRP (hrp)</option>
-                <option value="risk_parity">等风险贡献 (risk_parity)</option>
-                <option value="black_litterman">Black-Litterman 主客观融合 (black_litterman)</option>
+                <option value="equal">等权</option>
+                <option value="score_linear">打分线性</option>
+                <option value="softmax">Softmax</option>
+                <option value="market_cap">市值加权</option>
+                <option value="inv_volatility">波动率倒数 1/σ</option>
+                <option value="mvo_cvxpy">CVXPY MVO</option>
+                <option value="hrp">分层风险平价 HRP</option>
+                <option value="risk_parity">等风险贡献</option>
+                <option value="black_litterman">Black-Litterman</option>
               </select>
             </label>
           </div>
 
           {weightingMethod === 'mvo_cvxpy' && (
-            <div className="quant-form-grid">
-              <label className="quant-field">
-                <span>申万一级行业偏离上限 (±δ_ind)</span>
-                <input
-                  type="number"
-                  step={0.01}
-                  min={0.01}
-                  max={0.5}
-                  className="quant-input"
-                  value={maxIndustryDev}
-                  onChange={(e) => setMaxIndustryDev(Number(e.target.value) || 0.05)}
-                />
-              </label>
-            </div>
+            <label className="quant-field">
+              <span>申万一级行业偏离上限 (±δ_ind)</span>
+              <input
+                type="number"
+                step={0.01}
+                min={0.01}
+                max={0.5}
+                className="quant-input"
+                value={maxIndustryDev}
+                onChange={(e) => setMaxIndustryDev(Number(e.target.value) || 0.05)}
+              />
+            </label>
           )}
 
           {weightingMethod === 'black_litterman' && (
-            <div className="quant-form-grid">
+            <div className="quant-rail-row-2">
               <label className="quant-field">
-                <span>BL 看多观点标的（ADR-05 审计留痕）</span>
+                <span>BL 看多标的</span>
                 <input
                   className="quant-input"
                   value={blBullSymbol}
@@ -600,7 +396,7 @@ export function StrategyBuilderTab({
                 />
               </label>
               <label className="quant-field">
-                <span>观点置信度 (0–1)</span>
+                <span>置信度 (0–1)</span>
                 <input
                   type="number"
                   step={0.1}
@@ -614,9 +410,9 @@ export function StrategyBuilderTab({
             </div>
           )}
 
-          <div className="quant-form-grid">
+          <div className="quant-rail-row-2">
             <label className="quant-field">
-              <span>目标持股数 / 买入排名上限</span>
+              <span>目标持股 / 买入上限</span>
               <input
                 type="number"
                 className="quant-input"
@@ -631,7 +427,7 @@ export function StrategyBuilderTab({
               />
             </label>
             <label className="quant-field">
-              <span>持有排名缓冲上限（Rank Buffer）</span>
+              <span>持有缓冲 (Buffer)</span>
               <input
                 type="number"
                 className="quant-input"
@@ -643,48 +439,265 @@ export function StrategyBuilderTab({
             </label>
           </div>
 
-          <div className="quant-form-grid">
-            <label className="quant-field">
-              <span>单股权重硬上限</span>
-              <input
-                type="number"
-                step={0.01}
-                min={0.01}
-                max={0.5}
-                className="quant-input"
-                value={maxSingleWeight}
-                onChange={(e) => setMaxSingleWeight(Number(e.target.value) || 0.1)}
-              />
-            </label>
+          <label className="quant-field">
+            <span>单股权重硬上限</span>
+            <input
+              type="number"
+              step={0.01}
+              min={0.01}
+              max={0.5}
+              className="quant-input"
+              value={maxSingleWeight}
+              onChange={(e) => setMaxSingleWeight(Number(e.target.value) || 0.1)}
+            />
+          </label>
 
-            <label className="quant-field" style={{ justifyContent: 'flex-end' }}>
-              <span className="flex items-center gap-2" style={{ cursor: 'pointer', paddingTop: 18 }}>
-                <input
-                  type="checkbox"
-                  checked={useRegimeScaler}
-                  onChange={(e) => setUseRegimeScaler(e.target.checked)}
-                />
-                <span>启用 Serendipity 市场环境温度计仓位缩放</span>
-              </span>
-            </label>
-          </div>
+          <label className="flex items-center gap-2 text-xs" style={{ cursor: 'pointer', padding: '2px 0' }}>
+            <input
+              type="checkbox"
+              checked={useRegimeScaler}
+              onChange={(e) => setUseRegimeScaler(e.target.checked)}
+            />
+            <span>启用 Serendipity 市场温度计仓位缩放</span>
+          </label>
+        </div>
 
-          <div className="quant-toolbar" style={{ justifyContent: 'flex-end', marginTop: 12 }}>
-            <button type="button" className="quant-btn" onClick={() => setDrawerOpen(false)}>
-              取消
+        <div className="quant-rail-actions">
+          <button
+            type="button"
+            className="quant-btn quant-btn-primary quant-btn-block"
+            onClick={handleRegisterStrategy}
+            disabled={submitting}
+            data-testid="quant-submit-strategy-btn"
+          >
+            <Plus size={13} />
+            <span>{submitting ? '注册中…' : '冻结并注册策略版本'}</span>
+          </button>
+          <div className="quant-rail-row-2">
+            <button
+              type="button"
+              className="quant-btn"
+              style={{ justifyContent: 'center' }}
+              onClick={() => setMlDrawerOpen(true)}
+              data-testid="quant-open-ml-drawer"
+            >
+              <Sparkles size={12} />
+              <span>AI 模型工坊</span>
             </button>
             <button
               type="button"
-              className="quant-btn quant-btn-primary"
-              onClick={handleRegisterStrategy}
-              disabled={submitting}
-              data-testid="quant-submit-strategy-btn"
+              className="quant-btn"
+              style={{ justifyContent: 'center' }}
+              onClick={() => setSdkDrawerOpen(true)}
+              data-testid="quant-open-sdk-drawer"
             >
-              {submitting ? '注册中…' : '冻结并注册策略版本'}
+              <Code2 size={12} />
+              <span>Python SDK</span>
             </button>
           </div>
         </div>
-      </SlideOverDrawer>
+      </aside>
+
+      {/* Right Canvas: Strategy Library, Lineage DAG Summary, Frontier BL & Multi-Pod */}
+      <div className="quant-canvas-stack" data-testid="quant-strategy-canvas">
+        <div className="quant-section-card">
+          <div className="quant-card-header">
+            <div className="quant-card-title">
+              <Cpu size={15} />
+              <span>策略版本库（{strategies.length} 个策略）</span>
+            </div>
+            <div className="quant-toolbar">
+              <button type="button" className="quant-btn" onClick={() => void loadList()} disabled={loading}>
+                <RefreshCw size={13} />
+                <span>刷新</span>
+              </button>
+              <button
+                type="button"
+                className="quant-btn"
+                onClick={() => {
+                  setStrategyId(`strat_custom_${Date.now().toString(36).slice(-4)}`);
+                  toast.info('已生成新策略 ID，可在左侧编辑器直接冻结注册');
+                }}
+                data-testid="quant-open-strategy-drawer"
+              >
+                <Plus size={13} />
+                <span>新建草稿 ID</span>
+              </button>
+            </div>
+          </div>
+
+          {loading ? (
+            <div className="quant-empty">加载策略库中…</div>
+          ) : strategies.length === 0 ? (
+            <div className="quant-empty">
+              尚未注册策略。在左侧编辑器勾选因子并点击「冻结并注册策略版本」即可自动生成血缘 DAG。
+            </div>
+          ) : (
+            <div className="quant-table-wrap">
+              <table className="quant-table">
+                <thead>
+                  <tr>
+                    <th>策略 ID / 名称</th>
+                    <th>版本</th>
+                    <th>类型 / 来源</th>
+                    <th>上游因子</th>
+                    <th>状态</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {strategies.map((s) => (
+                    <tr
+                      key={s.strategy_id}
+                      className={selectedStrategyId === s.strategy_id ? 'quant-row-selected' : ''}
+                      onClick={() => setSelectedStrategyId(s.strategy_id)}
+                    >
+                      <td>
+                        <div style={{ fontWeight: 600 }}>{s.name}</div>
+                        <div style={{ fontSize: 11.5, color: 'var(--fg-muted)' }}>{s.strategy_id}</div>
+                      </td>
+                      <td>
+                        <span className="quant-badge quant-badge-ok">{s.active_version || 'v1'}</span>
+                      </td>
+                      <td>
+                        <span style={{ fontSize: 12 }}>{s.strategy_kind} · {s.source_kind}</span>
+                      </td>
+                      <td>
+                        <div className="flex flex-wrap gap-1">
+                          {s.upstream_factors.map((f) => (
+                            <span key={`${f.factor_id}@${f.version}`} className="quant-chip">
+                              {f.factor_id}@{f.version}
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                      <td>
+                        <span className="quant-badge">{s.status}</span>
+                      </td>
+                      <td>
+                        <div className="quant-toolbar">
+                          <button
+                            type="button"
+                            className="quant-btn"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedStrategyId(s.strategy_id);
+                            }}
+                          >
+                            <GitBranch size={12} />
+                            <span>血缘</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="quant-btn quant-btn-primary"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onSendToBacktest(s.strategy_id);
+                            }}
+                            data-testid={`quant-send-backtest-${s.strategy_id}`}
+                          >
+                            <Play size={12} />
+                            <span>去回测</span>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        {/* Interactive Lineage DAG & Active Version Detail */}
+        {detail && (
+          <div className="quant-section-card" data-testid="quant-strategy-lineage-card">
+            <div className="quant-card-header">
+              <div className="quant-card-title">
+                <GitBranch size={15} />
+                <span>因子 ↔ 策略 ↔ 回测 双向血缘 DAG：{detail.name}（{detail.active_version}）</span>
+              </div>
+              <div className="quant-toolbar">
+                <button
+                  type="button"
+                  className="quant-btn"
+                  onClick={async () => {
+                    const ok = await copyMarkdownToClipboard(buildStrategyArchiveObsidianMarkdown(detail));
+                    if (ok) toast.success('已复制策略 Obsidian 档案卡至剪贴板（零写盘）');
+                  }}
+                >
+                  <Copy size={12} />
+                  <span>复制 Obsidian 档案卡</span>
+                </button>
+                <span style={{ fontSize: 12, color: 'var(--fg-muted)' }}>
+                  上游 {lineage?.upstream_count ?? 0} · 下游 {lineage?.downstream_count ?? 0} · 版本 {detail.versions.length}
+                </span>
+              </div>
+            </div>
+
+            <div className="quant-lineage-grid">
+              <div className="quant-lineage-col">
+                <div className="quant-lineage-col-title">上游数据源 / 股票池 / 因子</div>
+                {upstreamNodes.length === 0 ? (
+                  <div className="quant-empty-sm">暂无上游节点</div>
+                ) : (
+                  upstreamNodes.map((n) => (
+                    <div key={n.node_key} className="quant-lineage-node quant-lineage-up">
+                      <span className="quant-badge">{n.kind}</span>
+                      <strong>{n.id}</strong>
+                      {n.version && <span style={{ fontSize: 11, color: 'var(--fg-muted)' }}>@{n.version}</span>}
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="quant-lineage-arrow">
+                <ArrowRight size={18} />
+              </div>
+
+              <div className="quant-lineage-col">
+                <div className="quant-lineage-col-title">当前策略版本（SHA-256 不可变）</div>
+                {rootNodes.map((n) => (
+                  <div key={n.node_key} className="quant-lineage-node quant-lineage-root">
+                    <span className="quant-badge quant-badge-ok">{n.kind}</span>
+                    <strong>{n.id}@{n.version}</strong>
+                    {detail.versions[0] && (
+                      <div style={{ fontSize: 11, color: 'var(--fg-muted)', marginTop: 4 }}>
+                        宇宙 {detail.versions[0].config.universe_id} · {detail.versions[0].config.rebalance_freq} · Rank Buffer{' '}
+                        {detail.versions[0].config.buy_rank_limit}/{detail.versions[0].config.hold_rank_limit} ·{' '}
+                        {detail.versions[0].config.weighting_method} · 温度计缩放{' '}
+                        {detail.versions[0].config.use_regime_scaler ? '开' : '关'}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              <div className="quant-lineage-arrow">
+                <ArrowRight size={18} />
+              </div>
+
+              <div className="quant-lineage-col">
+                <div className="quant-lineage-col-title">下游回测运行（Backtest Runs）</div>
+                {downstreamNodes.length === 0 ? (
+                  <div className="quant-empty-sm">尚未在回测实验室运行</div>
+                ) : (
+                  downstreamNodes.map((n) => (
+                    <div key={n.node_key} className="quant-lineage-node quant-lineage-down">
+                      <span className="quant-badge">{n.version || n.kind}</span>
+                      <strong>{n.id}</strong>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        <FrontierNumericalAndBlPanel />
+
+        <MultiPodPanel refreshTick={refreshTick} />
+      </div>
 
       {/* Python Event-Driven SDK Strategy Drawer */}
       <SlideOverDrawer
@@ -784,10 +797,6 @@ export function StrategyBuilderTab({
           </div>
         </div>
       </SlideOverDrawer>
-
-      <FrontierNumericalAndBlPanel />
-
-      <MultiPodPanel refreshTick={refreshTick} />
 
       <MlModelDrawer
         open={mlDrawerOpen}

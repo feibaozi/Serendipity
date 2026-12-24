@@ -200,326 +200,396 @@ export function PaperTradingTab({ refreshTick }: PaperTradingTabProps) {
   const lastNav = detail && detail.nav_curve.length > 0 ? detail.nav_curve[detail.nav_curve.length - 1] : null;
 
   return (
-    <div className="quant-tab-body" data-testid="quant-paper-trading-tab">
-      {/* Safety Banner + Deploy Bar */}
-      <div className="quant-section-card">
-        <div className="quant-card-header">
-          <div className="quant-card-title">
-            <Wallet size={15} />
-            <span>盘后模拟盘部署（严格手工推进 · 零实盘自动下单 · 零后台自动调度）</span>
-          </div>
-          <span className="quant-badge quant-badge-ok">
-            <ShieldCheck size={11} /> 非自动下单护栏生效
-          </span>
-        </div>
+    <div
+      className="sp-hero-rail"
+      style={{ '--sp-aside-w': '360px' } as React.CSSProperties}
+      data-testid="quant-paper-trading-tab"
+    >
+      {/* Left Main Column: Account KPIs + NAV Curve + Holdings/Rebalance Table + Portfolio List */}
+      <div className="quant-canvas-stack" data-testid="quant-paper-main-canvas">
+        {detail ? (
+          <>
+            {/* Account KPI Strip */}
+            <div className="quant-kpi-grid" data-testid="quant-paper-kpi-strip">
+              <div className="quant-kpi-card">
+                <span className="quant-kpi-label">模拟盘净值 / 总权益</span>
+                <strong>{detail.latest_nav.toFixed(4)} / ¥{detail.latest_equity.toLocaleString('zh-CN')}</strong>
+              </div>
+              <div className="quant-kpi-card">
+                <span className="quant-kpi-label">理论无摩擦净值</span>
+                <strong>{lastNav ? lastNav.theoretical_nav.toFixed(4) : '1.0000'}</strong>
+              </div>
+              <div className="quant-kpi-card">
+                <span className="quant-kpi-label">执行偏差 (Shortfall)</span>
+                <strong>{lastNav ? `${lastNav.implementation_shortfall_bps.toFixed(1)} bps` : '0.0 bps'}</strong>
+              </div>
+              <div className="quant-kpi-card">
+                <span className="quant-kpi-label">明日调仓 / 当前持仓</span>
+                <strong>{detail.pending_orders.length} 笔 / {detail.positions.length} 只</strong>
+              </div>
+            </div>
 
-        <div className="quant-launcher-grid">
-          <label className="quant-field">
-            <span>模拟组合名称</span>
-            <input
-              className="quant-input"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              data-testid="quant-paper-name-input"
-            />
-          </label>
-          <label className="quant-field">
-            <span>绑定冻结策略</span>
-            <select
-              className="quant-select"
-              value={strategyId}
-              onChange={(e) => setStrategyId(e.target.value)}
-              data-testid="quant-paper-strategy-select"
-            >
-              {strategies.length === 0 && <option value="">请先在 Tab 3 注册策略</option>}
-              {strategies.map((s) => (
-                <option key={s.strategy_id} value={s.strategy_id}>
-                  {s.name} ({s.strategy_id}@{s.active_version || 'v1'})
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="quant-field">
-            <span>初始资金（元）</span>
-            <input
-              type="number"
-              className="quant-input"
-              step={100000}
-              value={initialCapital}
-              onChange={(e) => setInitialCapital(Number(e.target.value) || 1_000_000)}
-            />
-          </label>
-          <label className="quant-field">
-            <span>撮合价口径</span>
-            <select
-              className="quant-select"
-              value={priceMode}
-              onChange={(e) => setPriceMode(e.target.value as typeof priceMode)}
-            >
-              <option value="next_open">次日开盘价 (next_open)</option>
-              <option value="vwap">次日成交均价 (vwap)</option>
-              <option value="close">次日收盘价 (close)</option>
-            </select>
-          </label>
-          <div className="quant-field" style={{ justifyContent: 'flex-end' }}>
-            <button
-              type="button"
-              className="quant-btn quant-btn-primary"
-              onClick={handleDeploy}
-              disabled={deploying || !strategyId}
-              data-testid="quant-paper-deploy-btn"
-              style={{ height: 34 }}
-            >
-              <Plus size={13} />
-              <span>{deploying ? '部署中…' : '一键部署模拟组合'}</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Portfolio List & Active Detail */}
-      {portfolios.length > 0 && (
-        <div className="quant-section-card">
-          <div className="quant-card-header">
-            <div className="quant-card-title">
-              <span>在跑模拟组合（{portfolios.length} 个）</span>
-            </div>
-            <div className="quant-toolbar">
-              <button type="button" className="quant-btn" onClick={() => void loadBase()}>
-                <RefreshCw size={13} />
-                <span>刷新</span>
-              </button>
-              {detail && (
-                <>
-                  <button
-                    type="button"
-                    className="quant-btn"
-                    onClick={handleCopyObsidian}
-                    data-testid="quant-paper-obsidian-btn"
-                  >
-                    <Copy size={13} />
-                    <span>复制 Obsidian 月报卡片</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="quant-btn quant-btn-primary"
-                    onClick={handleAdvance}
-                    disabled={advancing}
-                    data-testid="quant-paper-advance-btn"
-                  >
-                    <Play size={13} />
-                    <span>{advancing ? '记账推进中…' : '手动推进今日记账 (EOD)'}</span>
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-
-          <div className="quant-table-wrap">
-            <table className="quant-table">
-              <thead>
-                <tr>
-                  <th>组合名称 / ID</th>
-                  <th>绑定策略</th>
-                  <th>最新记账日</th>
-                  <th>最新净值 / 权益</th>
-                  <th>状态</th>
-                </tr>
-              </thead>
-              <tbody>
-                {portfolios.map((p) => (
-                  <tr
-                    key={p.portfolio_id}
-                    className={selectedId === p.portfolio_id ? 'quant-row-selected' : ''}
-                    onClick={() => setSelectedId(p.portfolio_id)}
-                  >
-                    <td>
-                      <strong>{p.name}</strong>
-                      <div style={{ fontSize: 11, color: 'var(--fg-muted)' }}>{p.portfolio_id}</div>
-                    </td>
-                    <td>{p.strategy_id}@{p.strategy_version}</td>
-                    <td>{p.latest_trade_day || '尚未推进'}</td>
-                    <td>
-                      {p.latest_nav.toFixed(4)} / ¥{p.latest_equity.toLocaleString('zh-CN')}
-                    </td>
-                    <td><span className="quant-badge quant-badge-ok">{p.status}</span></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {detail && (
-        <>
-          {/* KPI Strip */}
-          <div className="quant-kpi-grid" data-testid="quant-paper-kpi-strip">
-            <div className="quant-kpi-card">
-              <span className="quant-kpi-label">模拟盘净值 / 总权益</span>
-              <strong>{detail.latest_nav.toFixed(4)} / ¥{detail.latest_equity.toLocaleString('zh-CN')}</strong>
-            </div>
-            <div className="quant-kpi-card">
-              <span className="quant-kpi-label">理论无摩擦净值</span>
-              <strong>{lastNav ? lastNav.theoretical_nav.toFixed(4) : '1.0000'}</strong>
-            </div>
-            <div className="quant-kpi-card">
-              <span className="quant-kpi-label">执行偏差 (Implementation Shortfall)</span>
-              <strong>{lastNav ? `${lastNav.implementation_shortfall_bps.toFixed(1)} bps` : '0.0 bps'}</strong>
-            </div>
-            <div className="quant-kpi-card">
-              <span className="quant-kpi-label">明日建议调仓 / 当前持仓</span>
-              <strong>{detail.pending_orders.length} 笔 / {detail.positions.length} 只</strong>
-            </div>
-          </div>
-
-          {/* Implementation Shortfall SVG Chart */}
-          {navOption && (
+            {/* Implementation Shortfall SVG Chart */}
             <div className="quant-section-card">
               <div className="quant-card-header">
-                <div className="quant-card-title">
+                <div className="quant-card-title" style={{ fontSize: 13.5 }}>
                   <span>回测理论净值 vs 盘后模拟盘净值（Implementation Shortfall 执行偏差双曲线）</span>
                 </div>
+                <span className="font-mono" style={{ fontSize: 11.5, color: 'var(--fg-muted)' }}>
+                  {detail.name} · {detail.benchmark_code}
+                </span>
               </div>
-              <QuantSvgChart option={navOption} height={280} testId="quant-paper-nav-chart" />
+              {navOption ? (
+                <QuantSvgChart option={navOption} height={300} testId="quant-paper-nav-chart" />
+              ) : (
+                <div className="quant-empty">点击右侧「手动推进今日记账 (EOD)」生成首日净值与对比曲线。</div>
+              )}
             </div>
-          )}
 
-          {/* Orders / Positions Penetration */}
+            {/* Orders / Positions Penetration */}
+            <div className="quant-section-card">
+              <div className="quant-card-header">
+                <div className="quant-toolbar">
+                  <button
+                    type="button"
+                    className={`quant-btn ${subTab === 'pending' ? 'quant-btn-primary' : ''}`}
+                    onClick={() => setSubTab('pending')}
+                  >
+                    明日建议调仓清单 ({detail.pending_orders.length})
+                  </button>
+                  <button
+                    type="button"
+                    className={`quant-btn ${subTab === 'positions' ? 'quant-btn-primary' : ''}`}
+                    onClick={() => setSubTab('positions')}
+                  >
+                    当前模拟持仓 ({detail.positions.length})
+                  </button>
+                  <button
+                    type="button"
+                    className={`quant-btn ${subTab === 'orders' ? 'quant-btn-primary' : ''}`}
+                    onClick={() => setSubTab('orders')}
+                  >
+                    历史成交与受阻审计 ({detail.recent_orders.length})
+                  </button>
+                </div>
+              </div>
+
+              {subTab === 'pending' && (
+                <div className="quant-table-wrap" style={{ maxHeight: 260, overflowY: 'auto' }}>
+                  {detail.pending_orders.length === 0 ? (
+                    <div className="quant-empty">点击右侧「手动推进今日记账 (EOD)」后将生成次日建议调仓清单。</div>
+                  ) : (
+                    <table className="quant-table">
+                      <thead>
+                        <tr>
+                          <th>信号日</th>
+                          <th>标的</th>
+                          <th>方向</th>
+                          <th>目标权重</th>
+                          <th>说明</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {detail.pending_orders.map((o) => (
+                          <tr key={o.order_id}>
+                            <td>{o.signal_day}</td>
+                            <td><strong>{o.instrument_id}</strong></td>
+                            <td>{o.side}</td>
+                            <td className="font-mono">{fmtPct(o.target_weight)}</td>
+                            <td style={{ fontSize: 11.5 }}>{o.detail}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              )}
+
+              {subTab === 'positions' && (
+                <div className="quant-table-wrap" style={{ maxHeight: 260, overflowY: 'auto' }}>
+                  {detail.positions.length === 0 ? (
+                    <div className="quant-empty">当前为空仓（首日推进将生成次日建仓清单，次日推进后完成建仓）。</div>
+                  ) : (
+                    <table className="quant-table">
+                      <thead>
+                        <tr>
+                          <th>标的</th>
+                          <th>总持股 / T+1可卖</th>
+                          <th>最新价</th>
+                          <th>市值</th>
+                          <th>权重</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {detail.positions.map((p) => (
+                          <tr key={p.instrument_id}>
+                            <td><strong>{p.instrument_id}</strong></td>
+                            <td className="font-mono">{p.total_shares} / {p.sellable_shares}</td>
+                            <td className="font-mono">{p.last_price.toFixed(2)}</td>
+                            <td className="font-mono">¥{p.market_value.toLocaleString('zh-CN')}</td>
+                            <td className="font-mono">{fmtPct(p.weight)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              )}
+
+              {subTab === 'orders' && (
+                <div className="quant-table-wrap" style={{ maxHeight: 260, overflowY: 'auto' }}>
+                  {detail.recent_orders.length === 0 ? (
+                    <div className="quant-empty">暂无已撮合或受阻历史委托。</div>
+                  ) : (
+                    <table className="quant-table">
+                      <thead>
+                        <tr>
+                          <th>执行日</th>
+                          <th>标的</th>
+                          <th>方向 / 状态</th>
+                          <th>成交股数 / 均价</th>
+                          <th>阻断原因 / 说明</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {detail.recent_orders.map((o) => (
+                          <tr key={o.order_id}>
+                            <td>{o.exec_day || '—'}</td>
+                            <td>{o.instrument_id}</td>
+                            <td>
+                              {o.side}{' '}
+                              <span className={`quant-badge ${o.status === 'blocked' ? 'quant-badge-warn' : 'quant-badge-ok'}`}>
+                                {o.status}
+                              </span>
+                            </td>
+                            <td className="font-mono">{o.filled_qty} / {o.fill_price.toFixed(2)}</td>
+                            <td style={{ fontSize: 11.5 }}>{o.block_reason || o.detail}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              )}
+            </div>
+          </>
+        ) : (
+          <div className="quant-section-card">
+            <div className="quant-empty">
+              暂无在跑模拟组合。请在右侧「EOD 模拟盘部署」轨道选择策略并点击「一键部署模拟组合」。
+            </div>
+          </div>
+        )}
+
+        {/* Portfolio List */}
+        {portfolios.length > 0 && (
           <div className="quant-section-card">
             <div className="quant-card-header">
-              <div className="quant-toolbar">
-                <button
-                  type="button"
-                  className={`quant-btn ${subTab === 'pending' ? 'quant-btn-primary' : ''}`}
-                  onClick={() => setSubTab('pending')}
-                >
-                  明日建议调仓清单 ({detail.pending_orders.length})
-                </button>
-                <button
-                  type="button"
-                  className={`quant-btn ${subTab === 'positions' ? 'quant-btn-primary' : ''}`}
-                  onClick={() => setSubTab('positions')}
-                >
-                  当前模拟持仓 ({detail.positions.length})
-                </button>
-                <button
-                  type="button"
-                  className={`quant-btn ${subTab === 'orders' ? 'quant-btn-primary' : ''}`}
-                  onClick={() => setSubTab('orders')}
-                >
-                  历史成交与受阻审计 ({detail.recent_orders.length})
-                </button>
+              <div className="quant-card-title" style={{ fontSize: 13.5 }}>
+                <span>在跑模拟组合（{portfolios.length} 个 · 点击切换）</span>
               </div>
+              <button type="button" className="quant-btn" onClick={() => void loadBase()}>
+                <RefreshCw size={12} />
+                <span>刷新</span>
+              </button>
             </div>
 
-            {subTab === 'pending' && (
-              <div className="quant-table-wrap" style={{ maxHeight: 240, overflowY: 'auto' }}>
-                {detail.pending_orders.length === 0 ? (
-                  <div className="quant-empty">点击「手动推进今日记账 (EOD)」后将生成次日建议调仓清单。</div>
-                ) : (
-                  <table className="quant-table">
-                    <thead>
-                      <tr>
-                        <th>信号日</th>
-                        <th>标的</th>
-                        <th>方向</th>
-                        <th>目标权重</th>
-                        <th>说明</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {detail.pending_orders.map((o) => (
-                        <tr key={o.order_id}>
-                          <td>{o.signal_day}</td>
-                          <td><strong>{o.instrument_id}</strong></td>
-                          <td>{o.side}</td>
-                          <td>{fmtPct(o.target_weight)}</td>
-                          <td style={{ fontSize: 11.5 }}>{o.detail}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
-              </div>
-            )}
-
-            {subTab === 'positions' && (
-              <div className="quant-table-wrap" style={{ maxHeight: 240, overflowY: 'auto' }}>
-                {detail.positions.length === 0 ? (
-                  <div className="quant-empty">当前为空仓（首日推进将生成次日建仓清单，次日推进后完成建仓）。</div>
-                ) : (
-                  <table className="quant-table">
-                    <thead>
-                      <tr>
-                        <th>标的</th>
-                        <th>总持股 / T+1可卖</th>
-                        <th>最新价</th>
-                        <th>市值</th>
-                        <th>权重</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {detail.positions.map((p) => (
-                        <tr key={p.instrument_id}>
-                          <td><strong>{p.instrument_id}</strong></td>
-                          <td>{p.total_shares} / {p.sellable_shares}</td>
-                          <td>{p.last_price.toFixed(2)}</td>
-                          <td>¥{p.market_value.toLocaleString('zh-CN')}</td>
-                          <td>{fmtPct(p.weight)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
-              </div>
-            )}
-
-            {subTab === 'orders' && (
-              <div className="quant-table-wrap" style={{ maxHeight: 240, overflowY: 'auto' }}>
-                {detail.recent_orders.length === 0 ? (
-                  <div className="quant-empty">暂无已撮合或受阻历史委托。</div>
-                ) : (
-                  <table className="quant-table">
-                    <thead>
-                      <tr>
-                        <th>执行日</th>
-                        <th>标的</th>
-                        <th>方向 / 状态</th>
-                        <th>成交股数 / 均价</th>
-                        <th>阻断原因 / 说明</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {detail.recent_orders.map((o) => (
-                        <tr key={o.order_id}>
-                          <td>{o.exec_day || '—'}</td>
-                          <td>{o.instrument_id}</td>
-                          <td>
-                            {o.side}{' '}
-                            <span className={`quant-badge ${o.status === 'blocked' ? 'quant-badge-warn' : 'quant-badge-ok'}`}>
-                              {o.status}
-                            </span>
-                          </td>
-                          <td>{o.filled_qty} / {o.fill_price.toFixed(2)}</td>
-                          <td style={{ fontSize: 11.5 }}>{o.block_reason || o.detail}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
-              </div>
-            )}
+            <div className="quant-table-wrap">
+              <table className="quant-table">
+                <thead>
+                  <tr>
+                    <th>组合名称 / ID</th>
+                    <th>绑定策略</th>
+                    <th>最新记账日</th>
+                    <th>最新净值 / 权益</th>
+                    <th>状态</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {portfolios.map((p) => (
+                    <tr
+                      key={p.portfolio_id}
+                      className={selectedId === p.portfolio_id ? 'quant-row-selected' : ''}
+                      onClick={() => setSelectedId(p.portfolio_id)}
+                    >
+                      <td>
+                        <strong>{p.name}</strong>
+                        <div style={{ fontSize: 11, color: 'var(--fg-muted)' }}>{p.portfolio_id}</div>
+                      </td>
+                      <td>{p.strategy_id}@{p.strategy_version}</td>
+                      <td>{p.latest_trade_day || '尚未推进'}</td>
+                      <td className="font-mono">
+                        {p.latest_nav.toFixed(4)} / ¥{p.latest_equity.toLocaleString('zh-CN')}
+                      </td>
+                      <td><span className="quant-badge quant-badge-ok">{p.status}</span></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
+        )}
 
+        {detail && (
           <CopilotPostmortemCard
             paperPortfolioId={detail.portfolio_id}
             baseObsidianMarkdown={buildPaperPortfolioObsidianMarkdown(detail)}
             title="盘后模拟盘投委会 AI 诊断与 Obsidian 卡片并入"
             testIdPrefix="quant-paper-postmortem"
           />
-        </>
-      )}
+        )}
+      </div>
+
+      {/* Right 360px Sticky EOD Rebalance & Check Rail */}
+      <aside className="sp-sticky-rail quant-aside-stack" data-testid="quant-paper-eod-rail">
+        {/* EOD Manual Advance & Verification Card */}
+        <div className="quant-section-card quant-rail-card">
+          <div className="quant-card-header" style={{ marginBottom: 2 }}>
+            <div className="quant-card-title" style={{ fontSize: 14 }}>
+              <Wallet size={15} />
+              <span>EOD 调仓与核对轨</span>
+            </div>
+            <span className="quant-badge quant-badge-ok">
+              <ShieldCheck size={11} /> 非自动下单
+            </span>
+          </div>
+
+          <div style={{ fontSize: 11.5, color: 'var(--fg-muted)', lineHeight: 1.45 }}>
+            严格手工推进 · 零实盘自动下单 · 零后台定时调度（幂等防重复记账）。
+          </div>
+
+          {detail && (
+            <div className="quant-rail-stat-grid">
+              <div className="quant-rail-stat">
+                <span>当前组合</span>
+                <strong title={detail.name}>{detail.name}</strong>
+              </div>
+              <div className="quant-rail-stat">
+                <span>最新记账日</span>
+                <strong>{lastNav?.trade_day || '尚未推进'}</strong>
+              </div>
+              <div className="quant-rail-stat">
+                <span>待调仓 / 持仓</span>
+                <strong>{detail.pending_orders.length} 笔 / {detail.positions.length} 只</strong>
+              </div>
+              <div className="quant-rail-stat">
+                <span>执行偏差</span>
+                <strong>{lastNav ? `${lastNav.implementation_shortfall_bps.toFixed(1)} bps` : '0.0 bps'}</strong>
+              </div>
+            </div>
+          )}
+
+          <div className="quant-rail-actions">
+            <button
+              type="button"
+              className="quant-btn quant-btn-primary quant-btn-block"
+              onClick={handleAdvance}
+              disabled={advancing || !detail}
+              data-testid="quant-paper-advance-btn"
+            >
+              <Play size={13} />
+              <span>{advancing ? '记账推进中…' : '手动推进今日记账 (EOD)'}</span>
+            </button>
+            <div className="quant-rail-row-2">
+              <button
+                type="button"
+                className="quant-btn"
+                style={{ justifyContent: 'center' }}
+                onClick={handleCopyObsidian}
+                disabled={!detail}
+                data-testid="quant-paper-obsidian-btn"
+              >
+                <Copy size={12} />
+                <span>Obsidian 月报</span>
+              </button>
+              <button
+                type="button"
+                className="quant-btn"
+                style={{ justifyContent: 'center' }}
+                onClick={() => void loadBase()}
+              >
+                <RefreshCw size={12} />
+                <span>刷新核对</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Deploy New Paper Portfolio Card */}
+        <div className="quant-section-card quant-rail-card">
+          <div className="quant-card-header" style={{ marginBottom: 2 }}>
+            <div className="quant-card-title" style={{ fontSize: 13.5 }}>
+              <Plus size={14} />
+              <span>部署新模拟组合</span>
+            </div>
+          </div>
+
+          <div className="quant-rail-form">
+            <label className="quant-field">
+              <span>模拟组合名称</span>
+              <input
+                className="quant-input"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                data-testid="quant-paper-name-input"
+              />
+            </label>
+            <label className="quant-field">
+              <span>绑定冻结策略</span>
+              <select
+                className="quant-select"
+                value={strategyId}
+                onChange={(e) => setStrategyId(e.target.value)}
+                data-testid="quant-paper-strategy-select"
+              >
+                {strategies.length === 0 && <option value="">请先在 Tab 3 注册策略</option>}
+                {strategies.map((s) => (
+                  <option key={s.strategy_id} value={s.strategy_id}>
+                    {s.name} ({s.strategy_id}@{s.active_version || 'v1'})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="quant-rail-row-2">
+              <label className="quant-field">
+                <span>初始资金（元）</span>
+                <input
+                  type="number"
+                  className="quant-input"
+                  step={100000}
+                  value={initialCapital}
+                  onChange={(e) => setInitialCapital(Number(e.target.value) || 1_000_000)}
+                />
+              </label>
+              <label className="quant-field">
+                <span>撮合价口径</span>
+                <select
+                  className="quant-select"
+                  value={priceMode}
+                  onChange={(e) => setPriceMode(e.target.value as typeof priceMode)}
+                >
+                  <option value="next_open">次日开盘</option>
+                  <option value="vwap">次日 VWAP</option>
+                  <option value="close">次日收盘</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <div className="quant-rail-actions">
+            <button
+              type="button"
+              className="quant-btn quant-btn-primary quant-btn-block"
+              onClick={handleDeploy}
+              disabled={deploying || !strategyId}
+              data-testid="quant-paper-deploy-btn"
+            >
+              <Plus size={13} />
+              <span>{deploying ? '部署中…' : '一键部署模拟组合'}</span>
+            </button>
+          </div>
+        </div>
+      </aside>
     </div>
   );
 }

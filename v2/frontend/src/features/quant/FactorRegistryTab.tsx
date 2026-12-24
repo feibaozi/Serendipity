@@ -454,162 +454,228 @@ export function FactorRegistryTab({
       </div>
 
       {subView === 'registered' ? (
-        <>
-          <SerendipityBuiltinFactorsCard
-            onRegistered={() => {
-              onFactorChanged();
-              void loadRegistered();
-            }}
-          />
-          <div className="quant-toolbar" style={{ marginBottom: 12 }}>
-            <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
-              <Search size={13} style={{ position: 'absolute', left: 9, color: 'var(--fg-muted)' }} />
-              <input
-                className="quant-input"
-                style={{ paddingLeft: 28, width: 210 }}
-                placeholder="搜索因子 ID / 名称…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
+        <div className="sp-bento-12" data-testid="quant-registry-bento">
+          {/* Left 8 cols: Search/Filter + Registered Factor Catalog Wide Table */}
+          <div className="sp-col-8 quant-canvas-stack" data-testid="quant-registry-main-col">
+            <div className="quant-toolbar">
+              <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
+                <Search size={13} style={{ position: 'absolute', left: 9, color: 'var(--fg-muted)' }} />
+                <input
+                  className="quant-input"
+                  style={{ paddingLeft: 28, width: 210 }}
+                  placeholder="搜索因子 ID / 名称…"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </div>
+              <select className="quant-select" value={catFilter} onChange={(e) => setCatFilter(e.target.value)}>
+                <option value="">全部分类</option>
+                <option value="style_barra">Lite-Barra 风格</option>
+                <option value="momentum">动量/反转</option>
+                <option value="technical">技术量价</option>
+                <option value="valuation">估值</option>
+                <option value="fundamental">基本面</option>
+                <option value="serendipity_alt">Serendipity 另类</option>
+                <option value="custom">自定义</option>
+              </select>
+              <select className="quant-select" value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value)}>
+                <option value="">全部来源</option>
+                <option value="qdc_native">QDC 原生</option>
+                <option value="in_house">自研</option>
+                <option value="academic_paper">学术论文</option>
+                <option value="paid_vendor">付费因子库</option>
+                <option value="broker_report">券商金工</option>
+              </select>
+              <select className="quant-select" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+                <option value="">全部状态</option>
+                <option value="validated">validated</option>
+                <option value="testing">testing</option>
+                <option value="draft">draft</option>
+                <option value="production_paper">production_paper</option>
+              </select>
             </div>
-            <select className="quant-select" value={catFilter} onChange={(e) => setCatFilter(e.target.value)}>
-              <option value="">全部分类</option>
-              <option value="style_barra">Lite-Barra 风格</option>
-              <option value="momentum">动量/反转</option>
-              <option value="technical">技术量价</option>
-              <option value="valuation">估值</option>
-              <option value="fundamental">基本面</option>
-              <option value="serendipity_alt">Serendipity 另类</option>
-              <option value="custom">自定义</option>
-            </select>
-            <select className="quant-select" value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value)}>
-              <option value="">全部来源</option>
-              <option value="qdc_native">QDC 原生</option>
-              <option value="in_house">自研</option>
-              <option value="academic_paper">学术论文</option>
-              <option value="paid_vendor">付费因子库</option>
-              <option value="broker_report">券商金工</option>
-            </select>
-            <select className="quant-select" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-              <option value="">全部状态</option>
-              <option value="validated">validated</option>
-              <option value="testing">testing</option>
-              <option value="draft">draft</option>
-              <option value="production_paper">production_paper</option>
-            </select>
-          </div>
 
-          <div className="quant-table-wrap">
-            <table className="quant-table">
-              <thead>
-                <tr>
-                  <th>因子 ID</th>
-                  <th>名称</th>
-                  <th>分类 / 接入方式</th>
-                  <th>来源</th>
-                  <th>状态</th>
-                  <th>未来函数安检</th>
-                  <th>最近 RankIC / ICIR</th>
-                  <th>操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                {loading && (
+            <div className="quant-table-wrap">
+              <table className="quant-table">
+                <thead>
                   <tr>
-                    <td colSpan={8} style={{ textAlign: 'center', color: 'var(--fg-muted)' }}>
-                      加载因子库…
-                    </td>
+                    <th>因子 ID</th>
+                    <th>名称</th>
+                    <th>分类 / 接入方式</th>
+                    <th>来源</th>
+                    <th>状态</th>
+                    <th>未来函数安检</th>
+                    <th>最近 RankIC / ICIR</th>
+                    <th>操作</th>
                   </tr>
-                )}
-                {!loading && visibleFactors.length === 0 && (
-                  <tr>
-                    <td colSpan={8} style={{ textAlign: 'center', color: 'var(--fg-muted)' }}>
-                      暂无匹配因子，可点击右上角「注册新因子」或「刷新 8 风格缓存」。
-                    </td>
-                  </tr>
-                )}
-                {visibleFactors.map((item) => {
-                  const laOk = Boolean(item.lookahead_passed);
-                  return (
-                    <tr key={item.factor_id}>
-                      <td className="font-mono" style={{ fontWeight: 600 }}>
-                        {item.factor_id}
-                        {item.active_version && (
-                          <span style={{ marginLeft: 5, fontSize: 11, color: 'var(--fg-muted)' }}>
-                            {item.active_version}
-                          </span>
-                        )}
+                </thead>
+                <tbody>
+                  {loading && (
+                    <tr>
+                      <td colSpan={8} style={{ textAlign: 'center', color: 'var(--fg-muted)' }}>
+                        加载因子库…
                       </td>
-                      <td>
-                        <div>{item.name}</div>
-                        {item.hypothesis && (
-                          <div style={{ fontSize: 11, color: 'var(--fg-muted)', maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {item.hypothesis}
-                          </div>
-                        )}
+                    </tr>
+                  )}
+                  {!loading && visibleFactors.length === 0 && (
+                    <tr>
+                      <td colSpan={8} style={{ textAlign: 'center', color: 'var(--fg-muted)' }}>
+                        暂无匹配因子，可点击「注册新因子」或「刷新 8 风格缓存」。
                       </td>
-                      <td>
-                        <span className="quant-badge quant-badge-neutral">{item.category}</span>{' '}
-                        <span style={{ fontSize: 11, color: 'var(--fg-muted)' }}>{item.compute_mode}</span>
-                      </td>
-                      <td style={{ fontSize: 11.5 }}>{item.source_kind}</td>
-                      <td>
-                        <span
-                          className={`quant-badge ${
-                            item.status === 'validated' || item.status === 'production_paper'
-                              ? 'quant-badge-ok'
-                              : item.status === 'testing'
-                                ? 'quant-badge-warn'
-                                : 'quant-badge-neutral'
-                          }`}
-                        >
-                          {item.status}
-                        </span>
-                      </td>
-                      <td>
-                        {laOk ? (
-                          <span className="quant-badge quant-badge-ok">
-                            <ShieldCheck size={11} /> 通过
-                          </span>
-                        ) : (
-                          <span className="quant-badge quant-badge-err">
-                            <ShieldAlert size={11} /> 拦截
-                          </span>
-                        )}
-                      </td>
-                      <td className="font-mono">
-                        {fmtNum(item.latest_rank_ic_mean, 4)} / {fmtNum(item.latest_rank_icir, 2)}
-                      </td>
-                      <td>
-                        <div className="quant-toolbar">
-                          <button
-                            type="button"
-                            className="quant-btn"
-                            disabled={!item.parquet_rel_path}
-                            onClick={() => onEvaluateFactor(item.factor_id)}
-                            title="送入单因子检验室"
+                    </tr>
+                  )}
+                  {visibleFactors.map((item) => {
+                    const laOk = Boolean(item.lookahead_passed);
+                    return (
+                      <tr key={item.factor_id}>
+                        <td className="font-mono" style={{ fontWeight: 600 }}>
+                          {item.factor_id}
+                          {item.active_version && (
+                            <span style={{ marginLeft: 5, fontSize: 11, color: 'var(--fg-muted)' }}>
+                              {item.active_version}
+                            </span>
+                          )}
+                        </td>
+                        <td>
+                          <div>{item.name}</div>
+                          {item.hypothesis && (
+                            <div style={{ fontSize: 11, color: 'var(--fg-muted)', maxWidth: 240, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {item.hypothesis}
+                            </div>
+                          )}
+                        </td>
+                        <td>
+                          <span className="quant-badge quant-badge-neutral">{item.category}</span>{' '}
+                          <span style={{ fontSize: 11, color: 'var(--fg-muted)' }}>{item.compute_mode}</span>
+                        </td>
+                        <td style={{ fontSize: 11.5 }}>{item.source_kind}</td>
+                        <td>
+                          <span
+                            className={`quant-badge ${
+                              item.status === 'validated' || item.status === 'production_paper'
+                                ? 'quant-badge-ok'
+                                : item.status === 'testing'
+                                  ? 'quant-badge-warn'
+                                  : 'quant-badge-neutral'
+                            }`}
                           >
-                            <ArrowUpRight size={12} />
-                            <span>检验</span>
-                          </button>
-                          {item.status !== 'validated' && laOk && (
+                            {item.status}
+                          </span>
+                        </td>
+                        <td>
+                          {laOk ? (
+                            <span className="quant-badge quant-badge-ok">
+                              <ShieldCheck size={11} /> 通过
+                            </span>
+                          ) : (
+                            <span className="quant-badge quant-badge-err">
+                              <ShieldAlert size={11} /> 拦截
+                            </span>
+                          )}
+                        </td>
+                        <td className="font-mono">
+                          {fmtNum(item.latest_rank_ic_mean, 4)} / {fmtNum(item.latest_rank_icir, 2)}
+                        </td>
+                        <td>
+                          <div className="quant-toolbar">
                             <button
                               type="button"
                               className="quant-btn"
-                              onClick={() => handlePromote(item.factor_id)}
+                              disabled={!item.parquet_rel_path}
+                              onClick={() => onEvaluateFactor(item.factor_id)}
+                              title="送入单因子检验室"
                             >
-                              晋级
+                              <ArrowUpRight size={12} />
+                              <span>检验</span>
                             </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                            {item.status !== 'validated' && laOk && (
+                              <button
+                                type="button"
+                                className="quant-btn"
+                                onClick={() => handlePromote(item.factor_id)}
+                              >
+                                晋级
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </>
+
+          {/* Right 4 cols: Sticky Aside Rail — Serendipity Builtin Factors + AI Copilot / GP / NLP Entry */}
+          <aside className="sp-col-4 sp-sticky-rail quant-aside-stack" data-testid="quant-registry-aside-rail">
+            <div className="quant-section-card quant-rail-card">
+              <div className="quant-card-header" style={{ marginBottom: 2 }}>
+                <div className="quant-card-title" style={{ fontSize: 13.5 }}>
+                  <Bot size={15} />
+                  <span>AI 因子掘金与多模态入口</span>
+                </div>
+              </div>
+              <div className="quant-rail-row-2">
+                <button
+                  type="button"
+                  className="quant-btn quant-btn-primary"
+                  style={{ justifyContent: 'center' }}
+                  onClick={() => {
+                    setDrawerError(null);
+                    setDrawerOpen(true);
+                  }}
+                >
+                  <Plus size={13} />
+                  <span>DSL/Py 注册</span>
+                </button>
+                <button
+                  type="button"
+                  className="quant-btn"
+                  style={{ justifyContent: 'center' }}
+                  onClick={() => setPaperCopilotOpen(true)}
+                >
+                  <Bot size={13} />
+                  <span>Paper 副驾</span>
+                </button>
+                <button
+                  type="button"
+                  className="quant-btn"
+                  style={{ justifyContent: 'center' }}
+                  onClick={() => setSubView('gp_candidates')}
+                >
+                  <Sparkles size={13} />
+                  <span>GP 符号挖掘</span>
+                </button>
+                <button
+                  type="button"
+                  className="quant-btn"
+                  style={{ justifyContent: 'center' }}
+                  onClick={() => setSubView('nlp_alpha')}
+                >
+                  <Cpu size={13} />
+                  <span>GPU NLP 因子</span>
+                </button>
+              </div>
+              <button
+                type="button"
+                className="quant-btn quant-btn-block"
+                onClick={() => setSubView('alpha_evolve')}
+              >
+                <Sparkles size={13} />
+                <span>Alpha-Evolve 假设演进引擎</span>
+              </button>
+            </div>
+
+            <SerendipityBuiltinFactorsCard
+              compact
+              onRegistered={() => {
+                onFactorChanged();
+                void loadRegistered();
+              }}
+            />
+          </aside>
+        </div>
       ) : subView === 'gp_candidates' ? (
         <GpCandidatesPanel
           universes={universes}

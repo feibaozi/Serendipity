@@ -9,9 +9,10 @@ import { toast } from '../../components/ui';
 
 interface SerendipityBuiltinFactorsCardProps {
   onRegistered?: () => void;
+  compact?: boolean;
 }
 
-export function SerendipityBuiltinFactorsCard({ onRegistered }: SerendipityBuiltinFactorsCardProps) {
+export function SerendipityBuiltinFactorsCard({ onRegistered, compact = false }: SerendipityBuiltinFactorsCardProps) {
   const [catalog, setCatalog] = useState<SerendipityBuiltinFactorsCatalogResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [registering, setRegistering] = useState(false);
@@ -60,18 +61,18 @@ export function SerendipityBuiltinFactorsCard({ onRegistered }: SerendipityBuilt
   return (
     <div
       className="quant-card"
-      style={{ marginBottom: 14, borderColor: 'var(--border-strong)' }}
+      style={{ marginBottom: compact ? 0 : 14, borderColor: 'var(--border-strong)' }}
       data-testid="serendipity-builtin-factors-card"
     >
       <div className="quant-card-header" style={{ marginBottom: expanded ? 10 : 0 }}>
-        <div className="quant-card-title" style={{ fontSize: 13.5 }}>
+        <div className="quant-card-title" style={{ fontSize: 13.5, flexWrap: 'wrap' }}>
           <Sparkles size={15} style={{ color: 'var(--accent)' }} />
-          <span>Serendipity 独门因子库（{catalog?.count ?? 6} 因子 · 0 LLM · 严格 PIT）</span>
+          <span>Serendipity 独门因子库（{catalog?.count ?? 6} 因子 · 0 LLM）</span>
           <span className="quant-badge quant-badge-ok">
             已注册 {catalog?.registered_count ?? 0}/{catalog?.count ?? 6}
           </span>
           <span className="quant-badge">
-            数据就绪 {catalog?.ready_count ?? 0}/{catalog?.count ?? 6}
+            就绪 {catalog?.ready_count ?? 0}/{catalog?.count ?? 6}
           </span>
         </div>
         <div className="flex items-center gap-2">
@@ -82,7 +83,7 @@ export function SerendipityBuiltinFactorsCard({ onRegistered }: SerendipityBuilt
             onClick={handleRegister}
             data-testid="serendipity-builtin-register-btn"
           >
-            <span>{registering ? '安检注册中…' : `一键注册所选 (${selectedIds.length})`}</span>
+            <span>{registering ? '安检注册中…' : `注册所选 (${selectedIds.length})`}</span>
           </button>
           <button
             type="button"
@@ -96,7 +97,7 @@ export function SerendipityBuiltinFactorsCard({ onRegistered }: SerendipityBuilt
       </div>
 
       {expanded && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+        <div className={compact ? 'grid grid-cols-1 gap-2' : 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5'}>
           {loading && !catalog && (
             <div className="text-xs" style={{ color: 'var(--fg-muted)' }}>
               正在探测 5 个独门开箱因子数据就绪状态…
