@@ -1748,3 +1748,19 @@ CREATE TABLE IF NOT EXISTS user_external_signal_link_v1 (
 );
 CREATE INDEX IF NOT EXISTS idx_user_external_signal_subject
     ON user_external_signal_link_v1(subject_type, subject_key, sort_order ASC, link_id ASC);
+
+-- ---------------------------------------------------------------------------
+-- Package C1: Universal Multi-Asset Compare Saved Presets
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS user_compare_preset_v1 (
+    preset_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    description TEXT NOT NULL DEFAULT '',
+    symbols_json TEXT NOT NULL DEFAULT '[]',
+    metrics_json TEXT NOT NULL DEFAULT '[]',
+    config_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_user_compare_preset_updated
+    ON user_compare_preset_v1(updated_at DESC, preset_id DESC);
