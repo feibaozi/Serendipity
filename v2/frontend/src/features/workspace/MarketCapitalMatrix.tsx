@@ -145,6 +145,21 @@ export default function MarketCapitalMatrix({
   }, [tradeDate]);
 
   useEffect(() => {
+    let active = true;
+    fetchMarketEtfPassiveLeaders({
+      tradeDate: tradeDate || undefined,
+      limit: 20,
+    })
+      .then((res) => {
+        if (active && res.data) setEtfPassiveLeaders(res.data);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [tradeDate]);
+
+  useEffect(() => {
     if (activeTab !== 'etf') return;
     let active = true;
     fetchCockpitEtfFlows({
@@ -155,14 +170,6 @@ export default function MarketCapitalMatrix({
     })
       .then((res) => {
         if (active && res.data) setEtfFlows(res.data);
-      })
-      .catch(() => {});
-    fetchMarketEtfPassiveLeaders({
-      tradeDate: tradeDate || undefined,
-      limit: 20,
-    })
-      .then((res) => {
-        if (active && res.data) setEtfPassiveLeaders(res.data);
       })
       .catch(() => {});
     return () => {
@@ -378,39 +385,47 @@ export default function MarketCapitalMatrix({
   const latest = overview?.latest;
 
   return (
-    <MagicCard className="p-4 space-y-4" data-panel="market-capital-matrix">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Coins size={16} style={{ color: 'var(--accent)' }} />
-          <h3 className="text-base font-extrabold m-0" style={{ color: 'var(--fg-primary)' }}>
-            大盘 6 路资金流向与底盘广度矩阵
-          </h3>
-          {overview?.trade_date && (
-            <span className="text-xs tabular" style={{ color: 'var(--fg-muted)' }}>
-              截至 {overview.trade_date} · 近 {series.length} 日
-            </span>
-          )}
-        </div>
-        <FluidTabs<CapitalTab>
-          size="sm"
-          layoutId="market-capital-matrix-tabs"
-          ariaLabel="资金与底盘维度切换"
-          value={activeTab}
-          onChange={setActiveTab}
-          options={[
-            { id: 'mainflow', label: '主力分层', icon: <BarChart3 size={13} /> },
-            { id: 'margin', label: '两融杠杆', icon: <Activity size={13} /> },
-            { id: 'hsgt', label: '南北向', icon: <Globe2 size={13} /> },
-            { id: 'etf', label: 'ETF申赎', icon: <Layers size={13} /> },
-            { id: 'auction', label: '9:25竞价', icon: <Zap size={13} /> },
-            { id: 'breadth', label: '筹码与广度', icon: <BarChart3 size={13} /> },
-          ]}
-        />
-      </div>
+    <section
+      className="sp-bento-12 sp-bento-stretch capital-matrix-bento"
+      data-panel="market-capital-matrix"
+      data-testid="capital-matrix-bento"
+      aria-label="大盘资金流向与 ETF 被动买盘 7:5 矩阵"
+    >
+      {/* Left 7 cols: 6-Channel Capital Flow & Margin / Breadth Trends */}
+      <div className="sp-col-7 min-w-0 flex flex-col">
+        <MagicCard className="p-4 space-y-4 h-full min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Coins size={16} style={{ color: 'var(--accent)' }} />
+              <h3 className="text-base font-extrabold m-0" style={{ color: 'var(--fg-primary)' }}>
+                大盘 6 路资金流向与底盘广度矩阵
+              </h3>
+              {overview?.trade_date && (
+                <span className="text-xs tabular" style={{ color: 'var(--fg-muted)' }}>
+                  截至 {overview.trade_date} · 近 {series.length} 日
+                </span>
+              )}
+            </div>
+            <FluidTabs<CapitalTab>
+              size="sm"
+              layoutId="market-capital-matrix-tabs"
+              ariaLabel="资金与底盘维度切换"
+              value={activeTab}
+              onChange={setActiveTab}
+              options={[
+                { id: 'mainflow', label: '主力分层', icon: <BarChart3 size={13} /> },
+                { id: 'margin', label: '两融杠杆', icon: <Activity size={13} /> },
+                { id: 'hsgt', label: '南北向', icon: <Globe2 size={13} /> },
+                { id: 'etf', label: 'ETF申赎', icon: <Layers size={13} /> },
+                { id: 'auction', label: '9:25竞价', icon: <Zap size={13} /> },
+                { id: 'breadth', label: '筹码与广度', icon: <BarChart3 size={13} /> },
+              ]}
+            />
+          </div>
 
-      {loading && !overview && (
-        <p className="text-xs m-0" style={{ color: 'var(--fg-muted)' }}>正在加载 6 路资金矩阵…</p>
-      )}
+          {loading && !overview && (
+            <p className="text-xs m-0" style={{ color: 'var(--fg-muted)' }}>正在加载 6 路资金矩阵…</p>
+          )}
 
       {/* TAB 1: Mainflow Tiers */}
       {activeTab === 'mainflow' && (
@@ -568,7 +583,7 @@ export default function MarketCapitalMatrix({
             </span>
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto max-h-80">
             <table className="w-full text-xs tabular border-collapse">
               <thead>
                 <tr style={{ color: 'var(--fg-muted)', borderBottom: '1px solid var(--border-subtle)' }}>
@@ -609,93 +624,6 @@ export default function MarketCapitalMatrix({
               </tbody>
             </table>
           </div>
-
-          {/* Package E3: ETF Passive Penetration Top20 Stocks & SW L1 Industry Summary */}
-          {etfPassiveLeaders && etfPassiveLeaders.status === 'ready' && (
-            <div
-              className="rounded-xl p-3 space-y-3 border"
-              style={{ background: 'var(--surface-2)', borderColor: 'var(--border-subtle)' }}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <strong style={{ color: 'var(--fg-primary)' }}>
-                  ETF 每日 PCF 穿透被动买盘榜（个股 Top 20 & 申万行业汇总）
-                </strong>
-                <span style={{ color: 'var(--fg-muted)' }}>
-                  披露日：{etfPassiveLeaders.trade_date || '--'} · 宽基 {fmtSignedYuan(etfPassiveLeaders.broad_total_yuan)} · 行业主题 {fmtSignedYuan(etfPassiveLeaders.sector_total_yuan)}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                <div className="overflow-x-auto max-h-60">
-                  <table className="w-full text-[11px] tabular border-collapse">
-                    <thead>
-                      <tr style={{ color: 'var(--fg-muted)', borderBottom: '1px solid var(--border-subtle)' }}>
-                        <th className="text-left py-1 px-1.5">被动净流入 Top20</th>
-                        <th className="text-left py-1 px-1.5">行业</th>
-                        <th className="text-right py-1 px-1.5">穿透净流</th>
-                        <th className="text-right py-1 px-1.5">宽基</th>
-                        <th className="text-right py-1 px-1.5">占成交额</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {etfPassiveLeaders.inflow_top20.slice(0, 20).map((item) => (
-                        <tr
-                          key={item.code6}
-                          onClick={() => onPickStock?.(item.code6)}
-                          className="cursor-pointer hover:bg-[var(--surface-1-solid)]"
-                          style={{ borderBottom: '1px dashed var(--border-subtle)' }}
-                        >
-                          <td className="py-1 px-1.5 font-medium">
-                            {item.name} <span className="opacity-70">{item.code6}</span>
-                          </td>
-                          <td className="py-1 px-1.5" style={{ color: 'var(--fg-muted)' }}>{item.industry}</td>
-                          <td className="py-1 px-1.5 text-right font-semibold" style={{ color: 'var(--up)' }}>
-                            {fmtSignedYuan(item.passive_flow_yuan)}
-                          </td>
-                          <td className="py-1 px-1.5 text-right" style={{ color: 'var(--fg-muted)' }}>
-                            {fmtSignedYuan(item.broad_etf_flow_yuan)}
-                          </td>
-                          <td className="py-1 px-1.5 text-right">
-                            {item.passive_turnover_ratio_pct != null ? `${item.passive_turnover_ratio_pct.toFixed(1)}%` : '--'}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                <div className="overflow-x-auto max-h-60">
-                  <table className="w-full text-[11px] tabular border-collapse">
-                    <thead>
-                      <tr style={{ color: 'var(--fg-muted)', borderBottom: '1px solid var(--border-subtle)' }}>
-                        <th className="text-left py-1 px-1.5">行业汇总（按绝对值）</th>
-                        <th className="text-right py-1 px-1.5">覆盖股数</th>
-                        <th className="text-right py-1 px-1.5">穿透净流</th>
-                        <th className="text-right py-1 px-1.5">宽基 / 行业</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {etfPassiveLeaders.industry_summary.slice(0, 15).map((ind) => (
-                        <tr key={ind.industry} style={{ borderBottom: '1px dashed var(--border-subtle)' }}>
-                          <td className="py-1 px-1.5 font-medium">{ind.industry}</td>
-                          <td className="py-1 px-1.5 text-right">{ind.stock_count}</td>
-                          <td
-                            className="py-1 px-1.5 text-right font-semibold"
-                            style={{ color: ind.passive_flow_yuan >= 0 ? 'var(--up)' : 'var(--down)' }}
-                          >
-                            {fmtSignedYuan(ind.passive_flow_yuan)}
-                          </td>
-                          <td className="py-1 px-1.5 text-right" style={{ color: 'var(--fg-muted)' }}>
-                            {fmtSignedYuan(ind.broad_etf_flow_yuan)} / {fmtSignedYuan(ind.sector_etf_flow_yuan)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          )}
         </div>
       )}
 
@@ -800,6 +728,133 @@ export default function MarketCapitalMatrix({
           <SvgChartBox option={breadthOption} height={270} />
         </div>
       )}
-    </MagicCard>
+        </MagicCard>
+      </div>
+
+      {/* Right 5 cols: ETF Passive Penetration Top20 & SW Industry Flows (Always Visible) */}
+      <div className="sp-col-5 min-w-0 flex flex-col">
+        <MagicCard
+          className="p-4 space-y-3 h-full min-w-0 flex flex-col"
+          data-testid="capital-etf-passive-aside"
+          aria-label="ETF 被动资金 Top 20 与申万行业流向"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <Layers size={15} style={{ color: 'var(--accent)' }} />
+              <h3 className="text-sm font-extrabold m-0" style={{ color: 'var(--fg-primary)' }}>
+                ETF 被动穿透 Top 20 & 行业流向
+              </h3>
+            </div>
+            {etfPassiveLeaders?.trade_date && (
+              <span className="text-[11px] tabular" style={{ color: 'var(--fg-muted)' }}>
+                {etfPassiveLeaders.trade_date}
+              </span>
+            )}
+          </div>
+
+          {etfPassiveLeaders && etfPassiveLeaders.status === 'ready' ? (
+            <>
+              <div className="flex flex-wrap items-center gap-2 text-[11px] tabular">
+                <span
+                  className="px-2 py-0.5 rounded-md border"
+                  style={{ background: 'var(--surface-2)', borderColor: 'var(--border-subtle)', color: 'var(--fg-secondary)' }}
+                >
+                  宽基 <strong style={{ color: (etfPassiveLeaders.broad_total_yuan ?? 0) >= 0 ? 'var(--up)' : 'var(--down)' }}>{fmtSignedYuan(etfPassiveLeaders.broad_total_yuan)}</strong>
+                </span>
+                <span
+                  className="px-2 py-0.5 rounded-md border"
+                  style={{ background: 'var(--surface-2)', borderColor: 'var(--border-subtle)', color: 'var(--fg-secondary)' }}
+                >
+                  行业主题 <strong style={{ color: (etfPassiveLeaders.sector_total_yuan ?? 0) >= 0 ? 'var(--up)' : 'var(--down)' }}>{fmtSignedYuan(etfPassiveLeaders.sector_total_yuan)}</strong>
+                </span>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-semibold" style={{ color: 'var(--fg-secondary)' }}>
+                  个股被动净流入 Top 20（点击直达个股尽调）
+                </div>
+                <div className="overflow-x-auto max-h-56 rounded-lg border" style={{ borderColor: 'var(--border-subtle)', background: 'var(--surface-2)' }}>
+                  <table className="w-full text-[11px] tabular border-collapse">
+                    <thead>
+                      <tr style={{ color: 'var(--fg-muted)', borderBottom: '1px solid var(--border-subtle)' }}>
+                        <th className="text-left py-1 px-2">标的</th>
+                        <th className="text-left py-1 px-1.5">行业</th>
+                        <th className="text-right py-1 px-1.5">穿透净流</th>
+                        <th className="text-right py-1 px-2">占成交</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {etfPassiveLeaders.inflow_top20.slice(0, 20).map((item) => (
+                        <tr
+                          key={item.code6}
+                          onClick={() => onPickStock?.(item.code6)}
+                          className="cursor-pointer hover:bg-[var(--surface-1-solid)]"
+                          style={{ borderBottom: '1px dashed var(--border-subtle)' }}
+                        >
+                          <td className="py-1 px-2 font-medium whitespace-nowrap">
+                            {item.name} <span className="opacity-70">{item.code6}</span>
+                          </td>
+                          <td className="py-1 px-1.5 truncate max-w-[78px]" style={{ color: 'var(--fg-muted)' }}>
+                            {item.industry}
+                          </td>
+                          <td className="py-1 px-1.5 text-right font-semibold whitespace-nowrap" style={{ color: 'var(--up)' }}>
+                            {fmtSignedYuan(item.passive_flow_yuan)}
+                          </td>
+                          <td className="py-1 px-2 text-right whitespace-nowrap">
+                            {item.passive_turnover_ratio_pct != null ? `${item.passive_turnover_ratio_pct.toFixed(1)}%` : '--'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-semibold" style={{ color: 'var(--fg-secondary)' }}>
+                  申万行业被动流向汇总
+                </div>
+                <div className="overflow-x-auto max-h-48 rounded-lg border" style={{ borderColor: 'var(--border-subtle)', background: 'var(--surface-2)' }}>
+                  <table className="w-full text-[11px] tabular border-collapse">
+                    <thead>
+                      <tr style={{ color: 'var(--fg-muted)', borderBottom: '1px solid var(--border-subtle)' }}>
+                        <th className="text-left py-1 px-2">行业</th>
+                        <th className="text-right py-1 px-1.5">股数</th>
+                        <th className="text-right py-1 px-1.5">穿透净流</th>
+                        <th className="text-right py-1 px-2">宽基/行业</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {etfPassiveLeaders.industry_summary.slice(0, 15).map((ind) => (
+                        <tr key={ind.industry} style={{ borderBottom: '1px dashed var(--border-subtle)' }}>
+                          <td className="py-1 px-2 font-medium whitespace-nowrap">{ind.industry}</td>
+                          <td className="py-1 px-1.5 text-right">{ind.stock_count}</td>
+                          <td
+                            className="py-1 px-1.5 text-right font-semibold whitespace-nowrap"
+                            style={{ color: ind.passive_flow_yuan >= 0 ? 'var(--up)' : 'var(--down)' }}
+                          >
+                            {fmtSignedYuan(ind.passive_flow_yuan)}
+                          </td>
+                          <td className="py-1 px-2 text-right whitespace-nowrap" style={{ color: 'var(--fg-muted)' }}>
+                            {fmtSignedYuan(ind.broad_etf_flow_yuan)} / {fmtSignedYuan(ind.sector_etf_flow_yuan)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </>
+          ) : (
+            <div
+              className="surface-2-card rounded-xl p-4 text-xs leading-relaxed"
+              style={{ color: 'var(--fg-muted)' }}
+            >
+              正在读取或等待当日 ETF PCF 穿透被动买盘榜（遵循 ADR-02 无数据时不填 0）。
+            </div>
+          )}
+        </MagicCard>
+      </div>
+    </section>
   );
 }

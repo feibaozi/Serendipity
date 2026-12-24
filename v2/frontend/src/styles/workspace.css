@@ -2873,3 +2873,43 @@
   cursor: not-allowed;
   opacity: 0.55;
 }
+
+/* ========================================================================= */
+/* L2 Workspace Asymmetric Bento, Master-Detail & Terminal Sticky Rail       */
+/* ========================================================================= */
+
+.workspace-cockpit-shell[data-workspace-mode="market-terminal"],
+.workspace-cockpit-shell[data-workspace-mode="market-sentiment"] {
+  width: 100%;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  min-width: 0;
+}
+
+.workspace-cockpit-shell[data-workspace-mode="single-page-cockpit"] > [data-panel="command-strip-bar"] {
+  max-width: var(--content-max);
+  margin-inline: auto;
+}
+
+.workspace-macro-bento > div > .magic-card {
+  height: 100%;
+}
+
+.workspace-cross-domain-md .daily-brief-change-strip {
+  margin-top: 0;
+}
+
+.workspace-cross-domain-md .daily-brief-grid {
+  margin-top: 0;
+}
+
+.terminal-aside-rail {
+  gap: 12px;
+}
+
+.sentiment-upper-bento > div,
+.sentiment-lower-bento > div,
+.capital-matrix-bento > div {
+  min-width: 0;
+}
+

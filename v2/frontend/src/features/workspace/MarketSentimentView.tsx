@@ -38,7 +38,7 @@ export interface MarketSentimentViewProps {
   onAddWatchlist?: (code: string, name: string) => void;
 }
 
-type PoolTab = 'ladder' | 'broken' | 'limit_down';
+type BrokenPoolTab = 'broken' | 'limit_down';
 type LhbTab = 'institution' | 'branches' | 'stocks';
 
 function fmtSignedYuan(val: number | null | undefined): string {
@@ -77,7 +77,7 @@ export default function MarketSentimentView({
   const [sentimentData, setSentimentData] = useState<CockpitSentimentLadderData | null>(null);
   const [lhbData, setLhbData] = useState<CockpitLhbOverviewData | null>(null);
 
-  const [poolTab, setPoolTab] = useState<PoolTab>('ladder');
+  const [brokenPoolTab, setBrokenPoolTab] = useState<BrokenPoolTab>('broken');
   const [selectedSector, setSelectedSector] = useState<string>('');
   const [lhbTab, setLhbTab] = useState<LhbTab>('institution');
   const [branchQuery, setBranchQuery] = useState<string>('');
@@ -436,172 +436,221 @@ export default function MarketSentimentView({
         </button>
       </MagicCard>
 
-      {/* Section 1: Sentiment Cycle KPIs + Dual-Axis Chart */}
-      <MagicCard className="p-4 space-y-3" data-panel="sentiment-cycle-card">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Flame size={16} style={{ color: 'var(--up)' }} />
-            <h3 className="text-base font-extrabold m-0" style={{ color: 'var(--fg-primary)' }}>
-              打板情绪周期温度计 {latest ? `· ${latest.trade_day}` : ''}
-            </h3>
-          </div>
-          <span className="text-[11px] flex items-center gap-1" style={{ color: 'var(--fg-muted)' }}>
-            <Sparkles size={12} style={{ color: 'var(--accent)' }} />
-            点击下方周期图任意日期柱，即刻穿越回当日连板天梯与龙虎榜
-          </span>
+      {/* L2 Upper Zone 7:5 Bento: Left 7 cols HeatCrowdingQuadrantCard, Right 5 cols Sentiment KPIs & Cycle Chart */}
+      <section
+        className="sp-bento-12 sp-bento-stretch sentiment-upper-bento"
+        data-testid="sentiment-upper-bento"
+        aria-label="人气拥挤度四象限与情绪周期温度计"
+      >
+        <div className="sp-col-7 min-w-0 flex flex-col">
+          <Suspense
+            fallback={
+              <div className="surface-2-card rounded-xl p-4 text-xs h-full" style={{ color: 'var(--fg-muted)', minHeight: 320 }}>
+                正在按需加载人气拥挤度四象限与概念热度 Top 15…
+              </div>
+            }
+          >
+            <HeatCrowdingQuadrantCard
+              tradeDate={replayDate || undefined}
+              onPickStock={onPickStock}
+            />
+          </Suspense>
         </div>
 
-        {loading && !latest ? (
-          <p className="text-xs m-0" style={{ color: 'var(--fg-muted)' }}>正在加载打板情绪周期…</p>
-        ) : latest ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-            <div className="surface-2-card rounded-xl p-2.5">
-              <div className="text-[11px]" style={{ color: 'var(--fg-muted)' }}>收盘涨停 / 跌停</div>
-              <div className="text-base font-extrabold tabular mt-0.5">
-                <span style={{ color: 'var(--up)' }}>{latest.limit_up_count ?? '--'}</span>
-                <span className="mx-1" style={{ color: 'var(--fg-muted)' }}>/</span>
-                <span style={{ color: 'var(--down)' }}>{latest.limit_down_count ?? '--'}</span>
+        <div className="sp-col-5 min-w-0 flex flex-col">
+          <MagicCard className="p-4 space-y-3 h-full min-w-0 flex flex-col justify-between" data-panel="sentiment-cycle-card">
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Flame size={16} style={{ color: 'var(--up)' }} />
+                  <h3 className="text-sm font-extrabold m-0" style={{ color: 'var(--fg-primary)' }}>
+                    打板情绪周期温度计 {latest ? `· ${latest.trade_day}` : ''}
+                  </h3>
+                </div>
+                <span className="text-[10.5px] flex items-center gap-1" style={{ color: 'var(--fg-muted)' }}>
+                  <Sparkles size={11} style={{ color: 'var(--accent)' }} />
+                  点击日期柱回放当日
+                </span>
               </div>
-            </div>
-            <div className="surface-2-card rounded-xl p-2.5">
-              <div className="text-[11px]" style={{ color: 'var(--fg-muted)' }}>炸板家数 / 炸板率</div>
-              <div className="text-base font-extrabold tabular mt-0.5" style={{ color: 'var(--fg-primary)' }}>
-                {latest.broken_board_count ?? '--'} ({latest.broken_board_rate != null ? `${latest.broken_board_rate.toFixed(1)}%` : '--'})
-              </div>
-            </div>
-            <div className="surface-2-card rounded-xl p-2.5">
-              <div className="text-[11px]" style={{ color: 'var(--fg-muted)' }}>最高连板高度</div>
-              <div className="text-base font-extrabold tabular mt-0.5" style={{ color: 'var(--up)' }}>
-                {latest.max_streak != null ? `${latest.max_streak} 连板` : '--'}
-              </div>
-            </div>
-            <div className="surface-2-card rounded-xl p-2.5">
-              <div className="text-[11px]" style={{ color: 'var(--fg-muted)' }}>2连板及以上</div>
-              <div className="text-base font-extrabold tabular mt-0.5" style={{ color: 'var(--fg-primary)' }}>
-                {latest.streak_2_plus_count ?? '--'} 家
-              </div>
-            </div>
-            <div className="surface-2-card rounded-xl p-2.5">
-              <div className="text-[11px]" style={{ color: 'var(--fg-muted)' }}>昨涨停今日溢价</div>
-              <div
-                className="text-base font-extrabold tabular mt-0.5"
-                style={{ color: (latest.prev_limit_up_avg_pct ?? 0) >= 0 ? 'var(--up)' : 'var(--down)' }}
-              >
-                {fmtSignedPct(latest.prev_limit_up_avg_pct)}
-              </div>
-            </div>
-            <div className="surface-2-card rounded-xl p-2.5">
-              <div className="text-[11px]" style={{ color: 'var(--fg-muted)' }}>1进2 / 2进3 晋级</div>
-              <div className="text-base font-extrabold tabular mt-0.5" style={{ color: 'var(--fg-primary)' }}>
-                {latest.promotion_1_to_2_rate != null ? `${latest.promotion_1_to_2_rate.toFixed(0)}%` : '--'}
-                {' / '}
-                {latest.promotion_2_to_3_rate != null ? `${latest.promotion_2_to_3_rate.toFixed(0)}%` : '--'}
-              </div>
-            </div>
-          </div>
-        ) : null}
 
-        <div ref={chartRef} className="w-full" style={{ height: 260 }} />
-      </MagicCard>
-
-      {/* Section 2: Limit-Up Streak Ladder Waterfall + Broken/Down Pools */}
-      <MagicCard className="p-4 space-y-3" data-panel="limit-ladder-waterfall">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <TrendingUp size={16} style={{ color: 'var(--up)' }} />
-            <h3 className="text-base font-extrabold m-0" style={{ color: 'var(--fg-primary)' }}>
-              连板天梯瀑布与涨跌停池（{sentimentData?.ladder_trade_day || '--'}）
-            </h3>
-          </div>
-          <FluidTabs<PoolTab>
-            size="sm"
-            layoutId="sentiment-pool-tabs"
-            ariaLabel="涨跌停池切换"
-            value={poolTab}
-            onChange={setPoolTab}
-            options={[
-              { id: 'ladder', label: `连板天梯 (${(sentimentData?.ladder_groups ?? []).reduce((a, g) => a + g.count, 0)})` },
-              { id: 'broken', label: `炸板池 (${sentimentData?.broken_pool?.length ?? 0})` },
-              { id: 'limit_down', label: `跌停池 (${sentimentData?.limit_down_pool?.length ?? 0})` },
-            ]}
-          />
-        </div>
-
-        {/* Hot Sector Filter Pills */}
-        {poolTab === 'ladder' && (sentimentData?.sector_counts?.length ?? 0) > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 text-xs">
-            <span style={{ color: 'var(--fg-muted)' }}>涨停主线风口：</span>
-            <button
-              type="button"
-              onClick={() => setSelectedSector('')}
-              className="px-2 py-0.5 rounded-md border text-[11px] font-semibold cursor-pointer"
-              style={{
-                background: !selectedSector ? 'var(--accent-soft)' : 'transparent',
-                color: !selectedSector ? 'var(--accent)' : 'var(--fg-secondary)',
-                borderColor: !selectedSector ? 'var(--accent)' : 'var(--border-subtle)',
-              }}
-            >
-              全部
-            </button>
-            {(sentimentData?.sector_counts ?? []).map((sc) => (
-              <button
-                key={sc.sector}
-                type="button"
-                onClick={() => setSelectedSector(selectedSector === sc.sector ? '' : sc.sector)}
-                className="px-2 py-0.5 rounded-md border text-[11px] font-medium cursor-pointer"
-                style={{
-                  background: selectedSector === sc.sector ? 'var(--accent-soft)' : 'transparent',
-                  color: selectedSector === sc.sector ? 'var(--accent)' : 'var(--fg-secondary)',
-                  borderColor: selectedSector === sc.sector ? 'var(--accent)' : 'var(--border-subtle)',
-                }}
-              >
-                {sc.sector} ({sc.count})
-              </button>
-            ))}
-          </div>
-        )}
-
-        {poolTab === 'ladder' && (
-          <div className="space-y-3">
-            {filteredGroups.length === 0 ? (
-              <p className="text-xs m-0" style={{ color: 'var(--fg-muted)' }}>当前日期无匹配涨停连板记录。</p>
-            ) : (
-              filteredGroups.map((group) => (
-                <div key={group.streak} className="space-y-1.5">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="px-2 py-0.5 rounded-md text-xs font-extrabold tabular"
-                      style={{
-                        background: group.streak >= 3 ? 'rgba(239,68,68,0.16)' : 'var(--surface-2)',
-                        color: group.streak >= 3 ? 'var(--up)' : 'var(--fg-primary)',
-                      }}
-                    >
-                      {group.label} · {group.items.length} 家
-                    </span>
+              {loading && !latest ? (
+                <p className="text-xs m-0" style={{ color: 'var(--fg-muted)' }}>正在加载打板情绪周期…</p>
+              ) : latest ? (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  <div className="surface-2-card rounded-xl p-2">
+                    <div className="text-[10.5px]" style={{ color: 'var(--fg-muted)' }}>收盘涨停 / 跌停</div>
+                    <div className="text-sm font-extrabold tabular mt-0.5">
+                      <span style={{ color: 'var(--up)' }}>{latest.limit_up_count ?? '--'}</span>
+                      <span className="mx-1" style={{ color: 'var(--fg-muted)' }}>/</span>
+                      <span style={{ color: 'var(--down)' }}>{latest.limit_down_count ?? '--'}</span>
+                    </div>
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
-                    {group.items.slice(0, group.streak === 1 ? 30 : 20).map(renderStockChip)}
+                  <div className="surface-2-card rounded-xl p-2">
+                    <div className="text-[10.5px]" style={{ color: 'var(--fg-muted)' }}>炸板 / 炸板率</div>
+                    <div className="text-sm font-extrabold tabular mt-0.5" style={{ color: 'var(--fg-primary)' }}>
+                      {latest.broken_board_count ?? '--'} ({latest.broken_board_rate != null ? `${latest.broken_board_rate.toFixed(1)}%` : '--'})
+                    </div>
+                  </div>
+                  <div className="surface-2-card rounded-xl p-2">
+                    <div className="text-[10.5px]" style={{ color: 'var(--fg-muted)' }}>最高连板高度</div>
+                    <div className="text-sm font-extrabold tabular mt-0.5" style={{ color: 'var(--up)' }}>
+                      {latest.max_streak != null ? `${latest.max_streak} 连板` : '--'}
+                    </div>
+                  </div>
+                  <div className="surface-2-card rounded-xl p-2">
+                    <div className="text-[10.5px]" style={{ color: 'var(--fg-muted)' }}>2连板及以上</div>
+                    <div className="text-sm font-extrabold tabular mt-0.5" style={{ color: 'var(--fg-primary)' }}>
+                      {latest.streak_2_plus_count ?? '--'} 家
+                    </div>
+                  </div>
+                  <div className="surface-2-card rounded-xl p-2">
+                    <div className="text-[10.5px]" style={{ color: 'var(--fg-muted)' }}>昨涨停今日溢价</div>
+                    <div
+                      className="text-sm font-extrabold tabular mt-0.5"
+                      style={{ color: (latest.prev_limit_up_avg_pct ?? 0) >= 0 ? 'var(--up)' : 'var(--down)' }}
+                    >
+                      {fmtSignedPct(latest.prev_limit_up_avg_pct)}
+                    </div>
+                  </div>
+                  <div className="surface-2-card rounded-xl p-2">
+                    <div className="text-[10.5px]" style={{ color: 'var(--fg-muted)' }}>1进2 / 2进3 晋级</div>
+                    <div className="text-sm font-extrabold tabular mt-0.5" style={{ color: 'var(--fg-primary)' }}>
+                      {latest.promotion_1_to_2_rate != null ? `${latest.promotion_1_to_2_rate.toFixed(0)}%` : '--'}
+                      {' / '}
+                      {latest.promotion_2_to_3_rate != null ? `${latest.promotion_2_to_3_rate.toFixed(0)}%` : '--'}
+                    </div>
                   </div>
                 </div>
-              ))
+              ) : null}
+            </div>
+
+            <div ref={chartRef} className="w-full min-w-0" style={{ height: 245 }} />
+          </MagicCard>
+        </div>
+      </section>
+
+      {/* L2 Lower Zone 6:6 Bento: Left 6 cols Limit-Up Streak Ladder, Right 6 cols Broken & Limit-Down Pools */}
+      <section
+        className="sp-bento-12 sp-bento-stretch sentiment-lower-bento"
+        data-testid="sentiment-lower-bento"
+        aria-label="连板天梯与炸板跌停结构对照"
+      >
+        <div className="sp-col-6 min-w-0 flex flex-col">
+          <MagicCard className="p-4 space-y-3 h-full min-w-0" data-panel="limit-ladder-waterfall">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <TrendingUp size={16} style={{ color: 'var(--up)' }} />
+                <h3 className="text-sm font-extrabold m-0" style={{ color: 'var(--fg-primary)' }}>
+                  连板天梯瀑布（{sentimentData?.ladder_trade_day || '--'} · {(sentimentData?.ladder_groups ?? []).reduce((a, g) => a + g.count, 0)} 家）
+                </h3>
+              </div>
+            </div>
+
+            {/* Hot Sector Filter Pills */}
+            {(sentimentData?.sector_counts?.length ?? 0) > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                <span style={{ color: 'var(--fg-muted)' }}>涨停主线风口：</span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedSector('')}
+                  className="px-2 py-0.5 rounded-md border text-[11px] font-semibold cursor-pointer"
+                  style={{
+                    background: !selectedSector ? 'var(--accent-soft)' : 'transparent',
+                    color: !selectedSector ? 'var(--accent)' : 'var(--fg-secondary)',
+                    borderColor: !selectedSector ? 'var(--accent)' : 'var(--border-subtle)',
+                  }}
+                >
+                  全部
+                </button>
+                {(sentimentData?.sector_counts ?? []).map((sc) => (
+                  <button
+                    key={sc.sector}
+                    type="button"
+                    onClick={() => setSelectedSector(selectedSector === sc.sector ? '' : sc.sector)}
+                    className="px-2 py-0.5 rounded-md border text-[11px] font-medium cursor-pointer"
+                    style={{
+                      background: selectedSector === sc.sector ? 'var(--accent-soft)' : 'transparent',
+                      color: selectedSector === sc.sector ? 'var(--accent)' : 'var(--fg-secondary)',
+                      borderColor: selectedSector === sc.sector ? 'var(--accent)' : 'var(--border-subtle)',
+                    }}
+                  >
+                    {sc.sector} ({sc.count})
+                  </button>
+                ))}
+              </div>
             )}
-          </div>
-        )}
 
-        {poolTab === 'broken' && (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
-            {(sentimentData?.broken_pool ?? []).map(renderStockChip)}
-          </div>
-        )}
+            <div className="space-y-3 max-h-[460px] overflow-y-auto pr-1">
+              {filteredGroups.length === 0 ? (
+                <p className="text-xs m-0" style={{ color: 'var(--fg-muted)' }}>当前日期无匹配涨停连板记录。</p>
+              ) : (
+                filteredGroups.map((group) => (
+                  <div key={group.streak} className="space-y-1.5">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="px-2 py-0.5 rounded-md text-xs font-extrabold tabular"
+                        style={{
+                          background: group.streak >= 3 ? 'rgba(239,68,68,0.16)' : 'var(--surface-2)',
+                          color: group.streak >= 3 ? 'var(--up)' : 'var(--fg-primary)',
+                        }}
+                      >
+                        {group.label} · {group.items.length} 家
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {group.items.slice(0, group.streak === 1 ? 30 : 20).map(renderStockChip)}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </MagicCard>
+        </div>
 
-        {poolTab === 'limit_down' && (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
-            {(sentimentData?.limit_down_pool ?? []).map(renderStockChip)}
-          </div>
-        )}
-      </MagicCard>
+        <div className="sp-col-6 min-w-0 flex flex-col">
+          <MagicCard className="p-4 space-y-3 h-full min-w-0" data-panel="broken-and-down-pools">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Flame size={16} style={{ color: 'var(--gold)' }} />
+                <h3 className="text-sm font-extrabold m-0" style={{ color: 'var(--fg-primary)' }}>
+                  炸板与跌停结构明细
+                </h3>
+              </div>
+              <FluidTabs<BrokenPoolTab>
+                size="sm"
+                layoutId="sentiment-pool-tabs"
+                ariaLabel="炸板与跌停池切换"
+                value={brokenPoolTab}
+                onChange={setBrokenPoolTab}
+                options={[
+                  { id: 'broken', label: `炸板池 (${sentimentData?.broken_pool?.length ?? 0})` },
+                  { id: 'limit_down', label: `跌停池 (${sentimentData?.limit_down_pool?.length ?? 0})` },
+                ]}
+              />
+            </div>
 
-      {/* Section 3: LHB Institution & Hot Brokerage Tracker */}
+            <div className="max-h-[460px] overflow-y-auto pr-1">
+              {brokenPoolTab === 'broken' ? (
+                (sentimentData?.broken_pool?.length ?? 0) > 0 ? (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {(sentimentData?.broken_pool ?? []).map(renderStockChip)}
+                  </div>
+                ) : (
+                  <p className="text-xs m-0" style={{ color: 'var(--fg-muted)' }}>当前日期无炸板记录。</p>
+                )
+              ) : (sentimentData?.limit_down_pool?.length ?? 0) > 0 ? (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {(sentimentData?.limit_down_pool ?? []).map(renderStockChip)}
+                </div>
+              ) : (
+                <p className="text-xs m-0" style={{ color: 'var(--fg-muted)' }}>当前日期无跌停记录。</p>
+              )}
+            </div>
+          </MagicCard>
+        </div>
+      </section>
+
+      {/* Section 3: LHB Institution & Hot Brokerage Tracker (12-col Wide Table Preserved) */}
       <MagicCard className="p-4 space-y-3" data-panel="lhb-tracker-card">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -788,20 +837,6 @@ export default function MarketSentimentView({
           </div>
         )}
       </MagicCard>
-
-      {/* Package E4: Theme Heat Crowding 4-Quadrant & Concept Board Top 15 */}
-      <Suspense
-        fallback={
-          <div className="surface-2-card rounded-xl p-4 text-xs" style={{ color: 'var(--fg-muted)' }}>
-            正在按需加载人气拥挤度四象限与概念热度 Top 15…
-          </div>
-        }
-      >
-        <HeatCrowdingQuadrantCard
-          tradeDate={replayDate || undefined}
-          onPickStock={onPickStock}
-        />
-      </Suspense>
     </div>
   );
 }

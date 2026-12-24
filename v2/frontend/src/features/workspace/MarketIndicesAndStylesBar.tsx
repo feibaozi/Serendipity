@@ -17,6 +17,7 @@ export interface MarketIndicesAndStylesBarProps {
   stylesLoading: boolean;
   stylesError: string | null;
   showStyles?: boolean;
+  compactAside?: boolean;
   onSelectIndex?: (indexCode: string) => void;
 }
 
@@ -123,11 +124,13 @@ export function LiteBarraStylesCard({
   stylesLoading,
   stylesError,
   className = '',
+  compact = false,
 }: {
   stylesPulse: QuantStylesPulse | null;
   stylesLoading: boolean;
   stylesError: string | null;
   className?: string;
+  compact?: boolean;
 }) {
   const [styleHorizon, setStyleHorizon] = useState<'1d' | '5d'>('1d');
   const styleItems = stylesPulse?.items ?? [];
@@ -137,17 +140,20 @@ export function LiteBarraStylesCard({
   const maxAbsStyle = styleValues.length > 0 ? Math.max(0.5, ...styleValues.map((v) => Math.abs(v))) : 1.0;
 
   return (
-    <MagicCard className={`p-4 flex flex-col justify-between gap-3 ${className}`} data-panel="lite-barra-styles-card">
+    <MagicCard
+      className={`${compact ? 'p-3 gap-2' : 'p-4 gap-3'} flex flex-col justify-between ${className}`}
+      data-panel="lite-barra-styles-card"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Layers size={15} style={{ color: 'var(--accent)' }} />
-          <h3 className="text-sm font-bold m-0" style={{ color: 'var(--fg-primary)' }}>
+        <div className="flex items-center gap-1.5">
+          <Layers size={14} style={{ color: 'var(--accent)' }} />
+          <h3 className={`${compact ? 'text-xs' : 'text-sm'} font-bold m-0`} style={{ color: 'var(--fg-primary)' }}>
             Lite-Barra 8 风格风口
           </h3>
         </div>
         <FluidTabs<'1d' | '5d'>
           size="sm"
-          layoutId="workspace-style-horizon"
+          layoutId={compact ? 'workspace-style-horizon-aside' : 'workspace-style-horizon'}
           ariaLabel="风格周期切换"
           value={styleHorizon}
           onChange={setStyleHorizon}
@@ -163,13 +169,17 @@ export function LiteBarraStylesCard({
           风格因子读取降级：{stylesError}
         </p>
       ) : stylesPulse && stylesPulse.status !== 'unavailable' && styleItems.length > 0 ? (
-        <div className="space-y-1.5">
+        <div className={compact ? 'space-y-1' : 'space-y-1.5'}>
           {styleItems.map((st) => {
             const val = styleHorizon === '1d' ? st.spread_1d_pct : st.spread_5d_pct;
             return (
               <div
                 key={st.factor_id}
-                className="grid grid-cols-[64px_1fr_56px] items-center gap-2 text-xs"
+                className={
+                  compact
+                    ? 'grid grid-cols-[54px_minmax(0,1fr)_50px] items-center gap-1.5 text-[11px]'
+                    : 'grid grid-cols-[64px_1fr_56px] items-center gap-2 text-xs'
+                }
                 title={`${st.name} · Top20%-Bottom20% · 有效样本 ${st.sample_count} 股`}
               >
                 <span className="font-semibold truncate" style={{ color: 'var(--fg-secondary)' }}>
@@ -197,7 +207,7 @@ export function LiteBarraStylesCard({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] tabular" style={{ color: 'var(--fg-muted)' }}>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] tabular" style={{ color: 'var(--fg-muted)' }}>
         <span>Top20% - Bottom20% 等权分位差</span>
         <span>
           {stylesPulse?.as_of_trade_day ? `湖水位 ${stylesPulse.as_of_trade_day}` : '单向只读 · ADR-05/16'}
@@ -215,9 +225,101 @@ export function MarketIndicesAndStylesBar({
   stylesLoading,
   stylesError,
   showStyles = true,
+  compactAside = false,
   onSelectIndex,
 }: MarketIndicesAndStylesBarProps) {
   const indices: BroadIndexPulseItem[] = marketPulse?.broad_indices ?? [];
+
+  if (compactAside) {
+    return (
+      <section
+        className="flex flex-col gap-3 h-full min-w-0"
+        aria-label="核心宽基指数与 Lite-Barra 8 风格紧致侧栏"
+        data-panel="market-indices-and-styles"
+        data-layout-mode="compact-aside"
+      >
+        <MagicCard className="p-3 flex flex-col justify-between gap-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <div className="flex items-center gap-1.5">
+              <BarChart2 size={14} style={{ color: 'var(--accent)' }} />
+              <h3 className="text-xs font-bold m-0" style={{ color: 'var(--fg-primary)' }}>
+                核心宽基指数脉搏
+              </h3>
+            </div>
+            <span className="text-[10.5px] tabular" style={{ color: 'var(--fg-muted)' }}>
+              {marketPulse?.trade_date ? `${marketPulse.trade_date} · 10D` : marketPulseLoading ? '读取中…' : '暂无截面'}
+            </span>
+          </div>
+
+          {marketPulseError ? (
+            <p className="text-xs m-0" style={{ color: 'var(--fg-muted)' }}>
+              宽基指数读取降级：{marketPulseError}
+            </p>
+          ) : indices.length > 0 ? (
+            <div className="grid grid-cols-2 gap-1.5">
+              {indices.map((idx) => (
+                <div
+                  key={idx.index_code}
+                  role={onSelectIndex ? 'button' : undefined}
+                  tabIndex={onSelectIndex ? 0 : undefined}
+                  onClick={() => onSelectIndex?.(idx.index_code)}
+                  onKeyDown={(e) => {
+                    if (onSelectIndex && (e.key === 'Enter' || e.key === ' ')) {
+                      e.preventDefault();
+                      onSelectIndex(idx.index_code);
+                    }
+                  }}
+                  className={`surface-2-card rounded-lg px-2 py-1.5 flex flex-col justify-between gap-0.5 min-w-0 ${onSelectIndex ? 'cursor-pointer hover:border-[var(--accent)] transition-colors' : ''}`}
+                  title={`${idx.name} (${idx.index_code}) · 1D ${fmtSignedPct(idx.pct_1d)} · 5D ${fmtSignedPct(idx.pct_5d)}${onSelectIndex ? ' · 点击查看多周期K线与历史分时' : ''}`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[11px] font-bold truncate" style={{ color: 'var(--fg-primary)' }}>
+                      {idx.name}
+                    </span>
+                    <span
+                      className="text-[11px] font-extrabold tabular shrink-0"
+                      style={{ color: pctColor(idx.pct_1d) }}
+                    >
+                      {fmtSignedPct(idx.pct_1d)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-1 text-[10px] tabular">
+                    <span style={{ color: 'var(--fg-secondary)' }}>
+                      {idx.close != null ? idx.close.toFixed(1) : '--'}
+                    </span>
+                    <span style={{ color: 'var(--fg-muted)' }}>
+                      5D <strong style={{ color: pctColor(idx.pct_5d) }}>{fmtSignedPct(idx.pct_5d, 1)}</strong>
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs m-0" style={{ color: 'var(--fg-muted)' }}>
+              {marketPulseLoading ? '正在加载 QDC 核心宽基…' : '当前日期暂无 QDC 宽基数据（ADR-02 不补零）。'}
+            </p>
+          )}
+
+          {marketPulse?.scissors && (
+            <div className="grid grid-cols-1 gap-1.5">
+              <ScissorPill item={marketPulse.scissors.large_vs_small} />
+              <ScissorPill item={marketPulse.scissors.value_vs_star} />
+            </div>
+          )}
+        </MagicCard>
+
+        {showStyles && (
+          <LiteBarraStylesCard
+            stylesPulse={stylesPulse}
+            stylesLoading={stylesLoading}
+            stylesError={stylesError}
+            compact={true}
+            className="flex-1"
+          />
+        )}
+      </section>
+    );
+  }
 
   return (
     <section

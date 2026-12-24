@@ -34,7 +34,7 @@ import {
 import type { MarketEnvironmentPanel, MarketSnapshotPanel } from './WorkspacePanels';
 import { CommandStripBar } from './CommandStripBar';
 import { CockpitMacroPulseStrip } from './CockpitMacroPulseStrip';
-import { LiteBarraStylesCard, MarketIndicesAndStylesBar } from './MarketIndicesAndStylesBar';
+import { MarketIndicesAndStylesBar } from './MarketIndicesAndStylesBar';
 import { PersonalWatchlistCard } from './PersonalWatchlistCard';
 import { QuantPaperPulseCard } from './QuantPaperPulseCard';
 import {
@@ -350,57 +350,76 @@ export function WorkspacePage({
   }, [onNavigateTo, researchFilters, setSection, syncResearchUrl]);
 
   const indicesAndStylesSlot = (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <CockpitMacroPulseStrip
         tradeDate={effectiveTradeDate || undefined}
         onOpenTerminal={() => openTerminalForIndex('000001.XSHG')}
         onOpenSentiment={openSentimentTab}
       />
-      <MarketIndicesAndStylesBar
-        marketPulse={cockpit.marketPulse.data}
-        marketPulseLoading={cockpit.marketPulse.loading}
-        marketPulseError={cockpit.marketPulse.error}
-        stylesPulse={cockpit.quantPulse.data?.styles ?? null}
-        stylesLoading={cockpit.quantPulse.loading}
-        stylesError={cockpit.quantPulse.error}
-        showStyles={false}
-        onSelectIndex={openTerminalForIndex}
-      />
-    </div>
-  );
 
-  const liteBarraStylesSlot = (
-    <LiteBarraStylesCard
-      stylesPulse={cockpit.quantPulse.data?.styles ?? null}
-      stylesLoading={cockpit.quantPulse.loading}
-      stylesError={cockpit.quantPulse.error}
-    />
+      {/* L2 Asymmetric 8:4 Bento: Macro ERP Anchor (8 cols) × Compact Broad Indices & Lite-Barra 8 Styles (4 cols) */}
+      <section
+        className="sp-bento-12 sp-bento-stretch workspace-macro-bento"
+        data-testid="workspace-erp-styles-bento"
+        aria-label="宏观股债 ERP 定价锚与核心指数 8 风格对照"
+      >
+        <div className="sp-col-8 min-w-0 flex flex-col">
+          <React.Suspense
+            fallback={
+              <div className="surface-2-card rounded-xl p-4 text-xs" style={{ color: 'var(--fg-muted)', minHeight: 360 }}>
+                正在加载宏观股债 ERP 定价锚…
+              </div>
+            }
+          >
+            <MacroErpAnchorCard tradeDate={effectiveTradeDate || undefined} />
+          </React.Suspense>
+        </div>
+        <div className="sp-col-4 min-w-0">
+          <MarketIndicesAndStylesBar
+            marketPulse={cockpit.marketPulse.data}
+            marketPulseLoading={cockpit.marketPulse.loading}
+            marketPulseError={cockpit.marketPulse.error}
+            stylesPulse={cockpit.quantPulse.data?.styles ?? null}
+            stylesLoading={cockpit.quantPulse.loading}
+            stylesError={cockpit.quantPulse.error}
+            showStyles={true}
+            compactAside={true}
+            onSelectIndex={openTerminalForIndex}
+          />
+        </div>
+      </section>
+    </div>
   );
 
   const dualWingSlot = (
     <section
-      className="grid grid-cols-1 lg:grid-cols-12 gap-4"
+      className="sp-bento-12 sp-bento-stretch workspace-dual-wing-bento"
       aria-label="个人自选池与量化模拟盘双翼快览"
       data-panel="workspace-dual-wing"
+      data-testid="workspace-dual-wing-bento"
     >
-      <PersonalWatchlistCard
-        data={cockpit.watchlist.data}
-        loading={cockpit.watchlist.loading}
-        error={cockpit.watchlist.error}
-        mutating={cockpit.watchlistMutating}
-        mutationError={cockpit.watchlistMutationError}
-        tradeDate={effectiveTradeDate || undefined}
-        onUpsert={cockpit.upsertWatchlist}
-        onRemove={cockpit.removeWatchlist}
-        onPickStock={(code) => pickStock(code)}
-        onQuickInspectStock={(item) => setInspectTarget({ kind: 'stock', item })}
-      />
-      <QuantPaperPulseCard
-        data={cockpit.quantPulse.data?.paper_portfolios ?? null}
-        loading={cockpit.quantPulse.loading}
-        error={cockpit.quantPulse.error}
-        onOpenQuant={openQuant}
-      />
+      <div className="sp-col-7 min-w-0 flex flex-col">
+        <PersonalWatchlistCard
+          data={cockpit.watchlist.data}
+          loading={cockpit.watchlist.loading}
+          error={cockpit.watchlist.error}
+          mutating={cockpit.watchlistMutating}
+          mutationError={cockpit.watchlistMutationError}
+          tradeDate={effectiveTradeDate || undefined}
+          onUpsert={cockpit.upsertWatchlist}
+          onRemove={cockpit.removeWatchlist}
+          onPickStock={(code) => pickStock(code)}
+          onQuickInspectStock={(item) => setInspectTarget({ kind: 'stock', item })}
+        />
+      </div>
+      <div className="sp-col-5 min-w-0 flex flex-col">
+        <QuantPaperPulseCard
+          data={cockpit.quantPulse.data?.paper_portfolios ?? null}
+          loading={cockpit.quantPulse.loading}
+          error={cockpit.quantPulse.error}
+          onOpenQuant={openQuant}
+        />
+      </div>
     </section>
   );
 
@@ -431,17 +450,7 @@ export function WorkspacePage({
       <React.Suspense
         fallback={
           <div className="surface-2-card rounded-xl p-4 text-xs" style={{ color: 'var(--fg-muted)' }}>
-            正在加载宏观股债 ERP 定价锚…
-          </div>
-        }
-      >
-        <MacroErpAnchorCard tradeDate={effectiveTradeDate || undefined} />
-      </React.Suspense>
-
-      <React.Suspense
-        fallback={
-          <div className="surface-2-card rounded-xl p-4 text-xs" style={{ color: 'var(--fg-muted)' }}>
-            正在加载工作台 5 手风琴深度折叠矩阵…
+            正在加载工作台深度折叠矩阵…
           </div>
         }
       >
@@ -457,7 +466,6 @@ export function WorkspacePage({
         marketPulseLoading={cockpit.marketPulse.loading}
         deepLinkAccordionIds={deepLinkAccordionIds}
         publicEnvironmentSlot={publicEnvironmentContent}
-        stylesSlot={liteBarraStylesSlot}
         regimeLabel={marketEnvironment?.latest?.regime_label || undefined}
         comment={dailyBriefComment}
         commentLoading={dailyBriefCommentLoading}

@@ -192,7 +192,7 @@ export default function HeatCrowdingQuadrantCard({
   }, []);
 
   return (
-    <MagicCard className="p-4 space-y-3" data-testid="heat-crowding-quadrant-card">
+    <MagicCard className="p-4 space-y-3 h-full min-w-0" data-testid="heat-crowding-quadrant-card">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Flame className="h-4 w-4" style={{ color: 'var(--up)' }} />
@@ -226,8 +226,8 @@ export default function HeatCrowdingQuadrantCard({
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-            <div className="lg:col-span-2">
+          <div className="grid grid-cols-1 2xl:grid-cols-12 gap-3">
+            <div className="2xl:col-span-7 min-w-0">
               {validPoints.length > 0 ? (
                 <div ref={chartRef} className="w-full" style={{ height: 280 }} />
               ) : (
@@ -241,7 +241,7 @@ export default function HeatCrowdingQuadrantCard({
             </div>
 
             <div
-              className="rounded-lg p-2.5 border overflow-y-auto max-h-[280px]"
+              className="2xl:col-span-5 min-w-0 rounded-lg p-2.5 border overflow-y-auto max-h-[280px]"
               style={{ background: 'var(--surface-2)', borderColor: 'var(--border-subtle)' }}
             >
               <div className="text-xs font-semibold mb-2" style={{ color: 'var(--fg-primary)' }}>

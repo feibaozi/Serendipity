@@ -334,164 +334,176 @@ export default function WorkspaceDeepAccordions({
             </button>
           }
         >
-          <div className="space-y-4">
-            {/* Cross-Domain Horizontal Switch Cards */}
-            {crossDomainError ? (
-              <p className="text-xs muted m-0">{crossDomainError}</p>
-            ) : domainPulseRows.length > 0 ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5" data-panel="cross-domain-cards">
-                {domainPulseRows.map((dom) => {
-                  const isSelected = dom.domain_id === selectedDomain;
-                  return (
-                    <button
-                      key={dom.domain_id}
-                      type="button"
-                      data-domain-card={dom.domain_id}
-                      className="text-left rounded-xl p-3 border transition cursor-pointer"
-                      style={{
-                        background: isSelected ? 'var(--accent-soft)' : 'var(--surface-2)',
-                        borderColor: isSelected ? 'var(--accent)' : 'var(--border-subtle)',
-                      }}
-                      onClick={() => {
-                        if (onSelectDomain && dom.domain_id !== selectedDomain) {
-                          onSelectDomain(dom.domain_id);
-                        }
-                      }}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <strong className="text-xs font-bold" style={{ color: 'var(--fg-primary)' }}>
-                          {dom.name}
-                        </strong>
-                        <span className="text-xs font-extrabold tabular" style={{ color: 'var(--accent)' }}>
-                          {dom.top_theme_score != null ? `${dom.top_theme_score.toFixed(1)} 分` : '暂无快照'}
-                        </span>
-                      </div>
-                      {dom.top_theme && (
-                        <div className="text-[11px] mt-0.5 truncate" style={{ color: 'var(--fg-secondary)' }}>
-                          头部题材：{dom.top_theme.theme_name}
-                        </div>
-                      )}
-                      <div className="mt-1.5 text-[11px] flex flex-wrap gap-x-3 gap-y-1 tabular" style={{ color: 'var(--fg-muted)' }}>
-                        <span>升温 {dom.heating_count} / 降温 {dom.cooling_count}</span>
-                        <span>7日冻结引用 {dom.frozen_text_citations_7d}</span>
-                      </div>
-                    </button>
-                  );
-                })}
+          <div
+            className="sp-master-detail workspace-cross-domain-md"
+            data-testid="cross-domain-master-detail"
+            style={{ '--sp-master-cols': 'minmax(270px, 4.5fr) minmax(0, 7.5fr)' } as React.CSSProperties}
+          >
+            {/* Master Column: Cross-Domain Switch List */}
+            <div className="space-y-2 min-w-0">
+              <div className="text-[11px] font-semibold px-0.5" style={{ color: 'var(--fg-muted)' }}>
+                全部已建领域（点击左侧秒切右侧节点与主线）
               </div>
-            ) : (
-              <p className="text-xs muted m-0">暂无已建领域脉搏记录。</p>
-            )}
-
-            {/* 5-Card Today Change Strip */}
-            {brief && (
-              <section className="daily-brief-change-strip" aria-label="今日变化">
-                <div className="daily-brief-change-title">
-                  <GitCompareArrows size={16} />
-                  <span>今日变化</span>
-                  <small>
-                    {comparison?.status === 'comparable'
-                      ? `对比 ${comparison.previous_trade_date}`
-                      : comparison?.unavailable_reason
-                        ? '缺少前一可比快照'
-                        : '等待对比数据'}
-                  </small>
-                </div>
-                <div className="daily-brief-change-groups">
-                  <button type="button" disabled={!themeUp[0]} onClick={() => themeUp[0] && onOpenTheme(themeUp[0])}>
-                    <span><ArrowUpRight size={14} />题材升温</span>
-                    <strong>{count(themeUp.length)}</strong>
-                    <small>{themeUp[0] ? `${themeUp[0].theme_name} ${delta(themeUp[0].score_delta)}` : '暂无显著上升'}</small>
-                  </button>
-                  <button type="button" disabled={!themeDown[0]} onClick={() => themeDown[0] && onOpenTheme(themeDown[0])}>
-                    <span><ArrowDownRight size={14} />题材降温</span>
-                    <strong>{count(themeDown.length)}</strong>
-                    <small>{themeDown[0] ? `${themeDown[0].theme_name} ${delta(themeDown[0].score_delta)}` : '暂无显著回落'}</small>
-                  </button>
-                  <button type="button" disabled={!stageChanged[0]} onClick={() => stageChanged[0] && onOpenTheme(stageChanged[0])}>
-                    <span><GitCompareArrows size={14} />阶段变化</span>
-                    <strong>{count(stageChanged.length)}</strong>
-                    <small>
-                      {stageChanged[0]
-                        ? `${stageChanged[0].theme_name} ${stageChanged[0].previous_stage_label || '-'}→${stageChanged[0].stage_label || '-'}`
-                        : '暂无阶段切换'}
-                    </small>
-                  </button>
-                </div>
-              </section>
-            )}
-
-            {/* Core Themes, Opportunities & Risk/Research Events */}
-            {brief && (
-              <div className="daily-brief-grid">
-                <section className="daily-brief-section">
-                  <header><h3>主线题材与产业链机会</h3><span>按评分排序</span></header>
-                  <div className="daily-brief-ranked-list">
-                    {(domain?.top_themes ?? []).slice(0, 4).map((theme) => (
-                      <button type="button" key={`${theme.domain_id}-${theme.theme_id}`} onClick={() => onOpenTheme(theme)}>
-                        <div>
-                          <strong>{theme.theme_name}</strong>
-                          <small>{theme.stage_label || '阶段未标注'} · {theme.snapshot_date || '-'}</small>
-                        </div>
-                        <span className="tabular font-bold">{score(theme.total_score)}</span>
-                      </button>
-                    ))}
-                    {(domain?.top_opportunities ?? []).slice(0, 4).map((opp) => (
-                      <button type="button" key={`${opp.domain_id}-${opp.node_id}`} onClick={() => onOpenChainNode(opp)}>
-                        <div>
-                          <strong>{opp.node_name}</strong>
-                          <small>{opp.layer_name || '产业链节点'} · {opp.snapshot_date || '-'}</small>
-                        </div>
-                        <span className="tabular font-bold">{score(opp.total_score)}</span>
-                      </button>
-                    ))}
-                    {!(domain?.top_themes?.length || domain?.top_opportunities?.length) && (
-                      <p className="muted text-xs m-0">当前日期暂无主线题材或产业链快照。</p>
-                    )}
-                  </div>
-                </section>
-
-                <section className="daily-brief-section">
-                  <header><h3>风险提示与研究事件</h3><span>{brief.risk_flags.length + brief.research_events.length} 项</span></header>
-                  <div className="space-y-2">
-                    {brief.risk_flags.slice(0, 4).map((flag, idx) => (
-                      <div key={`${flag.code}-${idx}`} className="surface-2-card rounded-lg px-2.5 py-1.5 text-xs">
-                        <strong style={{ color: flag.severity === 'blocking' ? 'var(--up)' : 'var(--gold)' }}>
-                          {flag.label || flag.code}
-                        </strong>
-                        <p className="m-0 mt-0.5 font-mono text-[11px]" style={{ color: 'var(--fg-muted)' }}>
-                          {flag.code} · {flag.severity}
-                        </p>
-                      </div>
-                    ))}
-                    <div className="daily-brief-research-list">
-                      {brief.research_events.slice(0, 4).map((ev) => (
-                        <button
-                          type="button"
-                          key={ev.research_event_id}
-                          onClick={() =>
-                            onOpenResearchEvent(ev.research_event_id, {
-                              domainId: ev.domain_id || undefined,
-                              themeId: ev.theme_id || undefined,
-                              snapshotDate: ev.event_time.slice(0, 10),
-                            })
+              {crossDomainError ? (
+                <p className="text-xs muted m-0">{crossDomainError}</p>
+              ) : domainPulseRows.length > 0 ? (
+                <div className="flex flex-col gap-2" data-panel="cross-domain-cards">
+                  {domainPulseRows.map((dom) => {
+                    const isSelected = dom.domain_id === selectedDomain;
+                    return (
+                      <button
+                        key={dom.domain_id}
+                        type="button"
+                        data-domain-card={dom.domain_id}
+                        className="w-full text-left rounded-xl p-3 border transition cursor-pointer"
+                        style={{
+                          background: isSelected ? 'var(--accent-soft)' : 'var(--surface-2)',
+                          borderColor: isSelected ? 'var(--accent)' : 'var(--border-subtle)',
+                        }}
+                        onClick={() => {
+                          if (onSelectDomain && dom.domain_id !== selectedDomain) {
+                            onSelectDomain(dom.domain_id);
                           }
-                        >
-                          <div>
-                            <strong>{ev.theme_id || ev.event_type}</strong>
-                            <small>{ev.event_time.slice(0, 10)} · {ev.status}</small>
+                        }}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <strong className="text-xs font-bold truncate" style={{ color: 'var(--fg-primary)' }}>
+                            {dom.name}
+                          </strong>
+                          <span className="text-xs font-extrabold tabular shrink-0" style={{ color: 'var(--accent)' }}>
+                            {dom.top_theme_score != null ? `${dom.top_theme_score.toFixed(1)} 分` : '暂无快照'}
+                          </span>
+                        </div>
+                        {dom.top_theme && (
+                          <div className="text-[11px] mt-0.5 truncate" style={{ color: 'var(--fg-secondary)' }}>
+                            头部题材：{dom.top_theme.theme_name}
                           </div>
-                          <ArrowUpRight size={14} />
-                        </button>
-                      ))}
+                        )}
+                        <div className="mt-1.5 text-[11px] flex flex-wrap gap-x-3 gap-y-1 tabular" style={{ color: 'var(--fg-muted)' }}>
+                          <span>升温 {dom.heating_count} / 降温 {dom.cooling_count}</span>
+                          <span>7日冻结引用 {dom.frozen_text_citations_7d}</span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="text-xs muted m-0">暂无已建领域脉搏记录。</p>
+              )}
+            </div>
+
+            {/* Detail Column: Active Domain Changes, Focus Nodes & Risk/Research Events */}
+            <div className="space-y-3 min-w-0">
+              {brief ? (
+                <>
+                  <section className="daily-brief-change-strip" aria-label="今日变化">
+                    <div className="daily-brief-change-title">
+                      <GitCompareArrows size={16} />
+                      <span>今日变化</span>
+                      <small>
+                        {comparison?.status === 'comparable'
+                          ? `对比 ${comparison.previous_trade_date}`
+                          : comparison?.unavailable_reason
+                            ? '缺少前一可比快照'
+                            : '等待对比数据'}
+                      </small>
                     </div>
-                    {!brief.risk_flags.length && !brief.research_events.length && (
-                      <p className="muted text-xs m-0">暂无风险阻断或关联研究事件。</p>
-                    )}
+                    <div className="daily-brief-change-groups">
+                      <button type="button" disabled={!themeUp[0]} onClick={() => themeUp[0] && onOpenTheme(themeUp[0])}>
+                        <span><ArrowUpRight size={14} />题材升温</span>
+                        <strong>{count(themeUp.length)}</strong>
+                        <small>{themeUp[0] ? `${themeUp[0].theme_name} ${delta(themeUp[0].score_delta)}` : '暂无显著上升'}</small>
+                      </button>
+                      <button type="button" disabled={!themeDown[0]} onClick={() => themeDown[0] && onOpenTheme(themeDown[0])}>
+                        <span><ArrowDownRight size={14} />题材降温</span>
+                        <strong>{count(themeDown.length)}</strong>
+                        <small>{themeDown[0] ? `${themeDown[0].theme_name} ${delta(themeDown[0].score_delta)}` : '暂无显著回落'}</small>
+                      </button>
+                      <button type="button" disabled={!stageChanged[0]} onClick={() => stageChanged[0] && onOpenTheme(stageChanged[0])}>
+                        <span><GitCompareArrows size={14} />阶段变化</span>
+                        <strong>{count(stageChanged.length)}</strong>
+                        <small>
+                          {stageChanged[0]
+                            ? `${stageChanged[0].theme_name} ${stageChanged[0].previous_stage_label || '-'}→${stageChanged[0].stage_label || '-'}`
+                            : '暂无阶段切换'}
+                        </small>
+                      </button>
+                    </div>
+                  </section>
+
+                  <div className="daily-brief-grid">
+                    <section className="daily-brief-section">
+                      <header><h3>主线题材与产业链机会</h3><span>按评分排序</span></header>
+                      <div className="daily-brief-ranked-list">
+                        {(domain?.top_themes ?? []).slice(0, 4).map((theme) => (
+                          <button type="button" key={`${theme.domain_id}-${theme.theme_id}`} onClick={() => onOpenTheme(theme)}>
+                            <div>
+                              <strong>{theme.theme_name}</strong>
+                              <small>{theme.stage_label || '阶段未标注'} · {theme.snapshot_date || '-'}</small>
+                            </div>
+                            <span className="tabular font-bold">{score(theme.total_score)}</span>
+                          </button>
+                        ))}
+                        {(domain?.top_opportunities ?? []).slice(0, 4).map((opp) => (
+                          <button type="button" key={`${opp.domain_id}-${opp.node_id}`} onClick={() => onOpenChainNode(opp)}>
+                            <div>
+                              <strong>{opp.node_name}</strong>
+                              <small>{opp.layer_name || '产业链节点'} · {opp.snapshot_date || '-'}</small>
+                            </div>
+                            <span className="tabular font-bold">{score(opp.total_score)}</span>
+                          </button>
+                        ))}
+                        {!(domain?.top_themes?.length || domain?.top_opportunities?.length) && (
+                          <p className="muted text-xs m-0">当前日期暂无主线题材或产业链快照。</p>
+                        )}
+                      </div>
+                    </section>
+
+                    <section className="daily-brief-section">
+                      <header><h3>风险提示与研究事件</h3><span>{brief.risk_flags.length + brief.research_events.length} 项</span></header>
+                      <div className="space-y-2">
+                        {brief.risk_flags.slice(0, 4).map((flag, idx) => (
+                          <div key={`${flag.code}-${idx}`} className="surface-2-card rounded-lg px-2.5 py-1.5 text-xs">
+                            <strong style={{ color: flag.severity === 'blocking' ? 'var(--up)' : 'var(--gold)' }}>
+                              {flag.label || flag.code}
+                            </strong>
+                            <p className="m-0 mt-0.5 font-mono text-[11px]" style={{ color: 'var(--fg-muted)' }}>
+                              {flag.code} · {flag.severity}
+                            </p>
+                          </div>
+                        ))}
+                        <div className="daily-brief-research-list">
+                          {brief.research_events.slice(0, 4).map((ev) => (
+                            <button
+                              type="button"
+                              key={ev.research_event_id}
+                              onClick={() =>
+                                onOpenResearchEvent(ev.research_event_id, {
+                                  domainId: ev.domain_id || undefined,
+                                  themeId: ev.theme_id || undefined,
+                                  snapshotDate: ev.event_time.slice(0, 10),
+                                })
+                              }
+                            >
+                              <div>
+                                <strong>{ev.theme_id || ev.event_type}</strong>
+                                <small>{ev.event_time.slice(0, 10)} · {ev.status}</small>
+                              </div>
+                              <ArrowUpRight size={14} />
+                            </button>
+                          ))}
+                        </div>
+                        {!brief.risk_flags.length && !brief.research_events.length && (
+                          <p className="muted text-xs m-0">暂无风险阻断或关联研究事件。</p>
+                        )}
+                      </div>
+                    </section>
                   </div>
-                </section>
-              </div>
-            )}
+                </>
+              ) : (
+                <p className="text-xs muted m-0">请点击左侧领域查看焦点节点、题材与关联事件。</p>
+              )}
+            </div>
           </div>
         </AccordionItem>
 

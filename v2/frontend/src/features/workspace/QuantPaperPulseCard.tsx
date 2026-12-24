@@ -31,7 +31,7 @@ export function QuantPaperPulseCard({
 
   return (
     <MagicCard
-      className="p-4 lg:col-span-5 flex flex-col justify-between gap-3"
+      className="p-4 h-full min-w-0 flex flex-col justify-between gap-3"
       aria-label="量化盘后模拟盘快览"
       data-panel="quant-paper-pulse-card"
     >

@@ -192,7 +192,7 @@ export function PersonalWatchlistCard({
 
   return (
     <MagicCard
-      className="p-4 lg:col-span-7 flex flex-col gap-3"
+      className="p-4 h-full min-w-0 flex flex-col gap-3"
       aria-label="个人自选跟踪池"
       data-panel="personal-watchlist-card"
     >
