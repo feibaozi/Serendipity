@@ -1232,7 +1232,7 @@ def _build_explanation(
             "severity": "blocking",
         }
         summary = f"{trade_date} 的关键输入存在阻断，当前简报只能用于排查数据质量，暂不形成投研判断。"
-    elif signal_count and top_theme_score is not None and top_theme_score >= 70 and (
+    elif top_theme_score is not None and top_theme_score >= 70 and (
         environment_score is None or environment_score >= 55
     ):
         verdict = {
@@ -1240,21 +1240,21 @@ def _build_explanation(
             "label": "重点观察",
             "severity": "positive",
         }
-        summary = f"{trade_date} 有明确动作信号，头部题材评分 {_score_text(top_theme_score)}，市场环境未构成明显拖累。"
-    elif signal_count:
+        summary = f"{trade_date} 头部题材评分 {_score_text(top_theme_score)}，市场环境未构成明显拖累，适合聚焦主线核心标的跟踪。"
+    elif (top_theme_score is not None and top_theme_score >= 55) or signal_count:
         verdict = {
             "code": "selective",
             "label": "选择性跟踪",
             "severity": "neutral",
         }
-        summary = f"{trade_date} 有动作信号，但市场或题材强度尚未形成高确定性共振，适合逐条筛选。"
+        summary = f"{trade_date} 存在结构性题材机会（头部评分 {_score_text(top_theme_score)}），但尚未形成高确定性共振，适合逐条筛选。"
     else:
         verdict = {
             "code": "quiet",
-            "label": "等待信号",
+            "label": "观察等待",
             "severity": "neutral",
         }
-        summary = f"{trade_date} 暂无可执行动作信号，当前以观察市场与题材变化为主。"
+        summary = f"{trade_date} 暂无强共振主线题材，当前以观察市场宽度、宏观 ERP 与板块轮动为主。"
 
     drivers: list[dict[str, Any]] = []
     if environment:
@@ -1700,9 +1700,7 @@ def _risk_flags(
             add("theme_score_stale", "部分题材评分不是简报日快照")
         if not opportunities:
             add("chain_opportunity_missing", "所选领域缺少产业链机会评分")
-        if not signals:
-            add("trade_signal_missing", "简报日没有所选领域的动作信号", "blocking")
-        elif any(item["quality_status"] == "partial" for item in signals):
+        if signals and any(item["quality_status"] == "partial" for item in signals):
             add("trade_signal_partial", "部分动作信号使用代理或缺失因子")
     return flags
 

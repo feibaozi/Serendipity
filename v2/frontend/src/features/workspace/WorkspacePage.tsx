@@ -114,20 +114,13 @@ export function WorkspacePage({
 }) {
   const {
     MarketEnvironmentPanel: EnvPanel,
-    MarketSnapshotPanel: SnapPanel,
-    FactEvidencePanel: FactPanel,
     DailyResearchBriefPanel: BriefPanel,
   } = components;
 
   const {
     section,
     marketEnvironment,
-    snapshot,
-    marketEvidence,
-    marketEvidenceDetail,
-    marketEvidenceSaving,
     pickStock,
-    saveMarketEvidence,
     dailyBrief,
     domains,
     selectedDomain,
@@ -327,15 +320,6 @@ export function WorkspacePage({
   const publicEnvironmentContent = (
     <div className="space-y-4">
       <EnvPanel data={marketEnvironment} />
-      <SnapPanel
-        snapshot={snapshot}
-        evidence={marketEvidence}
-        evidenceDetail={marketEvidenceDetail}
-        evidenceSaving={marketEvidenceSaving}
-        onPickStock={pickStock}
-        onPersistEvidence={saveMarketEvidence}
-      />
-      <FactPanel title="公共事实依据" tradeDate={dailyBrief?.trade_date} />
     </div>
   );
 
@@ -579,7 +563,7 @@ export function WorkspacePage({
                   <h2 id="workspace-domain-title">今日工作台 · 单页总控驾驶舱</h2>
                 </div>
                 <span className="workspace-zone-meta">
-                  30 秒全市场态势 · 宽基/8 风格/HMM 双印证 · 自选池与 5 手风琴深读
+                  30 秒全市场态势 · 宽基/8 风格/HMM 双印证 · 宏观 ERP 与深度手风琴
                 </span>
               </div>
 

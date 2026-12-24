@@ -469,11 +469,27 @@ def _run_quant_pit_refresh_step(
 
     built_years = [int(item.get("year")) for item in (built or []) if item.get("year") is not None]
     total_rows = sum(int(item.get("row_count") or 0) for item in (built or []))
+    styles_summary: dict[str, Any] = {"status": "skipped"}
+    if built:
+        try:
+            from app.quant_studio.data_provider import QdcDuckDbPanelProvider
+            from app.quant_studio.factor_catalog_qdc import materialize_lite_barra_styles
+
+            styles_res = materialize_lite_barra_styles(QdcDuckDbPanelProvider(cfg))
+            styles_summary = {
+                "status": "succeeded",
+                "style_count": len(styles_res.get("styles") or {}),
+                "trading_days": int(styles_res.get("trading_days") or 0),
+                "elapsed_seconds": styles_res.get("elapsed_seconds"),
+            }
+        except (OSError, ValueError, RuntimeError) as exc:
+            styles_summary = {"status": "degraded", "error": str(exc)}
     return {
         "status": "succeeded" if built else "empty",
         "years_requested": years,
         "built_years": built_years,
         "total_rows": total_rows,
+        "lite_barra_styles": styles_summary,
         "elapsed_seconds": round(perf_counter() - t0, 3),
         "llm_calls": 0,
     }
@@ -538,6 +554,50 @@ def _run_cockpit_sync_step(
         }
 
 
+def _run_market_environment_step(
+    settings: QdcEodUpdateSettings,
+    *,
+    effective_trade_date: str | None,
+) -> dict[str, Any]:
+    if not effective_trade_date:
+        return {"status": "skipped", "reason": "missing_effective_trade_date", "llm_calls": 0}
+    t0 = perf_counter()
+    try:
+        from app.data_history.market_environment import persist_market_environment_score
+        from app.scoring.market_environment import compute_market_environment_from_qdc
+
+        score = compute_market_environment_from_qdc(
+            effective_trade_date,
+            store_path=str(settings.store_path) if settings.store_path else None,
+        )
+        if not score:
+            return {
+                "status": "skipped",
+                "reason": "no_qdc_breadth_for_trade_date",
+                "trade_date": effective_trade_date,
+                "elapsed_seconds": round(perf_counter() - t0, 3),
+                "llm_calls": 0,
+            }
+        saved = persist_market_environment_score(score)
+        return {
+            "status": "succeeded",
+            "trade_date": effective_trade_date,
+            "total_score": saved.get("total_score"),
+            "regime_label": saved.get("regime_label"),
+            "quality_status": saved.get("quality_status"),
+            "elapsed_seconds": round(perf_counter() - t0, 3),
+            "llm_calls": 0,
+        }
+    except (OSError, ValueError, RuntimeError) as exc:
+        return {
+            "status": "degraded",
+            "trade_date": effective_trade_date,
+            "error": str(exc),
+            "elapsed_seconds": round(perf_counter() - t0, 3),
+            "llm_calls": 0,
+        }
+
+
 def run_qdc_eod_update(config: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """Explicit manual one-click EOD update entrypoint for `qdc_eod_update`."""
     started = perf_counter()
@@ -557,6 +617,10 @@ def run_qdc_eod_update(config: Mapping[str, Any] | None = None) -> dict[str, Any
     watermarks = get_qdc_watermarks_overview(store_path=settings.store_path)
     effective_trade_date = _resolve_effective_trade_date(settings.target_date, watermarks)
 
+    market_env_step = _run_market_environment_step(
+        settings,
+        effective_trade_date=effective_trade_date,
+    )
     news_step = _run_news_import_step(
         settings,
         effective_trade_date=effective_trade_date,
@@ -628,6 +692,7 @@ def run_qdc_eod_update(config: Mapping[str, Any] | None = None) -> dict[str, Any
                 "elapsed_seconds": market_sync_res.get("elapsed_seconds"),
             },
             "watermarks": watermark_summary,
+            "market_environment": market_env_step,
             "news_import": news_step,
             "domain_snapshots": domain_snapshots_step,
             "daily_brief_check": brief_step,

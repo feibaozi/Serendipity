@@ -986,8 +986,36 @@ def _compute_style_quantile_spreads(
         )
         if trade_date:
             pit_lf = pit_lf.filter(pl.col("trade_day") <= trade_date)
+        pit_max_df = pit_lf.select(pl.col("trade_day").max().alias("max_day")).collect()
+        pit_latest_day = str(pit_max_df["max_day"][0]) if pit_max_df.height and pit_max_df["max_day"][0] else None
+        if not pit_latest_day:
+            return {
+                "status": "unavailable",
+                "reason": "no_pit_trade_days",
+                "as_of_trade_day": None,
+                "items": [],
+            }
+
+        # Find latest overlapping trade_day across cached style parquets so a lagging
+        # style cache still degrades gracefully with an explicit date disclosure (ADR-02).
+        style_max_days: list[str] = []
+        for sp in style_files.values():
+            s_lf = pl.scan_parquet(str(sp)).select("trade_day")
+            if trade_date:
+                s_lf = s_lf.filter(pl.col("trade_day") <= trade_date)
+            s_max_df = s_lf.select(pl.col("trade_day").max().alias("max_day")).collect()
+            if s_max_df.height and s_max_df["max_day"][0]:
+                style_max_days.append(str(s_max_df["max_day"][0]))
+        style_latest_day = max(style_max_days) if style_max_days else None
+        effective_upper = min(pit_latest_day, style_latest_day) if style_latest_day else pit_latest_day
+
         pit_days_df = (
-            pit_lf.select("trade_day").unique().sort("trade_day", descending=True).head(5).collect()
+            pit_lf.filter(pl.col("trade_day") <= effective_upper)
+            .select("trade_day")
+            .unique()
+            .sort("trade_day", descending=True)
+            .head(5)
+            .collect()
         )
         recent_days = sorted(str(d) for d in pit_days_df["trade_day"].to_list())
         if not recent_days:
@@ -1000,6 +1028,7 @@ def _compute_style_quantile_spreads(
 
         latest_day = recent_days[-1]
         min_day = recent_days[0]
+        stale_vs_pit = bool(pit_latest_day and latest_day < pit_latest_day)
         ret_df = (
             pit_lf.filter((pl.col("trade_day") >= min_day) & (pl.col("trade_day") <= latest_day))
             .filter(pl.col("ret_1d").is_not_null() & pl.col("ret_1d").is_finite())
@@ -1095,6 +1124,8 @@ def _compute_style_quantile_spreads(
         result = {
             "status": "ready" if avail == len(LITE_BARRA_STYLE_SPECS) else ("partial" if avail > 0 else "unavailable"),
             "as_of_trade_day": latest_day,
+            "pit_latest_day": pit_latest_day,
+            "stale_vs_pit": stale_vs_pit,
             "window_days": recent_days,
             "methodology": "Top-20% 减 Bottom-20% 等权日收益差（近5日按日度多空复利合成），缺失不填0",
             "items": items,

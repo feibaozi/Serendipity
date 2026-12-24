@@ -9,15 +9,12 @@ import {
   FilePlus2,
   Flame,
   GitCompareArrows,
-  Globe2,
   LineChart,
   ListChecks,
   MessageSquareText,
   Network,
   ShieldAlert,
   Sparkles,
-  Target,
-  Zap,
 } from 'lucide-react';
 import {
   createQdcBoardCandidate,
@@ -32,7 +29,6 @@ import {
   type DailyBriefThemeChange,
   type DailyResearchBrief,
   type MarketPulseData,
-  type OverseasPulseItem,
   type QdcSectorRotationData,
   type QdcSectorRotationItem,
   type ResearchEventPreview,
@@ -92,14 +88,6 @@ export interface WorkspaceDeepAccordionsProps {
 
 type RotationSliceKey = 'ret_1d_top' | 'ret_5d_top' | 'mainflow_top' | 'ret_1d_bottom';
 
-const actionLabels: Record<string, string> = {
-  candidate: '候选',
-  research: '深研',
-  track: '跟踪',
-  observe: '观察',
-  avoid: '回避',
-};
-
 const statusLabels: Record<string, string> = {
   passed: '输入完整',
   partial: '部分可用',
@@ -158,70 +146,6 @@ function evidenceValue(value: unknown): string {
   return String(value);
 }
 
-function OverseasGroupTable({
-  title,
-  items,
-}: {
-  title: string;
-  items: OverseasPulseItem[];
-}) {
-  return (
-    <div className="surface-2-card rounded-xl p-3 space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <strong className="text-xs font-bold" style={{ color: 'var(--fg-primary)' }}>
-          {title}
-        </strong>
-        <span className="text-[11px]" style={{ color: 'var(--fg-muted)' }}>
-          {items.filter((i) => i.status === 'available').length} / {items.length} 有效
-        </span>
-      </div>
-      {items.length > 0 ? (
-        <div className="space-y-1.5">
-          {items.map((item) => (
-            <div
-              key={`${item.category}-${item.symbol}`}
-              className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border text-xs tabular"
-              style={{
-                background: 'var(--surface-1)',
-                borderColor: 'var(--border-subtle)',
-              }}
-              title={
-                item.prev_trade_day
-                  ? `来源观测日 ${item.trade_day || '-'}（前值 ${item.prev_trade_day}） · source_calendar=${item.source_calendar}`
-                  : `来源观测日 ${item.trade_day || '-'}`
-              }
-            >
-              <div className="min-w-0">
-                <span className="font-bold mr-1.5" style={{ color: 'var(--fg-primary)' }}>
-                  {item.name}
-                </span>
-                <small className="font-mono" style={{ color: 'var(--fg-muted)' }}>
-                  {item.symbol}
-                </small>
-              </div>
-              <div className="flex items-center gap-3 shrink-0">
-                <span className="font-mono text-[11px]" style={{ color: 'var(--fg-muted)' }}>
-                  {item.trade_day || '缺失'}
-                </span>
-                <span className="font-semibold" style={{ color: 'var(--fg-secondary)' }}>
-                  {item.close != null ? item.close.toLocaleString('en-US', { maximumFractionDigits: 2 }) : '--'}
-                </span>
-                <strong className="min-w-[54px] text-right" style={{ color: pctColor(item.pct_1d) }}>
-                  {fmtSignedPct(item.pct_1d)}
-                </strong>
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <p className="text-xs m-0" style={{ color: 'var(--fg-muted)' }}>
-          暂无数据，遵循 ADR-02 保持缺失不填 0。
-        </p>
-      )}
-    </div>
-  );
-}
-
 export default function WorkspaceDeepAccordions({
   brief,
   tradeDate,
@@ -230,8 +154,6 @@ export default function WorkspaceDeepAccordions({
   crossDomainPulse,
   crossDomainLoading,
   crossDomainError,
-  marketPulse,
-  marketPulseLoading,
   deepLinkAccordionIds,
   publicEnvironmentSlot,
   stylesSlot,
@@ -247,8 +169,6 @@ export default function WorkspaceDeepAccordions({
   onPickStock,
   onOpenTheme,
   onOpenChainNode,
-  onOpenCatalyst,
-  onOpenSignalReview,
   onOpenExplanationAction,
   onPreviewResearchFromBrief,
   onCreateResearchFromBrief,
@@ -352,13 +272,7 @@ export default function WorkspaceDeepAccordions({
   const themeUp = comparison?.theme_changes.score_up ?? [];
   const themeDown = comparison?.theme_changes.score_down ?? [];
   const stageChanged = comparison?.theme_changes.stage_changed ?? [];
-  const signalUp = comparison?.signal_changes.upgraded ?? [];
-  const signalNew = comparison?.signal_changes.new ?? [];
-  const catalysts = comparison?.catalysts ?? [];
-  const primarySignal = signalUp[0] ?? signalNew[0] ?? null;
-  const reviewHint = brief?.review_hint;
   const explanation = brief?.explanation;
-  const followUp = brief?.follow_up_observations;
   const topTheme = domain?.top_themes?.[0] ?? null;
   const topThemeReviewContext =
     topTheme && brief ? brief.theme_review_contexts?.[topTheme.theme_id] : null;
@@ -373,11 +287,9 @@ export default function WorkspaceDeepAccordions({
       : null;
 
   const domainPulseRows = crossDomainPulse?.domains ?? [];
-  const overseasGlobal = marketPulse?.overseas.global_indices ?? [];
-  const overseasFutures = marketPulse?.overseas.us_futures ?? [];
 
   return (
-    <section className="space-y-3" aria-label="工作台五手风琴深度折叠矩阵" data-panel="workspace-deep-accordions">
+    <section className="space-y-3" aria-label="工作台深度折叠矩阵" data-panel="workspace-deep-accordions">
       <Accordion
         type="multiple"
         persistKey="serendipity.workspace.accordions.v2"
@@ -398,17 +310,17 @@ export default function WorkspaceDeepAccordions({
             {stylesSlot}
           </AccordionItem>
         )}
-        {/* Accordion 1 (Default Open): Cross-Domain Pulse & Current Domain Signals */}
+        {/* Accordion 1: Cross-Domain Pulse & Current Domain Themes */}
         <AccordionItem
           id="cross-domain-signals"
           domId="workspace-accordion-domain"
           icon={<Network size={16} />}
-          title="跨领域全景脉搏 & 当前领域核心信号"
-          subtitle="横向切换全部已建领域（有效 config_hash），展开今日变化 5 格、主线题材、产业链机会与优先动作"
+          title="跨领域全景脉搏 & 当前领域主线题材"
+          subtitle="横向切换全部已建领域（有效 config_hash），展开题材升温/降温/阶段变化、主线题材与产业链机会"
           badge={
             crossDomainLoading
               ? '加载中'
-              : `${domainPulseRows.length} 领域 · ${count(brief?.priority_signals.length ?? 0)} 动作`
+              : `${domainPulseRows.length} 领域 · ${count(domain?.top_themes?.length ?? 0)} 题材`
           }
           headerActions={
             <button
@@ -461,7 +373,6 @@ export default function WorkspaceDeepAccordions({
                       )}
                       <div className="mt-1.5 text-[11px] flex flex-wrap gap-x-3 gap-y-1 tabular" style={{ color: 'var(--fg-muted)' }}>
                         <span>升温 {dom.heating_count} / 降温 {dom.cooling_count}</span>
-                        <span>优先动作 {dom.priority_action_count}</span>
                         <span>7日冻结引用 {dom.frozen_text_citations_7d}</span>
                       </div>
                     </button>
@@ -506,37 +417,11 @@ export default function WorkspaceDeepAccordions({
                         : '暂无阶段切换'}
                     </small>
                   </button>
-                  <button
-                    type="button"
-                    disabled={!primarySignal}
-                    onClick={() =>
-                      primarySignal &&
-                      onPickStock(primarySignal.stock_code, {
-                        domainId: primarySignal.domain_id ?? undefined,
-                        themeId: primarySignal.theme_id ?? undefined,
-                        snapshotDate: primarySignal.snapshot_date ?? undefined,
-                        actionLabel: primarySignal.action_label ?? undefined,
-                      })
-                    }
-                  >
-                    <span><Target size={14} />动作增强</span>
-                    <strong>{count(signalUp.length + signalNew.length)}</strong>
-                    <small>
-                      {primarySignal
-                        ? `${primarySignal.stock_name || primarySignal.stock_code} ${primarySignal.previous_action_label ? `${primarySignal.previous_action_label}→` : ''}${primarySignal.action_label}`
-                        : '暂无新增或升级'}
-                    </small>
-                  </button>
-                  <button type="button" disabled={!catalysts[0]} onClick={() => catalysts[0] && onOpenCatalyst(catalysts[0])}>
-                    <span><Zap size={14} />新增催化</span>
-                    <strong>{count(catalysts.length)}</strong>
-                    <small>{catalysts[0]?.title || '暂无新催化'}</small>
-                  </button>
                 </div>
               </section>
             )}
 
-            {/* Core Themes, Opportunities, Priority Signals & Risk/Research Events */}
+            {/* Core Themes, Opportunities & Risk/Research Events */}
             {brief && (
               <div className="daily-brief-grid">
                 <section className="daily-brief-section">
@@ -562,35 +447,6 @@ export default function WorkspaceDeepAccordions({
                     ))}
                     {!(domain?.top_themes?.length || domain?.top_opportunities?.length) && (
                       <p className="muted text-xs m-0">当前日期暂无主线题材或产业链快照。</p>
-                    )}
-                  </div>
-                </section>
-
-                <section className="daily-brief-section">
-                  <header><h3>优先动作信号</h3><span>{brief.priority_signals.length} 条</span></header>
-                  <div className="daily-brief-signal-list">
-                    {brief.priority_signals.slice(0, 6).map((sig) => (
-                      <button
-                        type="button"
-                        key={sig.snapshot_id}
-                        onClick={() =>
-                          onPickStock(sig.stock_code, {
-                            domainId: sig.domain_id ?? undefined,
-                            themeId: sig.theme_id ?? undefined,
-                            snapshotDate: sig.snapshot_date ?? undefined,
-                            actionLabel: sig.action_label ?? undefined,
-                          })
-                        }
-                      >
-                        <div>
-                          <strong>{sig.stock_name || sig.stock_code}</strong>
-                          <small>{sig.stock_code} · {actionLabels[sig.action_label] || sig.action_label}</small>
-                        </div>
-                        <span className="tabular font-bold">{score(sig.total_score)}</span>
-                      </button>
-                    ))}
-                    {!brief.priority_signals.length && (
-                      <p className="muted text-xs m-0">当日暂无优先动作信号。</p>
                     )}
                   </div>
                 </section>
@@ -824,90 +680,17 @@ export default function WorkspaceDeepAccordions({
           </div>
         </AccordionItem>
 
-        {/* Accordion 3 (Default Collapsed): Overnight Overseas Macro & Commodities */}
-        <AccordionItem
-          id="overseas-macro"
-          domId="workspace-accordion-overseas"
-          icon={<Globe2 size={16} />}
-          title="隔夜海外宏观与大宗商品脉搏"
-          subtitle="外盘主要股指（GSPC/IXIC/DJI/HSI/N225/GDAXI）与核心商品期货（GC/CL/BZ/HG/NG）"
-          badge="来源日历 · 0 评分影响"
-        >
-          <div className="space-y-3" data-panel="overseas-macro-accordion">
-            <div
-              className="rounded-xl px-3 py-2 text-xs flex items-start gap-2"
-              style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
-            >
-              <ShieldAlert size={14} className="shrink-0 mt-0.5" />
-              <span>
-                {marketPulse?.overseas.note ||
-                  '来源日历（source_calendar=source_observed）· 不计入 A 股正式评分（formal_score_impact=False，遵循 ADR-01 / ADR-05）。'}
-              </span>
-            </div>
-
-            {marketPulseLoading && !marketPulse ? (
-              <p className="text-xs muted m-0">正在加载海外宏观与期货最新观测…</p>
-            ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                <OverseasGroupTable title="外盘核心股指 (global_index)" items={overseasGlobal} />
-                <OverseasGroupTable title="核心大宗商品期货 (us_futures)" items={overseasFutures} />
-              </div>
-            )}
-          </div>
-        </AccordionItem>
-
-        {/* Accordion 4 (Default Collapsed): 5-Dim Environment, Historical Review & Public Snapshot */}
+        {/* Accordion 3 (Default Collapsed): 5-Dim Market Environment Breakdown */}
         <AccordionItem
           id="market-environment-review"
           domId="workspace-accordion-market"
           icon={<Activity size={16} />}
-          title="五维环境拆解、历史复盘与公共快照"
-          subtitle="市场环境五维因子、公共快照、T+N 动作复盘提示、题材复盘上下文与相似案例观察（兼容 ?section=market）"
-          badge={regimeLabel || '公共环境与复盘'}
+          title="五维市场环境拆解"
+          subtitle="市场环境五维因子（市场宽度/流动性/风险偏好/指数趋势/情绪周期）权重、得分与数据置信度明细（兼容 ?section=market）"
+          badge={regimeLabel || '市场环境'}
         >
           <div className="space-y-4">
             {publicEnvironmentSlot}
-
-            {brief && (
-              <section className="daily-brief-review-hint" aria-label="历史动作复盘提示">
-                <div className="daily-brief-review-head">
-                  <span><FileClock size={16} />历史表现提示</span>
-                  <small>
-                    {reviewHint?.status === 'observed'
-                      ? `样本至 ${reviewHint.source_date_range.max_snapshot_date || reviewHint.scope.before_trade_date}`
-                      : reviewHint?.status === 'no_current_signal'
-                        ? '当前无动作信号'
-                        : '历史样本不足'}
-                  </small>
-                </div>
-                <div className="daily-brief-review-list">
-                  {(reviewHint?.horizon_metrics ?? []).map((metric) => (
-                    <button
-                      type="button"
-                      key={metric.horizon_days}
-                      disabled={!metric.review_count}
-                      onClick={() =>
-                        onOpenSignalReview({
-                          domainId: reviewHint?.primary_context.domain_id ?? reviewHint?.scope.domain_id ?? undefined,
-                          themeId: reviewHint?.primary_context.theme_id ?? reviewHint?.scope.theme_ids[0] ?? undefined,
-                          actionLabel:
-                            reviewHint?.primary_context.action_label ??
-                            reviewHint?.scope.action_labels[0] ??
-                            undefined,
-                          horizonDays: metric.horizon_days,
-                        })
-                      }
-                    >
-                      <strong>T+{metric.horizon_days}</strong>
-                      <span>{count(metric.settled_count)} / {count(metric.review_count)}</span>
-                      <small>收益 {score(metric.average_forward_return_pct)}% · 超额 {score(metric.average_excess_return_pct)}%</small>
-                      <em>胜率 {score(metric.benchmark_win_rate_pct)}%</em>
-                    </button>
-                  ))}
-                  {!reviewHint?.horizon_metrics?.length && <p className="muted">暂无历史动作复盘。</p>}
-                </div>
-              </section>
-            )}
 
             {topThemeReviewContext && (
               <ThemeReviewContextPanel
@@ -916,60 +699,6 @@ export default function WorkspaceDeepAccordions({
                 onOpenResearchEvent={onOpenResearchEvent}
                 onPickStock={onPickStock}
               />
-            )}
-
-            {brief && (
-              <section className="daily-brief-observation" aria-label="后续观察">
-                <div className="daily-brief-observation-head">
-                  <div>
-                    <span><ListChecks size={16} />相似案例后续观察</span>
-                    <small>
-                      {followUp
-                        ? `${followUp.available_point_count} / ${followUp.point_count} 条有样本 · 截止 ${followUp.as_of_date}`
-                        : '等待观察数据'}
-                    </small>
-                  </div>
-                  <em>
-                    {followUp?.status === 'passed'
-                      ? '样本完整'
-                      : followUp?.status === 'partial'
-                        ? '部分可用'
-                        : '样本不足'}
-                  </em>
-                </div>
-                <div className="daily-brief-observation-list">
-                  {(followUp?.rows ?? []).slice(0, 6).map((row) => (
-                    <button
-                      type="button"
-                      className={`daily-brief-observation-card observation-${row.status}`}
-                      key={`${row.research_event_id}-${row.horizon_days}`}
-                      onClick={() =>
-                        onOpenResearchEvent(row.research_event_id, {
-                          domainId: row.domain_id || brief.domain_id || undefined,
-                          themeId: row.theme_id || undefined,
-                          snapshotDate: row.event_date,
-                        })
-                      }
-                    >
-                      <div className="daily-brief-observation-title">
-                        <strong>{row.theme_name}</strong>
-                        <small>{row.event_date} · T+{row.horizon_days}</small>
-                      </div>
-                      <span className="daily-brief-observation-label">{row.label}</span>
-                      <div className="daily-brief-observation-metrics">
-                        <span>超额 {score(row.observed.average_excess_return_pct)}%</span>
-                        <span>胜率 {score(row.observed.win_rate_pct)}%</span>
-                        <span>样本 {count(row.observed.settled_case_count)}</span>
-                      </div>
-                      <p>{row.reason}</p>
-                      <ArrowUpRight size={14} />
-                    </button>
-                  ))}
-                  {!followUp?.rows?.length && (
-                    <p className="muted">当前简报没有可展示的历史相似案例观察。</p>
-                  )}
-                </div>
-              </section>
             )}
           </div>
         </AccordionItem>

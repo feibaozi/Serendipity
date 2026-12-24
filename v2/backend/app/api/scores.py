@@ -31,12 +31,52 @@ router = APIRouter(prefix="/scores", tags=["scores"])
 def market_environment(limit: int = Query(default=90, ge=1, le=3650)) -> ScoreResponse:
     snapshots = list_market_environment_snapshots(limit=limit)
     latest = snapshots[0] if snapshots else get_latest_market_environment_snapshot()
+    quality = get_market_environment_quality()
+
+    # Fallback / freshness check against read-only qdc_market.sqlite (0 LLM, 0 writes)
+    try:
+        from app.platform_data.queries.watermarks import get_qdc_watermarks_overview
+        from app.scoring.market_environment import compute_market_environment_from_qdc
+
+        wm = get_qdc_watermarks_overview()
+        qdc_day = str(wm.get("latest_trade_day") or "").strip()[:10]
+        if qdc_day and (latest is None or str(latest.get("trade_date") or "") < qdc_day):
+            qdc_score = compute_market_environment_from_qdc(qdc_day)
+            if qdc_score:
+                live_latest = {
+                    "snapshot_id": f"me-{qdc_day}-{qdc_score.get('score_version')}",
+                    "trade_date": qdc_score.get("trade_date") or qdc_day,
+                    "as_of": qdc_score.get("as_of"),
+                    "score_version": qdc_score.get("score_version"),
+                    "total_score": qdc_score.get("total_score"),
+                    "regime_label": qdc_score.get("regime_label"),
+                    "quality_status": qdc_score.get("quality_status"),
+                    "confidence": qdc_score.get("confidence"),
+                    "features": qdc_score.get("features") or {},
+                    "weights": qdc_score.get("weights") or {},
+                    "factor_breakdown": qdc_score.get("factors") or [],
+                    "source_quality": qdc_score.get("source_quality") or {},
+                    "evidence_refs": [],
+                    "ephemeral_qdc_derived": True,
+                }
+                latest = live_latest
+                snapshots = [live_latest, *[s for s in snapshots if s.get("trade_date") != qdc_day]][:limit]
+                if not quality.get("row_count"):
+                    quality = {
+                        **quality,
+                        "status": qdc_score.get("quality_status") or "passed",
+                        "latest_trade_date": qdc_day,
+                        "source_id": "qdc/qdc_market.sqlite",
+                    }
+    except Exception:
+        pass
+
     return ScoreResponse(
         ok=True,
         data={
             "latest": latest,
             "history": snapshots,
-            "quality": get_market_environment_quality(),
+            "quality": quality,
         },
         error=None,
     )
