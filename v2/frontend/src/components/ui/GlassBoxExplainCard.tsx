@@ -67,7 +67,7 @@ export function GlassBoxExplainCard({
           <FlaskConical className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden="true" />
           <span className="truncate">{title}</span>
           <span
-            className="hidden sm:inline-block rounded px-1.5 py-0.5 text-[10px] font-normal"
+            className="hidden sm:inline-block shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-normal"
             style={{
               background: 'var(--surface-2)',
               color: 'var(--glassbox-fg-muted)',

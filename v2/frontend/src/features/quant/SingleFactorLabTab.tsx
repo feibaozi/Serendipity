@@ -95,17 +95,19 @@ function SvgChartCard({
   tall = false,
   headerRight,
   testId,
+  className,
 }: {
   title: string;
   option: EChartsCoreOption | null;
   tall?: boolean;
   headerRight?: React.ReactNode;
   testId?: string;
+  className?: string;
 }) {
   // Strictly SVGRenderer ('svg') to prevent Windows Chromium canvas white-box artifacts
   const ref = useECharts(echarts, option, 'svg');
   return (
-    <div className="quant-card" data-testid={testId}>
+    <div className={className ? `quant-card ${className}` : 'quant-card'} data-testid={testId}>
       <div className="quant-card-header" style={{ marginBottom: 6 }}>
         <h3 className="quant-card-title" style={{ fontSize: 13.5 }}>{title}</h3>
         {headerRight}
@@ -152,7 +154,7 @@ export function SingleFactorLabTab({
   const isDark = theme === 'dark';
   const palette = useMemo(() => getPalette(isDark), [isDark]);
 
-  const [labMode, setLabMode] = useState<'factor' | 'event_study'>('factor');
+  const [labMode, setLabMode] = useState<'factor' | 'corr' | 'event_study'>('factor');
   const [factors, setFactors] = useState<QuantFactorListItem[]>([]);
   const [templates, setTemplates] = useState<QuantPreprocessTemplate[]>([]);
   const [factorId, setFactorId] = useState(initialFactorId || 'style_value_bp');
@@ -506,69 +508,74 @@ export function SingleFactorLabTab({
     };
   }, [corrResult, palette]);
 
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }} data-testid="quant-single-factor-lab-tab">
-      <div className="quant-toolbar">
-        <FluidTabs<'factor' | 'event_study'>
-          options={[
-            { id: 'factor', label: '横截面单因子检验', icon: <BarChart3 size={13} /> },
-            { id: 'event_study', label: '事件研究 CAR & 微观结构 1m→1d', icon: <Grid3X3 size={13} /> },
-          ]}
-          value={labMode}
-          onChange={setLabMode}
-          ariaLabel="单因子与事件研究切换"
-          layoutId="quant-single-lab-mode"
-          size="sm"
-        />
+  const correlationCard = (
+    <section className="quant-card sp-col-12" data-testid="quant-corr-matrix-card">
+      <div className="quant-card-header">
+        <div className="quant-card-title" style={{ fontSize: 13.5 }}>
+          <Grid3X3 size={15} />
+          <span>多因子 Spearman 相关性矩阵（SVG 热力图）</span>
+        </div>
+        <button
+          type="button"
+          className="quant-btn"
+          onClick={handleRunCorr}
+          disabled={corrLoading || corrSelected.length < 2}
+        >
+          <Play size={13} />
+          <span>{corrLoading ? '计算中…' : `计算相关性 (${corrSelected.length} 因子)`}</span>
+        </button>
       </div>
 
-      {labMode === 'event_study' ? (
-        <EventStudyPanel />
-      ) : (
-        <>
-      {/* Control Panel */}
-      <section className="quant-card">
-        <div className="quant-card-header">
-          <div className="quant-card-title">
-            <BarChart3 size={15} />
-            <span>单因子横截面预处理与检验配置</span>
-          </div>
-          <div className="quant-toolbar">
-            {templates.length > 0 && (
-              <select
-                className="quant-select"
-                defaultValue=""
-                onChange={(e) => {
-                  const found = templates.find((t) => t.template_id === e.target.value);
-                  if (found) setPp(found.config);
-                }}
-              >
-                <option value="">套用已存预处理模板…</option>
-                {templates.map((t) => (
-                  <option key={t.template_id} value={t.template_id}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
-            )}
-            <button type="button" className="quant-btn" onClick={handleSaveTemplate}>
-              <Save size={13} />
-              <span>存为模板</span>
-            </button>
-            <button
-              type="button"
-              className="quant-btn quant-btn-primary"
-              onClick={() => void handleRunEval()}
-              disabled={running || !factorId}
-              data-testid="quant-run-single-eval-btn"
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+        {factors.slice(0, 16).map((f) => {
+          const checked = corrSelected.includes(f.factor_id);
+          return (
+            <label
+              key={f.factor_id}
+              className="quant-op-chip"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
             >
-              <Play size={13} />
-              <span>{running ? '检验计算中…' : '运行单因子检验'}</span>
-            </button>
+              <input
+                type="checkbox"
+                checked={checked}
+                onChange={() =>
+                  setCorrSelected((prev) =>
+                    prev.includes(f.factor_id)
+                      ? prev.filter((x) => x !== f.factor_id)
+                      : [...prev, f.factor_id],
+                  )
+                }
+              />
+              <span>{f.factor_id}</span>
+            </label>
+          );
+        })}
+      </div>
+
+      {corrOption && <SvgChartCard title="因子秩相关性热力图（SVG）" option={corrOption} testId="quant-chart-corr" />}
+    </section>
+  );
+
+  return (
+    <div
+      className="sp-workbench-split"
+      style={{ '--sp-rail-w': '332px' } as React.CSSProperties}
+      data-testid="quant-single-factor-lab-tab"
+    >
+      {/* Left 332px Sticky Control Rail */}
+      <aside
+        className="quant-card quant-rail-card sp-sticky-rail"
+        data-testid="quant-single-control-rail"
+      >
+        <div className="quant-card-header" style={{ marginBottom: 2 }}>
+          <div className="quant-card-title" style={{ fontSize: 14 }}>
+            <BarChart3 size={15} />
+            <span>单因子参数控台</span>
           </div>
+          <span className="quant-badge quant-badge-neutral">0 LLM</span>
         </div>
 
-        <div className="quant-form-grid">
+        <div className="quant-rail-form">
           <div className="quant-field">
             <label>待检因子</label>
             <select
@@ -615,12 +622,11 @@ export function SingleFactorLabTab({
             </select>
           </div>
 
-          <div className="quant-field">
-            <label>主持有期 / 分层组数</label>
-            <div style={{ display: 'flex', gap: 6 }}>
+          <div className="quant-rail-row-2">
+            <div className="quant-field">
+              <label>主持有期</label>
               <select
                 className="quant-select"
-                style={{ flex: 1 }}
                 value={String(primaryHorizon)}
                 onChange={(e) => setPrimaryHorizon(Number(e.target.value))}
               >
@@ -630,9 +636,11 @@ export function SingleFactorLabTab({
                 <option value="10">T+10</option>
                 <option value="20">T+20</option>
               </select>
+            </div>
+            <div className="quant-field">
+              <label>分层组数</label>
               <select
                 className="quant-select"
-                style={{ flex: 1 }}
                 value={String(nQuantiles)}
                 onChange={(e) => setNQuantiles(Number(e.target.value))}
               >
@@ -642,55 +650,57 @@ export function SingleFactorLabTab({
             </div>
           </div>
 
-          <div className="quant-field">
-            <label>去极值 / 缺失策略</label>
-            <div style={{ display: 'flex', gap: 6 }}>
+          <div className="quant-rail-row-2">
+            <div className="quant-field">
+              <label>去极值</label>
               <select
                 className="quant-select"
-                style={{ flex: 1 }}
                 value={pp.winsorize_method}
                 onChange={(e) => setPp((prev) => ({ ...prev, winsorize_method: e.target.value as QuantPreprocessConfig['winsorize_method'] }))}
               >
-                <option value="mad">MAD 3×去极值</option>
-                <option value="sigma">3σ 去极值</option>
-                <option value="quantile">1–99% 分位</option>
+                <option value="mad">MAD 3×</option>
+                <option value="sigma">3σ</option>
+                <option value="quantile">1–99%</option>
                 <option value="none">不去极值</option>
               </select>
+            </div>
+            <div className="quant-field">
+              <label>缺失策略</label>
               <select
                 className="quant-select"
-                style={{ flex: 1 }}
                 value={pp.nan_policy}
                 onChange={(e) => setPp((prev) => ({ ...prev, nan_policy: e.target.value as QuantPreprocessConfig['nan_policy'] }))}
               >
                 <option value="keep">保留 NaN</option>
-                <option value="industry_median">行业中位数</option>
-                <option value="market_median">全市场中位数</option>
+                <option value="industry_median">行业中位</option>
+                <option value="market_median">全市场中位</option>
               </select>
             </div>
           </div>
 
-          <div className="quant-field">
-            <label>中性化与标准化</label>
-            <div style={{ display: 'flex', gap: 6 }}>
+          <div className="quant-rail-row-2">
+            <div className="quant-field">
+              <label>行业中性化</label>
               <select
                 className="quant-select"
-                style={{ flex: 1 }}
                 value={pp.neutralize_industry}
                 onChange={(e) => setPp((prev) => ({ ...prev, neutralize_industry: e.target.value as QuantPreprocessConfig['neutralize_industry'] }))}
               >
                 <option value="sw_l1">申万一级 OLS</option>
                 <option value="sw_l2">申万二级 OLS</option>
-                <option value="none">不中性化行业</option>
+                <option value="none">不中性化</option>
               </select>
+            </div>
+            <div className="quant-field">
+              <label>标准化</label>
               <select
                 className="quant-select"
-                style={{ flex: 1 }}
                 value={pp.standardize_method}
                 onChange={(e) => setPp((prev) => ({ ...prev, standardize_method: e.target.value as QuantPreprocessConfig['standardize_method'] }))}
               >
                 <option value="zscore">Z-Score</option>
                 <option value="rank">Rank [0,1]</option>
-                <option value="rank_gaussian">Rank-Gaussian</option>
+                <option value="rank_gaussian">Rank-Gauss</option>
                 <option value="none">不标准化</option>
               </select>
             </div>
@@ -698,7 +708,7 @@ export function SingleFactorLabTab({
 
           <div className="quant-field">
             <label>过滤与市值中性</label>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, paddingTop: 5, fontSize: 12 }}>
+            <div className="quant-rail-checks">
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                 <input
                   type="checkbox"
@@ -725,181 +735,236 @@ export function SingleFactorLabTab({
               </label>
             </div>
           </div>
+
+          {templates.length > 0 && (
+            <div className="quant-field">
+              <label>套用预处理模板</label>
+              <select
+                className="quant-select"
+                defaultValue=""
+                onChange={(e) => {
+                  const found = templates.find((t) => t.template_id === e.target.value);
+                  if (found) setPp(found.config);
+                }}
+              >
+                <option value="">选择已存预处理模板…</option>
+                {templates.map((t) => (
+                  <option key={t.template_id} value={t.template_id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
 
         {evalError && (
-          <div className="quant-badge quant-badge-err" style={{ marginTop: 10, padding: '6px 10px', borderRadius: 8 }}>
+          <div className="quant-badge quant-badge-err" style={{ padding: '6px 10px', borderRadius: 8, whiteSpace: 'normal' }}>
             {evalError}
           </div>
         )}
-      </section>
 
-      {/* Evaluation Results */}
-      {evalResult && (
-        <>
-          <section className="quant-kpi-grid" data-testid="quant-eval-kpi-grid">
-            <div className="quant-kpi-card">
-              <span>Rank IC 均值（T+{evalResult.primary_horizon}）</span>
-              <strong>{fmt(evalResult.ic_summary.rank_ic_mean, 4)}</strong>
-              <small>Normal IC {fmt(evalResult.ic_summary.ic_mean, 4)} · 胜率 {fmtPct(evalResult.ic_summary.rank_ic_win_rate, 1)}</small>
-            </div>
-            <div className="quant-kpi-card">
-              <span>Rank ICIR</span>
-              <strong>{fmt(evalResult.ic_summary.rank_icir, 3)}</strong>
-              <small>Newey-West t = {fmt(evalResult.ic_summary.rank_ic_nw_t, 2)} (p={fmt(evalResult.ic_summary.rank_ic_nw_p, 4)})</small>
-            </div>
-            <div className="quant-kpi-card">
-              <span>分层单调性 MR</span>
-              <strong>{fmt(evalResult.quantiles.monotonicity.score, 2)}</strong>
-              <small>{evalResult.quantiles.monotonicity.is_strictly_monotonic ? '严格单调' : '非严格单调'}</small>
-            </div>
-            <div className="quant-kpi-card">
-              <span>Top 组日均双边换手</span>
-              <strong>{fmtPct(evalResult.quantiles.turnover.top_mean, 2)}</strong>
-              <small>半衰期 {evalResult.autocorrelation.half_life_days != null ? `${evalResult.autocorrelation.half_life_days} 日` : '—'}</small>
-            </div>
-            <div className="quant-kpi-card">
-              <span>预处理与 ADR-02 披露</span>
-              <strong>{evalResult.preprocessing.valid_output_rows.toLocaleString('zh-CN')}</strong>
-              <small>NaN 填充率 {fmtPct(evalResult.preprocessing.nan_fill_rate, 2)} · 耗时 {evalResult.elapsed_seconds}s</small>
-            </div>
-            <div className="quant-kpi-card">
-              <span>ADR-19 样本门禁</span>
-              <strong style={{ fontSize: 14 }}>{evalResult.sample_adequacy_detail.badge}</strong>
-              <small>{evalResult.trading_days} 有效日 ({evalResult.start_date} ~ {evalResult.end_date})</small>
-            </div>
-          </section>
-
-          <section className="quant-chart-grid">
-            <SvgChartCard title="每日 RankIC 与累计 RankIC 曲线（SVG）" option={icOption} testId="quant-chart-ic" />
-            <SvgChartCard title="多持有期 IC 衰减（1/3/5/10/20/60 日 · SVG）" option={horizonOption} testId="quant-chart-horizon" />
-            <SvgChartCard
-              title={`${evalResult.quantiles.n_quantiles} 组分层净值与多空曲线（SVG）`}
-              option={quantileOption}
-              tall
-              testId="quant-chart-quantile"
-              headerRight={
-                <FluidTabs<'equal_weight' | 'cap_weight'>
-                  options={[
-                    { id: 'equal_weight', label: '等权 EW' },
-                    { id: 'cap_weight', label: '市值加权 VW' },
-                  ]}
-                  value={navMode}
-                  onChange={setNavMode}
-                  ariaLabel="分层加权口径"
-                  layoutId="quant-nav-weight-mode"
-                  size="sm"
-                />
-              }
-            />
-            <SvgChartCard title="交易成本衰减曲线（0–30 bps · SVG）" option={costOption} tall testId="quant-chart-cost" />
-            <SvgChartCard
-              title="Serendipity 市场环境温度计分状态切片（SVG）"
-              option={regimeOption}
-              testId="quant-chart-regime"
-            />
-            <div className="quant-card">
-              <div className="quant-card-header" style={{ marginBottom: 8 }}>
-                <h3 className="quant-card-title" style={{ fontSize: 13.5 }}>市值分层 &amp; 申万一级行业 RankIC</h3>
-              </div>
-              <div className="quant-table-wrap" style={{ maxHeight: 295, overflowY: 'auto' }}>
-                <table className="quant-table">
-                  <thead>
-                    <tr>
-                      <th>分层 / 申万行业</th>
-                      <th>样本日</th>
-                      <th>日均股数</th>
-                      <th>RankIC</th>
-                      <th>RankICIR</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {evalResult.size_ic_heatmap.map((s) => (
-                      <tr key={`sz-${s.tier_id}`}>
-                        <td style={{ fontWeight: 600 }}>{s.tier_label}</td>
-                        <td>{s.days}</td>
-                        <td>{s.avg_stocks}</td>
-                        <td className="font-mono">{fmt(s.rank_ic_mean, 4)}</td>
-                        <td className="font-mono">{fmt(s.rank_icir, 2)}</td>
-                      </tr>
-                    ))}
-                    {evalResult.industry_ic_heatmap.slice(0, 12).map((ind) => (
-                      <tr key={`ind-${ind.sw_l1_name}`}>
-                        <td>{ind.sw_l1_name}</td>
-                        <td>{ind.days}</td>
-                        <td>{ind.avg_stocks}</td>
-                        <td className="font-mono">{fmt(ind.rank_ic_mean, 4)}</td>
-                        <td className="font-mono">{fmt(ind.rank_icir, 2)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </section>
-
-          <Suspense fallback={null}>
-            <FactorOrthogonalityGlassBoxCard
-              factorId={evalResult.factor_id}
-              evalRunId={evalResult.eval_run_id}
-              primaryHorizon={evalResult.primary_horizon}
-              startDate={evalResult.start_date}
-              endDate={evalResult.end_date}
-              extremeSamples={evalResult.extreme_samples}
-              onOpenTerminal1m={onOpenTerminal1m}
-            />
-          </Suspense>
-        </>
-      )}
-
-      {/* Multi-Factor Correlation Matrix */}
-      <section className="quant-card">
-        <div className="quant-card-header">
-          <div className="quant-card-title">
-            <Grid3X3 size={15} />
-            <span>多因子 Spearman 相关性矩阵（SVG 热力图）</span>
-          </div>
+        <div className="quant-rail-actions">
           <button
             type="button"
-            className="quant-btn"
-            onClick={handleRunCorr}
-            disabled={corrLoading || corrSelected.length < 2}
+            className="quant-btn quant-btn-primary quant-btn-block"
+            onClick={() => {
+              if (labMode !== 'factor') setLabMode('factor');
+              void handleRunEval();
+            }}
+            disabled={running || !factorId}
+            data-testid="quant-run-single-eval-btn"
           >
             <Play size={13} />
-            <span>{corrLoading ? '计算中…' : `计算相关性 (${corrSelected.length} 因子)`}</span>
+            <span>{running ? '检验计算中…' : '运行单因子检验'}</span>
+          </button>
+          <button type="button" className="quant-btn quant-btn-block" onClick={handleSaveTemplate}>
+            <Save size={13} />
+            <span>存为预处理模板</span>
           </button>
         </div>
+      </aside>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
-          {factors.slice(0, 16).map((f) => {
-            const checked = corrSelected.includes(f.factor_id);
-            return (
-              <label
-                key={f.factor_id}
-                className="quant-op-chip"
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
-              >
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  onChange={() =>
-                    setCorrSelected((prev) =>
-                      prev.includes(f.factor_id)
-                        ? prev.filter((x) => x !== f.factor_id)
-                        : [...prev, f.factor_id],
-                    )
-                  }
-                />
-                <span>{f.factor_id}</span>
-              </label>
-            );
-          })}
+      {/* Right Bento Results Canvas */}
+      <div className="quant-canvas-stack" data-testid="quant-single-canvas">
+        {/* Compact Mode Switcher Strip */}
+        <div className="quant-top-strip" data-testid="quant-single-mode-strip">
+          <FluidTabs<'factor' | 'corr' | 'event_study'>
+            options={[
+              { id: 'factor', label: '横截面单因子检验', icon: <BarChart3 size={13} /> },
+              { id: 'corr', label: '多因子相关性矩阵', icon: <Grid3X3 size={13} /> },
+              { id: 'event_study', label: '事件研究 CAR & 1m→1d', icon: <Grid3X3 size={13} /> },
+            ]}
+            value={labMode}
+            onChange={setLabMode}
+            ariaLabel="单因子与事件研究切换"
+            layoutId="quant-single-lab-mode"
+            size="sm"
+          />
+          {evalResult && (
+            <span style={{ fontSize: 11.5, color: 'var(--fg-muted)' }} className="font-mono">
+              {evalResult.factor_id} · T+{evalResult.primary_horizon} · {evalResult.start_date} ~ {evalResult.end_date}
+            </span>
+          )}
         </div>
 
-        {corrOption && <SvgChartCard title="因子秩相关性热力图（SVG）" option={corrOption} testId="quant-chart-corr" />}
-      </section>
-        </>
-      )}
+        {labMode === 'event_study' ? (
+          <EventStudyPanel />
+        ) : labMode === 'corr' ? (
+          <div className="sp-bento-12">{correlationCard}</div>
+        ) : (
+          <div className="sp-bento-12">
+            {/* Row 1 (12-col): Compact KPI Strip */}
+            {evalResult ? (
+              <>
+                <section className="quant-kpi-grid sp-col-12" data-testid="quant-eval-kpi-grid">
+                  <div className="quant-kpi-card">
+                    <span>Rank IC 均值（T+{evalResult.primary_horizon}）</span>
+                    <strong>{fmt(evalResult.ic_summary.rank_ic_mean, 4)}</strong>
+                    <small>Normal IC {fmt(evalResult.ic_summary.ic_mean, 4)} · 胜率 {fmtPct(evalResult.ic_summary.rank_ic_win_rate, 1)}</small>
+                  </div>
+                  <div className="quant-kpi-card">
+                    <span>Rank ICIR</span>
+                    <strong>{fmt(evalResult.ic_summary.rank_icir, 3)}</strong>
+                    <small>Newey-West t = {fmt(evalResult.ic_summary.rank_ic_nw_t, 2)} (p={fmt(evalResult.ic_summary.rank_ic_nw_p, 4)})</small>
+                  </div>
+                  <div className="quant-kpi-card">
+                    <span>分层单调性 MR</span>
+                    <strong>{fmt(evalResult.quantiles.monotonicity.score, 2)}</strong>
+                    <small>{evalResult.quantiles.monotonicity.is_strictly_monotonic ? '严格单调' : '非严格单调'}</small>
+                  </div>
+                  <div className="quant-kpi-card">
+                    <span>Top 组日均双边换手</span>
+                    <strong>{fmtPct(evalResult.quantiles.turnover.top_mean, 2)}</strong>
+                    <small>半衰期 {evalResult.autocorrelation.half_life_days != null ? `${evalResult.autocorrelation.half_life_days} 日` : '—'}</small>
+                  </div>
+                  <div className="quant-kpi-card">
+                    <span>预处理与 ADR-02 披露</span>
+                    <strong>{evalResult.preprocessing.valid_output_rows.toLocaleString('zh-CN')}</strong>
+                    <small>NaN 填充率 {fmtPct(evalResult.preprocessing.nan_fill_rate, 2)} · 耗时 {evalResult.elapsed_seconds}s</small>
+                  </div>
+                  <div className="quant-kpi-card">
+                    <span>ADR-19 样本门禁</span>
+                    <strong style={{ fontSize: 14 }}>{evalResult.sample_adequacy_detail.badge}</strong>
+                    <small>{evalResult.trading_days} 有效日 ({evalResult.start_date} ~ {evalResult.end_date})</small>
+                  </div>
+                </section>
+
+                {/* Row 2 (7:5): Cumulative RankIC Primary Chart + Quantile Stratified NAV */}
+                <SvgChartCard
+                  className="sp-col-7"
+                  title="每日 RankIC 与累计 RankIC 曲线（SVG）"
+                  option={icOption}
+                  tall
+                  testId="quant-chart-ic"
+                />
+                <SvgChartCard
+                  className="sp-col-5"
+                  title={`${evalResult.quantiles.n_quantiles} 组分层净值与多空曲线（SVG）`}
+                  option={quantileOption}
+                  tall
+                  testId="quant-chart-quantile"
+                  headerRight={
+                    <FluidTabs<'equal_weight' | 'cap_weight'>
+                      options={[
+                        { id: 'equal_weight', label: '等权 EW' },
+                        { id: 'cap_weight', label: '市值 VW' },
+                      ]}
+                      value={navMode}
+                      onChange={setNavMode}
+                      ariaLabel="分层加权口径"
+                      layoutId="quant-nav-weight-mode"
+                      size="sm"
+                    />
+                  }
+                />
+
+                {/* Row 3 (7:5 inside card): 183-dim Orthogonality GlassBox (7) + Extreme Samples (5) */}
+                <div className="sp-col-12">
+                  <Suspense fallback={null}>
+                    <FactorOrthogonalityGlassBoxCard
+                      factorId={evalResult.factor_id}
+                      evalRunId={evalResult.eval_run_id}
+                      primaryHorizon={evalResult.primary_horizon}
+                      startDate={evalResult.start_date}
+                      endDate={evalResult.end_date}
+                      extremeSamples={evalResult.extreme_samples}
+                      onOpenTerminal1m={onOpenTerminal1m}
+                    />
+                  </Suspense>
+                </div>
+
+                {/* Row 4 (6:6 + 6:6): Horizon Decay, Cost Decay, Regime Slicing & Size/Industry RankIC */}
+                <SvgChartCard
+                  className="sp-col-6"
+                  title="多持有期 IC 衰减（1/3/5/10/20/60 日 · SVG）"
+                  option={horizonOption}
+                  testId="quant-chart-horizon"
+                />
+                <SvgChartCard
+                  className="sp-col-6"
+                  title="交易成本衰减曲线（0–30 bps · SVG）"
+                  option={costOption}
+                  testId="quant-chart-cost"
+                />
+                <SvgChartCard
+                  className="sp-col-6"
+                  title="Serendipity 市场环境温度计分状态切片（SVG）"
+                  option={regimeOption}
+                  testId="quant-chart-regime"
+                />
+                <div className="quant-card sp-col-6">
+                  <div className="quant-card-header" style={{ marginBottom: 8 }}>
+                    <h3 className="quant-card-title" style={{ fontSize: 13.5 }}>市值分层 &amp; 申万一级行业 RankIC</h3>
+                  </div>
+                  <div className="quant-table-wrap" style={{ maxHeight: 295, overflowY: 'auto' }}>
+                    <table className="quant-table">
+                      <thead>
+                        <tr>
+                          <th>分层 / 申万行业</th>
+                          <th>样本日</th>
+                          <th>日均股数</th>
+                          <th>RankIC</th>
+                          <th>RankICIR</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {evalResult.size_ic_heatmap.map((s) => (
+                          <tr key={`sz-${s.tier_id}`}>
+                            <td style={{ fontWeight: 600 }}>{s.tier_label}</td>
+                            <td>{s.days}</td>
+                            <td>{s.avg_stocks}</td>
+                            <td className="font-mono">{fmt(s.rank_ic_mean, 4)}</td>
+                            <td className="font-mono">{fmt(s.rank_icir, 2)}</td>
+                          </tr>
+                        ))}
+                        {evalResult.industry_ic_heatmap.slice(0, 12).map((ind) => (
+                          <tr key={`ind-${ind.sw_l1_name}`}>
+                            <td>{ind.sw_l1_name}</td>
+                            <td>{ind.days}</td>
+                            <td>{ind.avg_stocks}</td>
+                            <td className="font-mono">{fmt(ind.rank_ic_mean, 4)}</td>
+                            <td className="font-mono">{fmt(ind.rank_icir, 2)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <section className="quant-card sp-col-12">
+                <div className="quant-empty">
+                  {running ? '正在计算横截面 RankIC、分层净值与 183 维正交照妖镜…' : '请在左侧控台选择因子与预处理参数，点击「运行单因子检验」。'}
+                </div>
+              </section>
+            )}
+
+            {/* Multi-Factor Correlation Matrix */}
+            {correlationCard}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -75,10 +75,13 @@ export default function FactorOrthogonalityGlassBoxCard({
 
   return (
     <section
-      className="space-y-3"
+      className="sp-bento-12 sp-bento-stretch"
       data-testid="quant-orthogonality-mirror-card"
     >
-      <div className="quant-card space-y-3">
+      <div
+        className={`quant-card space-y-3 ${extremeSamples.length > 0 ? 'sp-col-7' : 'sp-col-12'}`}
+        data-testid="quant-orthogonality-glassbox-col"
+      >
         <div className="quant-card-header">
           <div className="quant-card-title">
             <ShieldCheck size={15} />
@@ -119,7 +122,7 @@ export default function FactorOrthogonalityGlassBoxCard({
             breakdown={
               <div className="space-y-3">
                 {/* Before vs After OLS Comparison Cards */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="grid grid-cols-2 xl:grid-cols-4 gap-2">
                   <div
                     className="rounded-lg p-2.5"
                     style={{ background: 'var(--surface-1)', border: '1px solid var(--glassbox-border)' }}
@@ -251,24 +254,28 @@ export default function FactorOrthogonalityGlassBoxCard({
 
       {/* Extreme Samples List -> One-Click Jump to Market Terminal 1m Intraday Replay */}
       {extremeSamples.length > 0 ? (
-        <div className="quant-card space-y-2.5" data-testid="quant-extreme-samples-card">
-          <div className="quant-card-header">
-            <div className="quant-card-title">
+        <div className="quant-card space-y-2.5 sp-col-5" data-testid="quant-extreme-samples-card">
+          <div className="quant-card-header" style={{ marginBottom: 4 }}>
+            <div className="quant-card-title" style={{ fontSize: 13.5 }}>
               <ArrowUpRight size={15} />
               <span>
-                最新截面极值样本（{extremeSamples[0].trade_day} · 点击标的直达该日 1m 分时回放，支持 ← 秒退回）
+                多空极值样本榜（{extremeSamples[0].trade_day} · 点直达 1m 分时）
               </span>
             </div>
           </div>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <div className="flex flex-col gap-2.5">
             {[
               { title: '因子值 Top 10（多头极值组）', rows: topSamples, tone: 'var(--up)' },
               { title: '因子值 Bottom 10（空头极值组）', rows: botSamples, tone: 'var(--down)' },
             ].map((group) => (
               <div
                 key={group.title}
-                className="rounded-lg p-2.5 border overflow-x-auto"
-                style={{ background: 'var(--surface-2)', borderColor: 'var(--border-subtle)' }}
+                className="rounded-lg p-2.5 border overflow-x-auto overflow-y-auto"
+                style={{
+                  background: 'var(--surface-2)',
+                  borderColor: 'var(--border-subtle)',
+                  maxHeight: 224,
+                }}
               >
                 <div className="text-xs font-semibold mb-1.5" style={{ color: group.tone }}>
                   {group.title}
@@ -276,10 +283,10 @@ export default function FactorOrthogonalityGlassBoxCard({
                 <table className="w-full text-[11px] border-collapse tabular-nums">
                   <thead>
                     <tr style={{ color: 'var(--fg-muted)', borderBottom: '1px solid var(--border-subtle)' }}>
-                      <th className="text-left py-1 pr-2 font-normal">标的</th>
-                      <th className="text-left py-1 pr-2 font-normal">行业</th>
-                      <th className="text-right py-1 pr-2 font-normal">标准因子值</th>
-                      <th className="text-right py-1 font-normal">1m 回放</th>
+                      <th className="text-left py-1 pr-2 font-normal whitespace-nowrap">标的</th>
+                      <th className="text-left py-1 pr-2 font-normal whitespace-nowrap">行业</th>
+                      <th className="text-right py-1 pr-2 font-normal whitespace-nowrap">标准值</th>
+                      <th className="text-right py-1 font-normal whitespace-nowrap">1m</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -291,21 +298,21 @@ export default function FactorOrthogonalityGlassBoxCard({
                         style={{ borderBottom: '1px dashed var(--border-subtle)' }}
                         data-testid={`quant-extreme-sample-${s.side}-${s.code6}`}
                       >
-                        <td className="py-1 pr-2 font-medium" style={{ color: 'var(--fg-primary)' }}>
+                        <td className="py-1 pr-2 font-medium whitespace-nowrap" style={{ color: 'var(--fg-primary)' }}>
                           {s.name} <span className="font-mono opacity-70">{s.code6}</span>
                         </td>
-                        <td className="py-1 pr-2" style={{ color: 'var(--fg-muted)' }}>
+                        <td className="py-1 pr-2 whitespace-nowrap" style={{ color: 'var(--fg-muted)' }}>
                           {s.sw_l1_name || '--'}
                         </td>
-                        <td className="py-1 pr-2 text-right font-mono" style={{ color: group.tone }}>
+                        <td className="py-1 pr-2 text-right font-mono whitespace-nowrap" style={{ color: group.tone }}>
                           {fmtNum(s.factor_value, 3)}
                         </td>
-                        <td className="py-1 text-right">
+                        <td className="py-1 text-right whitespace-nowrap">
                           <span
                             className="inline-flex items-center gap-0.5 text-[10px]"
                             style={{ color: 'var(--accent)' }}
                           >
-                            <span>1m 分时</span>
+                            <span>1m</span>
                             <ArrowUpRight size={11} />
                           </span>
                         </td>

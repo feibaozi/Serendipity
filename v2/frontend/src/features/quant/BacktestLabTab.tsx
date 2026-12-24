@@ -388,21 +388,28 @@ export function BacktestLabTab({ initialStrategyId, refreshTick }: BacktestLabTa
   const trialAudit = kpis?.trial_audit;
 
   return (
-    <div className="quant-tab-body" data-testid="quant-backtest-lab-tab">
-      {/* Run Launcher Bar */}
-      <div className="quant-section-card">
-        <div className="quant-card-header">
-          <div className="quant-card-title">
+    <div
+      className="sp-workbench-split"
+      style={{ '--sp-rail-w': '332px' } as React.CSSProperties}
+      data-testid="quant-backtest-lab-tab"
+    >
+      {/* Left 332px Sticky Control Rail */}
+      <aside
+        className="quant-section-card quant-rail-card sp-sticky-rail"
+        data-testid="quant-backtest-control-rail"
+      >
+        <div className="quant-card-header" style={{ marginBottom: 2 }}>
+          <div className="quant-card-title" style={{ fontSize: 14 }}>
             <Play size={15} />
-            <span>双引擎回测发起（向量化极速 / A 股高保真事件撮合）</span>
+            <span>双引擎回测控台</span>
           </div>
           <button type="button" className="quant-btn" onClick={() => void loadBase()} disabled={loading}>
-            <RefreshCw size={13} />
-            <span>刷新记录</span>
+            <RefreshCw size={12} />
+            <span>刷新</span>
           </button>
         </div>
 
-        <div className="quant-launcher-grid">
+        <div className="quant-rail-form">
           <label className="quant-field">
             <span>选择策略</span>
             <select
@@ -428,19 +435,33 @@ export function BacktestLabTab({ initialStrategyId, refreshTick }: BacktestLabTa
               onChange={(e) => setEngineType(e.target.value as 'vectorized' | 'event_astock')}
               data-testid="quant-bt-engine-select"
             >
-              <option value="event_astock">A 股高保真事件撮合 (T+1/涨跌停/分红/冲击)</option>
+              <option value="event_astock">A 股高保真事件撮合 (T+1/涨跌停)</option>
               <option value="vectorized">极速向量化引擎 (NumPy/Polars)</option>
             </select>
           </label>
 
-          <label className="quant-field">
-            <span>基准指数</span>
-            <select className="quant-select" value={benchmarkCode} onChange={(e) => setBenchmarkCode(e.target.value)}>
-              <option value="000300.XSHG">沪深300 (000300.XSHG)</option>
-              <option value="000905.XSHG">中证500 (000905.XSHG)</option>
-              <option value="000852.XSHG">中证1000 (000852.XSHG)</option>
-            </select>
-          </label>
+          <div className="quant-rail-row-2">
+            <label className="quant-field">
+              <span>基准指数</span>
+              <select className="quant-select" value={benchmarkCode} onChange={(e) => setBenchmarkCode(e.target.value)}>
+                <option value="000300.XSHG">沪深300</option>
+                <option value="000905.XSHG">中证500</option>
+                <option value="000852.XSHG">中证1000</option>
+              </select>
+            </label>
+            <label className="quant-field">
+              <span>撮合价口径</span>
+              <select
+                className="quant-select"
+                value={priceMode}
+                onChange={(e) => setPriceMode(e.target.value as typeof priceMode)}
+              >
+                <option value="next_open">次日开盘</option>
+                <option value="vwap">次日 VWAP</option>
+                <option value="close">次日收盘</option>
+              </select>
+            </label>
+          </div>
 
           <label className="quant-field">
             <span>初始资金（元）</span>
@@ -452,19 +473,6 @@ export function BacktestLabTab({ initialStrategyId, refreshTick }: BacktestLabTa
               value={initialCapital}
               onChange={(e) => setInitialCapital(Number(e.target.value) || 1_000_000)}
             />
-          </label>
-
-          <label className="quant-field">
-            <span>撮合价口径</span>
-            <select
-              className="quant-select"
-              value={priceMode}
-              onChange={(e) => setPriceMode(e.target.value as typeof priceMode)}
-            >
-              <option value="next_open">次日开盘价 (next_open)</option>
-              <option value="vwap">次日成交均价 (vwap)</option>
-              <option value="close">次日收盘价 (close)</option>
-            </select>
           </label>
 
           <label className="quant-field">
@@ -481,116 +489,34 @@ export function BacktestLabTab({ initialStrategyId, refreshTick }: BacktestLabTa
               <option value="10">剔除未来30日解禁 &gt; 10%</option>
             </select>
           </label>
-
-          <div className="quant-field" style={{ justifyContent: 'flex-end' }}>
-            <button
-              type="button"
-              className="quant-btn quant-btn-primary"
-              onClick={handleRunBacktest}
-              disabled={running || !strategyId}
-              data-testid="quant-bt-run-btn"
-              style={{ height: 34 }}
-            >
-              <Play size={13} />
-              <span>{running ? '回测运行中…' : '发起回测'}</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Multi-Run Selection Table */}
-      <div className="quant-section-card">
-        <div className="quant-card-header">
-          <div className="quant-card-title">
-            <LineChart size={15} />
-            <span>历史回测记录（勾选 2–5 条同图叠加 SVG 对比 · 已选 {checkedRunIds.length} 条）</span>
-          </div>
-          <div className="quant-toolbar">
-            {(['nav', 'excess_nav', 'drawdown'] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                className={`quant-btn ${curveMetric === m ? 'quant-btn-primary' : ''}`}
-                onClick={() => setCurveMetric(m)}
-              >
-                {m === 'nav' ? '绝对净值' : m === 'excess_nav' ? '相对超额' : '动态回撤'}
-              </button>
-            ))}
-          </div>
         </div>
 
-        {runs.length === 0 ? (
-          <div className="quant-empty">暂无回测记录，请点击上方「发起回测」运行向量化或高保真回测。</div>
-        ) : (
-          <div className="quant-table-wrap" style={{ maxHeight: 220, overflowY: 'auto' }}>
-            <table className="quant-table">
-              <thead>
-                <tr>
-                  <th style={{ width: 36 }}>对比</th>
-                  <th>运行 ID</th>
-                  <th>策略 / 引擎</th>
-                  <th>总收益 / 超额</th>
-                  <th>夏普 / 回撤</th>
-                  <th>成交 / 受阻</th>
-                  <th>Trial / DSR</th>
-                </tr>
-              </thead>
-              <tbody>
-                {runs.map((r) => {
-                  const checked = checkedRunIds.includes(r.run_id);
-                  return (
-                    <tr
-                      key={r.run_id}
-                      className={checked ? 'quant-row-selected' : ''}
-                      onClick={() => toggleRunChecked(r.run_id)}
-                    >
-                      <td>
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleRunChecked(r.run_id)}
-                          onClick={(e) => e.stopPropagation()}
-                        />
-                      </td>
-                      <td style={{ fontFamily: 'var(--font-mono)', fontSize: 11.5 }}>{r.run_id}</td>
-                      <td>
-                        <strong>{r.strategy_id}</strong>@{r.strategy_version}{' '}
-                        <span className={`quant-badge ${r.engine_type === 'event_astock' ? 'quant-badge-ok' : ''}`}>
-                          {r.engine_type === 'event_astock' ? '高保真' : '向量化'}
-                        </span>
-                      </td>
-                      <td>
-                        {fmtPct(r.kpis.total_return)} / {fmtPct(r.kpis.excess_return)}
-                      </td>
-                      <td>
-                        {fmtNum(r.kpis.sharpe_annual)} / {fmtPct(r.kpis.max_drawdown)}
-                      </td>
-                      <td>
-                        {r.kpis.total_trades} / {r.kpis.blocked_order_count}
-                      </td>
-                      <td>
-                        {r.kpis.trial_audit
-                          ? `N=${r.kpis.trial_audit.n_trials} · DSR ${fmtPct(r.kpis.trial_audit.dsr_probability, 1)}`
-                          : '—'}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <div className="quant-rail-actions">
+          <button
+            type="button"
+            className="quant-btn quant-btn-primary quant-btn-block"
+            onClick={handleRunBacktest}
+            disabled={running || !strategyId}
+            data-testid="quant-bt-run-btn"
+          >
+            <Play size={13} />
+            <span>{running ? '回测运行中…' : '发起回测'}</span>
+          </button>
 
-        {/* Overlay SVG Chart */}
-        {checkedRunIds.length > 0 && (
-          <QuantSvgChart option={navOption} height={320} marginTop={12} testId="quant-bt-nav-chart" />
-        )}
-      </div>
+          {runs.length > 0 && (
+            <div style={{ fontSize: 11.5, color: 'var(--fg-muted)', display: 'flex', justifyContent: 'space-between' }}>
+              <span>历史记录：{runs.length} 条</span>
+              <span>当前叠加：{checkedRunIds.length} 条</span>
+            </div>
+          )}
+        </div>
+      </aside>
 
-      {/* Primary Run KPI + Trial Counter / DSR + Brinson + Capacity */}
-      {primaryRun && kpis && (
-        <>
-          <div className="quant-kpi-grid" data-testid="quant-bt-kpi-strip">
+      {/* Right Bento Results Canvas */}
+      <div className="sp-bento-12" data-testid="quant-backtest-canvas">
+        {/* Row 1 (12-col): Primary Run KPI Strip */}
+        {primaryRun && kpis && (
+          <div className="quant-kpi-grid sp-col-12" data-testid="quant-bt-kpi-strip">
             <div className="quant-kpi-card">
               <span className="quant-kpi-label">总收益 / 年化</span>
               <strong>{fmtPct(kpis.total_return)} / {fmtPct(kpis.annual_return)}</strong>
@@ -617,45 +543,153 @@ export function BacktestLabTab({ initialStrategyId, refreshTick }: BacktestLabTa
               </span>
             </div>
           </div>
+        )}
 
-          {/* Brinson & Capacity Dual SVG Charts */}
-          <div className="quant-charts-two-col">
-            <div className="quant-section-card">
-              <div className="quant-card-header">
-                <div className="quant-card-title">
-                  <BarChart3 size={15} />
-                  <span>Brinson-Fachler 申万一级行业归因</span>
-                </div>
-                {brinson && (
-                  <span style={{ fontSize: 11.5, color: 'var(--fg-muted)' }}>
-                    配置 {fmtPct(brinson.allocation_effect)} · 选股 {fmtPct(brinson.selection_effect)} · 交互{' '}
-                    {fmtPct(brinson.interaction_effect)}（恒等误差 {brinson.identity_error.toExponential(1)}）
-                  </span>
-                )}
-              </div>
-              <QuantSvgChart option={brinsonOption} height={300} testId="quant-bt-brinson-chart" />
+        {/* Row 2 (7:5): Multi-Run Overlay NAV Primary Chart + Brinson / Capacity Companion */}
+        <div
+          className={`quant-section-card ${primaryRun && kpis ? 'sp-col-7' : 'sp-col-12'}`}
+          data-testid="quant-bt-nav-card"
+        >
+          <div className="quant-card-header">
+            <div className="quant-card-title" style={{ fontSize: 13.5 }}>
+              <LineChart size={15} />
+              <span>策略净值叠加对比（已选 {checkedRunIds.length} 条 · SVG）</span>
             </div>
-
-            <div className="quant-section-card">
-              <div className="quant-card-header">
-                <div className="quant-card-title">
-                  <TrendingUp size={15} />
-                  <span>6 档资金容量衰减曲线（50万 → 5亿）</span>
-                </div>
-                {capacity && (
-                  <span style={{ fontSize: 11.5, color: 'var(--fg-muted)' }}>
-                    {capacity.breakeven_capacity_yuan
-                      ? `超额归零临界规模：${(capacity.breakeven_capacity_yuan / 1e4).toFixed(0)}万`
-                      : '5亿内未触及超额归零线'}
-                  </span>
-                )}
-              </div>
-              <QuantSvgChart option={capacityOption} height={300} testId="quant-bt-capacity-chart" />
+            <div className="quant-toolbar">
+              {(['nav', 'excess_nav', 'drawdown'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  className={`quant-btn ${curveMetric === m ? 'quant-btn-primary' : ''}`}
+                  onClick={() => setCurveMetric(m)}
+                >
+                  {m === 'nav' ? '绝对净值' : m === 'excess_nav' ? '相对超额' : '动态回撤'}
+                </button>
+              ))}
             </div>
           </div>
 
-          {/* Blocked Orders / Trades / Positions Penetration Table */}
-          <div className="quant-section-card" data-testid="quant-bt-penetration-card">
+          {checkedRunIds.length > 0 ? (
+            <QuantSvgChart option={navOption} height={320} testId="quant-bt-nav-chart" />
+          ) : (
+            <div className="quant-empty">暂无回测记录，请在左侧控台点击「发起回测」运行向量化或高保真回测。</div>
+          )}
+        </div>
+
+        {primaryRun && kpis && (
+          <div className="quant-section-card sp-col-5" data-testid="quant-bt-brinson-card">
+            <div className="quant-card-header">
+              <div className="quant-card-title" style={{ fontSize: 13.5 }}>
+                <BarChart3 size={15} />
+                <span>Brinson 申万一级归因</span>
+              </div>
+              {brinson && (
+                <span style={{ fontSize: 11, color: 'var(--fg-muted)' }}>
+                  配置 {fmtPct(brinson.allocation_effect)} · 选股 {fmtPct(brinson.selection_effect)}
+                </span>
+              )}
+            </div>
+            <QuantSvgChart option={brinsonOption} height={320} testId="quant-bt-brinson-chart" />
+          </div>
+        )}
+
+        {/* Row 3 (6:6): 6-Tier Capacity Decay + Multi-Run History Table */}
+        {primaryRun && kpis && (
+          <div className="quant-section-card sp-col-6" data-testid="quant-bt-capacity-card">
+            <div className="quant-card-header">
+              <div className="quant-card-title" style={{ fontSize: 13.5 }}>
+                <TrendingUp size={15} />
+                <span>6 档资金容量衰减（50万 → 5亿）</span>
+              </div>
+              {capacity && (
+                <span style={{ fontSize: 11, color: 'var(--fg-muted)' }}>
+                  {capacity.breakeven_capacity_yuan
+                    ? `临界规模：${(capacity.breakeven_capacity_yuan / 1e4).toFixed(0)}万`
+                    : '5亿内未归零'}
+                </span>
+              )}
+            </div>
+            <QuantSvgChart option={capacityOption} height={270} testId="quant-bt-capacity-chart" />
+          </div>
+        )}
+
+        <div className={`quant-section-card ${primaryRun && kpis ? 'sp-col-6' : 'sp-col-12'}`}>
+          <div className="quant-card-header">
+            <div className="quant-card-title" style={{ fontSize: 13.5 }}>
+              <LineChart size={15} />
+              <span>历史回测记录（勾选 2–5 条叠加对比）</span>
+            </div>
+          </div>
+
+          {runs.length === 0 ? (
+            <div className="quant-empty">暂无回测记录，请点击左侧「发起回测」运行向量化或高保真回测。</div>
+          ) : (
+            <div className="quant-table-wrap" style={{ maxHeight: 270, overflowY: 'auto' }}>
+              <table className="quant-table">
+                <thead>
+                  <tr>
+                    <th style={{ width: 32 }}>比</th>
+                    <th>策略 / 引擎</th>
+                    <th>总收益 / 超额</th>
+                    <th>夏普 / 回撤</th>
+                    <th>成交 / 阻</th>
+                    <th>Trial / DSR</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {runs.map((r) => {
+                    const checked = checkedRunIds.includes(r.run_id);
+                    return (
+                      <tr
+                        key={r.run_id}
+                        className={checked ? 'quant-row-selected' : ''}
+                        onClick={() => toggleRunChecked(r.run_id)}
+                      >
+                        <td>
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleRunChecked(r.run_id)}
+                            onClick={(e) => e.stopPropagation()}
+                          />
+                        </td>
+                        <td>
+                          <div style={{ fontWeight: 600 }}>
+                            {r.strategy_id}@{r.strategy_version}{' '}
+                            <span className={`quant-badge ${r.engine_type === 'event_astock' ? 'quant-badge-ok' : ''}`}>
+                              {r.engine_type === 'event_astock' ? '高保真' : '向量化'}
+                            </span>
+                          </div>
+                          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 10.5, color: 'var(--fg-muted)' }}>
+                            {r.run_id}
+                          </div>
+                        </td>
+                        <td className="font-mono">
+                          {fmtPct(r.kpis.total_return)} / {fmtPct(r.kpis.excess_return)}
+                        </td>
+                        <td className="font-mono">
+                          {fmtNum(r.kpis.sharpe_annual)} / {fmtPct(r.kpis.max_drawdown)}
+                        </td>
+                        <td className="font-mono">
+                          {r.kpis.total_trades} / {r.kpis.blocked_order_count}
+                        </td>
+                        <td className="font-mono">
+                          {r.kpis.trial_audit
+                            ? `N=${r.kpis.trial_audit.n_trials} · ${fmtPct(r.kpis.trial_audit.dsr_probability, 1)}`
+                            : '—'}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        {/* Row 4 (12-col): Blocked Orders / Trades / Positions Penetration Table */}
+        {primaryRun && kpis && (
+          <div className="quant-section-card sp-col-12" data-testid="quant-bt-penetration-card">
             <div className="quant-card-header">
               <div className="quant-card-title">
                 <AlertOctagon size={15} />
@@ -790,29 +824,33 @@ export function BacktestLabTab({ initialStrategyId, refreshTick }: BacktestLabTa
               </div>
             )}
           </div>
-        </>
-      )}
+        )}
 
-      <HedgeAndAssetPanel runs={runs} selectedRunId={primaryRunId} />
+        <div className="sp-col-12">
+          <HedgeAndAssetPanel runs={runs} selectedRunId={primaryRunId} />
+        </div>
 
-      {primaryRunId && (
-        <CopilotPostmortemCard
-          runId={primaryRunId}
-          extraContext={{
-            brinson_summary: brinson
-              ? {
-                  allocation: brinson.allocation_effect,
-                  selection: brinson.selection_effect,
-                  interaction: brinson.interaction_effect,
-                }
-              : undefined,
-            capacity_summary: capacity
-              ? { breakeven_capacity_yuan: capacity.breakeven_capacity_yuan }
-              : undefined,
-          }}
-          testIdPrefix="quant-bt-postmortem"
-        />
-      )}
+        {primaryRunId && (
+          <div className="sp-col-12">
+            <CopilotPostmortemCard
+              runId={primaryRunId}
+              extraContext={{
+                brinson_summary: brinson
+                  ? {
+                      allocation: brinson.allocation_effect,
+                      selection: brinson.selection_effect,
+                      interaction: brinson.interaction_effect,
+                    }
+                  : undefined,
+                capacity_summary: capacity
+                  ? { breakeven_capacity_yuan: capacity.breakeven_capacity_yuan }
+                  : undefined,
+              }}
+              testIdPrefix="quant-bt-postmortem"
+            />
+          </div>
+        )}
+      </div>
     </div>
   );
 }
