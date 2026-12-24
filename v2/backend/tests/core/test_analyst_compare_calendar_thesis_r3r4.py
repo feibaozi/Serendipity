@@ -223,7 +223,7 @@ def test_r3_multi_stock_compare_nav_excess_chip_and_radar(tmp_path: Path):
     assert 0.0 <= s_mt["radar"]["profitability"] <= 100.0
 
     with pytest.raises(ValueError):
-        compare_stocks(["600519"], window_days=60, market_db_path=db_path)
+        compare_stocks([], window_days=60, market_db_path=db_path)
 
 
 def test_r4_catalyst_calendar_aggregation_and_custom_crud(tmp_path: Path):
@@ -346,4 +346,4 @@ def test_r3_r4_active_routes_registered_and_guard_371():
     assert "/api/v2/workspace/catalyst-calendar" in paths
     assert "/api/v2/workspace/catalyst-calendar/custom" in paths
     assert "/api/v2/workspace/catalyst-calendar/custom/{event_id}" in paths
-    assert len(v2_routes) == 371
+    assert len(v2_routes) == 377

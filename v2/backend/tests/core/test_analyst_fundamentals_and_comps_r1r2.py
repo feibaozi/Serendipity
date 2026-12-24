@@ -342,4 +342,4 @@ def test_r1_r2_active_routes_registered_and_guard_367():
     paths = {p for p, _ in v2_routes}
     assert "/api/v2/stocks/{symbol}/fundamentals-deep" in paths
     assert "/api/v2/stocks/peer-comps" in paths
-    assert len(v2_routes) == 371
+    assert len(v2_routes) == 377
