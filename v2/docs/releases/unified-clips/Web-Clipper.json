@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "0.1.0",
+  "name": "统一手动收件",
+  "behavior": "create",
+  "noteContentFormat": "{{content}}",
+  "properties": [
+    {
+      "name": "title",
+      "value": "{{title}}",
+      "type": "text"
+    },
+    {
+      "name": "source",
+      "value": "{{url}}",
+      "type": "text"
+    },
+    {
+      "name": "收藏理由",
+      "value": "",
+      "type": "text"
+    }
+  ],
+  "triggers": [],
+  "noteNameFormat": "{{title}}-{{date:YYYYMMDDHHmmss}}",
+  "path": "入口区/手动收件"
+}
