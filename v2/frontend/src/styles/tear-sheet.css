@@ -1,0 +1,44 @@
+/* Wave 3 · R6: Dedicated A4 Print Layout for One-Pager Tear Sheet */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  .tear-sheet-backdrop,
+  .tear-sheet-shell,
+  .tear-sheet-printable,
+  .tear-sheet-printable * {
+    visibility: visible !important;
+  }
+
+  .tear-sheet-backdrop {
+    position: static !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+  }
+
+  .tear-sheet-shell {
+    position: static !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    overflow: visible !important;
+  }
+
+  .tear-sheet-no-print {
+    display: none !important;
+  }
+
+  .tear-sheet-printable {
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+}

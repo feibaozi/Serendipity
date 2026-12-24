@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   Database,
   FilePlus2,
+  FileText,
   LineChart,
   Play,
   RefreshCw,
@@ -39,11 +40,11 @@ import {
   type TradeSignalReviewData,
   type TradeSignalSummaryData,
 } from '../../api/client';
-import type { KlineEventAnchor } from '../../api/stocks';
+import type { AnomalySignalTag, KlineEventAnchor } from '../../api/stocks';
 import type { StockDailyBarInput } from '../../components/charts/TradingViewKlineChart';
 import { EvidencePanel } from '../../components/EvidencePanel';
 import { FactEvidencePanel } from '../../components/FactEvidencePanel';
-import { Accordion, AccordionItem, ResearchActionBar, toast } from '../../components/ui';
+import { Accordion, AccordionItem, DataAuditBadge, ResearchActionBar, toast } from '../../components/ui';
 import { StockRadarCard } from '../../components/research/StockRadarCard';
 import { StandardObjectImpacts } from '../../components/StandardObjectImpacts';
 import { StandardTargetImpacts } from '../../components/StandardTargetImpacts';
@@ -73,6 +74,7 @@ const StockEtfPassiveFlowPanel = lazy(() => import('./StockEtfPassiveFlowPanel')
 const StockHeatAndCbPanel = lazy(() => import('./StockHeatAndCbPanel'));
 const ResearchNoteAndSignalsCard = lazy(() => import('../../components/research/ResearchNoteAndSignalsCard'));
 const CatalystCalendarCard = lazy(() => import('../../components/research/CatalystCalendarCard'));
+const TearSheetModal = lazy(() => import('../../components/research/TearSheetModal'));
 
 export interface StockPanelProps {
   nodeOptions: Array<{ node_id: string; name: string }>;
@@ -150,6 +152,9 @@ export function StockPanel({ nodeOptions, chainNodeId, onChainNodeChange, symbol
   const [watchlistBusy, setWatchlistBusy] = useState(false);
   const [primaryDomainId, setPrimaryDomainId] = useState<string | null>(null);
   const [klineAnchors, setKlineAnchors] = useState<KlineEventAnchor[]>([]);
+  const [anomalySignals, setAnomalySignals] = useState<AnomalySignalTag[]>([]);
+  const [valuationSummary, setValuationSummary] = useState<string>('');
+  const [tearSheetOpen, setTearSheetOpen] = useState<boolean>(false);
   const [hypothesisOpen, setHypothesisOpen] = useState(false);
   const [hypothesisTitle, setHypothesisTitle] = useState('');
   const [hypothesisNote, setHypothesisNote] = useState('');
@@ -162,6 +167,11 @@ export function StockPanel({ nodeOptions, chainNodeId, onChainNodeChange, symbol
 
   const handleKlineAnchorsLoaded = useCallback((anchors: KlineEventAnchor[]) => {
     setKlineAnchors(anchors);
+  }, []);
+
+  const handleSignalsLoaded = useCallback((signals: AnomalySignalTag[], valSummary: string) => {
+    setAnomalySignals(signals);
+    setValuationSummary(valSummary);
   }, []);
 
   useEffect(() => {
@@ -366,6 +376,64 @@ export function StockPanel({ nodeOptions, chainNodeId, onChainNodeChange, symbol
       )}
       <DataState loading={loading} error={profile ? null : error}>
         {section === 'profile' && <div className="stock-profile-stack">
+        {/* Wave 3 · R5: One-line Analyst Executive Summary & 0-LLM Anomaly Signals Strip */}
+        {resolvedCode6 && (
+          <div
+            className="rounded-xl border px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
+            style={{ background: 'var(--surface-1)', borderColor: 'var(--border-subtle)' }}
+            data-testid="stock-executive-summary-strip"
+          >
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <strong style={{ color: 'var(--fg-primary)' }}>
+                {resolvedStockName} ({resolvedCode6})
+              </strong>
+              <span style={{ color: 'var(--fg-secondary)' }}>
+                {valuationSummary || `最新价 ${numberValue(quote.price, 2)} · 20日 ${numberValue(daily.return_20d, 2)}%`}
+              </span>
+              {anomalySignals.map((sig) => (
+                <span
+                  key={sig.code}
+                  title={sig.evidence}
+                  data-testid="stock-anomaly-signal-tag"
+                  className="px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                  style={{
+                    background:
+                      sig.tone === 'risk'
+                        ? 'rgba(244,63,94,0.14)'
+                        : sig.tone === 'warning'
+                          ? 'rgba(245,158,11,0.14)'
+                          : 'rgba(16,185,129,0.14)',
+                    color:
+                      sig.tone === 'risk'
+                        ? 'var(--up)'
+                        : sig.tone === 'warning'
+                          ? '#f59e0b'
+                          : 'var(--down)',
+                  }}
+                >
+                  {sig.label}
+                </span>
+              ))}
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                className="quiet-button px-2.5 py-1 text-xs inline-flex items-center gap-1"
+                data-action="stock-open-tear-sheet"
+                onClick={() => setTearSheetOpen(true)}
+              >
+                <FileText size={13} />
+                <span>生成一页纸</span>
+              </button>
+              <DataAuditBadge
+                source="qdc_market.sqlite + QDC 估值/财务/筹码/ETF/热词零拷贝"
+                timeMode="最新交易日收盘与财报 notice_date 口径（ADR-01）"
+                missingPolicy="局部缺失自动重归一化、绝不填零（ADR-02）"
+              />
+            </div>
+          </div>
+        )}
+
         {/* L1 Row 1: Hero 8:4 Bento — Left 8 cols K-line, Right 4 cols Summary Header + 5D Radar */}
         <section
           className="sp-bento-12 sp-bento-stretch stock-hero-bento"
@@ -574,6 +642,7 @@ export function StockPanel({ nodeOptions, chainNodeId, onChainNodeChange, symbol
               symbol={resolvedCode6}
               asOfDate={observationDate || researchContext?.snapshotDate}
               onAnchorsLoaded={handleKlineAnchorsLoaded}
+              onSignalsLoaded={handleSignalsLoaded}
             />
           </Suspense>
         )}
@@ -616,8 +685,13 @@ export function StockPanel({ nodeOptions, chainNodeId, onChainNodeChange, symbol
                     <Database size={18} />
                     <h2>QDC 5 域原生事实</h2>
                   </span>
-                  <span className="panel-title-note">
-                    {factScore?.score.score_version ?? 'stock_fact_rule_v3'} · {textValue(factScore?.score.time_mode, 'current_revision')}
+                  <span className="panel-title-note flex items-center gap-2">
+                    <DataAuditBadge
+                      label="口径说明"
+                      source={`qdc_market.sqlite (${factScore?.score.score_version ?? 'stock_fact_rule_v3'})`}
+                      timeMode={`估值/主力/财务均为当前修订版 (${textValue(factScore?.score.time_mode, 'current_revision')})`}
+                      missingPolicy="ADR-02 局部缺失重归一化不补零；新文本影响不改量化总分"
+                    />
                   </span>
                 </div>
                 <div className="scope-inline-meta">
@@ -762,6 +836,59 @@ export function StockPanel({ nodeOptions, chainNodeId, onChainNodeChange, symbol
               </Suspense>
             </div>
           </section>
+        )}
+
+        {resolvedCode6 && tearSheetOpen && (
+          <Suspense fallback={null}>
+            <TearSheetModal
+              open={tearSheetOpen}
+              onClose={() => setTearSheetOpen(false)}
+              kind="stock"
+              title={`${resolvedStockName} (${resolvedCode6}) 个股研究一页纸`}
+              subtitle={`所属领域：${primaryDomainId || '全市场'} · 事实评分 ${numberValue(score?.score.total_score, 1)} (${score?.score.rating ?? '-'})`}
+              asOfDate={textValue(factScore?.score?.trade_date ?? quote.trade_date, observationDate || '')}
+              summaryLine={valuationSummary || `最新价 ${numberValue(quote.price, 2)} · 涨跌幅 ${numberValue(quote.pct_change, 2)}% · 20日收益 ${numberValue(daily.return_20d, 2)}%`}
+              signals={anomalySignals}
+              sections={[
+                {
+                  heading: '核心行情与交易水位',
+                  items: [
+                    { label: '最新收盘价', value: numberValue(quote.price, 2) },
+                    { label: '当日涨跌幅', value: `${numberValue(quote.pct_change, 2)}%` },
+                    { label: '5日/20日/60日(后复权)', value: `${numberValue(qdcPrice?.return_5d_hfq_pct, 2)}% / ${numberValue(qdcPrice?.return_20d_hfq_pct, 2)}% / ${numberValue(qdcPrice?.return_60d_hfq_pct, 2)}%` },
+                    { label: '当日成交额', value: formatCnyYuan(qdcPrice?.amount_yuan) },
+                  ],
+                },
+                {
+                  heading: '估值水位与资金流向',
+                  items: [
+                    { label: 'PE-TTM / PB', value: `${numberValue(qdcValuation?.pe_ttm, 2)}x / ${numberValue(qdcValuation?.pb, 2)}x` },
+                    { label: '流通市值', value: formatCnyYuan(qdcValuation?.circulating_market_cap) },
+                    { label: '当日主力净流入', value: formatCnyYuan(qdcMainflow?.main_net_amount) },
+                    { label: '近5日主力净流入', value: formatCnyYuan(qdcMainflow?.main_net_amount_5d_sum) },
+                  ],
+                },
+                {
+                  heading: '财务盈利与负债质量',
+                  items: [
+                    { label: '报告期 / 披露日', value: `${textValue(qdcFinancial?.report_period, '-')} / ${textValue(qdcFinancial?.notice_date, '-')}` },
+                    { label: '加权 ROE', value: `${numberValue(qdcFinancial?.weighted_roe_pct, 2)}%` },
+                    { label: '毛利率 / 净利率', value: `${numberValue(qdcFinancial?.sales_gross_margin_pct, 2)}% / ${numberValue(qdcFinancial?.sales_net_margin_pct, 2)}%` },
+                    { label: '营收同比 / 归母净利同比', value: `${numberValue(qdcFinancial?.total_operating_revenue_yoy_pct, 2)}% / ${numberValue(qdcFinancial?.parent_netprofit_yoy_pct, 2)}%` },
+                  ],
+                },
+                {
+                  heading: '风险约束与交易状态',
+                  items: [
+                    { label: '交易状态', value: qdcRiskLabel(qdcRisk?.risk_status) },
+                    { label: 'ST / 停牌', value: `${qdcRisk?.is_st ? '是' : '否'} / ${qdcRisk?.is_suspended ? '是' : '否'}` },
+                    { label: '20日年化波动率', value: `${numberValue(qdcPrice?.volatility_20d_pct, 2)}%` },
+                    { label: '资产负债率', value: `${numberValue(qdcFinancial?.debt_to_assets_pct, 2)}%` },
+                  ],
+                },
+              ]}
+            />
+          </Suspense>
         )}
 
         <Accordion

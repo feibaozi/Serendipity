@@ -1,5 +1,5 @@
 import React, { lazy, useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, Copy } from 'lucide-react';
+import { Check, Copy, FileText } from 'lucide-react';
 import type {
   DailyBriefCatalyst,
   DailyBriefComment,
@@ -46,6 +46,7 @@ import { useWorkspaceCockpitState } from './useWorkspaceCockpitState';
 const WorkspaceDeepAccordions = lazy(() => import('./WorkspaceDeepAccordions'));
 const MacroErpAnchorCard = lazy(() => import('./MacroErpAnchorCard'));
 const CatalystCalendarCard = lazy(() => import('../../components/research/CatalystCalendarCard'));
+const TearSheetModal = lazy(() => import('../../components/research/TearSheetModal'));
 const MarketTerminalView = lazy(() => import('./MarketTerminalView'));
 const MarketSentimentView = lazy(() => import('./MarketSentimentView'));
 
@@ -157,6 +158,7 @@ export function WorkspacePage({
 
   const [inspectTarget, setInspectTarget] = useState<QuickInspectTarget | null>(null);
   const [obsidianCopied, setObsidianCopied] = useState<boolean>(false);
+  const [dailyTearSheetOpen, setDailyTearSheetOpen] = useState<boolean>(false);
   const [topSectorsForExport, setTopSectorsForExport] = useState<QdcSectorRotationItem[]>([]);
   const [terminalSymbol, setTerminalSymbol] = useState<string>('000001.XSHG');
 
@@ -425,25 +427,41 @@ export function WorkspacePage({
   );
 
   const obsidianDailyButton = (
-    <button
-      type="button"
-      onClick={() => void handleCopyDailyObsidianBrief()}
-      data-action="copy-obsidian-daily-workbench"
-      title="纯前端拼接今日盘后完整日报 Markdown 并复制到剪贴板（零写盘，ADR-10）"
-      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer"
-      style={{
-        background: 'var(--surface-2)',
-        borderColor: 'var(--border-strong)',
-        color: 'var(--fg-primary)',
-      }}
-    >
-      {obsidianCopied ? (
-        <Check size={14} style={{ color: 'var(--down)' }} />
-      ) : (
-        <Copy size={14} style={{ color: 'var(--accent)' }} />
-      )}
-      <span>{obsidianCopied ? '已复制完整日报' : '复制今日盘后完整日报（Obsidian）'}</span>
-    </button>
+    <div className="flex flex-wrap items-center gap-1.5">
+      <button
+        type="button"
+        onClick={() => setDailyTearSheetOpen(true)}
+        data-action="workspace-open-tear-sheet"
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer"
+        style={{
+          background: 'var(--accent-soft)',
+          borderColor: 'var(--accent)',
+          color: 'var(--accent)',
+        }}
+      >
+        <FileText size={14} />
+        <span>生成复盘一页纸</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => void handleCopyDailyObsidianBrief()}
+        data-action="copy-obsidian-daily-workbench"
+        title="纯前端拼接今日盘后完整日报 Markdown 并复制到剪贴板（零写盘，ADR-10）"
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer"
+        style={{
+          background: 'var(--surface-2)',
+          borderColor: 'var(--border-strong)',
+          color: 'var(--fg-primary)',
+        }}
+      >
+        {obsidianCopied ? (
+          <Check size={14} style={{ color: 'var(--down)' }} />
+        ) : (
+          <Copy size={14} style={{ color: 'var(--accent)' }} />
+        )}
+        <span>{obsidianCopied ? '已复制完整日报' : '复制今日盘后完整日报（Obsidian）'}</span>
+      </button>
+    </div>
   );
 
   const lowerWorkbenchSlot = (
@@ -571,9 +589,12 @@ export function WorkspacePage({
                   <span className="workspace-zone-kicker">全站投研总控台</span>
                   <h2 id="workspace-domain-title">今日工作台 · 单页总控驾驶舱</h2>
                 </div>
-                <span className="workspace-zone-meta">
-                  30 秒全市场态势 · 宽基/8 风格/HMM 双印证 · 宏观 ERP 与深度手风琴
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="workspace-zone-meta">
+                    30 秒全市场态势 · 宽基/8 风格/HMM 双印证 · 宏观 ERP 与深度手风琴
+                  </span>
+                  {obsidianDailyButton}
+                </div>
               </div>
 
               <BriefPanel
@@ -594,9 +615,9 @@ export function WorkspacePage({
                 causalHmm={cockpit.quantPulse.data?.regime_hmm ?? null}
                 indicesAndStylesSlot={indicesAndStylesSlot}
                 dualWingSlot={dualWingSlot}
-                headerExtraActions={obsidianDailyButton}
-                lowerWorkbenchSlot={lowerWorkbenchSlot}
               />
+
+              {lowerWorkbenchSlot}
 
               <React.Suspense
                 fallback={
@@ -623,6 +644,55 @@ export function WorkspacePage({
             onPickStock={(code) => pickStock(code)}
             onOpenDiscovery={openDiscovery}
           />
+
+          {/* Wave 3 · R6: Daily Review One-Pager Tear Sheet Modal */}
+          {dailyTearSheetOpen && (
+            <React.Suspense fallback={null}>
+              <TearSheetModal
+                open={dailyTearSheetOpen}
+                onClose={() => setDailyTearSheetOpen(false)}
+                kind="daily_brief"
+                title={`Serendipity 每日复盘一页纸（${effectiveTradeDate || '最新交易日'}）`}
+                subtitle={`当前聚焦领域：${activeDomainName || selectedDomain || '全市场'} · 自选池 ${cockpit.watchlist.data?.items?.length ?? 0} 只`}
+                asOfDate={effectiveTradeDate || undefined}
+                summaryLine={
+                  cockpit.quantPulse.data?.regime_hmm?.dominant_label
+                    ? `因果 HMM 市场状态：${cockpit.quantPulse.data.regime_hmm.dominant_label} ｜ 全市场环境：${marketEnvironment?.latest?.regime_label || '中性'}`
+                    : `市场环境判断：${marketEnvironment?.latest?.regime_label || '常规观测'}`
+                }
+                sections={[
+                  {
+                    heading: '宽基与市场水位',
+                    items: (cockpit.marketPulse.data?.broad_indices ?? []).slice(0, 4).map((idx) => ({
+                      label: idx.name,
+                      value: `${idx.close != null ? idx.close.toFixed(1) : '—'} (${idx.pct_1d != null ? `${idx.pct_1d > 0 ? '+' : ''}${idx.pct_1d.toFixed(2)}%` : '—'})`,
+                    })),
+                  },
+                  {
+                    heading: '东财板块轮动领涨 Top 4',
+                    items: topSectorsForExport.slice(0, 4).map((b) => ({
+                      label: b.name,
+                      value: b.ret_1d != null ? `${b.ret_1d > 0 ? '+' : ''}${b.ret_1d.toFixed(2)}%` : '—',
+                    })),
+                  },
+                  {
+                    heading: '跨领域主线脉冲',
+                    items: (cockpit.crossDomainPulse.data?.domains ?? []).slice(0, 4).map((d) => ({
+                      label: d.name,
+                      value: d.top_theme ? `${d.top_theme.theme_name} (${d.top_theme.total_score?.toFixed(1) ?? '-'})` : '暂无快照',
+                    })),
+                  },
+                  {
+                    heading: '自选股重点跟踪',
+                    items: (cockpit.watchlist.data?.items ?? []).slice(0, 4).map((w) => ({
+                      label: `${w.stock_name || w.stock_code} (${w.stock_code})`,
+                      value: w.close != null ? `${w.close.toFixed(2)}` : '—',
+                    })),
+                  },
+                ]}
+              />
+            </React.Suspense>
+          )}
         </div>
       </KeepAlivePane>
     </>

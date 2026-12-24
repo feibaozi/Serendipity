@@ -1,8 +1,8 @@
 # 05 · 当前真实状态、缺口与优先级总台账（唯一动态页）
 
 > **文档角色**：全站唯一的跨模块动态状态看板。后续每次施工完成后**只更新本页**（及对应活跃 SOP 进度页），不向设计文档堆砌日期快照。  
-> **核对基准日**：2026-12-24（**前端空间排版系统重构三波 7 包全量收官（包 `L0–L6`）** + **QDC 深度数据拓展与玻璃箱研究终端收官（包 `E0–E7` · ADR-22 + `EG1` + 稳固收口）**：在 `E0–E7` / `EG1` 基线上，严格按 [2026-12-24 前端空间排版重构 SOP](../plans/2026-12-24-frontend-spatial-layout-refactor-sop.md) 纯前端完成三波 7 包空间重构：① **Wave 1（`L0–L2`）**：左导航瘦身 `200px` + `--content-max` 阶梯解放至 `1760px` + 4 套 `.sp-*` 布局原语与 `< 1280px` 自动降级，个股尽调 Hero `8:4` + 右粘性研究轨 + 底部 `6:6`，盘面总控 4 子视图（驾驶舱 `8:4` ERP×8 风格、行情深度右轨、情绪 `7:5`/`6:6`、资金矩阵 `7:5`）非对称 Bento；② **Wave 2（`L3–L4`）**：量化工作坊 6 Tab 全面 IDE 化（单因子/回测 `332px` 左粘性控台 + `7:5` 双图与 183 维正交照妖镜/极值样本榜、因子库 `8:4`、策略工坊 `360px` 左粘性编辑器、归因防过拟合双 `6:6`、模拟盘右 `360px` EOD 核对轨）；③ **Wave 3（`L5–L6`）**：领域研究全宽热力图 + `7:5`、领域配置 `5:7` 与暗夜主题对齐、新闻收件箱 `>= 1280px` `7:5` `.sp-master-detail` 右粘性常驻预览（`< 1280px` 自动回退 `NewsDetailDrawer`）、`06 外部参考` 非 compact `7:5` Bento（严守气泡抽屉 `compact=true` 单列）与系统管理 `8:4` 水位×冷备）  
-> **核对边界**：源码静态审计（**`364`** 活跃 `/api/v2` 路由、封存多 Agent `/research-lab` 路由 `0` 加载、`schema_app_core.sql=86` 核心表、`market_cockpit.sqlite=6` 表、0 `DROP TABLE`）+ 离线核心回归 `pytest -m core` **`251/251` 全绿**（`conftest.py` 自动隔离 `SERENDIPITY_LLM_PROFILES_PATH`）+ 前端 `tsc -b && vite build` 零错（主包 `index-CnYYq8lB.js` **`475.84 KiB (487.25 kB) < 500 KB`**、`0 ': any'`）+ 隔离双库双主题多视口（`1920×1080` `dark`/`light`、`1440×900` `dark`、`1100×800` 降级）真浏览器全站 6 大战区 + 系统管理三波验收全绿（Wave 1 `0` 失败、Wave 2 `29/29`、Wave 3 `29/29`，`0` Console Error、`0` PageError、`0` 意外 HTTP ≥ 400、`llm_calls=0`）+ 全套 **37 份**手册内链 `broken=0`；`.env`/`.secrets` 实际密钥与正式双库运行服务重启态标为 **`未核实`**。
+> **核对基准日**：2026-12-25（**券商研究所级投研终端升级三波 6 包全量收官（包 `R1–R6`）** + 前端空间排版重构 `L0–L6` + QDC 深度数据拓展与玻璃箱研究终端 `E0–E7`/`EG1`：严格按 [2026-12-25 券商研究所级投研终端升级 SOP](../plans/2026-12-25-analyst-research-terminal-upgrade-sop.md) 全栈交付 ① **Wave 1（`R1–R2`）**：个股 3–5 年 PE/PB/PS 估值分位带 + 8–12 季单季财务与主营结构 `StockFundamentalsDeepPanel`、K 线原地日K/周K/当日 1m 轻切与财报/解禁锚点、`MarketTerminalView` 直达个股尽调按钮、以及产业链节点（含 M2 纯度）与东财板块通用同行对比矩阵 `PeerCompsTable`；② **Wave 2（`R3–R4`）**：`04 个股验证` 第 4 Tab 多股同屏对比工作台 `StockCompareWorkbench`（对齐净值/沪深300超额 + 6 维叠图雷达 + 筹码与指标并排，打通 `PeerCompsTable` 一键拉入）、未来 30 天催化日历 `CatalystCalendarCard`（QDC 5 源零拷贝 + `user_catalyst_event_v1` 自定义 CRUD）、`ResearchNoteAndSignalsCard` 结构化逻辑与证伪红线双视图升级与幂等迁移脚本 `scripts/migrate_r4_analyst_tables.py`；③ **Wave 3（`R5–R6`）**：`<DataAuditBadge />` 6 大高频主视图去工程术语化、0-LLM 确定性异常背离信号引擎 `anomaly_signals.py`、`/grill-me` 3 项差异化分工收敛（驾驶舱 30 秒摘要卡 / 情绪页跨视角温度印证条 / 板块发现第 4 子 Tab 个股暗线排雷，保留 `04 题材快检` 与 `05 量化工作坊` 不动）及标准化 A4 打印/Markdown 一页纸 `TearSheetModal`）  
+> **核对边界**：源码静态审计（**`371`** 活跃 `/api/v2` 路由、封存多 Agent `/research-lab` 路由 `0` 加载、`schema_app_core.sql=87` 核心表 / 含兼容 `161` 表、`market_cockpit.sqlite=6` 表、0 `DROP TABLE`）+ 离线核心回归 `pytest -m core` **`265/265` 全绿**（`conftest.py` 自动隔离 `SERENDIPITY_LLM_PROFILES_PATH`）+ 前端 `tsc -b && vite build` 零错（主包 `index-CWiKuJrT.js` **`487.91 KiB (499.61 kB) < 500 KB`**、`0 ': any'`）+ 隔离双库双主题多视口（`1920×1080` `dark`/`light`、`1440×900` `dark`、`1100×800` 降级）真浏览器全站 6 大战区三波验收全绿（`0` Console Error、`0` PageError、`0` 意外 HTTP ≥ 400、`llm_calls=0`）+ 手册内链 `broken=0`；`.env`/`.secrets` 实际密钥与正式 D 盘库 `R4` 幂等迁移（`scripts/migrate_r4_analyst_tables.py --confirm-formal-write`）及正式服务重启态标为 **`未核实`**。
 
 ---
 
@@ -60,7 +60,9 @@
 ## 三、待用户明确的关键决策与待核实清单
 
 包 `E0–E7` 全部隔离验收、手册同步与 **`EG1` 正式库幂等补表**均已完成，当前常驻待定项如下：
-1. **【`EG1` 已执行闭环（2026-12-24）】正式 D 盘 SQLite 幂等补表与宏观 ERP 同步**：
+1. **【待人工授权】正式 D 盘库 `R4` 幂等迁移（`scripts/migrate_r4_analyst_tables.py`）**：
+   - 已在隔离副本验证 2 次幂等迁移与 `PRAGMA quick_check=ok`（为 `user_research_note_v1` 增量补列 `thesis_json TEXT` 并幂等建表 `user_catalyst_event_v1`）；需用户批准后执行 `python scripts/migrate_r4_analyst_tables.py --app-db D:\数据\SerendipityDATAbase\serendipity_app.sqlite --confirm-formal-write` 并重启正式前后端服务（`8703` / `5173`）即可启用 `R1–R6` 全量能力。
+2. **【`EG1` 已执行闭环（2026-12-24）】正式 D 盘 SQLite 幂等补表与宏观 ERP 同步**：
    - 经用户显式批准，已执行 [migrate_eg1_formal_dbs.py](../../backend/scripts/migrate_eg1_formal_dbs.py)（`--confirm-formal-write`，`EG1_EXIT=0`，`llm_calls=0`）：
      - `D:\数据\SerendipityDATAbase\serendipity_app.sqlite`：`user_research_note_v1`（0 行）与 `user_external_signal_link_v1`（0 行）幂等创建完成，`PRAGMA quick_check=ok`；
      - `D:\数据\SerendipityDATAbase\market_cockpit.sqlite`：`market_macro_erp_panel` 同步 **`2,797` 行**（`2016-01-04` ~ `2026-12-22`，耗时 `1.005s`），`PRAGMA quick_check=ok`。
