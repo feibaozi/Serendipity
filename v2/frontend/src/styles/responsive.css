@@ -241,6 +241,11 @@
 }
 
 @media (max-width: 1180px) {
+  :root {
+    --shell-gutter: 16px;
+    --content-max: 100%;
+  }
+
 .app-shell {
     grid-template-columns: 1fr;
   }
@@ -1350,3 +1355,48 @@
 .navigation-news-detail { min-width: 0; overflow-wrap: anywhere; }
 
 .navigation-source { white-space: pre-wrap; }
+
+/* ========================================================================= */
+/* L0 Responsive Wide Canvas Tiers & Spatial Layout Fallback (< 1280px)      */
+/* ========================================================================= */
+
+@media (min-width: 1440px) {
+  :root {
+    --content-max: 1480px;
+    --shell-gutter: 20px;
+  }
+}
+
+@media (min-width: 1680px) {
+  :root {
+    --content-max: 1640px;
+    --shell-gutter: 22px;
+  }
+}
+
+@media (min-width: 1920px) {
+  :root {
+    --content-max: 1760px;
+    --shell-gutter: 24px;
+  }
+}
+
+@media (max-width: 1279px) {
+  .sp-bento-12 > [class*="sp-col-"] {
+    grid-column: span 12 / span 12;
+  }
+
+  .sp-workbench-split,
+  .sp-hero-rail,
+  .sp-master-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sp-sticky-rail {
+    position: static;
+    max-height: none;
+    overflow-y: visible;
+    padding-right: 0;
+  }
+}
+

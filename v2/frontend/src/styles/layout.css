@@ -42,7 +42,7 @@
 
 .app-shell {
   display: grid;
-  grid-template-columns: 248px minmax(0, 1fr);
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
   min-height: 100vh;
   min-width: 0;
   width: 100%;
@@ -222,7 +222,7 @@
 .data-state {
   display: grid;
   place-items: center;
-  max-width: 1320px;
+  max-width: var(--content-max);
   min-height: 180px;
   margin: 0 auto;
   border-color: #d8e1e8;
@@ -2762,4 +2762,110 @@
   font-size: 11px;
   font-weight: 500;
 }
+
+/* ========================================================================= */
+/* Spatial Layout Primitives (L0): Bento-12 / Workbench / Hero-Rail / Master */
+/* ========================================================================= */
+
+.sp-bento-12 {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+  width: 100%;
+  min-width: 0;
+}
+
+.sp-bento-12.sp-bento-stretch {
+  align-items: stretch;
+}
+
+.sp-bento-12 > * {
+  min-width: 0;
+}
+
+.sp-col-12 {
+  grid-column: span 12 / span 12;
+}
+
+.sp-col-9 {
+  grid-column: span 9 / span 9;
+}
+
+.sp-col-8 {
+  grid-column: span 8 / span 8;
+}
+
+.sp-col-7 {
+  grid-column: span 7 / span 7;
+}
+
+.sp-col-6 {
+  grid-column: span 6 / span 6;
+}
+
+.sp-col-5 {
+  grid-column: span 5 / span 5;
+}
+
+.sp-col-4 {
+  grid-column: span 4 / span 4;
+}
+
+.sp-col-3 {
+  grid-column: span 3 / span 3;
+}
+
+.sp-workbench-split {
+  display: grid;
+  grid-template-columns: var(--sp-rail-w, 332px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  width: 100%;
+  min-width: 0;
+}
+
+.sp-workbench-split > * {
+  min-width: 0;
+}
+
+.sp-hero-rail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--sp-aside-w, 380px);
+  gap: 16px;
+  align-items: start;
+  width: 100%;
+  min-width: 0;
+}
+
+.sp-hero-rail > * {
+  min-width: 0;
+}
+
+.sp-master-detail {
+  display: grid;
+  grid-template-columns: var(--sp-master-cols, minmax(340px, 5fr) minmax(0, 7fr));
+  gap: 16px;
+  align-items: start;
+  width: 100%;
+  min-width: 0;
+}
+
+.sp-master-detail > * {
+  min-width: 0;
+}
+
+.sp-sticky-rail {
+  position: sticky;
+  top: var(--sp-sticky-top, 104px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  max-height: calc(100vh - var(--sp-sticky-top, 104px) - 56px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding-right: 2px;
+}
+
 

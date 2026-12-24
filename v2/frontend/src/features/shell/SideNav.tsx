@@ -33,17 +33,17 @@ const ZONE_ACCENT: Record<PrimaryZoneKey, { color: string; glow: string; code: s
 function zoneIcon(id: PrimaryZoneKey) {
   switch (id) {
     case 'workspace':
-      return <BarChart3 size={18} />;
+      return <BarChart3 size={16} />;
     case 'domain':
-      return <Network size={18} />;
+      return <Network size={16} />;
     case 'news':
-      return <Newspaper size={18} />;
+      return <Newspaper size={16} />;
     case 'stock':
-      return <Target size={18} />;
+      return <Target size={16} />;
     case 'quant':
-      return <Cpu size={18} />;
+      return <Cpu size={16} />;
     case 'global_ref':
-      return <Globe2 size={18} />;
+      return <Globe2 size={16} />;
   }
 }
 
@@ -159,7 +159,7 @@ function KineticZoneButton({
       </span>
 
       {/* Kinetic arrow */}
-      <ChevronRight size={14} className="side-nav-chevron" aria-hidden="true" />
+      <ChevronRight size={12} className="side-nav-chevron" aria-hidden="true" />
     </motion.button>
   );
 }
@@ -207,7 +207,7 @@ export function SideNav({ view, health, onChangeView }: SideNavProps) {
           <small className="api-version-tag">v{health?.version ?? '-'}</small>
         </div>
         <div className="api-state-foot">
-          <span>双库只读 · 0 LLM 默认</span>
+          <span>双库只读 · 0 LLM</span>
           <kbd>Ctrl+K</kbd>
         </div>
       </div>
