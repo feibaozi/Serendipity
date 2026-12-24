@@ -46,6 +46,7 @@ from app.market_cockpit.store import connect_cockpit_ro, default_cockpit_db_path
 from app.platform_data.market_store import connect_ro
 from app.platform_data.sync_engine import default_qdc_root
 from app.quant_studio.config import get_quant_config
+from app.quant_studio.etf_passive_flow import _etf_bucket, _load_split_exclusion_pairs
 from app.stock_research.heat_and_cb import KNOWN_STOCK_TO_CB_MAP
 
 _CODE6_RE = re.compile(r"(\d{6})")
@@ -803,7 +804,8 @@ def _clean_float(val: Any, digits: int = 2) -> float | None:
         return None
     if not math.isfinite(f):
         return None
-    return round(f, digits)
+    res = round(f, digits)
+    return 0.0 if res == 0.0 else res
 
 
 def _clamp(val: float, lo: float = 0.0, hi: float = 100.0) -> float:
@@ -1500,18 +1502,20 @@ def _load_etf_passive_batch(
     etf_specs: list[tuple[str, str, str, str]],
     start_day: str,
     end_day: str,
+    raw_close_by_sym: dict[str, dict[str, float]] | None = None,
+    circ_shares_map: dict[str, float] | None = None,
 ) -> tuple[dict[str, dict[str, dict[str, float | None]]], dict[str, dict[str, float]], list[str]]:
-    """Batch read quant_lake/etf_passive_flow (for stocks) and imai_etf (for ETFs)."""
+    """Batch read quant_lake/etf_passive_flow (or live QDC cn_etf_pcf + imai_etf fallback) and imai_etf for ETFs."""
     used_sources: list[str] = []
     stock_flow: dict[str, dict[str, dict[str, float | None]]] = {}
     etf_shares: dict[str, dict[str, float]] = {}
     min_year = int(start_day[:4])
 
     if stock_specs:
+        code_to_sym = {c6: qsym for c6, qsym, _ts, _at in stock_specs}
+        codes = list(code_to_sym.keys())
         pf_files = _parquet_files(lake_root, "etf_passive_flow", min_year=min_year)
         if pf_files:
-            code_to_sym = {c6: qsym for c6, qsym, _ts, _at in stock_specs}
-            codes = list(code_to_sym.keys())
             try:
                 rows = dcon.execute(
                     """
@@ -1543,6 +1547,107 @@ def _load_etf_passive_batch(
                 used_sources.append("quant_lake/etf_passive_flow (DuckDB batch)")
             except Exception:
                 pass
+        else:
+            # On-the-fly glass-box DuckDB batch penetration directly from QDC cn_etf_pcf + imai_etf
+            pcf_files = _parquet_files(root, "cn_etf_pcf", min_year=min_year)
+            etf_all_files = _parquet_files(root, "imai_etf", min_year=min_year - 1)
+            if pcf_files and etf_all_files:
+                try:
+                    share_start = (date.fromisoformat(start_day) - timedelta(days=15)).isoformat()
+                    split_pairs = _load_split_exclusion_pairs(dcon, root)
+                    rows = dcon.execute(
+                        """
+                        WITH shares_raw AS (
+                            SELECT
+                                substr(CAST(code AS VARCHAR), 1, 6) AS etf_code,
+                                substr(CAST(date AS VARCHAR), 1, 10) AS trade_day,
+                                AVG(CAST(shares AS DOUBLE)) AS shares,
+                                MAX(CAST(name AS VARCHAR)) AS etf_name
+                            FROM read_parquet($ef, union_by_name=true)
+                            WHERE shares IS NOT NULL
+                              AND substr(CAST(date AS VARCHAR), 1, 10) >= $s0
+                              AND substr(CAST(date AS VARCHAR), 1, 10) <= $d1
+                            GROUP BY 1, 2
+                        ),
+                        shares_delta AS (
+                            SELECT
+                                etf_code, trade_day, etf_name,
+                                shares - LAG(shares) OVER (PARTITION BY etf_code ORDER BY trade_day) AS delta_shares
+                            FROM shares_raw
+                        ),
+                        pcf_sub AS (
+                            SELECT
+                                substr(CAST(trade_day AS VARCHAR), 1, 10) AS trade_day,
+                                substr(CAST(etf_code AS VARCHAR), 1, 6) AS etf_code,
+                                substr(CAST(instrument_id AS VARCHAR), 1, 6) AS code6,
+                                CAST(quantity AS DOUBLE) AS qty,
+                                CAST(creation_redemption_unit AS DOUBLE) AS cu_unit
+                            FROM read_parquet($pf, union_by_name=true)
+                            WHERE substr(CAST(instrument_id AS VARCHAR), 1, 6) = ANY($codes)
+                              AND substr(CAST(trade_day AS VARCHAR), 1, 10) >= $d0
+                              AND substr(CAST(trade_day AS VARCHAR), 1, 10) <= $d1
+                              AND creation_redemption_unit > 0
+                              AND COALESCE(CAST(substitution_flag AS VARCHAR), '0') <> '2'
+                        )
+                        SELECT
+                            p.code6,
+                            p.trade_day,
+                            p.etf_code,
+                            sd.etf_name,
+                            (sd.delta_shares / p.cu_unit) * p.qty AS delta_qty
+                        FROM pcf_sub p
+                        JOIN shares_delta sd
+                          ON p.etf_code = sd.etf_code AND p.trade_day = sd.trade_day
+                        WHERE sd.delta_shares IS NOT NULL
+                          AND sd.delta_shares <> 0
+                        """,
+                        {
+                            "ef": etf_all_files,
+                            "pf": pcf_files,
+                            "codes": codes,
+                            "s0": share_start,
+                            "d0": start_day,
+                            "d1": end_day,
+                        },
+                    ).fetchall()
+                    agg: dict[tuple[str, str], list[float]] = {}
+                    for c6, td, etf_code, etf_name, delta_qty in rows:
+                        ec = str(etf_code or "").strip()
+                        tday = str(td or "").strip()
+                        if (ec, tday) in split_pairs:
+                            continue
+                        sym = code_to_sym.get(str(c6))
+                        if not sym or delta_qty is None or not math.isfinite(float(delta_qty)):
+                            continue
+                        px = (raw_close_by_sym or {}).get(sym, {}).get(tday)
+                        if px is None or px <= 0:
+                            continue
+                        flow_yuan = float(delta_qty) * float(px)
+                        bucket = _etf_bucket(ec, str(etf_name or ""))
+                        cur = agg.setdefault((sym, tday), [0.0, 0.0, 0.0])
+                        cur[0] += flow_yuan
+                        if bucket == "broad":
+                            cur[1] += flow_yuan
+                        else:
+                            cur[2] += flow_yuan
+                    for (sym, tday), (tot, brd, sec) in agg.items():
+                        px = (raw_close_by_sym or {}).get(sym, {}).get(tday)
+                        c_sh = (circ_shares_map or {}).get(sym)
+                        pfr_pct: float | None = None
+                        if px and px > 0 and c_sh and c_sh > 0:
+                            float_mcap = float(px) * float(c_sh)
+                            if float_mcap > 0:
+                                pfr_pct = _clean_float((tot / float_mcap) * 100.0, 4)
+                        stock_flow.setdefault(sym, {})[tday] = {
+                            "passive_flow_yuan": _clean_float(tot, 2),
+                            "broad_etf_flow_yuan": _clean_float(brd, 2),
+                            "sector_etf_flow_yuan": _clean_float(sec, 2),
+                            "passive_float_ratio_pct": pfr_pct,
+                        }
+                    if agg:
+                        used_sources.append("QDC cn_etf_pcf + imai_etf (live DuckDB batch)")
+                except Exception:
+                    pass
 
     if etf_specs:
         etf_files = _parquet_files(root, "imai_etf", min_year=min_year - 1)
@@ -1743,13 +1848,25 @@ def _load_ocf_to_netprofit_batch(
     code_to_sym = {c6: qsym for c6, qsym, _ts, _at in stock_specs}
     codes = list(code_to_sym.keys())
     try:
+        inc_cols = {
+            str(r[0])
+            for r in dcon.execute(
+                "DESCRIBE SELECT * FROM read_parquet($files, union_by_name=true)",
+                {"files": [inc_files[-1]]},
+            ).fetchall()
+        }
+        np_col = "PARENT_NETPROFIT" if "PARENT_NETPROFIT" in inc_cols else (
+            "PARENTNETPROFIT" if "PARENTNETPROFIT" in inc_cols else None
+        )
+        if not np_col:
+            return {}, False
         inc_rows = dcon.execute(
-            """
+            f"""
             WITH ranked AS (
                 SELECT
                     substr(CAST(SECURITY_CODE AS VARCHAR), 1, 6) AS code6,
                     substr(CAST(report_date AS VARCHAR), 1, 10) AS rp,
-                    CAST(PARENTNETPROFIT AS DOUBLE) AS np,
+                    CAST({np_col} AS DOUBLE) AS np,
                     ROW_NUMBER() OVER (
                         PARTITION BY substr(CAST(SECURITY_CODE AS VARCHAR), 1, 6)
                         ORDER BY substr(CAST(report_date AS VARCHAR), 1, 10) DESC
@@ -1757,7 +1874,7 @@ def _load_ocf_to_netprofit_batch(
                 FROM read_parquet($files, union_by_name=true)
                 WHERE substr(CAST(SECURITY_CODE AS VARCHAR), 1, 6) = ANY($codes)
                   AND (notice_date IS NULL OR substr(CAST(notice_date AS VARCHAR), 1, 10) <= $as_of)
-                  AND PARENTNETPROFIT IS NOT NULL
+                  AND {np_col} IS NOT NULL
             )
             SELECT code6, rp, np FROM ranked WHERE rn = 1
             """,
@@ -2241,6 +2358,7 @@ def compare_assets(
                             "high": float(r[3] or r[5]) * fac,
                             "low": float(r[4] or r[5]) * fac,
                             "close": float(r[5]) * fac,
+                            "raw_close": float(r[5]),
                             "volume": float(r[6] or 0.0),
                             "amount": float(r[7] or 0.0),
                         }
@@ -2698,8 +2816,24 @@ def compare_assets(
                 "etf_sector_window_yuan",
             }
         ):
+            raw_close_by_sym = {
+                sym: {
+                    td: float(b.get("raw_close") or b["close"])
+                    for td, b in (bars_by_inst.get(sym) or {}).items()
+                    if (b.get("raw_close") or b.get("close"))
+                }
+                for _c6, sym, _ts, _at in stock_specs
+            }
             etf_passive_by_sym, etf_shares_by_sym, ep_src = _load_etf_passive_batch(
-                dcon, root, lake_root, stock_specs, etf_specs, eff_start, eff_end
+                dcon,
+                root,
+                lake_root,
+                stock_specs,
+                etf_specs,
+                eff_start,
+                eff_end,
+                raw_close_by_sym=raw_close_by_sym,
+                circ_shares_map=circ_shares_map,
             )
             if ep_src:
                 scanned_modules.append("etf_passive_duckdb")
