@@ -28,7 +28,7 @@ flowchart TB
     L0 -->|"sync_engine 幂等发布"| L1
     L0 -->|"DuckDB 增量聚合"| L2
     L0 -->|"DuckDB/Polars 零拷贝 ASOF JOIN"| L4
-    L0 -.->|"DuckDB/PyArrow 直读 (06外部参考/个股富矿/估值财务/催化日历/1m分时/183维正交)"| APP["FastAPI /api/v2 (371 活跃路由)"]
+    L0 -.->|"DuckDB/PyArrow 直读 (06外部参考/个股富矿/估值财务/催化日历/1m分时/183维正交)"| APP["FastAPI /api/v2 (377 活跃路由)"]
     L1 -->|"?mode=ro"| APP
     L2 -->|"?mode=ro"| APP
     L3 <-->|"WAL 读写"| APP
@@ -1349,7 +1349,7 @@ flowchart TB
 | `answer_hash` | `TEXT` | NOT NULL, DEFAULT `''` | SHA-256 内容/配置指纹哈希 |
 | `attempts_json` | `TEXT` | NOT NULL, DEFAULT `'[]'` | 结构化 JSON 载荷（`attempts` 详情） |
 
-### D. 个股评分、研究假设账本、回测与个人资产（21 表）
+### D. 个股评分、研究假设账本、回测与个人资产（22 表）
 
 #### `stock_score_snapshot_v2`
 - **用途**：个股评分历史快照（stock_fact_rule_v3 / 兼容历史规则）
