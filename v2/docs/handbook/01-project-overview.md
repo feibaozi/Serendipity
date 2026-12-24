@@ -66,15 +66,15 @@ flowchart TB
     subgraph DATA["D 盘统一双库 + 盘面派生库 + 量化列式湖 (D:/数据/SerendipityDATAbase/)"]
         M_DB["qdc_market.sqlite (~1.76 GB)<br/>9 核心域 · 605万+修订行 · amount_yuan · 东财 1,094 板块<br/>写: platform_data/sync/ · 读: platform_data/queries/ (?mode=ro)"]
         C_DB["market_cockpit.sqlite (~604 MB)<br/>6 派生表 (盘面宏观/龙虎榜/涨停天梯/ETF流/宏观ERP 2,797行)"]
-        A_DB["serendipity_app.sqlite (~1.76 GB)<br/>默认 schema_app_core.sql (87核心表 · 含20张quant_*、自选池、备注证伪/气泡及自定义催化日历)<br/>按需 schema_legacy_compat.sql (74兼容表/1视图)"]
+        A_DB["serendipity_app.sqlite (~1.76 GB)<br/>默认 schema_app_core.sql (88核心表 · 含20张quant_*、自选池、对比方案、备注证伪/气泡及自定义催化日历)<br/>按需 schema_legacy_compat.sql (74兼容表/1视图)"]
         PARQ["quant_lake/ + QDC Parquet 直读<br/>(DuckDB+Polars PIT面板/8风格/ETF被动流/微观结构6特征/本地NLP/ML产物)"]
     end
 
-    subgraph CORE["核心引擎与服务层 (FastAPI /api/v2 · 25 活跃模块 / 371 默认路由)"]
-        MKT["① 盘面总控、机会发现与全局导航 (workspace 26 + market-discovery 19)<br/>4子视图(驾驶舱宏观ERP·30秒摘要·催化日历·复盘一页纸/行情K线筹码峰·分时主动流/资金矩阵与ETF流/情绪四象限与跨视角提示)/东财1,094板块(Treemap·多周期·RRG动态轮动·排雷4Tab)/跨库检索"]
+    subgraph CORE["核心引擎与服务层 (FastAPI /api/v2 · 25 活跃模块 / 377 默认路由)"]
+        MKT["① 盘面总控、机会发现与全局导航 (workspace 26 + market-discovery 19)<br/>4子视图(驾驶舱宏观ERP·30秒摘要·催化日历·复盘一页纸/行情K线筹码峰·分时主动流·多指数ETF双模式叠加/资金矩阵与ETF流/情绪四象限与跨视角提示)/东财1,094板块(Treemap·多周期·RRG动态轮动·排雷4Tab)/跨库检索"]
         GRP["② 产业图谱与标准对象图谱<br/>统一创建/交互式SVG思维导图与QDC热力切换/节点同行横向对比表/纯度权重/rev=4 边角色/量化扩散矩阵/QDC 0-LLM 快照"]
         NEWS["③ 新闻情报与事件分析<br/>QDC 0-LLM 四桶收件箱/时间守卫/v4解析/DeepSeek&JEV筛选/一站式深读抽屉/未入图实体线索"]
-        STK["④ 个股验证：深度尽调、多股对比、假设账本与题材快检 (stocks 11路由)<br/>QDC 5域 v3+日K/周K/1m轻切与移动筹码峰+估值分位带与8-12季财务+Peer Comps+2-4股同屏对比+0-LLM异常背离+玻璃箱三件套+结构化证伪红线+一页纸研报"]
+        STK["④ 个股验证：深度尽调、通用多标的对比、假设账本与题材快检 (stocks 17路由)<br/>QDC 5域 v3+日K/周K/1m轻切与移动筹码峰+估值分位带与8-12季财务+Peer Comps+无上限A股/指数/ETF自由对比与7大指标副图栈+0-LLM异常背离+玻璃箱三件套+结构化证伪红线+一页纸研报"]
         QUANT["⑤ 独立量化工作坊 Quant Studio (88路由)<br/>6独门开箱PIT因子/微观结构6特征/183维正交照妖镜与1m跳转/CVXPY·BL·SDK/双引擎/ML·CUDA DL/AI副驾/模拟盘"]
         GREF["⑥ 06 外部参考与4类主体人工气泡 (global-ref 4 + research-notes 4)<br/>6大QDC只读全球参考+0-LLM规则解读/403门禁AI点评/个人研判备注与外部影响源气泡抽屉"]
         VIS["⑦ 可视化投影、个人冷备与系统运维 (scheduler 33路由)<br/>3D·2D图谱/实时光点/QDC 9域水位/盘后一键更新/个人资产WAL在线冷备/DPAPI统一LLM凭证与槽位健康"]
@@ -143,7 +143,7 @@ flowchart TB
    - 经 `SERENDIPITY_COCKPIT_DB` 配置，物化 `cockpit_sync_watermark`、`market_daily_macro_panel`、`lhb_daily_detail`、`limit_ladder_daily`、`etf_daily_flow_panel` 与 **`market_macro_erp_panel`**（`2,797` 行 `2016-01-04..2026-12-22`，含沪深 300 ERP、中债/美债/信用利差、汇率与政策气候），支撑盘面总控毫秒级查询。
 3. **精简业务应用库（`D:\数据\SerendipityDATAbase\serendipity_app.sqlite`，约 1.76 GB）**：
    - 由原 `40.1 GB` 历史库经包 S2 选择性迁移 28 张白名单核心表压缩而来（早期 `data/serendipity_v2.db` 已于 2026-12-22 经授权退役删除，容灾由 `D:\数据\SerendipityDATAbase\backups\` 与 `v3.0` 个人资产冷备承接）；
-   - 默认 `init_db()` 仅建 `v2/db/schema_app_core.sql`（**87 张核心表**：含 20 张量化工作坊 `quant_*` 表、1 张个人自选池表 `user_watchlist_item_v1`、2 张 `E0/E6` 个人备注与外部影响源气泡表 `user_research_note_v1`（`R4` 增量扩展 `thesis_json` 结构化逻辑与证伪红线）/`user_external_signal_link_v1` 及 **1 张 `R4` 自定义催化日历表 `user_catalyst_event_v1`**）；`schema_legacy_compat.sql`（74 兼容表 + 1 视图）仅在开启封存多 Agent 或兼容标记时按需加载。
+   - 默认 `init_db()` 仅建 `v2/db/schema_app_core.sql`（**88 张核心表**：含 20 张量化工作坊 `quant_*` 表、1 张个人自选池表 `user_watchlist_item_v1`、1 张 `C1` 多标的对比个人方案表 `user_compare_preset_v1`、2 张 `E0/E6` 个人备注与外部影响源气泡表 `user_research_note_v1`（`R4` 增量扩展 `thesis_json` 结构化逻辑与证伪红线）/`user_external_signal_link_v1` 及 **1 张 `R4` 自定义催化日历表 `user_catalyst_event_v1`**）；`schema_legacy_compat.sql`（74 兼容表 + 1 视图）仅在开启封存多 Agent 或兼容标记时按需加载。
 4. **量化派生列式湖（`D:\数据\SerendipityDATAbase\quant_lake/`）**：
    - 经 `SERENDIPITY_QUANT_LAKE_ROOT` 配置，通过进程内 DuckDB + Polars 零拷贝直读只读 `D:\数据\QDCData`（109 SKUs / 29.92 GB Parquet），落盘按年分区 PIT 面板（`pit_panels/2022–2026.parquet`）、**ETF 每日 PCF 被动资金流（`etf_passive_flow/`）**、**高频微观结构 6 特征日频蒸馏（`microstructure/`）**、8 大 Lite-Barra 风格缓存、风险协方差、回测明细流水与 AI/ML 模型产物（ADR-17）。
 5. **实验室与实时观测独立存储**：

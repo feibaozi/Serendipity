@@ -43,7 +43,7 @@
 |---|---|---|---|
 | 00 | [00-README.md](00-README.md) | 总导航、阅读路径与维护约定 | 仅结构变动时 |
 | 01 | [01-project-overview.md](01-project-overview.md) | 项目设计初衷、解决的问题、预期效果、总架构、数据层总览与九大模块全景 | 架构演进时 |
-| 02 | [02-data-layer-and-apis.md](02-data-layer-and-apis.md) | 数据层架构（D 盘统一双库 `qdc_market.sqlite` 9 域 + `serendipity_app.sqlite` `87` 核心表/`74` 兼容表 + `market_cockpit.sqlite` `6` 表 + `quant_lake/` 5 年 PIT 列式湖/ETF 被动流/微观结构）、铺设标准、默认 `371` 活跃 API 清单与异常处理标准 | Schema/合同/接口变更时 |
+| 02 | [02-data-layer-and-apis.md](02-data-layer-and-apis.md) | 数据层架构（D 盘统一双库 `qdc_market.sqlite` 9 域 + `serendipity_app.sqlite` `88` 核心表/`74` 兼容表 + `market_cockpit.sqlite` `6` 表 + `quant_lake/` 5 年 PIT 列式湖/ETF 被动流/微观结构）、铺设标准、默认 `377` 活跃 API 清单与异常处理标准 | Schema/合同/接口变更时 |
 | 03 | [03-end-to-end-flows.md](03-end-to-end-flows.md) | 7 条跨模块核心端到端业务链路时序/流程图（含 ADR-22 `06 外部参考` 与 4 类主体人工气泡闭环），明确标出当前真实边界 | 链路打通或改道时 |
 | 04 | [04-decisions-and-glossary.md](04-decisions-and-glossary.md) | 已拍板架构决议录（ADR-01~ADR-22）与核心术语表（三时间、局部缺失、评分、权限、统一 LLM 凭证、量化与玻璃箱/外部参考解耦口径） | 新拍板口径时 |
 | 05 | [05-status-and-gaps.md](05-status-and-gaps.md) | **唯一动态台账（精简版）**：全模块实现度矩阵、正式启用边界、真实缺口清单、旧文档冲突修正与黄金里程碑索引 | **每次施工后更新** |
@@ -53,16 +53,16 @@
 
 | 序号 | 文档 | 覆盖模块 | 更新频率 |
 |---|---|---|---|
-| M1 | [modules/01-market-tracking.md](modules/01-market-tracking.md) | 盘面总控 4 子视图与板块发现雷达（驾驶舱宏观 ERP 锚、30 秒摘要卡、未来 30 天催化日历与每日复盘一页纸；行情深度含日 K 右侧移动筹码峰与分时主动流；情绪生态含跨视角印证条；板块发现含 Treemap / 多周期矩阵 / 动态轮动 RRG·日历·节奏 / 个股暗线排雷 4 子 Tab 与东财同行对比） | 模块设计/缺口变动时 |
+| M1 | [modules/01-market-tracking.md](modules/01-market-tracking.md) | 盘面总控 4 子视图与板块发现雷达（驾驶舱宏观 ERP 锚、30 秒摘要卡、未来 30 天催化日历与每日复盘一页纸；行情深度含日 K 右侧移动筹码峰、分时主动流、原地多指数/ETF 双模式叠加与一键带入 `04`；情绪生态含跨视角印证条；板块发现含 Treemap / 多周期矩阵 / 动态轮动 RRG·日历·节奏 / 个股暗线排雷 4 子 Tab 与东财同行对比） | 模块设计/缺口变动时 |
 | M2 | [modules/02-domain-and-graph.md](modules/02-domain-and-graph.md) | 领域配置、正向/反向统一创建、交互式 SVG 产业链思维导图（折叠/缩放/全屏）↔ QDC 热力卡片、节点同行横向对比表与全局标准对象图谱 | 模块设计/缺口变动时 |
 | M3 | [modules/03-news-and-events.md](modules/03-news-and-events.md) | 新闻采集、时间守卫、多通道筛选、轻导航/按需精读与宏观共享解释 | 模块设计/缺口变动时 |
-| M4 | [modules/04-stock-research-backtest.md](modules/04-stock-research-backtest.md) | 个股验证 4 Tab（个股尽调：日K/周K/当日1m轻切 + 移动筹码峰 + 3–5年估值分位带 + 8–12季财务与主营结构 + 0-LLM 异常背离标签 + 筹码/ETF/转债玻璃箱 + 结构化逻辑证伪红线与一页纸研报；多股同屏对比；假设账本；题材快检） | 模块设计/缺口变动时 |
+| M4 | [modules/04-stock-research-backtest.md](modules/04-stock-research-backtest.md) | 个股验证 4 Tab（个股尽调：日K/周K/当日1m轻切 + 移动筹码峰 + 3–5年估值分位带 + 8–12季财务与主营结构 + 0-LLM 异常背离标签 + 筹码/ETF/转债玻璃箱 + 结构化逻辑证伪红线与一页纸研报；**通用多标的自由对比**：无上限 A股/指数/ETF 混排、全周期含 1m/5m 分时、7 大按需指标池联动副图栈、智能转置排序表与 `user_compare_preset_v1` 个人方案；假设账本；题材快检） | 模块设计/缺口变动时 |
 | M5 | [modules/05-research-lab.md](modules/05-research-lab.md) | 单 Agent 量化研究实验室（Docker 隔离与审批计算主链；多 Agent 封存边界） | 模块设计/缺口变动时 |
 | M6 | [modules/06-obsidian-knowledge.md](modules/06-obsidian-knowledge.md) | Obsidian 个人知识主库、动态/固定图表、手动剪藏与前端纯剪贴板卡片（含 4 类主体个人备注与气泡富集） | 模块设计/缺口变动时 |
 | M7 | [modules/07-visual-and-admin.md](modules/07-visual-and-admin.md) | 可视化工作台（3D/2D 图谱与实时流水线）、全站导航历史/Keep-Alive/后台任务中心与系统管理/DPAPI 统一 LLM 凭证 | 模块设计/缺口变动时 |
 | M8 | [modules/08-cloud-and-runtime.md](modules/08-cloud-and-runtime.md) | 本地多运行环境、脚本工具链与个人云端部署规划（C0–C8） | 环境/部署推进时 |
 | M9 | [modules/09-quant-studio.md](modules/09-quant-studio.md) | 独立量化工作坊（`/?view=quant`）：PIT 数据湖、6 独门开箱 PIT 因子、微观结构 6 特征蒸馏、183 维防换皮正交照妖镜、极值跳 `1m` 分时、双引擎/多资产回测、AI 副驾与盘后模拟盘 | 模块设计/缺口变动时 |
-| M10 | [modules/10-data-layer-schema-dictionary.md](modules/10-data-layer-schema-dictionary.md) | **数据层架构与全库表字段字典**：四层存储全景、三库 114 张活跃表逐表全字段/主键/索引字典（含 `R4` `user_research_note_v1.thesis_json` 与 `user_catalyst_event_v1`）、`quant_lake/` 100 列 PIT 与 69 活跃 QDCData SKU 血缘、74 张兼容表精简索引 | Schema/存储变更时 |
+| M10 | [modules/10-data-layer-schema-dictionary.md](modules/10-data-layer-schema-dictionary.md) | **数据层架构与全库表字段字典**：四层存储全景、三库 115 张活跃表逐表全字段/主键/索引字典（含 `R4` `user_research_note_v1.thesis_json`、`user_catalyst_event_v1` 与 `C1` `user_compare_preset_v1`）、`quant_lake/` 100 列 PIT 与 69 活跃 QDCData SKU 血缘、74 张兼容表精简索引 | Schema/存储变更时 |
 | M11 | [modules/11-metrics-and-glassbox-handbook.md](modules/11-metrics-and-glassbox-handbook.md) | **全模块数据类型、投研解读与玻璃箱计算方法手册**：6 大主战区核心指标统一五段式卡片（数据源、精确数学公式、高低/背离解读、局限红线、源码路径与真实代入算例） | 指标/算法变更时 |
 
 #### 3. 演进与拓展构想暂存池（`backlog/` · 按日期累积）

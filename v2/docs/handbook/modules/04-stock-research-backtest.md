@@ -1,7 +1,7 @@
 # 模块 04 · 个股深度尽调、研究假设账本、对象报告与题材快检（原回测复盘）
 
-> **前端入口**：`04 个股验证`（`/?view=stock`，6 大主战区第 4 入口，顶部 **4 Tab** 统一收口「个股尽调」↔「多股对比」↔「假设账本」↔「题材快检」，100% 兼容旧 `?view=research`、`?view=backtest`、`?view=stock&compare=...` 直达；支持日 K/周 K/当日 `1m` 轻切与移动筹码峰、`StockFundamentalsDeepPanel` 估值分位带与 8–12 季财务、`PeerCompsTable`、`StockCompareWorkbench` 2–4 股同屏对比、0-LLM 异常背离信号标签、`E2–E4` 三大默认展开玻璃箱面板、`R4` 结构化逻辑证伪红线与个股催化条、以及 `R6` A4/Markdown 个股一页纸 `TearSheetModal`）  
-> **核对日期**：2026-12-25（完成 `R1–R6` 券商研究所级投研终端升级与正式库 `R4` 幂等补表；`/api/v2/stocks/*` 扩展至 **`11`** 路由）  
+> **前端入口**：`04 个股验证`（`/?view=stock`，6 大主战区第 4 入口，顶部 **4 Tab** 统一收口「个股尽调」↔「多标的对比」↔「假设账本」↔「题材快检」，100% 兼容旧 `?view=research`、`?view=backtest`、`?view=stock&compare=...` 直达；支持日 K/周 K/当日 `1m` 轻切与移动筹码峰、`StockFundamentalsDeepPanel` 估值分位带与 8–12 季财务、`PeerCompsTable`、**`StockCompareWorkbench` 通用无上限多标的自由对比工作台（A股/指数/ETF 混排、全周期含 `1m/5m` 分时、7 大按需指标池联动副图栈、智能转置排序表与 `user_compare_preset_v1` 个人方案）**、0-LLM 异常背离信号标签、`E2–E4` 三大默认展开玻璃箱面板、`R4` 结构化逻辑证伪红线与个股催化条、以及 `R6` A4/Markdown 个股一页纸 `TearSheetModal`）  
+> **核对日期**：2026-12-25（完成 `R1–R6` 券商研究所级投研终端升级与 `C1–C6` 通用多标的自由对比引擎全栈收官；`/api/v2/stocks/*` 扩展至 **`17`** 路由）  
 > **动态进度参考**：[../05-status-and-gaps.md](../05-status-and-gaps.md)
 
 ---
@@ -29,7 +29,7 @@
   - **基本面纵深、同行对比与多股同屏对比（`R1–R3` + `R5–R6`）**：
     - `GET /api/v2/stocks/{symbol}/fundamentals-deep`（`StockFundamentalsDeepPanel.tsx`）：3–5 年 PE-TTM/PB/PS 历史估值分位带（20%/50%/80% 线与隐含价格通道）+ 近 8–12 季单季营收/扣非净利同比、毛利率/净利率/ROE、经营现金流/净利比与最新主营收入结构 Top 6，并附带 `anomaly_signals.py` 0-LLM 确定性背离标签（`底部筹码收集` / `高位分歧预警` / `业绩估值错配` / `解禁压制临近` / `主线启动共振`）；
     - `POST /api/v2/stocks/peer-comps`（`PeerCompsTable.tsx`）：支持 `symbols`、`domain_id+node_id`（透传 M2 纯度）与 `board_code` 三种模式批量返回估值/3Y 分位/一致预期 PE/成长/盈利/涨跌/资金/90D 调研/背离标签及同行中位数；
-    - `POST /api/v2/stocks/compare`（`StockCompareWorkbench.tsx`）：`04 个股验证` 第 4 Tab，支持 2–4 股归一化净值/沪深 300 超额曲线、最大回撤与波动率、移动筹码对比及 6 维叠图雷达；
+    - `POST /api/v2/stocks/compare` + `GET /compare/catalog` + `POST /compare/resolve-group` + `GET/POST/PUT/DELETE /compare/presets*`（`universal_compare.py` + `compare_presets.py` + `StockCompareWorkbench.tsx` 与 `compare/` 6 子组件）：`04 个股验证` 第 2 Tab，支持 **无上限 A股/指数/ETF 混排**（4 Tab 批量导入指数包/自选分组/产业链节点/东财板块）、全周期（`1d/1w/1M/1m/5m` + 自定义起止日）、5 种主图线型与 Pair Alpha 任意基准、Top 8 智能上图、**7 大模块按需零扫描 0-LLM 指标池**（自动分流共 X 轴联动副图栈/一键叠入主图右轴/相关性热力矩阵/宏观参考锚）、智能转置排序宽表（`> 6` 只自动转置为标的为行）及 `user_compare_preset_v1` 个人方案持久化（并打通 `01 行情深度` 一键带入与 `←` 返回保活）；
     - 顶栏集成「生成一页纸（`TearSheetModal.tsx`）」，一键预览/打印 A4 研报或复制结构化 Markdown；
   - **顶部动作条**：支持「加入/移出个人自选池（`/api/v2/workspace/watchlist`）」、「记一笔研究假设（`POST /api/v2/research/events/quick-create`）」、「一键拉起所属产业链快检（跳 `/?view=backtest`）」、「生成一页纸」及 `<ResearchActionBar />`（仅预填单 Agent / 纯剪贴板 Obsidian 卡片）；
   - **历史规则兼容参考**：`compute_stock_alpha_score`（`stock_alpha_rule_v1`，`research_fit`）与 L5 交易可执行性及冗长明细统一收纳至 `<Accordion type="multiple" persistKey="serendipity.stock.accordions.v1">`。
@@ -92,8 +92,8 @@
 ## 五、与数据层的交互
 
 - **QDC 只读市场库（`qdc_market.sqlite`）与 Parquet 原卷（`D:\数据\QDCData`）**：`stock_daily`、`stock_adj_factor`、`stock_st_status`、`stock_suspension`、`index_daily`、`limit_status`、`valuation_mainflow`、`financial_current`、`board_member`；只读 Parquet：`cn_revenue_segment`、`imai_events/{disclosure_rt,forecast_value,fulfillment,revision}`、`imai_research`、`imai_infolayer/panel_news_symbol_daily`。
-- **应用库（`serendipity_app.sqlite`）**：`stock_score_snapshot_v2`、`trade_signal_snapshot_v2`、`research_event_v2`、`research_basket_v2`、`research_basket_return_v2`、`research_event_ai_report{_feedback}_v2`、`backtest_{run,position,order_fact,equity_curve,analytics}_v2`、`user_watchlist_item_v1`、`user_research_note_v1`、`user_external_signal_link_v1`、`data_exception_case_v2`。
-- **核心 API**：`/api/v2/stocks/*`（**11**，含 `/{symbol}/{qdc-intel,graph-exposure,chip-inst-intel,etf-passive-flow,heat-and-cb,fundamentals-deep}` 及 `POST /{peer-comps,compare}`）、`/api/v2/research-notes/*`（**4**，兼容 `note_markdown` + `thesis`）、`/api/v2/scores/*`（6）、`/api/v2/signals/*`（6）、`/api/v2/research/*`（**27**，含 `POST /events/quick-create` 与 `ai-report`/`daily-brief-comment` 403 门禁）、`/api/v2/backtests/*`（23，`POST /resolve-basket` 支持 `min_exposure_weight`）。
+- **应用库（`serendipity_app.sqlite`）**：`stock_score_snapshot_v2`、`trade_signal_snapshot_v2`、`research_event_v2`、`research_basket_v2`、`research_basket_return_v2`、`research_event_ai_report{_feedback}_v2`、`backtest_{run,position,order_fact,equity_curve,analytics}_v2`、`user_watchlist_item_v1`、`user_compare_preset_v1`、`user_research_note_v1`、`user_external_signal_link_v1`、`data_exception_case_v2`。
+- **核心 API**：`/api/v2/stocks/*`（**17**，含 `/{symbol}/{qdc-intel,graph-exposure,chip-inst-intel,etf-passive-flow,heat-and-cb,fundamentals-deep}`、`POST /{peer-comps,compare}` 及 `C2` 新增 `/compare/{catalog,resolve-group,presets*}` 6 条路由）、`/api/v2/research-notes/*`（**4**，兼容 `note_markdown` + `thesis`）、`/api/v2/scores/*`（6）、`/api/v2/signals/*`（6）、`/api/v2/research/*`（**27**，含 `POST /events/quick-create` 与 `ai-report`/`daily-brief-comment` 403 门禁）、`/api/v2/backtests/*`（23，`POST /resolve-basket` 支持 `min_exposure_weight`）。
 
 ---
 

@@ -8,7 +8,7 @@
 1. [四层存储架构全景与并发隔离红线](#一四层存储架构全景与并发隔离红线)
 2. [QDC 统一市场事实库 `qdc_market.sqlite`（21 表全字段）](#二qdc-统一市场事实库-qdc_marketsqlite21-表全字段)
 3. [盘面总控派生库 `market_cockpit.sqlite`（6 业务表全字段）](#三盘面总控派生库-market_cockpitsqlite6-业务表全字段)
-4. [V2 精简业务应用库 `serendipity_app.sqlite`（87 张活跃核心表全字段）](#四v2-精简业务应用库-serendipity_appsqlite87-张活跃核心表全字段)
+4. [V2 精简业务应用库 `serendipity_app.sqlite`（88 张活跃核心表全字段）](#四v2-精简业务应用库-serendipity_appsqlite88-张活跃核心表全字段)
 5. [量化列式湖 `quant_lake/` Parquet 分区与列定义](#五量化列式湖-quant_lake-parquet-分区与列定义)
 6. [只读原卷 `D:\数据\QDCData` 活跃 SKU 与模块直读血缘图](#六只读原卷-d数据qdcdata-活跃-sku-与模块直读血缘图)
 7. [独立轻量存储与封存历史兼容表精简索引（74 表 + 1 视图）](#七独立轻量存储与封存历史兼容表精简索引74-表--1-视图)
@@ -22,7 +22,7 @@ flowchart TB
     L0["Layer 0 · 原始只读数据湖<br/>D:/数据/QDCData (110 目录 / Parquet 原卷 · 全程只读)"]
     L1["Layer 1 · 统一市场事实底座<br/>qdc_market.sqlite (21 表 · 9 核心域 · 单写者发布 / 读路径 ?mode=ro)"]
     L2["Layer 2 · 盘面派生加速库<br/>market_cockpit.sqlite (6 业务表 · 宏观宽表/ERP 2,797行/龙虎榜/天梯/ETF流)"]
-    L3["Layer 3 · 业务状态与用户资产库<br/>serendipity_app.sqlite (87 核心表 + 按需 74 兼容表/1 视图 · WAL + 30s busy_timeout)"]
+    L3["Layer 3 · 业务状态与用户资产库<br/>serendipity_app.sqlite (88 核心表 + 按需 74 兼容表/1 视图 · WAL + 30s busy_timeout)"]
     L4["Layer 4 · 量化派生列式湖<br/>quant_lake/ (PIT 5年面板 100列 / 8风格 / ETF被动流 / 微观结构6特征 / 本地NLP / 回测流水)"]
     L5["独立隔离存储<br/>news_observation.sqlite3 (实时光点只读) · data/single_agent/ (单Agent容器会话) · .secrets/llm_profiles.dpapi.json"]
     L0 -->|"sync_engine 幂等发布"| L1
@@ -552,10 +552,10 @@ flowchart TB
 
 ---
 
-## 四、V2 精简业务应用库 `serendipity_app.sqlite`（87 张活跃核心表全字段）
+## 四、V2 精简业务应用库 `serendipity_app.sqlite`（88 张活跃核心表全字段）
 
 > **物理路径**：`D:\数据\SerendipityDATAbase\serendipity_app.sqlite`（环境变量 `SERENDIPITY_APP_DB`）  
-> **DDL 源码**：[schema_app_core.sql](../../../db/schema_app_core.sql)（默认 `init_db()` 仅建这 87 张活跃核心表；WAL 模式 + 30s `busy_timeout` + `foreign_keys=ON`）
+> **DDL 源码**：[schema_app_core.sql](../../../db/schema_app_core.sql)（默认 `init_db()` 仅建这 88 张活跃核心表；WAL 模式 + 30s `busy_timeout` + `foreign_keys=ON`）
 
 ### A. 市场环境、板块发现与跨源映射（13 表）
 
@@ -1808,6 +1808,21 @@ flowchart TB
 | `display_label` | `TEXT` | NOT NULL | 业务字段（见对应模块源码契约） |
 | `rationale_note` | `TEXT` | NOT NULL, DEFAULT `''` | 业务字段（见对应模块源码契约） |
 | `sort_order` | `INTEGER` | NOT NULL, DEFAULT `0` | 业务字段（见对应模块源码契约） |
+| `created_at` | `TEXT` | NOT NULL | 记录创建时间（UTC ISO-8601） |
+| `updated_at` | `TEXT` | NOT NULL | 记录最后更新时间（UTC ISO-8601） |
+
+#### `user_compare_preset_v1`
+- **用途**：C1/C2 通用多标的自由对比工作台个人对比方案持久化表（纳入 `personal_backup.py` WAL 在线冷备清册）
+- **列数**：8 ｜ **主键**：`preset_id` ｜ **唯一约束**：UNIQUE(name) ｜ **索引**：`idx_user_compare_preset_updated` (updated_at DESC, preset_id DESC)
+
+| 字段名 | 类型 | 约束 / 默认值 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `preset_id` | `INTEGER` | PK AUTOINCREMENT | 对比方案唯一标识 ID |
+| `name` | `TEXT` | NOT NULL, UNIQUE | 方案名称（最长 80 字符） |
+| `description` | `TEXT` | NOT NULL, DEFAULT `''` | 方案备注说明（最长 400 字符） |
+| `symbols_json` | `TEXT` | NOT NULL, DEFAULT `'[]'` | 对比标的清单 JSON 数组（支持 A股/指数/ETF 混排） |
+| `metrics_json` | `TEXT` | NOT NULL, DEFAULT `'[]'` | 勾选的 7 大模块指标 key 列表 JSON 数组 |
+| `config_json` | `TEXT` | NOT NULL, DEFAULT `'{}'` | 周期、窗口、主图线型、基准与复权等配置 JSON 对象 |
 | `created_at` | `TEXT` | NOT NULL | 记录创建时间（UTC ISO-8601） |
 | `updated_at` | `TEXT` | NOT NULL | 记录最后更新时间（UTC ISO-8601） |
 
