@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -546,6 +547,26 @@ def _rrg_quadrant(rs_ratio: float | None, rs_momentum: float | None) -> str:
     return "improving"
 
 
+_META_BOARD_NAME_RE = re.compile(
+    r"(融资融券|沪股通|深股通|陆股通|北向|MSCI|富时罗素|标准普尔|标普|HS300|沪深300|"
+    r"上证\d|深成\d|创业板|科创板|中证\d|大盘股|中盘股|小盘股|微盘股|百元股|低价股|高价股|"
+    r"大盘成长|大盘价值|中盘成长|中盘价值|小盘成长|小盘价值|风格$|机构重仓|基金重仓|基金减仓|基金增仓|"
+    r"社保|QFII|险资|证金|汇金|养老金|回购|减持|增持|解禁|破净|破发|破增发|股东户数|风险提示|"
+    r"昨日|今日|连板|涨停|跌停|打板|ST|退市|次新|新股|AH股|AB股|B股|含可转债|可转债|送转|分红|"
+    r"预增|预亏|预盈|季报|年报|中报|业绩|股权转让|股权激励|参股|举牌|壳资源|东方财富热股|东财热股|"
+    r"行业龙头|核心资产|茅指数|宁组合|权重|蓝筹|白马|高股息|低市盈|低市净|转融券|超跌|活跃股|人气|板块$)"
+)
+
+
+def _is_meta_board(name: str | None, classification: str | None) -> bool:
+    cls = (classification or "").strip().lower()
+    if "地域" in cls or "region" in cls:
+        return True
+    if "行业" in cls or "industry" in cls:
+        return False
+    return bool(_META_BOARD_NAME_RE.search((name or "").strip()))
+
+
 def get_qdc_sector_rotation_dynamics(
     *,
     trade_date: str | None = None,
@@ -553,6 +574,7 @@ def get_qdc_sector_rotation_dynamics(
     window_days: int = 15,
     top_n: int = 15,
     select_by: str = "amount",
+    exclude_meta_boards: bool = True,
     system: str = "eastmoney",
     store_path: str | Path | None = None,
 ) -> dict[str, Any]:
@@ -566,7 +588,7 @@ def get_qdc_sector_rotation_dynamics(
     if trade_date:
         date.fromisoformat(trade_date)
 
-    warmup_days = 16
+    warmup_days = 26
     conn = connect_ro(_resolve_store(store_path))
     try:
         if trade_date:
@@ -583,6 +605,7 @@ def get_qdc_sector_rotation_dynamics(
             "system": system,
             "sector_type": sector_type,
             "select_by": select_by,
+            "exclude_meta_boards": exclude_meta_boards,
             "window_days": window_days,
             "top_n": top_n,
             "benchmark_code": BENCHMARK_INDEX_CODE,
@@ -672,7 +695,7 @@ def get_qdc_sector_rotation_dynamics(
                     "amount": float(r["amount"]) if r["amount"] is not None else None,
                 }
 
-        # Filter codes by sector_type
+        # Filter codes by sector_type (and optionally exclude broad-market/attribute meta-tags)
         all_codes = sorted(set(daily_by_code) | set(dir_map))
         filtered_codes = [
             code
@@ -682,6 +705,13 @@ def get_qdc_sector_rotation_dynamics(
                 sector_type,
             )
             and code in daily_by_code
+            and (
+                not exclude_meta_boards
+                or not _is_meta_board(
+                    dir_map[code]["name"] if code in dir_map else code,
+                    dir_map[code]["classification"] if code in dir_map else None,
+                )
+            )
         ]
         if not filtered_codes:
             empty_payload["trade_date"] = effective_target
@@ -882,32 +912,58 @@ def get_qdc_sector_rotation_dynamics(
                 else:
                     rs_raw.append(None)
 
-            # 10D baseline normalization -> 5D SMA => RS-Ratio
+            # JdK-style Z-score standardized RS-Ratio (20D baseline -> 5D SMA)
             rs_norm: list[float | None] = []
             for i in range(len(all_days)):
                 cur = rs_raw[i]
                 if cur is None:
                     rs_norm.append(None)
                     continue
-                win = [v for v in rs_raw[max(0, i - 9) : i + 1] if v is not None]
-                mean_w = sum(win) / len(win) if win else 0.0
-                rs_norm.append(100.0 * cur / mean_w if mean_w > 0 else None)
+                win = [v for v in rs_raw[max(0, i - 19) : i + 1] if v is not None]
+                if len(win) < 3:
+                    rs_norm.append(100.0)
+                    continue
+                mean_w = sum(win) / len(win)
+                var_w = sum((v - mean_w) ** 2 for v in win) / len(win)
+                std_w = var_w ** 0.5
+                if std_w > 1e-12:
+                    z = (cur - mean_w) / std_w
+                    rs_norm.append(max(88.0, min(112.0, 100.0 + 2.0 * z)))
+                else:
+                    rs_norm.append(100.0)
 
             rs_ratio_all: list[float | None] = []
             for i in range(len(all_days)):
                 win = [v for v in rs_norm[max(0, i - 4) : i + 1] if v is not None]
                 rs_ratio_all.append(sum(win) / len(win) if win else None)
 
-            # 5D momentum ratio -> 3D SMA => RS-Momentum
-            rs_mom_raw: list[float | None] = []
+            # JdK-style Z-score standardized RS-Momentum (5D velocity of RS-Ratio -> 3D SMA)
+            mom_diff: list[float | None] = []
             for i in range(len(all_days)):
                 cur = rs_ratio_all[i]
+                prev_idx = max(0, i - 4)
+                prev = rs_ratio_all[prev_idx]
+                if cur is None or prev is None:
+                    mom_diff.append(None)
+                else:
+                    mom_diff.append(cur - prev)
+
+            rs_mom_raw: list[float | None] = []
+            for i in range(len(all_days)):
+                cur = mom_diff[i]
                 if cur is None:
                     rs_mom_raw.append(None)
                     continue
-                win = [v for v in rs_ratio_all[max(0, i - 4) : i + 1] if v is not None]
-                mean_w = sum(win) / len(win) if win else 0.0
-                rs_mom_raw.append(100.0 * cur / mean_w if mean_w > 0 else None)
+                win = [v for v in mom_diff[max(0, i - 14) : i + 1] if v is not None]
+                if len(win) < 3:
+                    rs_mom_raw.append(100.0)
+                    continue
+                rms = (sum(v * v for v in win) / len(win)) ** 0.5
+                if rms > 1e-9:
+                    z_mom = cur / rms
+                    rs_mom_raw.append(max(88.0, min(112.0, 100.0 + 2.5 * z_mom)))
+                else:
+                    rs_mom_raw.append(100.0)
 
             rs_mom_all: list[float | None] = []
             for i in range(len(all_days)):
@@ -1013,6 +1069,7 @@ def get_qdc_sector_rotation_dynamics(
             "system": system,
             "sector_type": sector_type,
             "select_by": select_by,
+            "exclude_meta_boards": exclude_meta_boards,
             "window_days": len(output_days),
             "top_n": len(boards_payload),
             "benchmark_code": BENCHMARK_INDEX_CODE,

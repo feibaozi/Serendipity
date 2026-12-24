@@ -1077,6 +1077,7 @@ export interface QdcSectorRotationDynamicsData {
   system: string;
   sector_type: 'all' | 'industry' | 'concept';
   select_by: QdcRotationDynamicsSelectBy;
+  exclude_meta_boards?: boolean;
   window_days: number;
   top_n: number;
   benchmark_code: string;
@@ -1101,6 +1102,7 @@ export function fetchQdcSectorRotationDynamics(options: {
   windowDays?: number;
   topN?: number;
   selectBy?: QdcRotationDynamicsSelectBy;
+  excludeMetaBoards?: boolean;
 } = {}): Promise<ApiResponse<QdcSectorRotationDynamicsData>> {
   const query = new URLSearchParams();
   if (options.tradeDate) query.set('trade_date', options.tradeDate);
@@ -1108,6 +1110,7 @@ export function fetchQdcSectorRotationDynamics(options: {
   if (options.windowDays != null) query.set('window_days', String(options.windowDays));
   if (options.topN != null) query.set('top_n', String(options.topN));
   if (options.selectBy) query.set('select_by', options.selectBy);
+  if (options.excludeMetaBoards != null) query.set('exclude_meta_boards', String(options.excludeMetaBoards));
   const suffix = query.toString() ? `?${query.toString()}` : '';
   return getJson<ApiResponse<QdcSectorRotationDynamicsData>>(
     `/api/v2/market-discovery/qdc-sector-rotation/dynamics${suffix}`,

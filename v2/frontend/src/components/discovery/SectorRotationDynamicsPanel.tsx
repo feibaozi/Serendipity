@@ -105,6 +105,7 @@ export default function SectorRotationDynamicsPanel({
   const [windowDays, setWindowDays] = useState<number>(15);
   const [topN, setTopN] = useState<number>(15);
   const [selectBy, setSelectBy] = useState<QdcRotationDynamicsSelectBy>('amount');
+  const [excludeMetaBoards, setExcludeMetaBoards] = useState<boolean>(true);
 
   const [data, setData] = useState<QdcSectorRotationDynamicsData | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
@@ -131,6 +132,7 @@ export default function SectorRotationDynamicsPanel({
       windowDays,
       topN,
       selectBy,
+      excludeMetaBoards,
     })
       .then((res) => {
         if (!res.ok || !res.data) {
@@ -165,7 +167,7 @@ export default function SectorRotationDynamicsPanel({
   useEffect(() => {
     loadData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tradeDate, sectorType, windowDays, topN, selectBy]);
+  }, [tradeDate, sectorType, windowDays, topN, selectBy, excludeMetaBoards]);
 
   // RRG playback timer
   useEffect(() => {
@@ -191,10 +193,10 @@ export default function SectorRotationDynamicsPanel({
     return map;
   }, [boards]);
 
-  // Dynamic RRG axis range centered symmetrically around (100, 100)
+  // Tight adaptive RRG axis range centered symmetrically around (100, 100)
   const rrgBounds = useMemo(() => {
-    let maxDx = 3.5;
-    let maxDy = 2.5;
+    let maxDx = 1.2;
+    let maxDy = 1.2;
     for (const b of boards) {
       if (hiddenCodes.has(b.board_code)) continue;
       for (const p of b.points) {
@@ -202,8 +204,9 @@ export default function SectorRotationDynamicsPanel({
         if (p.rs_momentum != null) maxDy = Math.max(maxDy, Math.abs(p.rs_momentum - 100) * 1.18);
       }
     }
-    const dx = Math.min(25, Math.max(3.5, Math.ceil(maxDx)));
-    const dy = Math.min(20, Math.max(2.5, Math.ceil(maxDy)));
+    const snapHalf = (v: number) => Math.ceil(v * 2) / 2;
+    const dx = Math.min(14, Math.max(1.5, snapHalf(maxDx)));
+    const dy = Math.min(14, Math.max(1.0, snapHalf(maxDy)));
     return { xMin: 100 - dx, xMax: 100 + dx, yMin: 100 - dy, yMax: 100 + dy };
   }, [boards, hiddenCodes]);
 
@@ -328,6 +331,25 @@ export default function SectorRotationDynamicsPanel({
               <option value="ret_1d">当日领涨</option>
             </select>
           </label>
+
+          {sectorType !== 'industry' && (
+            <label
+              className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md border cursor-pointer select-none"
+              style={{
+                background: 'var(--surface-1)',
+                borderColor: 'var(--border-subtle)',
+                color: 'var(--fg-secondary)',
+              }}
+              title="剔除融资融券、沪深股通、MSCI、大盘股、基金重仓、地域板块等宽基/属性类伪概念，避免挤在原点"
+            >
+              <input
+                type="checkbox"
+                checked={excludeMetaBoards}
+                onChange={(e) => setExcludeMetaBoards(e.target.checked)}
+              />
+              <span>过滤宽基/属性伪概念</span>
+            </label>
+          )}
 
           <button
             type="button"

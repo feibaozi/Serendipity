@@ -359,6 +359,7 @@ def get_market_discovery_qdc_sector_rotation_dynamics(
     window_days: int = Query(default=15, ge=5, le=30),
     top_n: int = Query(default=15, ge=6, le=30),
     select_by: str = Query(default="amount", pattern="^(amount|ret_5d|ret_1d)$"),
+    exclude_meta_boards: bool = Query(default=True),
 ) -> MarketDiscoveryResponse:
     try:
         data = get_qdc_sector_rotation_dynamics(
@@ -367,6 +368,7 @@ def get_market_discovery_qdc_sector_rotation_dynamics(
             window_days=window_days,
             top_n=top_n,
             select_by=select_by,
+            exclude_meta_boards=exclude_meta_boards,
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

@@ -41,6 +41,7 @@ def _seed_dynamics_fixture(store_path: Path) -> None:
             ("BK0106.DC", "白酒", "industry", -0.008, 6.0e9),        # lagging
             ("BK0801.DC", "算力概念", "concept", 0.022, 11.0e9),     # concept top leader
             ("BK0802.DC", "低空经济", "concept", 0.006, 4.5e9),      # concept mid
+            ("BK0596.DC", "融资融券", "concept", 0.001, 90.0e9),     # broad meta-tag (filtered when exclude_meta_boards=True)
         ]
 
         for code, name, cls, _, _ in boards:
@@ -119,7 +120,7 @@ def test_rotation_dynamics_industry_vs_all_and_rrg_speed(tmp_path: Path) -> None
     assert ind_res["calendar_summary"]["top3_king"] is not None
     assert ind_res["calendar_summary"]["fastest_riser"]["board_code"] == "BK0102.DC"
 
-    # Switching to 'all' includes the 2 concept boards
+    # Switching to 'all' includes the 2 real concept boards and excludes meta-tag '融资融券' by default
     all_res = get_qdc_sector_rotation_dynamics(
         trade_date="2026-04-25",
         sector_type="all",
@@ -132,6 +133,19 @@ def test_rotation_dynamics_industry_vs_all_and_rrg_speed(tmp_path: Path) -> None
     all_codes = {b["board_code"] for b in all_res["boards"]}
     assert "BK0801.DC" in all_codes
     assert "BK0802.DC" in all_codes
+    assert "BK0596.DC" not in all_codes
+
+    raw_all_res = get_qdc_sector_rotation_dynamics(
+        trade_date="2026-04-25",
+        sector_type="all",
+        window_days=15,
+        top_n=10,
+        select_by="amount",
+        exclude_meta_boards=False,
+        store_path=store_path,
+    )
+    assert raw_all_res["total_boards"] == 9
+    assert "BK0596.DC" in {b["board_code"] for b in raw_all_res["boards"]}
 
 
 def test_rotation_dynamics_empty_date_and_api_handler(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

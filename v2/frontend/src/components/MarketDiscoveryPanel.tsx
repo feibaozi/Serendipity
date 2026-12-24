@@ -1054,7 +1054,7 @@ export function MarketDiscoveryPanel({
           <Suspense fallback={<div className="panel-loading">正在加载动态轮动实验室（RRG / 日历排名 / 轮动速度与拥挤度）…</div>}>
             <SectorRotationDynamicsPanel
               tradeDate={tradeDate}
-              initialSectorType={sectorType === 'concept' ? 'concept' : sectorType === 'all' ? 'all' : 'industry'}
+              initialSectorType={sectorType === 'concept' ? 'concept' : 'industry'}
               onSelectBoardForDetail={(boardCode) => {
                 setFocusedBoardCode(boardCode);
                 setRadarTab('treemap');
