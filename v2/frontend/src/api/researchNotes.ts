@@ -28,10 +28,21 @@ export interface ExternalSignalLinkItem {
   updated_at: string;
 }
 
+export type ThesisStatus = 'tracking' | 'validated' | 'invalidated';
+
+export interface StructuredThesis {
+  core_thesis: string[];
+  tracking_metrics: string[];
+  target_valuation: string;
+  kill_criteria: string[];
+  status: ThesisStatus;
+}
+
 export interface SubjectResearchNotesPayload {
   subject_type: ResearchNoteSubjectType;
   subject_key: string;
   note_markdown: string;
+  thesis: StructuredThesis | null;
   updated_at: string | null;
   signals: ExternalSignalLinkItem[];
   writes_performed: boolean;
@@ -50,18 +61,23 @@ export async function fetchSubjectResearchNotes(
 export async function saveSubjectResearchNote(
   subjectType: ResearchNoteSubjectType,
   subjectKey: string,
-  noteMarkdown: string,
+  noteMarkdown?: string,
+  thesis?: StructuredThesis | null,
 ): Promise<
   ApiResponse<{
     subject_type: ResearchNoteSubjectType;
     subject_key: string;
     note_markdown: string;
+    thesis: StructuredThesis | null;
     updated_at: string;
   }>
 > {
+  const body: Record<string, unknown> = {};
+  if (noteMarkdown !== undefined) body.note_markdown = noteMarkdown;
+  if (thesis !== undefined) body.thesis = thesis;
   return putJson(
     `/api/v2/research-notes/${encodeURIComponent(subjectType)}/${encodeURIComponent(subjectKey)}`,
-    { note_markdown: noteMarkdown },
+    body,
   );
 }
 

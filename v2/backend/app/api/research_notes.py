@@ -45,10 +45,21 @@ class ResearchNotesResponse(BaseModel):
     error: str | None = None
 
 
+class StructuredThesisPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    core_thesis: list[str] = Field(default_factory=list, max_length=20)
+    tracking_metrics: list[str] = Field(default_factory=list, max_length=20)
+    target_valuation: str = Field(default="", max_length=300)
+    kill_criteria: list[str] = Field(default_factory=list, max_length=20)
+    status: Literal["tracking", "validated", "invalidated"] = "tracking"
+
+
 class NoteUpsertRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    note_markdown: str = Field(default="", max_length=50000)
+    note_markdown: str | None = Field(default=None, max_length=50000)
+    thesis: StructuredThesisPayload | None = None
 
 
 class SignalLinkUpsertRequest(BaseModel):
@@ -80,7 +91,15 @@ def api_put_subject_research_note(
     subject_key: str = FastAPIPath(min_length=1, max_length=200),
 ) -> ResearchNotesResponse:
     try:
-        data = upsert_subject_note(subject_type, subject_key, payload.note_markdown)
+        kwargs: dict[str, Any] = {}
+        if "thesis" in payload.model_fields_set:
+            kwargs["thesis"] = payload.thesis.model_dump() if payload.thesis is not None else None
+        data = upsert_subject_note(
+            subject_type,
+            subject_key,
+            payload.note_markdown if "note_markdown" in payload.model_fields_set else None,
+            **kwargs,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return ResearchNotesResponse(ok=True, data=data, error=None)

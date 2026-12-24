@@ -15,8 +15,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Path as FastAPIPath, Query
 from pydantic import BaseModel, ConfigDict, Field
+
+from app.workspace_cockpit.catalyst_calendar import (
+    create_custom_catalyst_event,
+    delete_custom_catalyst_event,
+    get_catalyst_calendar,
+)
 
 from app.market_cockpit.capital_queries import (
     get_capital_leaders,
@@ -357,4 +363,68 @@ def workspace_cockpit_heat_crowding(
         data = get_market_heat_crowding(trade_date=trade_date, limit=limit)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return WorkspaceResponse(ok=True, data=data, error=None)
+
+
+class CustomCatalystCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    event_date: str = Field(min_length=8, max_length=10)
+    title: str = Field(min_length=1, max_length=200)
+    category: str = Field(default="custom", max_length=32)
+    symbol: str | None = Field(default=None, max_length=20)
+    domain_id: str | None = Field(default=None, max_length=100)
+    importance: str = Field(default="normal", max_length=16)
+    note: str = Field(default="", max_length=500)
+
+
+@router.get("/catalyst-calendar", response_model=WorkspaceResponse)
+def workspace_catalyst_calendar(
+    scope: str = Query(default="all", max_length=20),
+    domain_id: str | None = Query(default=None, max_length=100),
+    symbol: str | None = Query(default=None, max_length=20),
+    days_ahead: int = Query(default=30, ge=7, le=90),
+    as_of_date: str | None = Query(default=None, max_length=10),
+) -> WorkspaceResponse:
+    """Read-only 30-day catalyst calendar aggregating QDC Parquet & custom events (0 LLM)."""
+    try:
+        data = get_catalyst_calendar(
+            scope=scope,
+            domain_id=domain_id,
+            symbol=symbol,
+            days_ahead=days_ahead,
+            as_of_date=as_of_date,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return WorkspaceResponse(ok=True, data=data, error=None)
+
+
+@router.post("/catalyst-calendar/custom", response_model=WorkspaceResponse)
+def workspace_catalyst_calendar_create(payload: CustomCatalystCreateRequest) -> WorkspaceResponse:
+    """Create a user-defined catalyst event (conference/survey/product launch) in serendipity_app.sqlite."""
+    try:
+        data = create_custom_catalyst_event(
+            event_date=payload.event_date,
+            title=payload.title,
+            category=payload.category,
+            symbol=payload.symbol,
+            domain_id=payload.domain_id,
+            importance=payload.importance,
+            note=payload.note,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return WorkspaceResponse(ok=True, data=data, error=None)
+
+
+@router.delete("/catalyst-calendar/custom/{event_id}", response_model=WorkspaceResponse)
+def workspace_catalyst_calendar_delete(
+    event_id: int = FastAPIPath(ge=1),
+) -> WorkspaceResponse:
+    """Delete a user-defined catalyst event by event_id."""
+    try:
+        data = delete_custom_catalyst_event(event_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     return WorkspaceResponse(ok=True, data=data, error=None)

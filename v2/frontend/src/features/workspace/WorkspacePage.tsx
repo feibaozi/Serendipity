@@ -45,6 +45,7 @@ import { useWorkspaceCockpitState } from './useWorkspaceCockpitState';
 
 const WorkspaceDeepAccordions = lazy(() => import('./WorkspaceDeepAccordions'));
 const MacroErpAnchorCard = lazy(() => import('./MacroErpAnchorCard'));
+const CatalystCalendarCard = lazy(() => import('../../components/research/CatalystCalendarCard'));
 const MarketTerminalView = lazy(() => import('./MarketTerminalView'));
 const MarketSentimentView = lazy(() => import('./MarketSentimentView'));
 
@@ -596,6 +597,21 @@ export function WorkspacePage({
                 headerExtraActions={obsidianDailyButton}
                 lowerWorkbenchSlot={lowerWorkbenchSlot}
               />
+
+              <React.Suspense
+                fallback={
+                  <div className="surface-2-card rounded-xl p-4 text-xs" style={{ color: 'var(--fg-muted)' }}>
+                    正在按需加载未来 30 天催化剂日历…
+                  </div>
+                }
+              >
+                <CatalystCalendarCard
+                  domainId={selectedDomain || undefined}
+                  domains={domains.map((d) => ({ domain_id: d.domain_id, name: d.name }))}
+                  asOfDate={effectiveTradeDate || undefined}
+                  onPickStock={(code) => pickStock(code)}
+                />
+              </React.Suspense>
             </div>
           </section>
 

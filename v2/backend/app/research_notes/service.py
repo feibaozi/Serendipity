@@ -11,6 +11,7 @@ Strict invariants:
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import json
 from pathlib import Path
 import sqlite3
 from typing import Any
@@ -65,6 +66,56 @@ def _table_exists(conn: sqlite3.Connection, table_name: str) -> bool:
     return row is not None
 
 
+VALID_THESIS_STATUSES: tuple[str, ...] = ("tracking", "validated", "invalidated")
+_UNSET = object()
+
+
+def _column_exists(conn: sqlite3.Connection, table_name: str, column_name: str) -> bool:
+    rows = conn.execute(f"PRAGMA table_info({table_name})").fetchall()
+    return any(str(r[1]) == column_name for r in rows)
+
+
+def _normalize_thesis(raw: Any) -> dict[str, Any] | None:
+    if raw is None:
+        return None
+    if isinstance(raw, str):
+        text = raw.strip()
+        if not text:
+            return None
+        try:
+            raw = json.loads(text)
+        except json.JSONDecodeError:
+            return None
+    if not isinstance(raw, dict):
+        raise ValueError("thesis must be an object or null")
+
+    def _clean_str_list(val: Any) -> list[str]:
+        if not isinstance(val, list):
+            return []
+        out: list[str] = []
+        for item in val[:20]:
+            s = str(item or "").strip()
+            if s:
+                out.append(s[:400])
+        return out
+
+    status = str(raw.get("status") or "tracking").strip().lower()
+    if status not in VALID_THESIS_STATUSES:
+        raise ValueError(f"Invalid thesis.status: {status!r}. Must be one of {VALID_THESIS_STATUSES}")
+
+    target_val = str(raw.get("target_valuation") or "").strip()[:300]
+    core_thesis = _clean_str_list(raw.get("core_thesis"))
+    tracking_metrics = _clean_str_list(raw.get("tracking_metrics"))
+    kill_criteria = _clean_str_list(raw.get("kill_criteria"))
+    return {
+        "core_thesis": core_thesis,
+        "tracking_metrics": tracking_metrics,
+        "target_valuation": target_val,
+        "kill_criteria": kill_criteria,
+        "status": status,
+    }
+
+
 def ensure_research_notes_tables(conn: sqlite3.Connection) -> None:
     conn.execute(
         """
@@ -72,11 +123,14 @@ def ensure_research_notes_tables(conn: sqlite3.Connection) -> None:
             subject_type TEXT NOT NULL CHECK(subject_type IN ('domain','chain_node','standard_object','stock','research_event')),
             subject_key TEXT NOT NULL,
             note_markdown TEXT NOT NULL DEFAULT '',
+            thesis_json TEXT,
             updated_at TEXT NOT NULL,
             PRIMARY KEY (subject_type, subject_key)
         )
         """
     )
+    if not _column_exists(conn, "user_research_note_v1", "thesis_json"):
+        conn.execute("ALTER TABLE user_research_note_v1 ADD COLUMN thesis_json TEXT")
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS user_external_signal_link_v1 (
@@ -136,6 +190,7 @@ def get_subject_research_notes(
         "subject_type": st,
         "subject_key": sk,
         "note_markdown": "",
+        "thesis": None,
         "updated_at": None,
         "signals": [],
         "writes_performed": False,
@@ -149,19 +204,33 @@ def get_subject_research_notes(
     conn.execute("PRAGMA query_only=ON")
     try:
         note_markdown = ""
+        thesis: dict[str, Any] | None = None
         updated_at: str | None = None
         if _table_exists(conn, "user_research_note_v1"):
-            row = conn.execute(
-                """
-                SELECT note_markdown, updated_at
-                FROM user_research_note_v1
-                WHERE subject_type = ? AND subject_key = ?
-                """,
-                (st, sk),
-            ).fetchone()
+            has_thesis_col = _column_exists(conn, "user_research_note_v1", "thesis_json")
+            if has_thesis_col:
+                row = conn.execute(
+                    """
+                    SELECT note_markdown, thesis_json, updated_at
+                    FROM user_research_note_v1
+                    WHERE subject_type = ? AND subject_key = ?
+                    """,
+                    (st, sk),
+                ).fetchone()
+            else:
+                row = conn.execute(
+                    """
+                    SELECT note_markdown, updated_at
+                    FROM user_research_note_v1
+                    WHERE subject_type = ? AND subject_key = ?
+                    """,
+                    (st, sk),
+                ).fetchone()
             if row is not None:
                 note_markdown = str(row["note_markdown"] or "")
                 updated_at = str(row["updated_at"])
+                if has_thesis_col and row["thesis_json"]:
+                    thesis = _normalize_thesis(row["thesis_json"])
 
         signals: list[dict[str, Any]] = []
         if _table_exists(conn, "user_external_signal_link_v1"):
@@ -181,6 +250,7 @@ def get_subject_research_notes(
             "subject_type": st,
             "subject_key": sk,
             "note_markdown": note_markdown,
+            "thesis": thesis,
             "updated_at": updated_at,
             "signals": signals,
             "writes_performed": False,
@@ -193,15 +263,21 @@ def get_subject_research_notes(
 def upsert_subject_note(
     subject_type: str,
     subject_key: str,
-    note_markdown: str,
+    note_markdown: str | None = None,
     *,
+    thesis: Any = _UNSET,
     db_path: str | Path | None = None,
 ) -> dict[str, Any]:
-    """Idempotently save a subject's personal Markdown note."""
+    """Idempotently save a subject's personal Markdown note and/or structured thesis."""
     st, sk = _validate_subject(subject_type, subject_key)
-    text = str(note_markdown or "")
-    if len(text) > 50000:
-        raise ValueError("note_markdown exceeds 50000 characters")
+    if note_markdown is not None:
+        text = str(note_markdown)
+        if len(text) > 50000:
+            raise ValueError("note_markdown exceeds 50000 characters")
+    else:
+        text = None
+
+    normalized_thesis = _UNSET if thesis is _UNSET else _normalize_thesis(thesis)
     now_iso = _utc_now_iso()
     resolved = _resolve_app_db(db_path)
     resolved.parent.mkdir(parents=True, exist_ok=True)
@@ -210,14 +286,31 @@ def upsert_subject_note(
     try:
         conn.execute("PRAGMA busy_timeout=30000")
         ensure_research_notes_tables(conn)
+        existing = conn.execute(
+            "SELECT note_markdown, thesis_json FROM user_research_note_v1 WHERE subject_type = ? AND subject_key = ?",
+            (st, sk),
+        ).fetchone()
+        final_markdown = text if text is not None else (str(existing["note_markdown"] or "") if existing else "")
+        if normalized_thesis is _UNSET:
+            final_thesis_json = existing["thesis_json"] if existing else None
+            final_thesis = _normalize_thesis(final_thesis_json) if final_thesis_json else None
+        elif normalized_thesis is None:
+            final_thesis_json = None
+            final_thesis = None
+        else:
+            final_thesis_json = json.dumps(normalized_thesis, ensure_ascii=False)
+            final_thesis = normalized_thesis
+
         conn.execute(
             """
-            INSERT INTO user_research_note_v1 (subject_type, subject_key, note_markdown, updated_at)
-            VALUES (?, ?, ?, ?)
+            INSERT INTO user_research_note_v1 (subject_type, subject_key, note_markdown, thesis_json, updated_at)
+            VALUES (?, ?, ?, ?, ?)
             ON CONFLICT(subject_type, subject_key)
-            DO UPDATE SET note_markdown = excluded.note_markdown, updated_at = excluded.updated_at
+            DO UPDATE SET note_markdown = excluded.note_markdown,
+                          thesis_json = excluded.thesis_json,
+                          updated_at = excluded.updated_at
             """,
-            (st, sk, text, now_iso),
+            (st, sk, final_markdown, final_thesis_json, now_iso),
         )
         conn.commit()
     finally:
@@ -226,7 +319,8 @@ def upsert_subject_note(
     return {
         "subject_type": st,
         "subject_key": sk,
-        "note_markdown": text,
+        "note_markdown": final_markdown,
+        "thesis": final_thesis,
         "updated_at": now_iso,
         "llm_calls": 0,
     }

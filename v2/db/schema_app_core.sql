@@ -1712,9 +1712,26 @@ CREATE TABLE IF NOT EXISTS user_research_note_v1 (
     subject_type TEXT NOT NULL CHECK(subject_type IN ('domain','chain_node','standard_object','stock','research_event')),
     subject_key TEXT NOT NULL,
     note_markdown TEXT NOT NULL DEFAULT '',
+    thesis_json TEXT,
     updated_at TEXT NOT NULL,
     PRIMARY KEY (subject_type, subject_key)
 );
+
+CREATE TABLE IF NOT EXISTS user_catalyst_event_v1 (
+    event_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_date TEXT NOT NULL,
+    title TEXT NOT NULL,
+    category TEXT NOT NULL CHECK(category IN ('custom','conference','survey','product','policy','other')),
+    symbol TEXT,
+    domain_id TEXT,
+    importance TEXT NOT NULL DEFAULT 'normal' CHECK(importance IN ('high','normal','low')),
+    note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_catalyst_event_date
+    ON user_catalyst_event_v1(event_date ASC, event_id ASC);
 
 CREATE TABLE IF NOT EXISTS user_external_signal_link_v1 (
     link_id INTEGER PRIMARY KEY AUTOINCREMENT,

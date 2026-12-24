@@ -303,7 +303,7 @@ def test_schema_table_count_and_routes_and_sealed_isolation(tmp_path: Path, monk
             ).fetchall()
         }
         assert "user_watchlist_item_v1" in tables
-        assert len(tables) == 86
+        assert len(tables) == 87
         indexes = {
             str(r[0])
             for r in conn.execute(
@@ -331,7 +331,7 @@ def test_schema_table_count_and_routes_and_sealed_isolation(tmp_path: Path, monk
         if getattr(r, "path", "").startswith("/api/v2")
     }
     api_route_count = sum(1 for r in app.routes if getattr(r, "path", "").startswith("/api/v2"))
-    assert api_route_count == 367
+    assert api_route_count == 371
     expected_workspace = {
         ("/api/v2/workspace/command-strip", ("GET",)),
         ("/api/v2/workspace/market-pulse", ("GET",)),

@@ -72,6 +72,7 @@ const StockChipAndInstPanel = lazy(() => import('./StockChipAndInstPanel'));
 const StockEtfPassiveFlowPanel = lazy(() => import('./StockEtfPassiveFlowPanel'));
 const StockHeatAndCbPanel = lazy(() => import('./StockHeatAndCbPanel'));
 const ResearchNoteAndSignalsCard = lazy(() => import('../../components/research/ResearchNoteAndSignalsCard'));
+const CatalystCalendarCard = lazy(() => import('../../components/research/CatalystCalendarCard'));
 
 export interface StockPanelProps {
   nodeOptions: Array<{ node_id: string; name: string }>;
@@ -711,6 +712,16 @@ export function StockPanel({ nodeOptions, chainNodeId, onChainNodeChange, symbol
                   obsidianKind="stock"
                   symbols={[resolvedCode6]}
                   domainId={primaryDomainId || undefined}
+                  compact={true}
+                />
+              </Suspense>
+            )}
+            {resolvedCode6 && (
+              <Suspense fallback={null}>
+                <CatalystCalendarCard
+                  symbol={resolvedCode6}
+                  domainId={primaryDomainId || undefined}
+                  asOfDate={observationDate || researchContext?.snapshotDate}
                   compact={true}
                 />
               </Suspense>

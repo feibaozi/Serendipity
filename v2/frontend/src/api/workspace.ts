@@ -1216,3 +1216,79 @@ export function fetchMarketHeatCrowding(params?: {
     })}`,
   );
 }
+
+/* ---------- Wave 2 · R4: Future 30-Day Catalyst Calendar ---------- */
+
+export interface CatalystEventItem {
+  id: string;
+  event_id?: number;
+  event_date: string;
+  category: 'unlock' | 'earnings' | 'dividend' | 'macro' | 'custom' | string;
+  sub_category?: string;
+  color: 'red' | 'blue' | 'purple' | 'gold' | string;
+  importance: 'high' | 'normal' | 'low' | string;
+  symbol: string | null;
+  domain_id?: string | null;
+  stock_name: string | null;
+  title: string;
+  detail: string;
+  source: string;
+  editable: boolean;
+}
+
+export interface CatalystCalendarData {
+  scope: 'all' | 'watchlist' | 'domain';
+  domain_id: string | null;
+  symbol: string | null;
+  as_of_date: string;
+  end_date: string;
+  days_ahead: number;
+  total_count: number;
+  counts_by_category: Record<string, number>;
+  grouped_by_date: Array<{ date: string; items: CatalystEventItem[] }>;
+  events: CatalystEventItem[];
+  writes_performed: boolean;
+  llm_calls: number;
+  sources: string[];
+}
+
+export function fetchCatalystCalendar(params?: {
+  scope?: 'all' | 'watchlist' | 'domain';
+  domainId?: string;
+  symbol?: string;
+  daysAhead?: number;
+  asOfDate?: string;
+}): Promise<ApiResponse<CatalystCalendarData>> {
+  return getJson<ApiResponse<CatalystCalendarData>>(
+    `/api/v2/workspace/catalyst-calendar${buildQuery({
+      scope: params?.scope || 'all',
+      domain_id: params?.domainId,
+      symbol: params?.symbol,
+      days_ahead: params?.daysAhead ? String(params.daysAhead) : '30',
+      as_of_date: params?.asOfDate,
+    })}`,
+  );
+}
+
+export function createCustomCatalystEvent(payload: {
+  event_date: string;
+  title: string;
+  category?: string;
+  symbol?: string;
+  domain_id?: string;
+  importance?: 'high' | 'normal' | 'low';
+  note?: string;
+}): Promise<ApiResponse<{ event: Record<string, unknown>; llm_calls: number }>> {
+  return postJson<ApiResponse<{ event: Record<string, unknown>; llm_calls: number }>>(
+    '/api/v2/workspace/catalyst-calendar/custom',
+    payload,
+  );
+}
+
+export function deleteCustomCatalystEvent(
+  eventId: number,
+): Promise<ApiResponse<{ deleted: boolean; event_id: number; llm_calls: number }>> {
+  return deleteJson<ApiResponse<{ deleted: boolean; event_id: number; llm_calls: number }>>(
+    `/api/v2/workspace/catalyst-calendar/custom/${eventId}`,
+  );
+}

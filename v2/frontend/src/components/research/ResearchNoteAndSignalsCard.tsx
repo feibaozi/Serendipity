@@ -23,13 +23,15 @@ import {
   upsertSubjectExternalSignal,
   type ExternalSignalLinkItem,
   type ResearchNoteSubjectType,
+  type StructuredThesis,
+  type ThesisStatus,
 } from '../../api/researchNotes';
 import {
   buildObsidianResearchCard,
   copyTextToClipboard,
   type ObsidianCardInput,
 } from '../../utils/obsidianCard';
-import { toast } from '../ui';
+import { FluidTabs, toast } from '../ui';
 
 const ExternalSignalDetailDrawer = lazy(() => import('./ExternalSignalDetailDrawer'));
 
@@ -74,6 +76,13 @@ export default function ResearchNoteAndSignalsCard({
 }: ResearchNoteAndSignalsCardProps) {
   const [noteText, setNoteText] = useState('');
   const [savedNoteText, setSavedNoteText] = useState('');
+  const [noteMode, setNoteMode] = useState<'thesis' | 'markdown'>('thesis');
+  const [coreThesisText, setCoreThesisText] = useState('');
+  const [trackingMetricsText, setTrackingMetricsText] = useState('');
+  const [targetValuation, setTargetValuation] = useState('');
+  const [killCriteriaText, setKillCriteriaText] = useState('');
+  const [thesisStatus, setThesisStatus] = useState<ThesisStatus>('tracking');
+  const [savedThesisJson, setSavedThesisJson] = useState<string>('');
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
   const [signals, setSignals] = useState<ExternalSignalLinkItem[]>([]);
   const [snapshots, setSnapshots] = useState<Record<string, GlobalRefSnapshotItem>>({});
@@ -103,6 +112,22 @@ export default function ResearchNoteAndSignalsCard({
         if (!active || !res.ok || !res.data) return;
         setNoteText(res.data.note_markdown);
         setSavedNoteText(res.data.note_markdown);
+        const th = res.data.thesis;
+        if (th) {
+          setCoreThesisText((th.core_thesis ?? []).join('\n'));
+          setTrackingMetricsText((th.tracking_metrics ?? []).join('\n'));
+          setTargetValuation(th.target_valuation ?? '');
+          setKillCriteriaText((th.kill_criteria ?? []).join('\n'));
+          setThesisStatus(th.status ?? 'tracking');
+          setSavedThesisJson(JSON.stringify(th));
+        } else {
+          setCoreThesisText('');
+          setTrackingMetricsText('');
+          setTargetValuation('');
+          setKillCriteriaText('');
+          setThesisStatus('tracking');
+          setSavedThesisJson('');
+        }
         setUpdatedAt(res.data.updated_at);
         setSignals(res.data.signals);
       })
@@ -177,7 +202,25 @@ export default function ResearchNoteAndSignalsCard({
     };
   }, [pickerOpen, pickerCat, pickerQuery]);
 
+  const currentThesisObj = useMemo<StructuredThesis>(
+    () => ({
+      core_thesis: coreThesisText.split('\n').map((s) => s.trim()).filter(Boolean),
+      tracking_metrics: trackingMetricsText.split('\n').map((s) => s.trim()).filter(Boolean),
+      target_valuation: targetValuation.trim(),
+      kill_criteria: killCriteriaText.split('\n').map((s) => s.trim()).filter(Boolean),
+      status: thesisStatus,
+    }),
+    [coreThesisText, trackingMetricsText, targetValuation, killCriteriaText, thesisStatus],
+  );
+  const currentThesisJson = useMemo(() => JSON.stringify(currentThesisObj), [currentThesisObj]);
   const isDirty = noteText !== savedNoteText;
+  const isThesisDirty =
+    currentThesisJson !== savedThesisJson &&
+    (currentThesisObj.core_thesis.length > 0 ||
+      currentThesisObj.tracking_metrics.length > 0 ||
+      Boolean(currentThesisObj.target_valuation) ||
+      currentThesisObj.kill_criteria.length > 0 ||
+      savedThesisJson !== '');
 
   async function handleSaveNote() {
     if (savingNote || !subjectKey) return;
@@ -193,6 +236,25 @@ export default function ResearchNoteAndSignalsCard({
       }
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : '保存备注失败');
+    } finally {
+      setSavingNote(false);
+    }
+  }
+
+  async function handleSaveThesis() {
+    if (savingNote || !subjectKey) return;
+    setSavingNote(true);
+    try {
+      const res = await saveSubjectResearchNote(subjectType, subjectKey, undefined, currentThesisObj);
+      if (res.ok && res.data) {
+        setSavedThesisJson(JSON.stringify(res.data.thesis ?? currentThesisObj));
+        setUpdatedAt(res.data.updated_at);
+        toast.success('结构化投资逻辑与证伪红线已保存（原自由备注完整保留）');
+      } else {
+        toast.error(res.error || '保存逻辑失败');
+      }
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : '保存逻辑失败');
     } finally {
       setSavingNote(false);
     }
@@ -538,41 +600,171 @@ export default function ResearchNoteAndSignalsCard({
         </div>
       ) : null}
 
-      {/* Personal Markdown Note Editor */}
-      <div className="space-y-1.5">
-        <textarea
-          rows={compact ? 2 : 3}
-          value={noteText}
-          onChange={(e) => setNoteText(e.target.value)}
-          disabled={loading}
-          placeholder="记录您对该主体的独立研判备注（支持 Markdown，保存在本地个人库并受 WAL 冷备保护）…"
-          className="w-full rounded-lg px-2.5 py-2 text-xs border resize-y"
-          style={{
-            background: 'var(--surface-2)',
-            borderColor: isDirty ? 'var(--border-strong)' : 'var(--border-subtle)',
-            color: 'var(--fg-primary)',
-          }}
-        />
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-          <span style={{ color: 'var(--fg-muted)' }}>
-            {updatedAt ? `上次保存：${updatedAt}` : '尚未保存个人备注'}
-            {isDirty ? ' · 有未保存修改' : ''}
-          </span>
-          <button
-            type="button"
-            disabled={savingNote || !isDirty}
-            onClick={() => void handleSaveNote()}
-            className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium border transition-opacity disabled:opacity-50"
-            style={{
-              background: isDirty ? 'var(--accent-soft)' : 'var(--surface-2)',
-              borderColor: isDirty ? 'var(--border-strong)' : 'var(--border-subtle)',
-              color: isDirty ? 'var(--accent)' : 'var(--fg-secondary)',
-            }}
-          >
-            <Save size={12} />
-            <span>{savingNote ? '保存中…' : '保存备注'}</span>
-          </button>
+      {/* Dual-View Switcher: Structured Thesis & Kill Criteria / Free Markdown */}
+      <div className="space-y-2 pt-1 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <FluidTabs<'thesis' | 'markdown'>
+            size="sm"
+            layoutId={`note-mode-${subjectType}-${subjectKey}`}
+            ariaLabel="研究笔记视图切换"
+            value={noteMode}
+            onChange={setNoteMode}
+            options={[
+              { id: 'thesis', label: '结构化逻辑 & 证伪红线' },
+              { id: 'markdown', label: '自由备注 (Markdown)' },
+            ]}
+          />
+          {noteMode === 'thesis' && (
+            <div className="flex items-center gap-1 text-[11px]">
+              {(
+                [
+                  { id: 'tracking', label: '跟踪中', color: 'var(--accent)' },
+                  { id: 'validated', label: '已验证', color: 'var(--down)' },
+                  { id: 'invalidated', label: '已证伪', color: 'var(--up)' },
+                ] as const
+              ).map((st) => (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => setThesisStatus(st.id)}
+                  data-thesis-status={st.id}
+                  className="px-2 py-0.5 rounded-full border text-[10px] font-semibold cursor-pointer"
+                  style={{
+                    background: thesisStatus === st.id ? 'var(--accent-soft)' : 'var(--surface-2)',
+                    borderColor: thesisStatus === st.id ? st.color : 'var(--border-subtle)',
+                    color: thesisStatus === st.id ? st.color : 'var(--fg-muted)',
+                  }}
+                >
+                  {st.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
+
+        {noteMode === 'thesis' ? (
+          <div className="space-y-2 text-xs" data-panel="structured-thesis-editor">
+            <label className="block space-y-1">
+              <span className="text-[11px] font-semibold" style={{ color: 'var(--fg-muted)' }}>
+                核心看多假设（每行一条）
+              </span>
+              <textarea
+                rows={2}
+                value={coreThesisText}
+                onChange={(e) => setCoreThesisText(e.target.value)}
+                disabled={loading}
+                placeholder="例：算力液冷渗透率提升带动单机价值量翻倍"
+                data-testid="thesis-core-input"
+                className="w-full rounded-lg px-2.5 py-1.5 text-xs border resize-y"
+                style={{ background: 'var(--surface-2)', borderColor: 'var(--border-subtle)', color: 'var(--fg-primary)' }}
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-[11px] font-semibold" style={{ color: 'var(--fg-muted)' }}>
+                跟踪验证指标（每行一条）
+              </span>
+              <textarea
+                rows={2}
+                value={trackingMetricsText}
+                onChange={(e) => setTrackingMetricsText(e.target.value)}
+                disabled={loading}
+                placeholder="例：单季毛利率 >= 35%，核心客户订单环比增长"
+                data-testid="thesis-metrics-input"
+                className="w-full rounded-lg px-2.5 py-1.5 text-xs border resize-y"
+                style={{ background: 'var(--surface-2)', borderColor: 'var(--border-subtle)', color: 'var(--fg-primary)' }}
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-[11px] font-semibold" style={{ color: 'var(--fg-muted)' }}>
+                目标估值与赔率
+              </span>
+              <input
+                type="text"
+                value={targetValuation}
+                onChange={(e) => setTargetValuation(e.target.value)}
+                disabled={loading}
+                placeholder="例：目标 PE 25–30x / 赔率 2.5:1"
+                data-testid="thesis-valuation-input"
+                className="w-full rounded-lg px-2.5 py-1.5 text-xs border"
+                style={{ background: 'var(--surface-2)', borderColor: 'var(--border-subtle)', color: 'var(--fg-primary)' }}
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-[11px] font-semibold" style={{ color: 'var(--up)' }}>
+                证伪红线 Kill Criteria（触发即止损/重估，每行一条）
+              </span>
+              <textarea
+                rows={2}
+                value={killCriteriaText}
+                onChange={(e) => setKillCriteriaText(e.target.value)}
+                disabled={loading}
+                placeholder="例：单季营收同比转负或核心大客户份额丢失"
+                data-testid="thesis-kill-input"
+                className="w-full rounded-lg px-2.5 py-1.5 text-xs border resize-y"
+                style={{ background: 'var(--surface-2)', borderColor: 'rgba(244,63,94,0.35)', color: 'var(--fg-primary)' }}
+              />
+            </label>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <span style={{ color: 'var(--fg-muted)' }}>
+                {updatedAt ? `上次保存：${updatedAt}` : '尚未保存结构化逻辑'}
+                {isThesisDirty ? ' · 有未保存修改' : ''}
+              </span>
+              <button
+                type="button"
+                disabled={savingNote || !isThesisDirty}
+                onClick={() => void handleSaveThesis()}
+                data-action="save-structured-thesis"
+                className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium border transition-opacity disabled:opacity-50"
+                style={{
+                  background: isThesisDirty ? 'var(--accent-soft)' : 'var(--surface-2)',
+                  borderColor: isThesisDirty ? 'var(--border-strong)' : 'var(--border-subtle)',
+                  color: isThesisDirty ? 'var(--accent)' : 'var(--fg-secondary)',
+                }}
+              >
+                <Save size={12} />
+                <span>{savingNote ? '保存中…' : '保存逻辑与红线'}</span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-1.5" data-panel="free-markdown-editor">
+            <textarea
+              rows={compact ? 2 : 3}
+              value={noteText}
+              onChange={(e) => setNoteText(e.target.value)}
+              disabled={loading}
+              placeholder="记录您对该主体的独立研判备注（支持 Markdown，保存在本地个人库并受 WAL 冷备保护）…"
+              data-testid="free-markdown-textarea"
+              className="w-full rounded-lg px-2.5 py-2 text-xs border resize-y"
+              style={{
+                background: 'var(--surface-2)',
+                borderColor: isDirty ? 'var(--border-strong)' : 'var(--border-subtle)',
+                color: 'var(--fg-primary)',
+              }}
+            />
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <span style={{ color: 'var(--fg-muted)' }}>
+                {updatedAt ? `上次保存：${updatedAt}` : '尚未保存个人备注'}
+                {isDirty ? ' · 有未保存修改' : ''}
+              </span>
+              <button
+                type="button"
+                disabled={savingNote || !isDirty}
+                onClick={() => void handleSaveNote()}
+                data-action="save-free-markdown"
+                className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium border transition-opacity disabled:opacity-50"
+                style={{
+                  background: isDirty ? 'var(--accent-soft)' : 'var(--surface-2)',
+                  borderColor: isDirty ? 'var(--border-strong)' : 'var(--border-subtle)',
+                  color: isDirty ? 'var(--accent)' : 'var(--fg-secondary)',
+                }}
+              >
+                <Save size={12} />
+                <span>{savingNote ? '保存中…' : '保存备注'}</span>
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Lazy Right-Side Glass-Box Detail Drawer */}
