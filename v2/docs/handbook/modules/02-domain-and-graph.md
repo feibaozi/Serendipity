@@ -25,7 +25,7 @@
   - 正向创建（`origin_type="direct_creation"`）：通过 `POST /api/v2/domains/config/chat`（LLM 向导，复用 `core/llm/prompts/domain_wizard.py`）交互生成草稿；
   - 反向创建（`origin_type="reverse_discovery"`）：承接[模块 01](01-market-tracking.md) 经 `approved` 治理通过的异动候选（`source_candidate_id`）。
 - **配置闸门（`validate_domain_draft`）与防护栏**：预览与保存共用同一套强校验——检查 `domain_id`、`history` 三字段、仅允许 `scoring_overrides_v2`（拒旧 `scoring_overrides`）、树形规模（1 根、≥5 一级子链、≥25 总节点、≥15 细分节点、≥15 去重六位代码、A 股细分映射 ≥60%、供给覆盖率 ≥70% 且代理数据必须标 `evidence_status="proxy"`）、唯一主定义（`proposal.definition`）防冲突、以及 `stock_profiles` 全覆盖且与本地证券主数据核对；同时 `wizard.py` 内置 `chain_quality_repair` 自动补齐缺失的 `object_identity` 并自动将无 `proposal` 的海外/非 A 股参考节点规范化为 `structural_group`，`has_business_materials()` 主动拦截 `【资料缺口】` 等占位文本假绿，`domains/initialization.py` 已对齐只读 QDC（`get_domain_qdc_market_coverage`）。
-- **异步后处理解耦**：配置原子写盘（`config/domains/*.yaml`、`config/chains/*.json`）后，自动派发异步 `profile="domain_creation"` 构建任务，**保存配置不等于图谱已就绪**。
+- **异步后处理解耦**：配置原子写盘（`config/domains/*.yaml`、`config/chains/*.json`）后，自动派发异步 `profile="domain_creation"` 构建任务（身份绑定 → 画像提取 → 建边与网络发布；图谱发布通过后自动串接 0-LLM `refresh_domain_snapshots(domain_id, lookback_days=30)` 补齐题材热度与瓶颈快照，实现新建领域一步 9/9 全绿），**保存配置不等于图谱已就绪**。
 
 ### 2.2 全局标准对象图谱、母画像、简卡与 Revision 发布
 - **核心源码**：`v2/backend/app/object_graph/{models,identity,repository,creation,resolution,service,manual,stock_preparation,company_materials,profiles,building,views,cards,relations,market_drivers,network,workflow}.py`

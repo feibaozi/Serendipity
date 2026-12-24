@@ -13,10 +13,10 @@
 | 维度 | 当前已落地实态（权威索引见 [05-status-and-gaps.md](../05-status-and-gaps.md)） |
 | :--- | :--- |
 | **里程碑与架构** | **Q1–Q6 全部 27 包（`Q1A–Q6F`）已收官并打标 `v2.7-quant-ai`**，并于 `v3.0-serendipity-os` 及包 `E3/E7` 演进为 **6 个 Serendipity 独门开箱 PIT 因子**（新增 `etf_passive_flow_5d_ratio`）+ **高频微观结构 6 特征日频蒸馏**（`quant_lake/microstructure/`）+ **`cn_factor_daily` 183 维防换皮正交照妖镜**（Top 5 Spearman + Top 3 Rank-OLS）；`/api/v2/quant/*` 共 **`88` 条**活跃路由（全站 **`364`** 条）；`serendipity_app.sqlite` 含 **20 张 `quant_*` 表**（全库 `167` 表含 `EG1` 补建的 2 张备注/气泡表与 `sqlite_sequence`），`qdc_market.sqlite` 保持 `0` 量化膨胀表 |
-| **前端工作台（`/?view=quant`）** | 独立懒加载（主包 `482.87 kB < 500 KB`），维持 **6 个顶级 Tab 零冗余**（Tab 2 单因子检验室新增默认展开弱底框 `FactorOrthogonalityGlassBoxCard` 183 维正交照妖镜与极值样本一键跳盘面总控 `1m` 分时并 `←` 保活退回），全站图表 **`0 <canvas>`（全 SVGRenderer）** |
+| **前端工作台（`/?view=quant`）** | 独立懒加载（主包 `482.53 kB < 500 KB`），维持 **6 个顶级 Tab 零冗余**（Tab 2 单因子检验室新增默认展开弱底框 `FactorOrthogonalityGlassBoxCard` 183 维正交照妖镜与极值样本一键跳盘面总控 `1m` 分时并 `←` 保活退回），全站图表 **`0 <canvas>`（全 SVGRenderer）** |
 | **已具备的数值 AI 能力** | ① 表格金融 ML：Rolling/Expanding + `PurgedEmbargoSplitter` + Ridge/Lasso/LightGBM（含 LambdaRank & 自定义 RankIC 早停）+ `SHAP` 漂移归因；② 本机 **RTX 5060 (8 GB) CUDA** 深度学习：`CrossSectionMLP` / `StockSeqGRU` / `StockSeqTransformer` / `IndustryChainGAT`；③ 受限算子树 GP 符号回归挖因子；④ **Q6E 前沿因果数值 AI**：纯 NumPy 因果前向滤波 Gaussian HMM（零 Viterbi/Smoother）、PyTorch 端到端费后可微组合学习 DFL（Net-Sharpe）、Multi-Pod 因果 EXP3-IX / 衰减 LinUCB Bandit 风险预算微调 |
 | **已具备的生成式 LLM 副驾与本地 GPU NLP 能力** | ① **Q6A–Q6C 四项受控 LLM 副驾**（接入 DPAPI UI 凭证池、强制 `confirm_paid_llm=true`、402/429 主备切槽 + `slot_health` 脱敏联动、全量审计落 `quant_copilot_run_v1`、自动化测试严格 `llm_calls=0`）；② **Q6D 本地 RTX 5060 零 Token 费用金融 NLP 工厂**（`Qwen3-Embedding-0.6B`） |
-| **数据跨度与已验范围** | 离线回归 `pytest -m core` **`250/250`** 全绿；`quant_lake/pit_panels/` 已扩展至 **`2022–2026` 5 年（`1,194` 交易日 / `6,286,910` 行）**；隔离双库双主题真浏览器验收（含 `style_value_bp` 181 维扫描 7.19s / `R²=99.5%` / `000050.XSHE` 1m 跳转与 `←` 保活）全通；`EG1` 正式库补表已获批完成，重启 `8703/5173` 后正式实盘目视态标为 **`未核实`** |
+| **数据跨度与已验范围** | 离线回归 `pytest -m core` **`251/251`** 全绿；`quant_lake/pit_panels/` 已扩展至 **`2022–2026` 5 年（`1,194` 交易日 / `6,286,910` 行）**；隔离双库双主题真浏览器验收（含 `style_value_bp` 181 维扫描 7.19s / `R²=99.5%` / `000050.XSHE` 1m 跳转与 `←` 保活）全通；`EG1` 正式库补表已获批完成，重启 `8703/5173` 后正式实盘目视态标为 **`未核实`** |
 
 ---
 

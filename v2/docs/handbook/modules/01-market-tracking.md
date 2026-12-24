@@ -39,11 +39,11 @@
     - **行情与资金深度（`GET /terminal/bars`、`/terminal/intraday`、`/terminal/chip-profile`）**：支持指数、ETF 与 **A 股个股**（含从量化工作坊极值样本一键跳转 `1m` 回放）的日/周/月 K 线与 `1m/5m/15m/30m/60m` 分时，支持分时 **MACD / KDJ / RSI / BOLL** 技术指标、基于 `cn_tick` 的单标的/六路分笔主动资金流、筹码峰及 `ERP` 副图叠加；
     - **资金矩阵与情绪生态（`GET /capital-matrix`、`/etf-passive-flow/market`、`/sentiment-ladder`、`/heat-crowding`、`/chip-inst-radar`）**：汇总六路资金流、龙虎榜、两融、连板天梯、ETF 每日 PCF 被动买盘 Top 20 与申万行业汇总（`E3`）、东财人气拥挤度四象限与概念 Top 15（`E4`），以及近期解禁/大宗/增减持/机构调研雷达带（`E2`）。
 - **前端 4 子视图 + 发现雷达（`WorkspacePage.tsx`、`features/workspace/{MacroErpAnchorCard,MarketTerminalView,MarketCapitalMatrix,MarketSentimentView,HeatCrowdingQuadrantCard,ChipInstRadarStrip,WorkspaceDeepAccordions}.tsx`）**：
-  - **今日驾驶舱**：Layer 1 指挥条 → Layer 2 情绪×因果 HMM 双印证 Bento + **`MacroErpAnchorCard` 宏观股债 ERP 玻璃箱卡** + 9 宽基纯 SVG → Layer 3 自选池 & 量化模拟盘快览 → 下半区 5 手风琴矩阵 + 右侧快查/新闻抽屉 + Obsidian 完整日报纯剪贴板卡片；
+  - **今日驾驶舱**：Layer 1 指挥条 → Layer 2 情绪×因果 HMM 双印证 Bento + **`MacroErpAnchorCard` 宏观股债 ERP 玻璃箱卡** + 9 宽基纯 SVG → Layer 3 自选池 & 量化模拟盘快览 → 下半区 5 有效手风琴矩阵（Lite-Barra 8 风格自动对齐、跨领域主线题材、东财 4 切片轮动、五维市场环境 QDC 现算拆解、今日规则判断与受控 AI 短评；已彻底清理退役「公共事实依据」/旧快照/旧动作复盘/重复海外手风琴）+ 右侧快查/新闻抽屉 + Obsidian 完整日报纯剪贴板卡片；
   - **行情与资金深度 / 资金矩阵与大盘结构 / 市场情绪与涨停生态 / 板块发现雷达**：均接入 `<KeepAlivePane>` 保活切换，切子视图不丢图元与筛选态，全量遵循 ADR-22 玻璃箱透明规范。
 
 ### 2.4 预期效果
-用户每日打开 `今日工作台` 即可在 30 秒内完成全站待办扫描、市场温度与因果 HMM 双印证、宽基/8 风格风口、个人自选异动、盘后模拟盘状态与 Top 5 高信号新闻溯源；向下按需展开 5 个记忆手风琴即可串联跨领域主线、东财 4 切片轮动与隔夜海外宏观，并一键复制 Obsidian 盘后完整日报或通过右侧快查与研究动作总线送入题材快检、量化工作坊与单 Agent 实验室。
+用户每日打开 `今日工作台` 即可在 30 秒内完成全站待办扫描、市场温度与因果 HMM 双印证、宏观股债 ERP 赔率锚、宽基/8 风格风口、个人自选异动、盘后模拟盘状态与 Top 5 高信号新闻溯源；向下按需展开 5 个精简手风琴即可串联 8 风格、跨领域主线、东财 4 切片轮动、五维环境拆解与规则判断/AI 短评（海外资产与商品统一收口至独立一级菜单 `06 外部参考`），并一键复制 Obsidian 盘后完整日报或通过右侧快查与研究动作总线送入题材快检、量化工作坊与单 Agent 实验室。
 
 ---
 
