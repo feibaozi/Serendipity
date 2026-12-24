@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as echarts from 'echarts';
 import {
   ArrowLeft,
@@ -25,7 +25,9 @@ import {
   type CockpitMacroDay,
   type CockpitStatusData,
 } from '../../api/workspace';
+import ChipProfileStrip from '../../components/charts/ChipProfileStrip';
 import { FluidTabs, MagicCard } from '../../components/ui';
+import { computeChipDistribution, type ChipBarInput } from '../../utils/chipDistribution';
 import { useTheme } from '../theme/ThemeProvider';
 
 const MarketCapitalMatrix = lazy(() => import('./MarketCapitalMatrix'));
@@ -96,6 +98,9 @@ export default function MarketTerminalView({
   const [assetType, setAssetType] = useState<'auto' | 'index' | 'etf'>('auto');
   const [mode, setMode] = useState<ChartMode>('1d');
   const [mainOverlay, setMainOverlay] = useState<MainOverlay>('ma');
+  const [showChipPeak, setShowChipPeak] = useState<boolean>(true);
+  const [hoveredBarIdx, setHoveredBarIdx] = useState<number | null>(null);
+  const [chipScaleVersion, setChipScaleVersion] = useState<number>(0);
   const [techPane, setTechPane] = useState<TechPane>('macd');
   const [intradayMainOverlay, setIntradayMainOverlay] = useState<IntradayMainOverlay>('vwap');
   const [intradaySubPane, setIntradaySubPane] = useState<IntradaySubPane>('macd');
@@ -862,6 +867,16 @@ export default function MarketTerminalView({
       chart.clear();
     }
 
+    let chipRafId: number | null = null;
+    const bumpChipScale = () => {
+      if (chipRafId != null) return;
+      chipRafId = window.requestAnimationFrame(() => {
+        chipRafId = null;
+        setChipScaleVersion((v) => v + 1);
+      });
+    };
+    bumpChipScale();
+
     const onClick = (params: { name?: string }) => {
       if (mode === '1d' && params.name && /^\d{4}-\d{2}-\d{2}$/.test(params.name)) {
         handleDrillIntoIntraday(params.name);
@@ -869,6 +884,21 @@ export default function MarketTerminalView({
     };
     chart.off('click');
     chart.on('click', onClick);
+
+    const onDataZoom = () => bumpChipScale();
+    chart.off('datazoom');
+    chart.on('datazoom', onDataZoom);
+
+    const onAxisPointer = (event: unknown) => {
+      if (isIntraday) return;
+      const ev = event as { axesInfo?: Array<{ value?: number }> };
+      const idx = ev.axesInfo?.[0]?.value;
+      if (typeof idx === 'number' && Number.isFinite(idx)) {
+        setHoveredBarIdx(Math.round(idx));
+      }
+    };
+    chart.off('updateAxisPointer');
+    chart.on('updateAxisPointer', onAxisPointer);
 
     // Also allow clicking empty space on a daily K-line date column via ZRender
     const zr = chart.getZr();
@@ -883,23 +913,74 @@ export default function MarketTerminalView({
         handleDrillIntoIntraday(bar.trade_day);
       }
     };
+    const onZrOut = () => setHoveredBarIdx(null);
     zr.off('click');
     zr.on('click', onZrClick);
+    zr.off('globalout');
+    zr.on('globalout', onZrOut);
 
     const onResize = () => {
       if (!chart.isDisposed() && el.clientWidth > 0 && el.clientHeight > 0) {
         chart.resize();
+        bumpChipScale();
       }
     };
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
     ro?.observe(el);
     window.addEventListener('resize', onResize, { passive: true });
     return () => {
+      if (chipRafId != null) window.cancelAnimationFrame(chipRafId);
       ro?.disconnect();
       window.removeEventListener('resize', onResize);
+      chart.off('datazoom', onDataZoom);
+      chart.off('updateAxisPointer', onAxisPointer);
       zr.off('click', onZrClick);
+      zr.off('globalout', onZrOut);
     };
-  }, [chartOption, mode, barsData]);
+  }, [chartOption, mode, barsData, isIntraday]);
+
+  const chipBars = useMemo<ChipBarInput[]>(() => {
+    const raw = barsData?.bars ?? [];
+    const out: ChipBarInput[] = [];
+    for (const b of raw) {
+      if (b.open == null || b.high == null || b.low == null || b.close == null) continue;
+      const vol = Number(b.volume ?? b.amount ?? 0);
+      out.push({
+        date: b.trade_day.slice(0, 10),
+        open: Number(b.open),
+        high: Number(b.high),
+        low: Number(b.low),
+        close: Number(b.close),
+        volume: Number.isFinite(vol) ? Math.max(0, vol) : 0,
+      });
+    }
+    return out;
+  }, [barsData]);
+
+  useEffect(() => {
+    setHoveredBarIdx(null);
+  }, [symbol, mode]);
+
+  const terminalChipDist = useMemo(() => {
+    if (isIntraday || !showChipPeak || chipBars.length < 2) return null;
+    const idx = hoveredBarIdx != null ? Math.min(Math.max(0, hoveredBarIdx), chipBars.length - 1) : chipBars.length - 1;
+    return computeChipDistribution(chipBars, idx);
+  }, [isIntraday, showChipPeak, chipBars, hoveredBarIdx]);
+
+  const terminalPriceToY = useCallback(
+    (price: number): number | null => {
+      void chipScaleVersion;
+      const chart = chartInstanceRef.current;
+      if (!chart || chart.isDisposed()) return null;
+      try {
+        const px = chart.convertToPixel({ yAxisIndex: 0 }, price);
+        return typeof px === 'number' && Number.isFinite(px) ? px : null;
+      } catch {
+        return null;
+      }
+    },
+    [chipScaleVersion],
+  );
 
   useEffect(() => {
     return () => {
@@ -1127,13 +1208,33 @@ export default function MarketTerminalView({
               </div>
             )}
 
-            {/* ECharts SVG Canvas */}
-            <div
-              ref={chartHostRef}
-              className="w-full min-w-0"
-              style={{ height: !isIntraday && macroOverlay ? 560 : 470 }}
-              data-testid="market-terminal-svg-chart"
-            />
+            {/* ECharts SVG Canvas + Right Moving Chip Peak Strip (K-line modes) */}
+            {(() => {
+              const hasOverlay = Boolean(barsData?.overlay && (barsData?.overlay_series?.length ?? 0) > 0);
+              const chartH = !isIntraday && macroOverlay ? 560 : 470;
+              const klinePlotBottom = Math.round(18 + chartH * (hasOverlay ? 0.44 : 0.54));
+              return (
+                <div className="flex w-full min-w-0" style={{ height: chartH }}>
+                  <div
+                    ref={chartHostRef}
+                    className="flex-1 min-w-0"
+                    style={{ height: chartH }}
+                    data-testid="market-terminal-svg-chart"
+                  />
+                  {!isIntraday && showChipPeak && chipBars.length >= 2 && (
+                    <ChipProfileStrip
+                      distribution={terminalChipDist}
+                      priceToY={terminalPriceToY}
+                      height={chartH}
+                      plotTop={18}
+                      plotBottom={klinePlotBottom}
+                      isDark={isDark}
+                      width={144}
+                    />
+                  )}
+                </div>
+              );
+            })()}
 
             {/* Intraday Tick-Level Flow Summary Strip */}
             {isIntraday && intradaySubPane === 'flow' && intradayData?.intraday_flow?.ready && (
@@ -1349,6 +1450,20 @@ export default function MarketTerminalView({
                         {ov === 'ma' ? 'MA 均线' : ov === 'boll' ? 'BOLL 布林' : '裸K'}
                       </button>
                     ))}
+                    <button
+                      type="button"
+                      onClick={() => setShowChipPeak((v) => !v)}
+                      className="px-2 py-0.5 rounded-md border text-[11px] font-semibold cursor-pointer"
+                      style={{
+                        background: showChipPeak ? 'var(--accent-soft)' : 'transparent',
+                        color: showChipPeak ? 'var(--accent)' : 'var(--fg-secondary)',
+                        borderColor: showChipPeak ? 'var(--accent)' : 'var(--border-subtle)',
+                      }}
+                      data-testid="terminal-chip-peak-toggle"
+                      title="开启/关闭右侧移动筹码峰（CYQ）"
+                    >
+                      筹码峰 {showChipPeak ? '开' : '关'}
+                    </button>
                   </div>
                 </div>
 

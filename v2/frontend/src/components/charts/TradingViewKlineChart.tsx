@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CandlestickSeries,
   ColorType,
@@ -10,12 +10,15 @@ import {
   type CandlestickData,
   type HistogramData,
   type IChartApi,
+  type ISeriesApi,
   type LineData,
   type SeriesMarker,
   type Time,
 } from 'lightweight-charts';
 import { useTheme } from '../../features/theme/ThemeProvider';
+import { computeChipDistribution } from '../../utils/chipDistribution';
 import { FluidTabs, MagicCard } from '../ui';
+import ChipProfileStrip from './ChipProfileStrip';
 
 export interface StockDailyBarInput {
   date: string;
@@ -81,9 +84,12 @@ export default function TradingViewKlineChart({
   const { theme } = useTheme();
   const isLight = theme === 'light';
   const [adjustMode, setAdjustMode] = useState<AdjustMode>('hfq');
+  const [showChipPeak, setShowChipPeak] = useState<boolean>(true);
   const [hovered, setHovered] = useState<NormalizedBar | null>(null);
+  const [scaleVersion, setScaleVersion] = useState<number>(0);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
+  const candleSeriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
 
   const normalized = useMemo<NormalizedBar[]>(() => {
     const valid = [...bars]
@@ -141,6 +147,38 @@ export default function TradingViewKlineChart({
     return map;
   }, [normalized]);
 
+  const barIndexMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (let i = 0; i < normalized.length; i++) map.set(normalized[i].date, i);
+    return map;
+  }, [normalized]);
+
+  const activeChipIndex = useMemo(() => {
+    if (!normalized.length) return -1;
+    if (hovered) {
+      const idx = barIndexMap.get(hovered.date);
+      if (idx !== undefined) return idx;
+    }
+    return normalized.length - 1;
+  }, [normalized.length, hovered, barIndexMap]);
+
+  const chipDistribution = useMemo(() => {
+    if (!showChipPeak || activeChipIndex < 0) return null;
+    return computeChipDistribution(normalized, activeChipIndex);
+  }, [showChipPeak, normalized, activeChipIndex]);
+
+  const priceToY = useCallback(
+    (price: number): number | null => {
+      // Touch scaleVersion so React re-evaluates coordinates on zoom/pan
+      void scaleVersion;
+      const series = candleSeriesRef.current;
+      if (!series) return null;
+      const coord = series.priceToCoordinate(price);
+      return coord == null ? null : Number(coord);
+    },
+    [scaleVersion],
+  );
+
   const exDividendCount = useMemo(
     () => normalized.filter((b) => b.exDividend).length,
     [normalized],
@@ -192,6 +230,7 @@ export default function TradingViewKlineChart({
       wickUpColor: upColor,
       wickDownColor: downColor,
     });
+    candleSeriesRef.current = candleSeries;
 
     const volumeSeries = chart.addSeries(HistogramSeries, {
       priceFormat: { type: 'volume' },
@@ -308,6 +347,18 @@ export default function TradingViewKlineChart({
 
     chart.timeScale().fitContent();
 
+    let rafId: number | null = null;
+    const bumpScale = () => {
+      if (rafId != null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        setScaleVersion((v) => v + 1);
+      });
+    };
+    bumpScale();
+
+    chart.timeScale().subscribeVisibleLogicalRangeChange(bumpScale);
+
     chart.subscribeCrosshairMove((param) => {
       if (!param.time) {
         setHovered(null);
@@ -324,21 +375,26 @@ export default function TradingViewKlineChart({
             const rect = entries[0]?.contentRect;
             if (rect && rect.width > 0) {
               chart.applyOptions({ width: Math.floor(rect.width) });
+              bumpScale();
             }
           });
     const onWindowResize = () => {
       if (container.clientWidth > 0) {
         chart.applyOptions({ width: Math.floor(container.clientWidth) });
+        bumpScale();
       }
     };
     window.addEventListener('resize', onWindowResize, { passive: true });
     observer?.observe(container);
 
     return () => {
+      if (rafId != null) window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', onWindowResize);
       observer?.disconnect();
+      chart.timeScale().unsubscribeVisibleLogicalRangeChange(bumpScale);
       chart.remove();
       chartRef.current = null;
+      candleSeriesRef.current = null;
     };
   }, [normalized, barMap, isLight, suspensions, stIntervals]);
 
@@ -362,16 +418,33 @@ export default function TradingViewKlineChart({
           </div>
         </div>
 
-        <FluidTabs<AdjustMode>
-          options={[
-            { id: 'hfq', label: '后复权 hfq' },
-            { id: 'raw', label: '不复权 raw' },
-          ]}
-          value={adjustMode}
-          onChange={setAdjustMode}
-          ariaLabel="K 线复权口径切换"
-          layoutId={`kline-adjust-${symbol}`}
-        />
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowChipPeak((v) => !v)}
+            className="px-2.5 py-1 rounded-lg border text-xs font-semibold cursor-pointer transition-colors"
+            style={{
+              background: showChipPeak ? 'var(--accent-soft)' : 'var(--surface-2)',
+              color: showChipPeak ? 'var(--accent)' : 'var(--fg-muted)',
+              borderColor: showChipPeak ? 'var(--accent)' : 'var(--border-subtle)',
+            }}
+            data-testid="kline-chip-peak-toggle"
+            title="开启/关闭右侧移动筹码峰（CYQ）"
+          >
+            筹码峰 {showChipPeak ? '开' : '关'}
+          </button>
+
+          <FluidTabs<AdjustMode>
+            options={[
+              { id: 'hfq', label: '后复权 hfq' },
+              { id: 'raw', label: '不复权 raw' },
+            ]}
+            value={adjustMode}
+            onChange={setAdjustMode}
+            ariaLabel="K 线复权口径切换"
+            layoutId={`kline-adjust-${symbol}`}
+          />
+        </div>
       </div>
 
       {/* Live Crosshair OHLCV Readout Strip */}
@@ -417,7 +490,7 @@ export default function TradingViewKlineChart({
         )}
       </div>
 
-      {/* TradingView Canvas Container */}
+      {/* TradingView Canvas Container + Right Moving Chip Peak Strip */}
       <div
         className="rounded-xl overflow-hidden border relative flex-1"
         style={{
@@ -427,7 +500,20 @@ export default function TradingViewKlineChart({
         }}
       >
         {normalized.length > 0 ? (
-          <div ref={containerRef} className="w-full h-[500px]" aria-label="交互式 K 线图画布" />
+          <div className="flex w-full h-[500px] min-w-0">
+            <div ref={containerRef} className="flex-1 min-w-0 h-[500px]" aria-label="交互式 K 线图画布" />
+            {showChipPeak && (
+              <ChipProfileStrip
+                distribution={chipDistribution}
+                priceToY={priceToY}
+                height={500}
+                plotTop={18}
+                plotBottom={386}
+                isDark={!isLight}
+                width={148}
+              />
+            )}
+          </div>
         ) : (
           <div className="h-[500px] flex items-center justify-center text-xs" style={{ color: 'var(--fg-muted)' }}>
             当前观察日区间内无可用 QDC K 线行情数据。
