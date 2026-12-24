@@ -21,8 +21,9 @@ import type { SectionKey } from '../shell/navigation';
 import { ChainHeatmapPanel } from '../domains/ChainHeatmapPanel';
 import { DomainNodeDetailDrawer } from '../domains/DomainNodeDetailDrawer';
 import { DomainOverviewBar, DomainOverviewPanel } from '../domains/DomainOverviewBar';
-import { ChainGraphView, FactCoverageSummaryPanel, ThemeRankPanel } from '../domains/ThemeRankPanel';
+import { FactCoverageSummaryPanel, ThemeRankPanel } from '../domains/ThemeRankPanel';
 
+const ChainGraphView = lazy(() => import('../domains/ChainGraphView'));
 const ResearchNoteAndSignalsCard = lazy(() => import('../../components/research/ResearchNoteAndSignalsCard'));
 
 export interface DomainPageContext {
@@ -243,12 +244,14 @@ export function DomainPage({
 
             {heroMode === 'mindmap' ? (
               <article className="panel" data-testid="domain-chain-mindmap-panel">
-                <ChainGraphView
-                  opportunities={chainOpportunities}
-                  heatmap={chainHeatmap}
-                  selectedNodeId={selectedTheme}
-                  onSelect={handleInspectNode}
-                />
+                <Suspense fallback={<div className="data-state">加载产业链思维导图中…</div>}>
+                  <ChainGraphView
+                    opportunities={chainOpportunities}
+                    heatmap={chainHeatmap}
+                    selectedNodeId={selectedTheme}
+                    onSelect={handleInspectNode}
+                  />
+                </Suspense>
               </article>
             ) : (
               <ChainHeatmapPanel

@@ -1092,22 +1092,129 @@
   opacity: .5;
 }
 
+.chain-graph-workspace.is-fullscreen {
+  position: fixed;
+  inset: 16px;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.38);
+}
+
+.chain-graph-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.chain-graph-bar-left,
+.chain-graph-bar-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.chain-graph-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--text);
+  margin-right: 4px;
+}
+
+.chain-graph-select {
+  height: 28px;
+  max-width: 156px;
+  padding: 0 8px;
+  border: 1px solid #c9d8de;
+  border-radius: 6px;
+  background: #fff;
+  color: #315d6e;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.chain-graph-btn-group {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #c9d8de;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.chain-graph-btn-group .chain-graph-action,
+.chain-graph-icon-btn,
+.chain-graph-zoom-label {
+  height: 26px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #315d6e;
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 7px;
+  cursor: pointer;
+}
+
+.chain-graph-icon-btn {
+  width: 26px;
+  padding: 0;
+}
+
+.chain-graph-zoom-label {
+  min-width: 42px;
+  font-variant-numeric: tabular-nums;
+  border-left: 1px solid #e2ecef;
+  border-right: 1px solid #e2ecef;
+}
+
+.chain-graph-icon-btn:hover,
+.chain-graph-zoom-label:hover {
+  background: #eef7f8;
+  color: #245d73;
+}
+
 .chain-graph-frame {
   width: 100%;
   max-width: 100%;
-  max-height: min(72vh, 760px);
+  min-height: 220px;
+  max-height: 460px;
   overflow: auto;
   border: 1px solid #dbe4e9;
   border-radius: 8px;
   background: #fbfdfd;
+  cursor: grab;
+  user-select: none;
+}
+
+.chain-graph-frame.is-dragging {
+  cursor: grabbing;
+}
+
+.chain-graph-workspace.is-fullscreen .chain-graph-frame {
+  flex: 1 1 auto;
+  max-height: none;
+  height: 100%;
 }
 
 .chain-graph-svg {
   display: block;
-  width: auto;
-  min-width: 920px;
+  min-width: 0;
   max-width: none;
-  height: auto;
 }
 
 .chain-graph-lane {
@@ -1118,7 +1225,7 @@
 
 .chain-graph-layer-label {
   fill: #6f8089;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 800;
 }
 
@@ -1160,14 +1267,47 @@
 
 .chain-graph-node-name {
   fill: #17212b;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 800;
 }
 
 .chain-graph-node-score {
   fill: #245d73;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 800;
+}
+
+.chain-graph-fold-btn {
+  cursor: pointer;
+  outline: none;
+}
+
+.chain-graph-fold-btn rect {
+  fill: #fff;
+  stroke: #9eb6c0;
+  stroke-width: 1.2;
+  transition: fill .15s ease, stroke .15s ease;
+}
+
+.chain-graph-fold-btn text {
+  fill: #315d6e;
+  font-size: 9.5px;
+  font-weight: 800;
+  pointer-events: none;
+}
+
+.chain-graph-fold-btn.is-collapsed rect {
+  fill: #e0f2f1;
+  stroke: #2e7d78;
+}
+
+.chain-graph-fold-btn.is-collapsed text {
+  fill: #1f5f5b;
+}
+
+.chain-graph-fold-btn:hover rect {
+  stroke: #245d73;
+  fill: #eef7f8;
 }
 
 .chain-graph-edge.is-active {
@@ -1200,11 +1340,43 @@
 }
 
 [data-theme='dark'] .chain-graph-action,
+[data-theme='dark'] .chain-graph-select,
+[data-theme='dark'] .chain-graph-btn-group,
 [data-theme='dark'] .chain-graph-scope-nav > button,
 [data-theme='dark'] .chain-graph-scope-nav select {
   background: var(--surface-2);
   border-color: var(--border-subtle);
   color: var(--fg-primary);
+}
+
+[data-theme='dark'] .chain-graph-icon-btn,
+[data-theme='dark'] .chain-graph-zoom-label {
+  color: var(--fg-primary);
+  border-color: var(--border-subtle);
+}
+
+[data-theme='dark'] .chain-graph-icon-btn:hover,
+[data-theme='dark'] .chain-graph-zoom-label:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+[data-theme='dark'] .chain-graph-fold-btn rect {
+  fill: #0f172a;
+  stroke: rgba(148, 163, 184, 0.48);
+}
+
+[data-theme='dark'] .chain-graph-fold-btn text {
+  fill: #cbd5e1;
+}
+
+[data-theme='dark'] .chain-graph-fold-btn.is-collapsed rect {
+  fill: rgba(45, 212, 191, 0.18);
+  stroke: var(--accent);
+}
+
+[data-theme='dark'] .chain-graph-fold-btn.is-collapsed text {
+  fill: var(--accent);
 }
 
 [data-theme='dark'] .chain-graph-action:hover:not(:disabled),

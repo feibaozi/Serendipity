@@ -5,7 +5,6 @@ export {
 } from './DomainOverviewBar';
 export { ChainHeatmapPanel } from './ChainHeatmapPanel';
 export {
-  ChainGraphView,
   ChainOpportunityPanel,
   FactCoverageSummaryPanel,
   ThemeFactScoreSummaryPanel,
