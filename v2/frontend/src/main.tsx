@@ -1047,7 +1047,7 @@ function App() {
             >
               <StockResearchView
                 context={{
-                  section: view === 'stock' && section !== 'signals' ? 'profile' : section,
+                  section: view === 'stock' && section !== 'signals' && section !== 'compare' ? 'profile' : section,
                   domains,
                   themes: domainState.themes,
                   chainOpportunities: domainState.chainOpportunities,

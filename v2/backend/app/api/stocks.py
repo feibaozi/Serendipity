@@ -9,6 +9,7 @@ from app.db.connection import get_market_db_path
 from app.stock_research.chip_and_inst import get_stock_chip_and_inst_intel
 from app.stock_research.fundamentals_deep import get_stock_fundamentals_deep
 from app.stock_research.peer_comps import get_stock_peer_comps
+from app.stock_research.stock_compare import compare_stocks
 from app.quant_studio.etf_passive_flow import get_stock_etf_passive_flow
 from app.stock_research.graph_exposure import get_stock_graph_exposure
 from app.stock_research.heat_and_cb import get_stock_heat_and_cb
@@ -35,6 +36,15 @@ class PeerCompsRequest(BaseModel):
     domain_id: str | None = Field(default=None, max_length=100)
     node_id: str | None = Field(default=None, max_length=120)
     board_code: str | None = Field(default=None, max_length=40)
+    as_of_date: str | None = Field(default=None, max_length=10)
+    qdc_root: str | None = Field(default=None, max_length=300)
+
+
+class StockCompareRequest(BaseModel):
+    symbols: list[str] = Field(min_length=2, max_length=4)
+    window_days: int = Field(default=60)
+    benchmark: str = Field(default="000300.XSHG")
+    adjust: str = Field(default="hfq")
     as_of_date: str | None = Field(default=None, max_length=10)
     qdc_root: str | None = Field(default=None, max_length=300)
 
@@ -210,6 +220,23 @@ def stock_peer_comps(payload: PeerCompsRequest) -> StockProfileResponse:
             domain_id=payload.domain_id,
             node_id=payload.node_id,
             board_code=payload.board_code,
+            as_of_date=payload.as_of_date,
+            qdc_root=payload.qdc_root,
+        )
+    except ValueError as exc:
+        return StockProfileResponse(ok=False, data=None, error=str(exc))
+    return StockProfileResponse(ok=True, data=data, error=None)
+
+
+@router.post("/compare", response_model=StockProfileResponse)
+def stock_compare(payload: StockCompareRequest) -> StockProfileResponse:
+    """Read-only 2-4 stock aligned NAV, excess return, CYQ chip summary & 6D radar compare (0 LLM)."""
+    try:
+        data = compare_stocks(
+            payload.symbols,
+            window_days=payload.window_days,
+            benchmark=payload.benchmark,
+            adjust=payload.adjust,
             as_of_date=payload.as_of_date,
             qdc_root=payload.qdc_root,
         )

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import {
   fetchResearchComparison,
   fetchResearchComparisonMatrix,
@@ -53,6 +53,8 @@ import {
   type ResearchSettlementBatchProgress,
 } from './ResearchTrackingPanels';
 import { StockPanel, TradeSignalSummaryPanel } from './StockPanel';
+
+const StockCompareWorkbench = lazy(() => import('./StockCompareWorkbench'));
 
 export function useResearchTrackingState({
   view,
@@ -644,6 +646,13 @@ export function useResearchTrackingState({
 }
 
 export function StockResearchView({ context }: { context: ResearchPageContext }) {
+  if (context.section === 'compare') {
+    return (
+      <Suspense fallback={<div className="data-state">正在按需加载多股同屏对比工作台…</div>}>
+        <StockCompareWorkbench onPickStock={context.pickStock} />
+      </Suspense>
+    );
+  }
   return (
     <ResearchPage
       components={{

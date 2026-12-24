@@ -1070,3 +1070,82 @@ export function fetchStockPeerComps(
 ): Promise<ApiResponse<PeerCompsData>> {
   return postJson<ApiResponse<PeerCompsData>>('/api/v2/stocks/peer-comps', payload);
 }
+
+/* ---------- Wave 2 · R3: Multi-Stock Compare Workbench ---------- */
+
+export interface StockComparePayload {
+  symbols: string[];
+  window_days?: 20 | 60 | 120 | 250;
+  benchmark?: '000300.XSHG' | 'none';
+  adjust?: 'hfq' | 'raw';
+  as_of_date?: string;
+}
+
+export interface StockCompareItem {
+  code6: string;
+  symbol: string;
+  name: string;
+  industry: string | null;
+  nav_series: Array<number | null>;
+  excess_series: Array<number | null>;
+  risk: {
+    period_return_pct: number | null;
+    excess_return_pct: number | null;
+    max_drawdown_pct: number | null;
+    annualized_volatility_pct: number | null;
+    sharpe_rough: number | null;
+  };
+  chip: {
+    winner_rate_pct: number | null;
+    avg_cost: number | null;
+    avg_cost_deviation_pct: number | null;
+    concentration_90_pct: number | null;
+  };
+  radar: {
+    valuation_cheapness: number;
+    growth: number;
+    profitability: number;
+    momentum: number;
+    capital_flow: number;
+    chip_profit: number;
+    missing_dims: string[];
+  };
+  metrics: {
+    close: number | null;
+    market_cap_yuan: number | null;
+    pe_ttm: number | null;
+    pe_3y_percentile: number | null;
+    pb: number | null;
+    ps_ttm: number | null;
+    revenue_yoy_pct: number | null;
+    netprofit_yoy_pct: number | null;
+    gross_margin_pct: number | null;
+    net_margin_pct: number | null;
+    roe_pct: number | null;
+    debt_to_assets_pct: number | null;
+    main_net_5d_yuan: number | null;
+  };
+}
+
+export interface StockCompareData {
+  window_days: number;
+  benchmark: string;
+  adjust: string;
+  as_of_date: string | null;
+  dates: string[];
+  benchmark_nav: Array<number | null>;
+  benchmark_return_pct: number | null;
+  stocks: StockCompareItem[];
+  contract: {
+    writes_performed: boolean;
+    llm_calls: number;
+    missing_policy: string;
+    sources: string[];
+  };
+}
+
+export function fetchStockCompare(
+  payload: StockComparePayload,
+): Promise<ApiResponse<StockCompareData>> {
+  return postJson<ApiResponse<StockCompareData>>('/api/v2/stocks/compare', payload);
+}

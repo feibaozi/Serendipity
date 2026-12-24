@@ -3,6 +3,7 @@ import {
   Activity,
   BarChart3,
   CalendarClock,
+  Columns3,
   LineChart,
   Network,
   Play,
@@ -103,18 +104,34 @@ export function ZoneSubNav({
     );
   }
   if (view === 'stock' || view === 'research' || view === 'backtest') {
-    const opts: Array<{ id: 'stock' | 'research' | 'backtest'; label: string; icon: React.ReactNode }> = [
+    type StockZoneTabId = 'stock' | 'compare' | 'research' | 'backtest';
+    const activeTab: StockZoneTabId = view === 'stock' && section === 'compare' ? 'compare' : view;
+    const opts: Array<{ id: StockZoneTabId; label: string; icon: React.ReactNode }> = [
       { id: 'stock', label: '个股尽调', icon: <Target size={14} /> },
+      { id: 'compare', label: '多股对比', icon: <Columns3 size={14} /> },
       { id: 'research', label: '假设账本', icon: <CalendarClock size={14} /> },
       { id: 'backtest', label: '题材快检', icon: <LineChart size={14} /> },
     ];
     return (
       <div className="section-nav" data-testid="zone-subnav-stock" aria-label="个股验证子视图切换">
         <span className="section-nav-caption">个股验证</span>
-        <FluidTabs<'stock' | 'research' | 'backtest'>
+        <FluidTabs<StockZoneTabId>
           options={opts}
-          value={view}
-          onChange={(next) => (onNavigate ? onNavigate(next) : onChangeView(next))}
+          value={activeTab}
+          onChange={(next) => {
+            if (next === 'compare') {
+              if (onNavigate) onNavigate('stock', 'compare');
+              else onChangeView('stock');
+              return;
+            }
+            if (next === 'stock') {
+              if (onNavigate) onNavigate('stock', 'profile');
+              else onChangeView('stock');
+              return;
+            }
+            if (onNavigate) onNavigate(next);
+            else onChangeView(next);
+          }}
           ariaLabel="个股验证视图切换"
           layoutId="zone-subnav-stock"
           size="md"
@@ -138,6 +155,7 @@ export type SectionKey =
   | 'settlement'
   | 'comparison'
   | 'profile'
+  | 'compare'
   | 'signals'
   | 'radar'
   | 'candidates'
@@ -218,6 +236,9 @@ export function normalizeSection(view: ViewKey, value: string | null | undefined
   if (view === 'research' && (value === 'profile' || value === 'signals')) {
     return value;
   }
+  if (view === 'stock' && (value === 'profile' || value === 'compare' || value === 'signals')) {
+    return value;
+  }
   // Preserve 100% backward compatibility with legacy ?view=domain&section=themes URLs
   if (view === 'domain' && value === 'themes') {
     return 'monitor';
@@ -228,7 +249,11 @@ export function normalizeSection(view: ViewKey, value: string | null | undefined
 }
 
 export function readSectionFromUrl(view: ViewKey): SectionKey {
-  return normalizeSection(view, new URLSearchParams(window.location.search).get('section'));
+  const params = new URLSearchParams(window.location.search);
+  if (view === 'stock' && params.get('compare') && !params.get('section')) {
+    return 'compare';
+  }
+  return normalizeSection(view, params.get('section'));
 }
 
 export function SectionNav({ view, section, onChange }: { view: ViewKey; section: SectionKey; onChange: (section: SectionKey) => void }) {
