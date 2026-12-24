@@ -154,7 +154,7 @@ def _resolve_symbols_from_board(
     as_of_date: str | None,
     market_db_path: Path | None,
 ) -> tuple[list[dict[str, Any]], str, str | None]:
-    db_path = market_db_path or get_market_db_path(configured_only=True)
+    db_path = market_db_path or get_market_db_path(configured_only=False)
     if db_path is None or not Path(db_path).exists():
         raise ValueError("Market database is unavailable for board_code lookup")
     bcode = board_code.strip().upper()
@@ -260,7 +260,7 @@ def get_stock_peer_comps(
     quant_lake_root: str | Path | None = None,
 ) -> dict[str, Any]:
     """Batch read-only peer comps matrix over up to 60 A-share stocks (0 LLM)."""
-    db_path = Path(market_db_path) if market_db_path else get_market_db_path(configured_only=True)
+    db_path = Path(market_db_path) if market_db_path else get_market_db_path(configured_only=False)
     root = Path(qdc_root).resolve() if qdc_root else default_qdc_root()
 
     source_mode: str

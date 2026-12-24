@@ -93,17 +93,28 @@ function isoWeekKey(dateStr: string): string {
 function aggregateWeeklyBars(dailyBars: NormalizedBar[]): NormalizedBar[] {
   if (!dailyBars.length) return [];
   const out: NormalizedBar[] = [];
+  const vwapWeightedSums: number[] = [];
+  const vwapVolSums: number[] = [];
   let curKey = '';
   let bucket: NormalizedBar | null = null;
+  let wSum = 0;
+  let vSum = 0;
   for (const b of dailyBars) {
     const wk = isoWeekKey(b.date);
+    const barVwap = b.vwap != null && Number.isFinite(b.vwap) ? b.vwap : b.close;
     if (wk !== curKey || !bucket) {
-      if (bucket) out.push(bucket);
+      if (bucket) {
+        out.push(bucket);
+        vwapWeightedSums.push(wSum);
+        vwapVolSums.push(vSum);
+      }
       curKey = wk;
       bucket = {
         ...b,
         exDividend: b.exDividend,
       };
+      wSum = barVwap * b.volume;
+      vSum = b.volume;
     } else {
       bucket.date = b.date;
       bucket.high = Math.max(bucket.high, b.high);
@@ -113,13 +124,18 @@ function aggregateWeeklyBars(dailyBars: NormalizedBar[]): NormalizedBar[] {
       bucket.amount += b.amount;
       bucket.hfqFactor = b.hfqFactor;
       bucket.exDividend = bucket.exDividend || b.exDividend;
+      wSum += barVwap * b.volume;
+      vSum += b.volume;
     }
   }
-  if (bucket) out.push(bucket);
+  if (bucket) {
+    out.push(bucket);
+    vwapWeightedSums.push(wSum);
+    vwapVolSums.push(vSum);
+  }
   for (let i = 0; i < out.length; i++) {
     const item = out[i];
-    const mult = item.volume > 0 && item.amount > 0 ? item.amount / item.volume : null;
-    item.vwap = mult != null ? mult : null;
+    item.vwap = vwapVolSums[i] > 0 ? vwapWeightedSums[i] / vwapVolSums[i] : null;
     const prevClose = i > 0 ? out[i - 1].close : item.open;
     item.pctChange = prevClose > 0 ? ((item.close - prevClose) / prevClose) * 100 : null;
   }

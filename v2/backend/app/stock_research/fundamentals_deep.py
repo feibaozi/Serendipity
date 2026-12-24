@@ -265,7 +265,7 @@ def _load_valuation_series(
             pass
 
     # 2. Overlay authoritative qdc_market.sqlite stock_valuation_daily (?mode=ro)
-    db_path = market_db_path or get_market_db_path(configured_only=True)
+    db_path = market_db_path or get_market_db_path(configured_only=False)
     if db_path is not None and Path(db_path).exists():
         con = connect_ro(db_path)
         try:
