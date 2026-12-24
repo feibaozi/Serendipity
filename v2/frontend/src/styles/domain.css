@@ -1170,6 +1170,108 @@
   font-weight: 800;
 }
 
+.chain-graph-edge.is-active {
+  stroke: var(--accent, #2e7d78);
+  stroke-width: 2.3;
+  opacity: 0.95;
+}
+
+.chain-graph-node.heat-up rect {
+  stroke: rgba(244, 63, 94, 0.55);
+  fill: rgba(244, 63, 94, 0.06);
+}
+
+.chain-graph-node.heat-down rect {
+  stroke: rgba(16, 185, 129, 0.55);
+  fill: rgba(16, 185, 129, 0.06);
+}
+
+/* Dark theme support for mind-map SVG graph */
+[data-theme='dark'] .chain-graph-toolbar strong {
+  color: var(--fg-primary);
+}
+
+[data-theme='dark'] .chain-graph-toolbar small {
+  color: var(--fg-muted);
+}
+
+[data-theme='dark'] .chain-graph-toolbar .chain-graph-breadcrumb {
+  color: var(--accent);
+}
+
+[data-theme='dark'] .chain-graph-action,
+[data-theme='dark'] .chain-graph-scope-nav > button,
+[data-theme='dark'] .chain-graph-scope-nav select {
+  background: var(--surface-2);
+  border-color: var(--border-subtle);
+  color: var(--fg-primary);
+}
+
+[data-theme='dark'] .chain-graph-action:hover:not(:disabled),
+[data-theme='dark'] .chain-graph-scope-nav > button.active,
+[data-theme='dark'] .chain-graph-scope-nav > button:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+[data-theme='dark'] .chain-graph-scope-nav label span {
+  color: var(--fg-muted);
+}
+
+[data-theme='dark'] .chain-graph-frame {
+  border-color: var(--border-subtle);
+  background: rgba(8, 13, 24, 0.65);
+}
+
+[data-theme='dark'] .chain-graph-lane {
+  fill: rgba(255, 255, 255, 0.025);
+  stroke: rgba(148, 163, 184, 0.14);
+}
+
+[data-theme='dark'] .chain-graph-layer-label {
+  fill: #94a3b8;
+}
+
+[data-theme='dark'] .chain-graph-edge {
+  stroke: rgba(148, 163, 184, 0.45);
+}
+
+[data-theme='dark'] .chain-graph-node rect {
+  fill: rgba(15, 23, 42, 0.88);
+  stroke: rgba(148, 163, 184, 0.28);
+}
+
+[data-theme='dark'] .chain-graph-node.heat-up rect {
+  fill: rgba(244, 63, 94, 0.12);
+  stroke: rgba(251, 113, 133, 0.55);
+}
+
+[data-theme='dark'] .chain-graph-node.heat-down rect {
+  fill: rgba(16, 185, 129, 0.12);
+  stroke: rgba(52, 211, 153, 0.55);
+}
+
+[data-theme='dark'] .chain-graph-node:hover rect,
+[data-theme='dark'] .chain-graph-node:focus rect {
+  fill: rgba(45, 212, 191, 0.14);
+  stroke: var(--accent);
+}
+
+[data-theme='dark'] .chain-graph-node.selected rect {
+  fill: rgba(45, 212, 191, 0.18);
+  stroke: var(--accent);
+  stroke-width: 2.2;
+}
+
+[data-theme='dark'] .chain-graph-node-name {
+  fill: #f1f5f9;
+}
+
+[data-theme='dark'] .chain-graph-node-score {
+  fill: #94a3b8;
+}
+
 .chain-opportunity-layout {
   display: grid;
   grid-template-columns: minmax(0, 1.18fr) minmax(380px, 0.82fr);

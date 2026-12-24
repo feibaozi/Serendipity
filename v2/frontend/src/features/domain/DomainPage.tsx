@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState, type ComponentType } from 'react';
+import { Flame, GitBranch } from 'lucide-react';
 import type {
   ChainOpportunity,
   DailyResearchBrief,
@@ -20,7 +21,7 @@ import type { SectionKey } from '../shell/navigation';
 import { ChainHeatmapPanel } from '../domains/ChainHeatmapPanel';
 import { DomainNodeDetailDrawer } from '../domains/DomainNodeDetailDrawer';
 import { DomainOverviewBar, DomainOverviewPanel } from '../domains/DomainOverviewBar';
-import { FactCoverageSummaryPanel, ThemeRankPanel } from '../domains/ThemeRankPanel';
+import { ChainGraphView, FactCoverageSummaryPanel, ThemeRankPanel } from '../domains/ThemeRankPanel';
 
 const ResearchNoteAndSignalsCard = lazy(() => import('../../components/research/ResearchNoteAndSignalsCard'));
 
@@ -133,6 +134,7 @@ export function DomainPage({
     const raw = new URLSearchParams(window.location.search).get('section');
     return raw === 'themes';
   });
+  const [heroMode, setHeroMode] = useState<'mindmap' | 'heatmap'>('mindmap');
 
   useEffect(() => {
     if (section === 'themes') {
@@ -197,15 +199,66 @@ export function DomainPage({
             onRefreshSnapshots={refreshSnapshots}
           />
 
-          {/* Full-Width Supply Chain Heatmap */}
-          <div className="min-w-0" data-testid="domain-heatmap-fullwidth">
-            <ChainHeatmapPanel
-              heatmap={chainHeatmap}
-              loading={chainHeatmapLoading}
-              error={chainHeatmapError}
-              selectedNodeId={selectedTheme}
-              onSelectNode={handleInspectNode}
-            />
+          {/* Full-Width Hero: Interactive Industry Chain Mind-Map Graph (default) ↔ QDC Heatmap Cards */}
+          <div className="min-w-0 space-y-2.5" data-testid="domain-heatmap-fullwidth">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <div className="inline-flex rounded-lg border border-[var(--border)] overflow-hidden" role="tablist" aria-label="产业链视图模式">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={heroMode === 'mindmap'}
+                  onClick={() => setHeroMode('mindmap')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    heroMode === 'mindmap'
+                      ? 'bg-[var(--accent)] text-white'
+                      : 'bg-[var(--surface-2)] text-[var(--muted)] hover:text-[var(--text)]'
+                  }`}
+                  data-testid="domain-hero-mode-mindmap"
+                >
+                  <GitBranch size={13} />
+                  <span>产业链思维导图</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={heroMode === 'heatmap'}
+                  onClick={() => setHeroMode('heatmap')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    heroMode === 'heatmap'
+                      ? 'bg-[var(--accent)] text-white'
+                      : 'bg-[var(--surface-2)] text-[var(--muted)] hover:text-[var(--text)]'
+                  }`}
+                  data-testid="domain-hero-mode-heatmap"
+                >
+                  <Flame size={13} />
+                  <span>QDC 分层热力卡片</span>
+                </button>
+              </div>
+              <span className="text-[11px] text-[var(--muted)]">
+                {heroMode === 'mindmap'
+                  ? '节点已叠加最新 1D 涨跌色标；单击查明细抽屉，双击聚焦子链'
+                  : '支持等权中位 / 纯度加权与多周期涨跌、主力净额热力对比'}
+              </span>
+            </div>
+
+            {heroMode === 'mindmap' ? (
+              <article className="panel" data-testid="domain-chain-mindmap-panel">
+                <ChainGraphView
+                  opportunities={chainOpportunities}
+                  heatmap={chainHeatmap}
+                  selectedNodeId={selectedTheme}
+                  onSelect={handleInspectNode}
+                />
+              </article>
+            ) : (
+              <ChainHeatmapPanel
+                heatmap={chainHeatmap}
+                loading={chainHeatmapLoading}
+                error={chainHeatmapError}
+                selectedNodeId={selectedTheme}
+                onSelectNode={handleInspectNode}
+              />
+            )}
           </div>
 
           {/* 7:5 Bento: Left 7 cols ThemeRankPanel, Right 5 cols DomainTextEvidence + ResearchNoteAndSignalsCard */}
