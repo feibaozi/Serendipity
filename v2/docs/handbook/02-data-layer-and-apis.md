@@ -1,6 +1,6 @@
 # 02 · 数据层架构、铺设标准、接口清单与特殊情况处理
 
-> **文档角色**：全站数据架构、存储契约、后端完整 API 清单、核心实体关系图谱及异常处理标准  
+> **文档角色**：全站数据架构、存储契约、后端完整 API 清单、核心实体关系图谱及异常处理标准（如需逐表查询 113 张活跃表全字段/索引及列式湖 100 列定义，见 [modules/10-data-layer-schema-dictionary.md](modules/10-data-layer-schema-dictionary.md)；如需查阅 6 大主战区加工指标公式与玻璃箱解读，见 [modules/11-metrics-and-glassbox-handbook.md](modules/11-metrics-and-glassbox-handbook.md)）  
 > **核对日期**：2026-12-24（`v3.0-serendipity-os` 及盘面总控 M1-P1~P4 / 全站导航历史与保活 `N0–N4` / QDC 深度玻璃箱与外部参考 `E0–E7` + `EG1` 正式库补表核实：D 盘统一双库 `qdc_market.sqlite` + `serendipity_app.sqlite` + `market_cockpit.sqlite` 6 表 + `quant_lake/` 5 年 PIT / ETF 被动流 / 微观结构 6 特征、分离 Schema `schema_app_core.sql` **`86`** 核心表 / `schema_legacy_compat.sql` 74 兼容表、默认 **`364`** 活跃 `/api/v2` 路由）
 
 ---
