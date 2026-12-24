@@ -57,7 +57,7 @@
 
 .domain-preference-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 10px;
 }
 
@@ -248,7 +248,7 @@
 
 .domain-initialization-steps {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
   gap: 7px;
 }
 
@@ -520,8 +520,79 @@
 .domain-config-fields,
 .domain-config-editor-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
   gap: 12px;
+}
+
+.domain-config-tree-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.domain-config-review-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.domain-config-review-col .domain-initialization-panel,
+.domain-config-review-col .domain-research-preferences,
+.domain-config-review-col .domain-wizard-chat {
+  margin-bottom: 0;
+}
+
+[data-theme='dark'] .domain-config-context,
+[data-theme='dark'] .domain-initialization-panel,
+[data-theme='dark'] .domain-research-preferences,
+[data-theme='dark'] .domain-wizard-chat {
+  background: var(--surface-2);
+  border-color: var(--border-subtle);
+  color: var(--fg-primary);
+}
+
+[data-theme='dark'] .domain-config-context small,
+[data-theme='dark'] .domain-initialization-head small,
+[data-theme='dark'] .domain-initialization-summary,
+[data-theme='dark'] .domain-wizard-chat-hint,
+[data-theme='dark'] .domain-preference-grid label,
+[data-theme='dark'] .domain-preference-checks,
+[data-theme='dark'] .domain-preference-days {
+  color: var(--fg-secondary);
+}
+
+[data-theme='dark'] .domain-initialization-head h3,
+[data-theme='dark'] .domain-initialization-summary strong,
+[data-theme='dark'] .domain-wizard-chat-head h3,
+[data-theme='dark'] .domain-preference-checks > span,
+[data-theme='dark'] .domain-preference-days > span {
+  color: var(--fg-primary);
+}
+
+[data-theme='dark'] .domain-initialization-step,
+[data-theme='dark'] .domain-wizard-message {
+  background: var(--surface-1);
+  border-color: var(--border-subtle);
+  color: var(--fg-primary);
+}
+
+[data-theme='dark'] .domain-initialization-step strong {
+  color: var(--fg-primary);
+}
+
+[data-theme='dark'] .domain-initialization-step small {
+  color: var(--fg-muted);
+}
+
+[data-theme='dark'] .domain-preference-grid select,
+[data-theme='dark'] .domain-wizard-chat-form textarea,
+[data-theme='dark'] .domain-config-fields input,
+[data-theme='dark'] .domain-config-editor textarea {
+  background: var(--surface-1);
+  border-color: var(--border-subtle);
+  color: var(--fg-primary);
 }
 
 .domain-config-fields {

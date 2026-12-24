@@ -46,13 +46,27 @@ const SLOT_STATUS_LABEL: Record<string, { text: string; color: string }> = {
   unverified: { text: '待核实', color: 'var(--fg-muted)' },
 };
 
+export interface NewsDetailBodyProps {
+  newsId: string | null;
+  onUpdated?: () => void;
+  embedded?: boolean;
+  onExpandDrawer?: (newsId: string) => void;
+  onHeaderMetaChange?: (meta: { title: string; subtitle: string }) => void;
+}
+
 export interface NewsDetailDrawerProps {
   newsId: string | null;
   onClose: () => void;
   onUpdated?: () => void;
 }
 
-export function NewsDetailDrawer({ newsId, onClose, onUpdated }: NewsDetailDrawerProps) {
+export function NewsDetailBody({
+  newsId,
+  onUpdated,
+  embedded = false,
+  onExpandDrawer,
+  onHeaderMetaChange,
+}: NewsDetailBodyProps) {
   const bgTasks = useBackgroundTasks();
   const [detail, setDetail] = useState<NewsInboxDetailData | null>(null);
   const [loading, setLoading] = useState(false);
@@ -203,27 +217,62 @@ export function NewsDetailDrawer({ newsId, onClose, onUpdated }: NewsDetailDrawe
 
   const news = detail?.news;
 
+  useEffect(() => {
+    if (!onHeaderMetaChange) return;
+    if (news) {
+      onHeaderMetaChange({
+        title: news.title || '新闻深读抽屉',
+        subtitle: `${news.source} · available_date: ${news.available_date || '缺失'} · ${
+          news.intraday_usable ? '盘中精确时间' : '仅日级/盘后研究口径'
+        }`,
+      });
+    } else {
+      onHeaderMetaChange({
+        title: '新闻深读抽屉',
+        subtitle: '正在加载详情…',
+      });
+    }
+  }, [news, onHeaderMetaChange]);
+
+  if (!newsId) {
+    return (
+      <div className="py-10 text-center text-xs" style={{ color: 'var(--fg-muted)' }}>
+        请在左侧四桶情报流点击任意文章，右侧将即时展示全文、图谱影响与按需精读。
+      </div>
+    );
+  }
+
   return (
-    <SlideOverDrawer
-      open={Boolean(newsId)}
-      onClose={onClose}
-      widthClassName="w-full max-w-[760px]"
-      title={news?.title || '新闻深读抽屉'}
-      subtitle={
-        news
-          ? `${news.source} · available_date: ${news.available_date || '缺失'} · ${
-              news.intraday_usable ? '盘中精确时间' : '仅日级/盘后研究口径'
-            }`
-          : '正在加载详情…'
-      }
-      ariaLabel="新闻深读与按需精读抽屉"
-    >
-      <div className="space-y-4" data-panel="news-detail-drawer">
-        {loading && !detail && (
-          <p className="text-xs py-6 text-center" style={{ color: 'var(--fg-muted)' }}>
-            正在聚合原文、冻结轻导航与按需精读记录…
-          </p>
-        )}
+    <div className="space-y-3.5" data-panel={embedded ? 'news-detail-inline' : 'news-detail-drawer'}>
+      {embedded && news && (
+        <div className="flex items-start justify-between gap-2 pb-2 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
+          <div className="min-w-0">
+            <h4 className="text-sm font-bold m-0 leading-snug" style={{ color: 'var(--fg-primary)' }}>
+              {news.title}
+            </h4>
+            <p className="text-[11px] mt-1 mb-0 font-mono" style={{ color: 'var(--fg-muted)' }}>
+              {news.source} · available_date: {news.available_date || '缺失'} ·{' '}
+              {news.intraday_usable ? '盘中精确时间' : '仅日级/盘后研究口径'}
+            </p>
+          </div>
+          {onExpandDrawer && (
+            <button
+              type="button"
+              className="quiet-button compact shrink-0"
+              onClick={() => onExpandDrawer(news.news_id)}
+              title="以宽幅滑出抽屉展开"
+            >
+              <ExternalLink size={12} />
+              <span>抽屉展开</span>
+            </button>
+          )}
+        </div>
+      )}
+      {loading && !detail && (
+        <p className="text-xs py-6 text-center" style={{ color: 'var(--fg-muted)' }}>
+          正在聚合原文、冻结轻导航与按需精读记录…
+        </p>
+      )}
 
         {error && (
           <div className="error-banner text-xs" role="alert">
@@ -686,7 +735,30 @@ export function NewsDetailDrawer({ newsId, onClose, onUpdated }: NewsDetailDrawe
             </div>
           </>
         )}
-      </div>
+    </div>
+  );
+}
+
+export function NewsDetailDrawer({ newsId, onClose, onUpdated }: NewsDetailDrawerProps) {
+  const [headerMeta, setHeaderMeta] = useState({
+    title: '新闻深读抽屉',
+    subtitle: '正在加载详情…',
+  });
+
+  return (
+    <SlideOverDrawer
+      open={Boolean(newsId)}
+      onClose={onClose}
+      widthClassName="w-full max-w-[760px]"
+      title={headerMeta.title}
+      subtitle={headerMeta.subtitle}
+      ariaLabel="新闻深读与按需精读抽屉"
+    >
+      <NewsDetailBody
+        newsId={newsId}
+        onUpdated={onUpdated}
+        onHeaderMetaChange={setHeaderMeta}
+      />
     </SlideOverDrawer>
   );
 }

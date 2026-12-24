@@ -647,488 +647,497 @@ export function DomainConfigPanel({ selectedDomain, onSaved, mode = 'direct', in
           <small>以上内容由服务端按候选 ID读取，不能在本页面修改。</small>
         </section>
       )}
-      {effectiveDomainId && (
-        <section className="domain-initialization-panel" aria-label="领域初始化验收进度">
-          <div className="domain-initialization-head">
-            <div>
-              <span className="domain-initialization-kicker">创建后流程</span>
-              <h3>初始化验收进度</h3>
-              <small>保存配置后需完成标准对象建图、数据覆盖、评分与匹配网络初始化。</small>
-            </div>
-            <button
-              type="button"
-              className="quiet-button"
-              onClick={refreshInitializationStatus}
-              disabled={initializationLoading}
-              title="刷新初始化验收进度"
-            >
-              <RefreshCw size={14} />
-              {initializationLoading ? '读取中' : '刷新进度'}
-            </button>
-            <label className="inline-flex items-center gap-1.5 text-xs text-[var(--text)] cursor-pointer select-none">
+      {/* L5: 5:7 Bento — Left 5 cols ChainTreeEditor & Draft Controls, Right 7 cols Identity Review, Preferences & Wizard */}
+      <div className="sp-bento-12" data-testid="domain-config-bento">
+        <div className="sp-col-5 domain-config-tree-col" data-testid="domain-config-tree-col">
+          <div className="domain-config-fields">
+            <label>
+              <span>领域 ID</span>
               <input
-                type="checkbox"
-                data-confirm-paid-llm="init"
-                checked={confirmPaidLlm}
-                onChange={(e) => setConfirmPaidLlm(e.target.checked)}
+                value={domainId}
+                onChange={(event) => { setDomainId(event.target.value); clearResult(); }}
+                placeholder="例如 domestic_energy_storage"
+                spellCheck={false}
               />
-              <span>确认付费 LLM</span>
             </label>
-            <button
-              type="button"
-              className="primary-button"
-              onClick={startInitialization}
-              disabled={!confirmPaidLlm || initializationRunLoading || initializationLoading || ['queued', 'running'].includes(initializationRun?.status ?? '')}
-              title="执行当前领域的题材、评分、催化和信号初始化（需勾选确认付费 LLM）"
-            >
-              <Play size={14} />
-              {initializationRunLoading ? '创建中' : '执行分析初始化'}
-            </button>
-          </div>
-          {initializationError && <p className="quality-error"><AlertTriangle size={14} />{initializationError}</p>}
-          {initializationStatus && (
-            <>
-              <div className="domain-initialization-summary">
-                <strong>{initializationStatus.progress_pct}%</strong>
-                <span>{initializationStatus.completed_count} / {initializationStatus.total_count} 项已完成</span>
-                <span className={`domain-initialization-status domain-initialization-status-${initializationStatus.status}`}>
-                  {initializationStatus.status === 'ready' ? '已就绪' : initializationStatus.status === 'blocked' ? '配置阻断' : '进行中'}
-                </span>
-              </div>
-              {initializationStatus.object_identity && (() => {
-                const oi = initializationStatus.object_identity;
-                const structural = oi.structural_nodes ?? 0;
-                const businessExpected = Math.max(0, oi.expected_nodes - structural);
-                return (
-                  <small role="status">
-                    标准对象身份：{oi.bound_nodes} / {businessExpected} 个业务节点已绑定
-                    {structural > 0 ? `（另含 ${structural} 个结构分组无需绑定）` : ''}
-                    {oi.pending_nodes > 0 ? ` · ${oi.pending_nodes} 个待处理` : ''}
-                  </small>
-                );
-              })()}
-              <ObjectIdentityReview domainId={effectiveDomainId} onSubmitted={runId=>{
-                const scope=initializationScope.current;
-                refreshInitializationStatus();
-                if(runId)fetchSchedulerRun(runId).then(response=>{if(scope===initializationScope.current&&response.data)setInitializationRun(response.data);});
-              }}/>
-              <small role="status">新闻匹配网络：{initializationStatus.matching_network.status === 'ready' ? `已发布 · ${initializationStatus.matching_network.network_id}` : `未就绪 · ${initializationStatus.matching_network.error_code}`}</small>
-              <div className="domain-initialization-progress-track" aria-label="领域初始化验收进度">
-                <span style={{ width: `${Math.max(0, Math.min(100, initializationStatus.progress_pct))}%` }} />
-              </div>
-              <div className="domain-initialization-steps">
-                {initializationStatus.steps.map((step) => (
-                  <div className={`domain-initialization-step domain-initialization-step-${step.status}`} key={step.key}>
-                    {step.status === 'completed' ? <CheckCircle2 size={14} /> : step.status === 'partial' ? <Info size={14} /> : <AlertTriangle size={14} />}
-                    <div>
-                      <strong>{step.label}</strong>
-                      <small>{step.detail}</small>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              {initializationStatus.pending_steps.length > 0 && (
-                <p className="domain-initialization-pending">待完成：{initializationStatus.pending_steps.join('、')}</p>
-              )}
-              {(initializationStatus.deferred_steps?.length ?? 0) > 0 && (
-                <p className="domain-initialization-deferred"><Info size={14} />后置待办：{initializationStatus.deferred_steps?.join('、')}</p>
-              )}
-              <div className="domain-initialization-data-actions" data-panel="domain-qdc-coverage-card">
-                <div>
-                  <strong>QDC 双库成分覆盖核验卡（只读）</strong>
-                  <small>
-                    {qdcCoverage
-                      ? `日线覆盖 ${qdcCoverage.daily_covered_count}/${qdcCoverage.total_stocks}（${qdcCoverage.daily_coverage_pct.toFixed(1)}%，最新日 ${qdcCoverage.latest_trade_day || '-'}） · 财报覆盖 ${qdcCoverage.financial_covered_count}/${qdcCoverage.total_stocks}（${qdcCoverage.financial_coverage_pct.toFixed(1)}%，最新报告期 ${qdcCoverage.latest_report_period || '-'}）`
-                      : '只读核验本地 qdc_market.sqlite 成分股日线与财报覆盖（0 写库、0 外部抓取）。'}
-                  </small>
-                  {qdcCoverage && (qdcCoverage.missing_daily.length > 0 || qdcCoverage.missing_financial.length > 0) && (
-                    <small className="block mt-1" style={{ color: 'var(--gold)' }}>
-                      {qdcCoverage.missing_daily.length > 0 ? `缺日线：${qdcCoverage.missing_daily.slice(0, 8).join('、')} ` : ''}
-                      {qdcCoverage.missing_financial.length > 0 ? `缺财报：${qdcCoverage.missing_financial.slice(0, 8).join('、')}` : ''}
-                    </small>
-                  )}
-                </div>
-                <div className="domain-initialization-data-buttons">
-                  <button
-                    type="button"
-                    className="quiet-button"
-                    onClick={() => refreshQdcCoverage(effectiveDomainId)}
-                    disabled={qdcCoverageLoading || !effectiveDomainId}
-                  >
-                    <RefreshCw size={14} className={qdcCoverageLoading ? 'animate-spin' : ''} />
-                    {qdcCoverageLoading ? '核验中…' : '只读核验 QDC 覆盖'}
-                  </button>
-                </div>
-              </div>
-            </>
-          )}
-          {initializationRun && (() => {
-            const progress = initializationRunProgress();
-            return (
-              <div className="domain-initialization-run" aria-label="领域初始化任务进度">
-                <div>
-                  <strong>初始化任务 {initializationRun.run_id.slice(0, 8)}</strong>
-                  <span>{initializationRun.status === 'queued' ? '排队中' : initializationRun.status === 'running' ? '运行中' : initializationRun.status === 'succeeded' ? '已完成' : initializationRun.status === 'partial' ? '部分完成' : '失败'}</span>
-                </div>
-                {progress && <><small>{progress.percent}% · {progress.completed} / {progress.total} 个阶段{progress.current ? ` · 当前：${progress.current}` : ''}</small><div className="domain-initialization-progress-track"><span style={{ width: `${progress.percent}%` }} /></div></>}
-                {initializationRun.error_message && <small className="quality-error">{initializationRun.error_message}</small>}
-              </div>
-            );
-          })()}
-        </section>
-      )}
-      <section className="domain-research-preferences" aria-label="结构化研究偏好">
-        <div className="domain-wizard-chat-head">
-          <div><span className="domain-wizard-chat-kicker">结构化配置</span><h3>先选择研究偏好</h3></div>
-          <span className="domain-wizard-chat-hint">已选择内容会直接传给 LLM，不重复追问</span>
-        </div>
-        <div className="domain-preference-grid">
-          <label><span>投资周期</span><select value={preferences.investment_horizon} onChange={(event) => { setPreferences((current) => ({ ...current, investment_horizon: event.target.value as DomainResearchPreferences['investment_horizon'] })); clearResult(); }}><option value="short">短期</option><option value="medium">中期</option><option value="long">长期</option><option value="mixed">混合</option></select></label>
-          <label><span>跟踪模式</span><select value={preferences.tracking_mode} onChange={(event) => { setPreferences((current) => ({ ...current, tracking_mode: event.target.value as DomainResearchPreferences['tracking_mode'] })); clearResult(); }}><option value="event_driven">事件驱动</option><option value="trend">趋势跟踪</option><option value="mixed">混合</option></select></label>
-          <label><span>市场范围</span><select value={preferences.market_scope} onChange={(event) => { setPreferences((current) => ({ ...current, market_scope: event.target.value as DomainResearchPreferences['market_scope'] })); clearResult(); }}><option value="a_share">A 股</option><option value="a_share_overseas">A 股 + 海外</option><option value="a_share_overseas_commodity_macro">A 股 + 海外 + 商品/宏观</option></select></label>
-          <label><span>研究目的</span><select value={preferences.research_purpose} onChange={(event) => { setPreferences((current) => ({ ...current, research_purpose: event.target.value as DomainResearchPreferences['research_purpose'] })); clearResult(); }}><option value="theme_discovery">题材发现</option><option value="project_tracking">项目跟踪</option><option value="chain_analysis">产业链分析</option></select></label>
-          <label><span>产业链范围</span><select value={preferences.chain_scope} onChange={(event) => { setPreferences((current) => ({ ...current, chain_scope: event.target.value as DomainResearchPreferences['chain_scope'] })); clearResult(); }}><option value="full_chain">完整产业链</option><option value="focus_chain">重点子链</option><option value="reverse_expansion">从异动向上下游扩展</option></select></label>
-          <label><span>映射偏好</span><select value={preferences.mapping_preference} onChange={(event) => { setPreferences((current) => ({ ...current, mapping_preference: event.target.value as DomainResearchPreferences['mapping_preference'] })); clearResult(); }}><option value="a_share_first">A 股优先</option><option value="include_reference">保留海外/非 A 股参考</option></select></label>
-        </div>
-        <div className="domain-preference-checks"><span>关注因素</span>{Object.entries(FOCUS_FACTOR_LABELS).map(([key, label]) => <label key={key}><input type="checkbox" checked={preferences.focus_factors.includes(key)} onChange={(event) => { setPreferences((current) => ({ ...current, focus_factors: event.target.checked ? [...current.focus_factors, key] : current.focus_factors.filter((item) => item !== key) })); clearResult(); }} />{label}</label>)}</div>
-        <div className="domain-preference-days"><span>关注周期</span>{HORIZON_OPTIONS.map((day) => <label key={day}><input type="checkbox" checked={preferences.horizon_days.includes(day)} onChange={(event) => { setPreferences((current) => ({ ...current, horizon_days: event.target.checked ? [...current.horizon_days, day].sort((a, b) => a - b) : current.horizon_days.filter((item) => item !== day) })); clearResult(); }} />T+{day}</label>)}</div>
-        {mode === 'reverse_discovery' && (
-          <div className="domain-preference-confirm">
-            <div><strong>偏好已配置，下一步生成领域草稿</strong><small>当前候选已经确定研究对象，点击后直接生成，不需要再次描述板块或领域。</small></div>
-            <button type="button" className="primary-button" onClick={confirmReversePreferences} disabled={wizardBusy || !domainId.trim()}>
-              <Sparkles size={15} />
-              {wizardBusy ? '生成中' : domainYaml ? '按当前偏好重新生成' : '确认偏好并生成草稿'}
-            </button>
-          </div>
-        )}
-      </section>
-      <section className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)]/30 p-3 space-y-2 mb-3" data-testid="eastmoney-seed-stocks-panel">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <strong className="text-xs text-[var(--text)]">参考东财板块成分池（选 1–3 个板块辅助建域）</strong>
-            <div className="text-[11px] text-[var(--muted)]">
-              ADR-02 声明：东财板块成分为部分已观测集合（expected_member_count=NULL, member_ranking_ready=False），仅作建域参考池。
-            </div>
-          </div>
-          {seedStocksData && seedStocksData.stocks.length > 0 && (
-            <button
-              type="button"
-              className="quiet-button text-xs"
-              data-action="inject-eastmoney-seeds"
-              onClick={injectSeedsIntoWizard}
-            >
-              一键注入向导约束上下文（{seedStocksData.stock_count} 只）
-            </button>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="text"
-            value={boardSearch}
-            onChange={(e) => setBoardSearch(e.target.value)}
-            placeholder="筛选东财板块代码或名称（如 算力 / BK0）…"
-            className="px-2.5 py-1 text-xs rounded border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] min-w-[220px]"
-          />
-          <span className="text-[11px] text-[var(--muted)]">
-            已选 {selectedBoardCodes.length}/3：{selectedBoardCodes.join('、') || '未选择'}
-          </span>
-        </div>
-        <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
-          {eastmoneyBoards
-            .filter((b) => {
-              const q = boardSearch.trim().toLowerCase();
-              return !q || b.board_code.toLowerCase().includes(q) || b.name.toLowerCase().includes(q);
-            })
-            .slice(0, 30)
-            .map((b) => {
-              const active = selectedBoardCodes.includes(b.board_code);
-              return (
-                <button
-                  key={b.board_code}
-                  type="button"
-                  data-eastmoney-board={b.board_code}
-                  onClick={() => toggleBoardCode(b.board_code)}
-                  className={`px-2 py-0.5 rounded-full text-[11px] border transition-colors ${
-                    active
-                      ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
-                      : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--accent)]'
-                  }`}
-                >
-                  {b.name} ({b.board_code})
-                </button>
-              );
-            })}
-        </div>
-        {seedStocksLoading && <div className="text-xs text-[var(--muted)]">读取东财成分股并经 QDC 核验中…</div>}
-        {seedStocksError && <div className="text-xs text-rose-500">{seedStocksError}</div>}
-        {seedStocksData && seedStocksData.stocks.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 pt-1 border-t border-[var(--border)]/60">
-            {seedStocksData.stocks.slice(0, 18).map((s) => (
-              <span
-                key={s.code6}
-                className="px-2 py-0.5 rounded bg-[var(--surface)] border border-[var(--border)] text-[11px]"
-              >
-                {s.stock_name || s.code6} ({s.code6})
-                {s.pct_1d !== null ? ` ${s.pct_1d > 0 ? '+' : ''}${s.pct_1d.toFixed(1)}%` : ''}
+            <label className="domain-config-overwrite">
+              <span>保存策略</span>
+              <span className="checkbox-line">
+                <input type="checkbox" checked={overwrite} onChange={(event) => setOverwrite(event.target.checked)} />
+                允许覆盖同 ID 配置
               </span>
-            ))}
-          </div>
-        )}
-      </section>
-      <section className="domain-wizard-chat" aria-labelledby="domain-wizard-chat-title">
-        <div className="domain-wizard-chat-head">
-          <div>
-            <span className="domain-wizard-chat-kicker">配置向导</span>
-            <h3 id="domain-wizard-chat-title"><Bot size={16} /> {mode === 'reverse_discovery' ? '候选领域生成协同' : '与 LLM 讨论领域边界'}</h3>
-          </div>
-          <span className="domain-wizard-chat-hint">多轮上下文保留在当前页面</span>
-        </div>
-        <div className="domain-wizard-messages" aria-live="polite">
-          {wizardMessages.map((message, index) => (
-            <div className={`domain-wizard-message ${message.role}`} key={`${message.role}-${index}`}>
-              <span className="domain-wizard-message-role">{message.role === 'assistant' ? 'LLM' : '你'}</span>
-              <div>{message.content}</div>
-            </div>
-          ))}
-          {wizardBusy && <div className="domain-wizard-message assistant"><span className="domain-wizard-message-role">LLM</span><div>正在整理当前对话…</div></div>}
-        </div>
-        {wizardSeedNotice && (
-          <div
-            data-banner="wizard-seed-prefill"
-            className="rounded-lg border px-3 py-2 text-xs mb-2"
-            style={{
-              background: 'var(--accent-soft)',
-              borderColor: 'var(--accent)',
-              color: 'var(--accent)',
-            }}
-          >
-            {wizardSeedNotice}
-          </div>
-        )}
-        <form className="domain-wizard-chat-form" onSubmit={(event) => { event.preventDefault(); void sendWizardMessage(wizardInput); }}>
-          <textarea
-            value={wizardInput}
-            onChange={(event) => setWizardInput(event.target.value)}
-            onKeyDown={(event) => {
-              if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
-                event.preventDefault();
-                void sendWizardMessage(wizardInput);
-              }
-            }}
-            placeholder={mode === 'reverse_discovery'
-              ? '可选补充：例如希望扩大上下游范围，或优先核验某个产业链环节。'
-              : '例如：我想研究电网设备，重点关注海外投资、设备景气和政策催化。'}
-            disabled={wizardBusy}
-          />
-          <div className="domain-wizard-chat-actions">
-            <label className="inline-flex items-center gap-1.5 text-xs text-[var(--text)] cursor-pointer select-none">
-              <input
-                type="checkbox"
-                data-confirm-paid-llm="wizard"
-                checked={confirmPaidLlm}
-                onChange={(e) => setConfirmPaidLlm(e.target.checked)}
-              />
-              <span>确认触发付费 LLM（DeepSeek 官方槽位）</span>
             </label>
-            <button type="submit" className="primary-button" data-action="wizard-send" disabled={!confirmPaidLlm || wizardBusy || !wizardInput.trim()}>
-              <Send size={15} />
-              {wizardBusy ? '处理中' : '发送给 LLM'}
-            </button>
-            {mode === 'direct' && <button
-              type="button"
-              className="quiet-button"
-              onClick={() => void sendWizardMessage('基于当前对话，信息已经足够，请直接生成完整的领域 YAML 和产业链 JSON 草稿。')}
-              disabled={!confirmPaidLlm || wizardBusy || wizardMessages.length < 2}
-            >
-              <Sparkles size={15} />
-              生成配置草稿
-            </button>}
-            {chainRepairRequired && (
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[var(--text)]">产业链结构与节点树</span>
+            <div className="inline-flex rounded-md border border-[var(--border)] overflow-hidden">
               <button
                 type="button"
-                className="quiet-button domain-wizard-chain-repair"
-                onClick={() => void sendWizardMessage(chainReferenceNeedsRepair
-                  ? `当前领域草稿的产业链引用不正确。请从当前 YAML 读取准确的领域 ID（当前输入为 ${domainId || '未填写'}），然后同时输出一份完整、合法的领域 YAML 和一份标准产业链 JSON。YAML 的 chains 必须且只能引用 chains/{领域ID}.json；JSON 的 chain_id 必须与 domain.id 完全一致。产业链 JSON 的 layers 必须是层级对象数组，每项包含整数 layer、name、nodes，节点只能放在对应 nodes 数组中，禁止扁平节点数组、顶层 nodes、tool_call、Python 或解释；layer 0 一个根节点，layer 1 至少 5 个子产业链，layer 2 及更深至少 20 个细分环节。mapping_scope 为 a_share 的节点使用嵌套 stocks.a_share 公司名数组与 a_share_tickers 六位代码数组，参考节点使用标准参考证据字段。只输出两个代码块。`
-                  : `当前领域 YAML 已生成，但产业链 JSON 未通过正式质量闸门。请从当前 YAML 读取准确的领域 ID（当前输入为 ${domainId || '未填写'}），只输出一份完整、合法的标准产业链 JSON，不要输出 YAML、解释、注释、tool_call 或 Python。必须使用 chain_id 与领域 ID 完全一致；layers 必须是包含 layer、name、nodes 的层级对象数组，节点只能放在 nodes 中；layer 0 一个根节点，layer 1 至少 5 个子产业链，layer 2 及更深节点至少 20 个；至少 15 个唯一六位 A 股代码；至少 70% 的 layer 2 及更深节点提供数值型 supply_data.supply_gap_pct、expansion_cycle_months、price_change_6m。mapping_scope 为 a_share 的节点必须提供等长公司名与代码数组；overseas_reference 必须提供 international_mapping 或 stocks.overseas；non_a_share_reference 必须提供 key_suppliers 或 stocks.non_a_share，参考节点不得填写 A 股映射。只输出一个 JSON 代码块。`
-                )}
-                disabled={wizardBusy}
+                data-editor-mode="tree"
+                onClick={() => setEditorMode('tree')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs ${
+                  editorMode === 'tree' ? 'bg-[var(--accent)] text-white' : 'bg-[var(--surface-2)] text-[var(--muted)]'
+                }`}
               >
-                <Sparkles size={15} />
-                {chainJson ? '重新生成标准产业链 JSON' : '补全标准产业链 JSON'}
+                <GitFork size={13} />
+                <span>可视化树形编辑</span>
               </button>
+              <button
+                type="button"
+                data-editor-mode="source"
+                onClick={() => setEditorMode('source')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs ${
+                  editorMode === 'source' ? 'bg-[var(--accent)] text-white' : 'bg-[var(--surface-2)] text-[var(--muted)]'
+                }`}
+              >
+                <Code2 size={13} />
+                <span>YAML / JSON 源码</span>
+              </button>
+            </div>
+          </div>
+          {editorMode === 'tree' ? (
+            <div className="space-y-3">
+              <ChainTreeEditor
+                stacked
+                chainJson={chainJson}
+                onChangeChainJson={(next) => {
+                  setChainJson(next);
+                  clearResult();
+                }}
+              />
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3">
+              <label className="domain-config-editor">
+                <span>领域 YAML</span>
+                <textarea
+                  value={domainYaml}
+                  onChange={(event) => { setDomainYaml(event.target.value); clearResult(); }}
+                  placeholder="粘贴 domain、history、data_sources、keywords、chains 等配置"
+                  spellCheck={false}
+                />
+              </label>
+              <label className="domain-config-editor">
+                <span>产业链 JSON</span>
+                <textarea
+                  value={chainJson}
+                  onChange={(event) => { setChainJson(event.target.value); clearResult(); }}
+                  placeholder="粘贴标准 layers 产业链 JSON"
+                  spellCheck={false}
+                />
+              </label>
+            </div>
+          )}
+          <div className="domain-config-actions" style={{ marginTop: 0 }}>
+            <button type="button" className="quiet-button" data-action="preview-domain-draft" onClick={handlePreview} disabled={busy !== null}>
+              <Eye size={15} />
+              {busy === 'preview' ? '校验与对比中' : '校验草稿 & 结构化 Diff'}
+            </button>
+            <button type="button" className="primary-button" onClick={handleSave} disabled={busy !== null || !result?.passed || !previewIsCurrent}>
+              <Save size={15} />
+              {busy === 'save' ? '保存中' : '保存配置'}
+            </button>
+            {!previewIsCurrent && (domainId || domainYaml || chainJson) && <small className="domain-config-stale">草稿已变化，请重新校验</small>}
+          </div>
+          {diffResult && (
+            <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)]/40 p-3 space-y-2" data-testid="domain-config-diff-card">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--text)]">
+                  <GitCompare size={14} />
+                  <span>结构化变更 Diff 预览（0 LLM）</span>
+                </span>
+                <span className="text-[var(--muted)]">
+                  {diffResult.is_new_domain ? '新建领域' : `现行配置 #${(diffResult.current_config_hash || '').slice(0, 8)}`} → 草稿 #{diffResult.draft_config_hash.slice(0, 8)}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="p-2 rounded bg-[var(--surface)] border border-[var(--border)]">
+                  <div className="text-[11px] text-[var(--muted)]">节点增 / 删 / 改</div>
+                  <strong className="tabular-nums">
+                    +{diffResult.summary.nodes_added_count} / -{diffResult.summary.nodes_removed_count} / ~{diffResult.summary.nodes_modified_count}
+                  </strong>
+                </div>
+                <div className="p-2 rounded bg-[var(--surface)] border border-[var(--border)]">
+                  <div className="text-[11px] text-[var(--muted)]">个股映射增 / 删 · 纯度变更</div>
+                  <strong className="tabular-nums">
+                    +{diffResult.summary.stocks_added_count} / -{diffResult.summary.stocks_removed_count}
+                    {typeof diffResult.summary.weight_changes_count === 'number'
+                      ? ` · 权重 ${diffResult.summary.weight_changes_count}`
+                      : ''}
+                  </strong>
+                </div>
+                <div className="p-2 rounded bg-[var(--surface)] border border-emerald-500/40">
+                  <div className="text-[11px] text-[var(--muted)]">可零 LLM 复用绑定</div>
+                  <strong className="text-emerald-600 dark:text-emerald-400 tabular-nums">
+                    {diffResult.summary.reusable_bindings_count} 个
+                  </strong>
+                </div>
+                <div className="p-2 rounded bg-[var(--surface)] border border-amber-500/40">
+                  <div className="text-[11px] text-[var(--muted)]">需增量补建对象</div>
+                  <strong className="text-amber-600 dark:text-amber-300 tabular-nums">
+                    {diffResult.summary.incremental_objects_needed_count} 个
+                  </strong>
+                </div>
+              </div>
+            </div>
+          )}
+          {error && <p className="quality-error"><AlertTriangle size={14} />{error}</p>}
+          {result && (
+            <div className={'domain-config-result ' + (result.passed ? 'domain-config-result-passed' : 'domain-config-result-blocked')}>
+              <div className="domain-config-result-head">
+                {result.passed ? <CheckCircle2 size={16} /> : <AlertTriangle size={16} />}
+                <strong>{result.passed ? (result.saved ? '配置已保存' : '草稿校验通过') : '创建质量闸门未通过'}</strong>
+                {result.saved && <span>{result.domain_id}</span>}
+                {result.saved && result.matching_network_initialization?.status === 'failed' && <small className="quality-error">配置已保存，但新闻匹配网络初始化任务未能创建。</small>}
+              </div>
+              <div className="domain-config-metrics">
+                {Object.entries(result.metrics).filter(([key]) => metricLabels[key]).map(([key, value]) => (
+                  <span key={key}><strong>{metricLabels[key]}</strong>{metricValue(key, value)}</span>
+                ))}
+              </div>
+              {result.issues.length > 0 && (
+                <div className="domain-config-issues">
+                  {result.issues.map((issue, index) => (
+                    <div key={`${issue.code}-${index}`}>
+                      <strong>{issue.code}</strong>
+                      <span>{issue.message}</span>
+                      {issue.detail && <small>{issue.detail}</small>}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {result.passed && (
+                <details className="domain-config-normalized">
+                  <summary>查看规范化配置</summary>
+                  <div className="domain-config-normalized-grid">
+                    <pre>{result.normalized_domain_yaml}</pre>
+                    <pre>{result.normalized_chain_json}</pre>
+                  </div>
+                </details>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="sp-col-7 domain-config-review-col" data-testid="domain-config-review-col">
+          {effectiveDomainId && (
+            <section className="domain-initialization-panel" aria-label="领域初始化验收进度">
+              <div className="domain-initialization-head">
+                <div>
+                  <span className="domain-initialization-kicker">创建后流程</span>
+                  <h3>初始化验收进度与身份审阅</h3>
+                  <small>保存配置后需完成标准对象建图、数据覆盖、评分与匹配网络初始化。</small>
+                </div>
+                <button
+                  type="button"
+                  className="quiet-button"
+                  onClick={refreshInitializationStatus}
+                  disabled={initializationLoading}
+                  title="刷新初始化验收进度"
+                >
+                  <RefreshCw size={14} />
+                  {initializationLoading ? '读取中' : '刷新进度'}
+                </button>
+                <label className="inline-flex items-center gap-1.5 text-xs text-[var(--text)] cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    data-confirm-paid-llm="init"
+                    checked={confirmPaidLlm}
+                    onChange={(e) => setConfirmPaidLlm(e.target.checked)}
+                  />
+                  <span>确认付费 LLM</span>
+                </label>
+                <button
+                  type="button"
+                  className="primary-button"
+                  onClick={startInitialization}
+                  disabled={!confirmPaidLlm || initializationRunLoading || initializationLoading || ['queued', 'running'].includes(initializationRun?.status ?? '')}
+                  title="执行当前领域的题材、评分、催化和信号初始化（需勾选确认付费 LLM）"
+                >
+                  <Play size={14} />
+                  {initializationRunLoading ? '创建中' : '执行分析初始化'}
+                </button>
+              </div>
+              {initializationError && <p className="quality-error"><AlertTriangle size={14} />{initializationError}</p>}
+              {initializationStatus && (
+                <>
+                  <div className="domain-initialization-summary">
+                    <strong>{initializationStatus.progress_pct}%</strong>
+                    <span>{initializationStatus.completed_count} / {initializationStatus.total_count} 项已完成</span>
+                    <span className={`domain-initialization-status domain-initialization-status-${initializationStatus.status}`}>
+                      {initializationStatus.status === 'ready' ? '已就绪' : initializationStatus.status === 'blocked' ? '配置阻断' : '进行中'}
+                    </span>
+                  </div>
+                  {initializationStatus.object_identity && (() => {
+                    const oi = initializationStatus.object_identity;
+                    const structural = oi.structural_nodes ?? 0;
+                    const businessExpected = Math.max(0, oi.expected_nodes - structural);
+                    return (
+                      <small role="status">
+                        标准对象身份：{oi.bound_nodes} / {businessExpected} 个业务节点已绑定
+                        {structural > 0 ? `（另含 ${structural} 个结构分组无需绑定）` : ''}
+                        {oi.pending_nodes > 0 ? ` · ${oi.pending_nodes} 个待处理` : ''}
+                      </small>
+                    );
+                  })()}
+                  <ObjectIdentityReview domainId={effectiveDomainId} onSubmitted={runId=>{
+                    const scope=initializationScope.current;
+                    refreshInitializationStatus();
+                    if(runId)fetchSchedulerRun(runId).then(response=>{if(scope===initializationScope.current&&response.data)setInitializationRun(response.data);});
+                  }}/>
+                  <small role="status">新闻匹配网络：{initializationStatus.matching_network.status === 'ready' ? `已发布 · ${initializationStatus.matching_network.network_id}` : `未就绪 · ${initializationStatus.matching_network.error_code}`}</small>
+                  <div className="domain-initialization-progress-track" aria-label="领域初始化验收进度">
+                    <span style={{ width: `${Math.max(0, Math.min(100, initializationStatus.progress_pct))}%` }} />
+                  </div>
+                  <div className="domain-initialization-steps">
+                    {initializationStatus.steps.map((step) => (
+                      <div className={`domain-initialization-step domain-initialization-step-${step.status}`} key={step.key}>
+                        {step.status === 'completed' ? <CheckCircle2 size={14} /> : step.status === 'partial' ? <Info size={14} /> : <AlertTriangle size={14} />}
+                        <div>
+                          <strong>{step.label}</strong>
+                          <small>{step.detail}</small>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  {initializationStatus.pending_steps.length > 0 && (
+                    <p className="domain-initialization-pending">待完成：{initializationStatus.pending_steps.join('、')}</p>
+                  )}
+                  {(initializationStatus.deferred_steps?.length ?? 0) > 0 && (
+                    <p className="domain-initialization-deferred"><Info size={14} />后置待办：{initializationStatus.deferred_steps?.join('、')}</p>
+                  )}
+                  <div className="domain-initialization-data-actions" data-panel="domain-qdc-coverage-card">
+                    <div>
+                      <strong>QDC 双库成分覆盖核验卡（只读）</strong>
+                      <small>
+                        {qdcCoverage
+                          ? `日线覆盖 ${qdcCoverage.daily_covered_count}/${qdcCoverage.total_stocks}（${qdcCoverage.daily_coverage_pct.toFixed(1)}%，最新日 ${qdcCoverage.latest_trade_day || '-'}） · 财报覆盖 ${qdcCoverage.financial_covered_count}/${qdcCoverage.total_stocks}（${qdcCoverage.financial_coverage_pct.toFixed(1)}%，最新报告期 ${qdcCoverage.latest_report_period || '-'}）`
+                          : '只读核验本地 qdc_market.sqlite 成分股日线与财报覆盖（0 写库、0 外部抓取）。'}
+                      </small>
+                      {qdcCoverage && (qdcCoverage.missing_daily.length > 0 || qdcCoverage.missing_financial.length > 0) && (
+                        <small className="block mt-1" style={{ color: 'var(--gold)' }}>
+                          {qdcCoverage.missing_daily.length > 0 ? `缺日线：${qdcCoverage.missing_daily.slice(0, 8).join('、')} ` : ''}
+                          {qdcCoverage.missing_financial.length > 0 ? `缺财报：${qdcCoverage.missing_financial.slice(0, 8).join('、')}` : ''}
+                        </small>
+                      )}
+                    </div>
+                    <div className="domain-initialization-data-buttons">
+                      <button
+                        type="button"
+                        className="quiet-button"
+                        onClick={() => refreshQdcCoverage(effectiveDomainId)}
+                        disabled={qdcCoverageLoading || !effectiveDomainId}
+                      >
+                        <RefreshCw size={14} className={qdcCoverageLoading ? 'animate-spin' : ''} />
+                        {qdcCoverageLoading ? '核验中…' : '只读核验 QDC 覆盖'}
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+              {initializationRun && (() => {
+                const progress = initializationRunProgress();
+                return (
+                  <div className="domain-initialization-run" aria-label="领域初始化任务进度">
+                    <div>
+                      <strong>初始化任务 {initializationRun.run_id.slice(0, 8)}</strong>
+                      <span>{initializationRun.status === 'queued' ? '排队中' : initializationRun.status === 'running' ? '运行中' : initializationRun.status === 'succeeded' ? '已完成' : initializationRun.status === 'partial' ? '部分完成' : '失败'}</span>
+                    </div>
+                    {progress && <><small>{progress.percent}% · {progress.completed} / {progress.total} 个阶段{progress.current ? ` · 当前：${progress.current}` : ''}</small><div className="domain-initialization-progress-track"><span style={{ width: `${progress.percent}%` }} /></div></>}
+                    {initializationRun.error_message && <small className="quality-error">{initializationRun.error_message}</small>}
+                  </div>
+                );
+              })()}
+            </section>
+          )}
+          <section className="domain-research-preferences" aria-label="结构化研究偏好">
+            <div className="domain-wizard-chat-head">
+              <div><span className="domain-wizard-chat-kicker">结构化配置</span><h3>先选择研究偏好</h3></div>
+              <span className="domain-wizard-chat-hint">已选择内容会直接传给 LLM，不重复追问</span>
+            </div>
+            <div className="domain-preference-grid">
+              <label><span>投资周期</span><select value={preferences.investment_horizon} onChange={(event) => { setPreferences((current) => ({ ...current, investment_horizon: event.target.value as DomainResearchPreferences['investment_horizon'] })); clearResult(); }}><option value="short">短期</option><option value="medium">中期</option><option value="long">长期</option><option value="mixed">混合</option></select></label>
+              <label><span>跟踪模式</span><select value={preferences.tracking_mode} onChange={(event) => { setPreferences((current) => ({ ...current, tracking_mode: event.target.value as DomainResearchPreferences['tracking_mode'] })); clearResult(); }}><option value="event_driven">事件驱动</option><option value="trend">趋势跟踪</option><option value="mixed">混合</option></select></label>
+              <label><span>市场范围</span><select value={preferences.market_scope} onChange={(event) => { setPreferences((current) => ({ ...current, market_scope: event.target.value as DomainResearchPreferences['market_scope'] })); clearResult(); }}><option value="a_share">A 股</option><option value="a_share_overseas">A 股 + 海外</option><option value="a_share_overseas_commodity_macro">A 股 + 海外 + 商品/宏观</option></select></label>
+              <label><span>研究目的</span><select value={preferences.research_purpose} onChange={(event) => { setPreferences((current) => ({ ...current, research_purpose: event.target.value as DomainResearchPreferences['research_purpose'] })); clearResult(); }}><option value="theme_discovery">题材发现</option><option value="project_tracking">项目跟踪</option><option value="chain_analysis">产业链分析</option></select></label>
+              <label><span>产业链范围</span><select value={preferences.chain_scope} onChange={(event) => { setPreferences((current) => ({ ...current, chain_scope: event.target.value as DomainResearchPreferences['chain_scope'] })); clearResult(); }}><option value="full_chain">完整产业链</option><option value="focus_chain">重点子链</option><option value="reverse_expansion">从异动向上下游扩展</option></select></label>
+              <label><span>映射偏好</span><select value={preferences.mapping_preference} onChange={(event) => { setPreferences((current) => ({ ...current, mapping_preference: event.target.value as DomainResearchPreferences['mapping_preference'] })); clearResult(); }}><option value="a_share_first">A 股优先</option><option value="include_reference">保留海外/非 A 股参考</option></select></label>
+            </div>
+            <div className="domain-preference-checks"><span>关注因素</span>{Object.entries(FOCUS_FACTOR_LABELS).map(([key, label]) => <label key={key}><input type="checkbox" checked={preferences.focus_factors.includes(key)} onChange={(event) => { setPreferences((current) => ({ ...current, focus_factors: event.target.checked ? [...current.focus_factors, key] : current.focus_factors.filter((item) => item !== key) })); clearResult(); }} />{label}</label>)}</div>
+            <div className="domain-preference-days"><span>关注周期</span>{HORIZON_OPTIONS.map((day) => <label key={day}><input type="checkbox" checked={preferences.horizon_days.includes(day)} onChange={(event) => { setPreferences((current) => ({ ...current, horizon_days: event.target.checked ? [...current.horizon_days, day].sort((a, b) => a - b) : current.horizon_days.filter((item) => item !== day) })); clearResult(); }} />T+{day}</label>)}</div>
+            {mode === 'reverse_discovery' && (
+              <div className="domain-preference-confirm">
+                <div><strong>偏好已配置，下一步生成领域草稿</strong><small>当前候选已经确定研究对象，点击后直接生成，不需要再次描述板块或领域。</small></div>
+                <button type="button" className="primary-button" onClick={confirmReversePreferences} disabled={wizardBusy || !domainId.trim()}>
+                  <Sparkles size={15} />
+                  {wizardBusy ? '生成中' : domainYaml ? '按当前偏好重新生成' : '确认偏好并生成草稿'}
+                </button>
+              </div>
             )}
-            {wizardCaption && <small>{wizardCaption}</small>}
-          </div>
-        </form>
-        {wizardError && <p className="quality-error"><AlertTriangle size={14} />{wizardError}</p>}
-        {wizardDraftNotice && <p className="domain-wizard-draft-notice">{wizardDraftNotice}</p>}
-      </section>
-      <div className="domain-config-fields">
-        <label>
-          <span>领域 ID</span>
-          <input
-          value={domainId}
-            onChange={(event) => { setDomainId(event.target.value); clearResult(); }}
-            placeholder="例如 domestic_energy_storage"
-            spellCheck={false}
-          />
-        </label>
-        <label className="domain-config-overwrite">
-          <span>保存策略</span>
-          <span className="checkbox-line">
-            <input type="checkbox" checked={overwrite} onChange={(event) => setOverwrite(event.target.checked)} />
-            允许覆盖同 ID 配置
-          </span>
-        </label>
-      </div>
-      <div className="flex items-center justify-between gap-2 my-2">
-        <span className="text-xs font-semibold text-[var(--text)]">产业链编辑模式</span>
-        <div className="inline-flex rounded-md border border-[var(--border)] overflow-hidden">
-          <button
-            type="button"
-            data-editor-mode="tree"
-            onClick={() => setEditorMode('tree')}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs ${
-              editorMode === 'tree' ? 'bg-[var(--accent)] text-white' : 'bg-[var(--surface-2)] text-[var(--muted)]'
-            }`}
-          >
-            <GitFork size={13} />
-            <span>可视化树形编辑</span>
-          </button>
-          <button
-            type="button"
-            data-editor-mode="source"
-            onClick={() => setEditorMode('source')}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs ${
-              editorMode === 'source' ? 'bg-[var(--accent)] text-white' : 'bg-[var(--surface-2)] text-[var(--muted)]'
-            }`}
-          >
-            <Code2 size={13} />
-            <span>YAML / JSON 源码</span>
-          </button>
-        </div>
-      </div>
-      {editorMode === 'tree' ? (
-        <div className="space-y-3 mb-3">
-          <ChainTreeEditor
-            chainJson={chainJson}
-            onChangeChainJson={(next) => {
-              setChainJson(next);
-              clearResult();
-            }}
-          />
-        </div>
-      ) : (
-        <div className="domain-config-editor-grid">
-          <label className="domain-config-editor">
-            <span>领域 YAML</span>
-            <textarea
-              value={domainYaml}
-              onChange={(event) => { setDomainYaml(event.target.value); clearResult(); }}
-              placeholder="粘贴 domain、history、data_sources、keywords、chains 等配置"
-              spellCheck={false}
-            />
-          </label>
-          <label className="domain-config-editor">
-            <span>产业链 JSON</span>
-            <textarea
-              value={chainJson}
-              onChange={(event) => { setChainJson(event.target.value); clearResult(); }}
-              placeholder="粘贴标准 layers 产业链 JSON"
-              spellCheck={false}
-            />
-          </label>
-        </div>
-      )}
-      <div className="domain-config-actions">
-        <button type="button" className="quiet-button" data-action="preview-domain-draft" onClick={handlePreview} disabled={busy !== null}>
-          <Eye size={15} />
-          {busy === 'preview' ? '校验与对比中' : '校验草稿 & 结构化 Diff'}
-        </button>
-        <button type="button" className="primary-button" onClick={handleSave} disabled={busy !== null || !result?.passed || !previewIsCurrent}>
-          <Save size={15} />
-          {busy === 'save' ? '保存中' : '保存配置'}
-        </button>
-        {!previewIsCurrent && (domainId || domainYaml || chainJson) && <small className="domain-config-stale">草稿已变化，请重新校验</small>}
-      </div>
-      {diffResult && (
-        <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)]/40 p-3 space-y-2 my-3" data-testid="domain-config-diff-card">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--text)]">
-              <GitCompare size={14} />
-              <span>结构化变更 Diff 预览（0 LLM）</span>
-            </span>
-            <span className="text-[var(--muted)]">
-              {diffResult.is_new_domain ? '新建领域' : `现行配置 #${(diffResult.current_config_hash || '').slice(0, 8)}`} → 草稿 #{diffResult.draft_config_hash.slice(0, 8)}
-            </span>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-            <div className="p-2 rounded bg-[var(--surface)] border border-[var(--border)]">
-              <div className="text-[11px] text-[var(--muted)]">节点增 / 删 / 改</div>
-              <strong className="tabular-nums">
-                +{diffResult.summary.nodes_added_count} / -{diffResult.summary.nodes_removed_count} / ~{diffResult.summary.nodes_modified_count}
-              </strong>
+          </section>
+          <section className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)]/30 p-3 space-y-2" data-testid="eastmoney-seed-stocks-panel">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <strong className="text-xs text-[var(--text)]">参考东财板块成分池（选 1–3 个板块辅助建域）</strong>
+                <div className="text-[11px] text-[var(--muted)]">
+                  ADR-02 声明：东财板块成分为部分已观测集合（expected_member_count=NULL, member_ranking_ready=False），仅作建域参考池。
+                </div>
+              </div>
+              {seedStocksData && seedStocksData.stocks.length > 0 && (
+                <button
+                  type="button"
+                  className="quiet-button text-xs"
+                  data-action="inject-eastmoney-seeds"
+                  onClick={injectSeedsIntoWizard}
+                >
+                  一键注入向导约束上下文（{seedStocksData.stock_count} 只）
+                </button>
+              )}
             </div>
-            <div className="p-2 rounded bg-[var(--surface)] border border-[var(--border)]">
-              <div className="text-[11px] text-[var(--muted)]">个股映射增 / 删 · 纯度变更</div>
-              <strong className="tabular-nums">
-                +{diffResult.summary.stocks_added_count} / -{diffResult.summary.stocks_removed_count}
-                {typeof diffResult.summary.weight_changes_count === 'number'
-                  ? ` · 权重 ${diffResult.summary.weight_changes_count}`
-                  : ''}
-              </strong>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="text"
+                value={boardSearch}
+                onChange={(e) => setBoardSearch(e.target.value)}
+                placeholder="筛选东财板块代码或名称（如 算力 / BK0）…"
+                className="px-2.5 py-1 text-xs rounded border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] min-w-[200px]"
+              />
+              <span className="text-[11px] text-[var(--muted)]">
+                已选 {selectedBoardCodes.length}/3：{selectedBoardCodes.join('、') || '未选择'}
+              </span>
             </div>
-            <div className="p-2 rounded bg-[var(--surface)] border border-emerald-500/40">
-              <div className="text-[11px] text-[var(--muted)]">可零 LLM 复用绑定</div>
-              <strong className="text-emerald-600 dark:text-emerald-400 tabular-nums">
-                {diffResult.summary.reusable_bindings_count} 个
-              </strong>
+            <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
+              {eastmoneyBoards
+                .filter((b) => {
+                  const q = boardSearch.trim().toLowerCase();
+                  return !q || b.board_code.toLowerCase().includes(q) || b.name.toLowerCase().includes(q);
+                })
+                .slice(0, 30)
+                .map((b) => {
+                  const active = selectedBoardCodes.includes(b.board_code);
+                  return (
+                    <button
+                      key={b.board_code}
+                      type="button"
+                      data-eastmoney-board={b.board_code}
+                      onClick={() => toggleBoardCode(b.board_code)}
+                      className={`px-2 py-0.5 rounded-full text-[11px] border transition-colors ${
+                        active
+                          ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
+                          : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--accent)]'
+                      }`}
+                    >
+                      {b.name} ({b.board_code})
+                    </button>
+                  );
+                })}
             </div>
-            <div className="p-2 rounded bg-[var(--surface)] border border-amber-500/40">
-              <div className="text-[11px] text-[var(--muted)]">需增量补建对象</div>
-              <strong className="text-amber-600 dark:text-amber-300 tabular-nums">
-                {diffResult.summary.incremental_objects_needed_count} 个
-              </strong>
+            {seedStocksLoading && <div className="text-xs text-[var(--muted)]">读取东财成分股并经 QDC 核验中…</div>}
+            {seedStocksError && <div className="text-xs text-rose-500">{seedStocksError}</div>}
+            {seedStocksData && seedStocksData.stocks.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pt-1 border-t border-[var(--border)]/60">
+                {seedStocksData.stocks.slice(0, 18).map((s) => (
+                  <span
+                    key={s.code6}
+                    className="px-2 py-0.5 rounded bg-[var(--surface)] border border-[var(--border)] text-[11px]"
+                  >
+                    {s.stock_name || s.code6} ({s.code6})
+                    {s.pct_1d !== null ? ` ${s.pct_1d > 0 ? '+' : ''}${s.pct_1d.toFixed(1)}%` : ''}
+                  </span>
+                ))}
+              </div>
+            )}
+          </section>
+          <section className="domain-wizard-chat" aria-labelledby="domain-wizard-chat-title">
+            <div className="domain-wizard-chat-head">
+              <div>
+                <span className="domain-wizard-chat-kicker">配置向导</span>
+                <h3 id="domain-wizard-chat-title"><Bot size={16} /> {mode === 'reverse_discovery' ? '候选领域生成协同' : '与 LLM 讨论领域边界'}</h3>
+              </div>
+              <span className="domain-wizard-chat-hint">多轮上下文保留在当前页面</span>
             </div>
-          </div>
-        </div>
-      )}
-      {error && <p className="quality-error"><AlertTriangle size={14} />{error}</p>}
-      {result && (
-        <div className={'domain-config-result ' + (result.passed ? 'domain-config-result-passed' : 'domain-config-result-blocked')}>
-          <div className="domain-config-result-head">
-            {result.passed ? <CheckCircle2 size={16} /> : <AlertTriangle size={16} />}
-            <strong>{result.passed ? (result.saved ? '配置已保存' : '草稿校验通过') : '创建质量闸门未通过'}</strong>
-            {result.saved && <span>{result.domain_id}</span>}
-            {result.saved && result.matching_network_initialization?.status === 'failed' && <small className="quality-error">配置已保存，但新闻匹配网络初始化任务未能创建。</small>}
-          </div>
-          <div className="domain-config-metrics">
-            {Object.entries(result.metrics).filter(([key]) => metricLabels[key]).map(([key, value]) => (
-              <span key={key}><strong>{metricLabels[key]}</strong>{metricValue(key, value)}</span>
-            ))}
-          </div>
-          {result.issues.length > 0 && (
-            <div className="domain-config-issues">
-              {result.issues.map((issue, index) => (
-                <div key={`${issue.code}-${index}`}>
-                  <strong>{issue.code}</strong>
-                  <span>{issue.message}</span>
-                  {issue.detail && <small>{issue.detail}</small>}
+            <div className="domain-wizard-messages" aria-live="polite">
+              {wizardMessages.map((message, index) => (
+                <div className={`domain-wizard-message ${message.role}`} key={`${message.role}-${index}`}>
+                  <span className="domain-wizard-message-role">{message.role === 'assistant' ? 'LLM' : '你'}</span>
+                  <div>{message.content}</div>
                 </div>
               ))}
+              {wizardBusy && <div className="domain-wizard-message assistant"><span className="domain-wizard-message-role">LLM</span><div>正在整理当前对话…</div></div>}
             </div>
-          )}
-          {result.passed && (
-            <details className="domain-config-normalized">
-              <summary>查看规范化配置</summary>
-              <div className="domain-config-normalized-grid">
-                <pre>{result.normalized_domain_yaml}</pre>
-                <pre>{result.normalized_chain_json}</pre>
+            {wizardSeedNotice && (
+              <div
+                data-banner="wizard-seed-prefill"
+                className="rounded-lg border px-3 py-2 text-xs mb-2"
+                style={{
+                  background: 'var(--accent-soft)',
+                  borderColor: 'var(--accent)',
+                  color: 'var(--accent)',
+                }}
+              >
+                {wizardSeedNotice}
               </div>
-            </details>
-          )}
+            )}
+            <form className="domain-wizard-chat-form" onSubmit={(event) => { event.preventDefault(); void sendWizardMessage(wizardInput); }}>
+              <textarea
+                value={wizardInput}
+                onChange={(event) => setWizardInput(event.target.value)}
+                onKeyDown={(event) => {
+                  if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+                    event.preventDefault();
+                    void sendWizardMessage(wizardInput);
+                  }
+                }}
+                placeholder={mode === 'reverse_discovery'
+                  ? '可选补充：例如希望扩大上下游范围，或优先核验某个产业链环节。'
+                  : '例如：我想研究电网设备，重点关注海外投资、设备景气和政策催化。'}
+                disabled={wizardBusy}
+              />
+              <div className="domain-wizard-chat-actions">
+                <label className="inline-flex items-center gap-1.5 text-xs text-[var(--text)] cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    data-confirm-paid-llm="wizard"
+                    checked={confirmPaidLlm}
+                    onChange={(e) => setConfirmPaidLlm(e.target.checked)}
+                  />
+                  <span>确认触发付费 LLM（DeepSeek 官方槽位）</span>
+                </label>
+                <button type="submit" className="primary-button" data-action="wizard-send" disabled={!confirmPaidLlm || wizardBusy || !wizardInput.trim()}>
+                  <Send size={15} />
+                  {wizardBusy ? '处理中' : '发送给 LLM'}
+                </button>
+                {mode === 'direct' && <button
+                  type="button"
+                  className="quiet-button"
+                  onClick={() => void sendWizardMessage('基于当前对话，信息已经足够，请直接生成完整的领域 YAML 和产业链 JSON 草稿。')}
+                  disabled={!confirmPaidLlm || wizardBusy || wizardMessages.length < 2}
+                >
+                  <Sparkles size={15} />
+                  生成配置草稿
+                </button>}
+                {chainRepairRequired && (
+                  <button
+                    type="button"
+                    className="quiet-button domain-wizard-chain-repair"
+                    onClick={() => void sendWizardMessage(chainReferenceNeedsRepair
+                      ? `当前领域草稿的产业链引用不正确。请从当前 YAML 读取准确的领域 ID（当前输入为 ${domainId || '未填写'}），然后同时输出一份完整、合法的领域 YAML 和一份标准产业链 JSON。YAML 的 chains 必须且只能引用 chains/{领域ID}.json；JSON 的 chain_id 必须与 domain.id 完全一致。产业链 JSON 的 layers 必须是层级对象数组，每项包含整数 layer、name、nodes，节点只能放在对应 nodes 数组中，禁止扁平节点数组、顶层 nodes、tool_call、Python 或解释；layer 0 一个根节点，layer 1 至少 5 个子产业链，layer 2 及更深至少 20 个细分环节。mapping_scope 为 a_share 的节点使用嵌套 stocks.a_share 公司名数组与 a_share_tickers 六位代码数组，参考节点使用标准参考证据字段。只输出两个代码块。`
+                      : `当前领域 YAML 已生成，但产业链 JSON 未通过正式质量闸门。请从当前 YAML 读取准确的领域 ID（当前输入为 ${domainId || '未填写'}），只输出一份完整、合法的标准产业链 JSON，不要输出 YAML、解释、注释、tool_call 或 Python。必须使用 chain_id 与领域 ID 完全一致；layers 必须是包含 layer、name、nodes 的层级对象数组，节点只能放在 nodes 中；layer 0 一个根节点，layer 1 至少 5 个子产业链，layer 2 及更深节点至少 20 个；至少 15 个唯一六位 A 股代码；至少 70% 的 layer 2 及更深节点提供数值型 supply_data.supply_gap_pct、expansion_cycle_months、price_change_6m。mapping_scope 为 a_share 的节点必须提供等长公司名与代码数组；overseas_reference 必须提供 international_mapping 或 stocks.overseas；non_a_share_reference 必须提供 key_suppliers 或 stocks.non_a_share，参考节点不得填写 A 股映射。只输出一个 JSON 代码块。`
+                    )}
+                    disabled={wizardBusy}
+                  >
+                    <Sparkles size={15} />
+                    {chainJson ? '重新生成标准产业链 JSON' : '补全标准产业链 JSON'}
+                  </button>
+                )}
+                {wizardCaption && <small>{wizardCaption}</small>}
+              </div>
+            </form>
+            {wizardError && <p className="quality-error"><AlertTriangle size={14} />{wizardError}</p>}
+            {wizardDraftNotice && <p className="domain-wizard-draft-notice">{wizardDraftNotice}</p>}
+          </section>
         </div>
-      )}
+      </div>
     </section>
   );
 }

@@ -24,7 +24,7 @@ import {
 } from '../../api/client';
 import { MagicCard, ResearchActionBar, ShimmerButton, toast } from '../ui';
 import { useBackgroundTasks } from '../../features/shell/backgroundTasks';
-import { NewsDetailDrawer } from './NewsDetailDrawer';
+import { NewsDetailBody, NewsDetailDrawer } from './NewsDetailDrawer';
 
 const MAX_SELECT = 50;
 
@@ -61,11 +61,41 @@ export function NewsInboxPanel() {
   const [importing, setImporting] = useState(false);
   const [importReceipt, setImportReceipt] = useState<QdcNewsImportResult | null>(null);
 
-  // Manual navigate & drawer state
+  // Manual navigate, responsive master-detail preview & drawer state
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [running, setRunning] = useState(false);
   const [drawerNewsId, setDrawerNewsId] = useState<string | null>(null);
+  const [previewNewsId, setPreviewNewsId] = useState<string | null>(null);
+  const [isWideDesktop, setIsWideDesktop] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1280 : true,
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(min-width: 1280px)');
+    const sync = () => setIsWideDesktop(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
+  useEffect(() => {
+    const items = data?.items ?? [];
+    if (!items.length) {
+      setPreviewNewsId(null);
+      return;
+    }
+    setPreviewNewsId((prev) => (prev && items.some((it) => it.news_id === prev) ? prev : items[0].news_id));
+  }, [data?.items]);
+
+  function handleOpenNews(newsId: string) {
+    if (isWideDesktop) {
+      setPreviewNewsId(newsId);
+    } else {
+      setDrawerNewsId(newsId);
+    }
+  }
 
   const loadInbox = (nextOffset = offset) => {
     setLoading(true);
@@ -177,7 +207,7 @@ export function NewsInboxPanel() {
               四桶情报收件箱与精选盘后轻导航
             </h3>
             <p className="text-xs mt-1 mb-0" style={{ color: 'var(--fg-muted)' }}>
-              0-LLM 自动清洗分桶保留全部有效原文；点击任意新闻打开右侧一站式深读抽屉，勾选 1–50 篇并显式确认后按 <code>mode=&quot;eod_research&quot;</code> 轻导航。
+              0-LLM 自动清洗分桶保留全部有效原文；{isWideDesktop ? '宽屏点选任意新闻即时在右侧粘性轨深读与轻导航' : '点击任意新闻打开右侧一站式深读抽屉'}，勾选 1–50 篇并显式确认后按 <code>mode=&quot;eod_research&quot;</code> 轻导航。
             </p>
           </div>
 
@@ -365,208 +395,246 @@ export function NewsInboxPanel() {
           </div>
         )}
 
-        {/* Inbox items list */}
-        {!data && loading ? (
-          <p className="text-xs py-6 text-center" style={{ color: 'var(--fg-muted)' }}>正在读取新闻收件箱…</p>
-        ) : data && data.items.length === 0 ? (
-          <p className="text-xs py-6 text-center" style={{ color: 'var(--fg-muted)' }}>当前筛选条件下暂无已入库新闻。</p>
-        ) : (
-          <div className="space-y-2">
-            {(data?.items ?? []).map((item) => {
-              const checked = selectedIds.includes(item.news_id);
-              const badge = statusBadges[item.nav_status] || statusBadges.pending;
-              const disabled = item.nav_status === 'blocked';
-              return (
-                <div
-                  key={item.news_id}
-                  data-inbox-row={item.news_id}
-                  data-nav-status={item.nav_status}
-                  className="rounded-xl border p-3 flex items-start gap-3 transition"
-                  style={{
-                    background: checked ? 'var(--accent-soft)' : 'var(--surface-2)',
-                    borderColor: checked ? 'var(--accent)' : 'var(--border-subtle)',
+        {/* L5 Master-Detail: >=1280px 7:5 inline sticky preview; <1280px single column + NewsDetailDrawer fallback */}
+        <div
+          className={isWideDesktop ? 'sp-master-detail' : 'space-y-3'}
+          style={isWideDesktop ? ({ '--sp-master-cols': 'minmax(0, 7fr) minmax(0, 5fr)' } as React.CSSProperties) : undefined}
+          data-testid="news-inbox-master-detail"
+        >
+          <div className="min-w-0 space-y-2.5" data-testid="news-inbox-master-col">
+            {/* Inbox items list */}
+            {!data && loading ? (
+              <p className="text-xs py-6 text-center" style={{ color: 'var(--fg-muted)' }}>正在读取新闻收件箱…</p>
+            ) : data && data.items.length === 0 ? (
+              <p className="text-xs py-6 text-center" style={{ color: 'var(--fg-muted)' }}>当前筛选条件下暂无已入库新闻。</p>
+            ) : (
+              <div className="space-y-2">
+                {(data?.items ?? []).map((item) => {
+                  const checked = selectedIds.includes(item.news_id);
+                  const isPreviewed = isWideDesktop && previewNewsId === item.news_id;
+                  const badge = statusBadges[item.nav_status] || statusBadges.pending;
+                  const disabled = item.nav_status === 'blocked';
+                  return (
+                    <div
+                      key={item.news_id}
+                      data-inbox-row={item.news_id}
+                      data-nav-status={item.nav_status}
+                      data-preview-active={isPreviewed ? 'true' : 'false'}
+                      className="rounded-xl border p-3 flex items-start gap-3 transition"
+                      style={{
+                        background: checked || isPreviewed ? 'var(--accent-soft)' : 'var(--surface-2)',
+                        borderColor: checked || isPreviewed ? 'var(--accent)' : 'var(--border-subtle)',
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        aria-label={`选择新闻 ${item.title}`}
+                        checked={checked}
+                        disabled={disabled}
+                        onChange={() => toggleSelect(item.news_id)}
+                        className="mt-1 cursor-pointer"
+                      />
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            data-action="open-news-detail-drawer"
+                            onClick={() => handleOpenNews(item.news_id)}
+                            className="text-left border-0 bg-transparent p-0 cursor-pointer hover:underline"
+                          >
+                            <strong className="text-xs sm:text-sm leading-snug" style={{ color: 'var(--fg-primary)' }}>
+                              {item.title}
+                            </strong>
+                          </button>
+                          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                            <span
+                              className="text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                              style={{ background: badge.bg, color: badge.color }}
+                            >
+                              {badge.label}
+                              {item.nav_status === 'navigated' ? ` · ${item.hit_object_count} 对象` : ''}
+                            </span>
+                            {(item.repost_count ?? 0) > 0 && (
+                              <span
+                                className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full"
+                                style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
+                              >
+                                +{item.repost_count} 转载
+                              </span>
+                            )}
+                            {!item.intraday_usable && (
+                              <span
+                                className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full"
+                                style={{ background: 'var(--gold-bg)', color: 'var(--gold)' }}
+                              >
+                                盘后口径
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {item.summary && (
+                          <p className="text-xs m-0 leading-relaxed line-clamp-2" style={{ color: 'var(--fg-secondary)' }}>
+                            {item.summary}
+                          </p>
+                        )}
+
+                        {/* Direct stocks + predicted objects + macro tags capsules */}
+                        {((item.direct_linked_stocks?.length ?? 0) > 0 ||
+                          (item.predicted_objects?.length ?? 0) > 0 ||
+                          (item.macro_tags?.length ?? 0) > 0) && (
+                          <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
+                            {(item.direct_linked_stocks ?? []).slice(0, 3).map((st) => (
+                              <span
+                                key={st.stock_code}
+                                className="px-2 py-0.5 rounded-full font-medium border"
+                                style={{
+                                  background: 'rgba(16, 185, 129, 0.12)',
+                                  borderColor: 'rgba(16, 185, 129, 0.35)',
+                                  color: '#10b981',
+                                }}
+                              >
+                                {st.stock_name} {st.stock_code}
+                              </span>
+                            ))}
+                            {(item.predicted_objects ?? []).slice(0, 3).map((obj) => (
+                              <span
+                                key={obj.object_id}
+                                className="px-2 py-0.5 rounded-full font-medium border"
+                                style={{
+                                  background: 'var(--accent-soft)',
+                                  borderColor: 'var(--accent)',
+                                  color: 'var(--accent)',
+                                }}
+                              >
+                                预命中：{obj.name}
+                              </span>
+                            ))}
+                            {(item.macro_tags ?? []).slice(0, 2).map((tag) => (
+                              <span
+                                key={tag}
+                                className="px-2 py-0.5 rounded-full font-medium border"
+                                style={{
+                                  background: 'var(--gold-bg)',
+                                  borderColor: 'var(--gold)',
+                                  color: 'var(--gold)',
+                                }}
+                              >
+                                {tag}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
+                        {item.failure_summary && (
+                          <div className="text-[11px]" style={{ color: '#ef4444' }}>
+                            失败摘要：{item.failure_summary}
+                          </div>
+                        )}
+
+                        <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono tabular" style={{ color: 'var(--fg-muted)' }}>
+                          <span>来源：{item.source_id}</span>
+                          <span className="inline-flex items-center gap-1">
+                            <Clock size={11} />
+                            available_date: {item.available_date || '缺失'}
+                          </span>
+                          <span>news_id: {item.news_id.slice(0, 14)}</span>
+                        </div>
+
+                        <div className="pt-1 flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            className="quiet-button compact"
+                            onClick={() => handleOpenNews(item.news_id)}
+                          >
+                            {item.nav_status === 'failed' ? <RotateCcw size={12} /> : <BookOpen size={12} />}
+                            <span>
+                              {item.nav_status === 'failed'
+                                ? '诊断与断点重试'
+                                : isWideDesktop
+                                  ? isPreviewed
+                                    ? '右侧预览中'
+                                    : '右侧预览'
+                                  : '深读抽屉'}
+                            </span>
+                          </button>
+                          <ResearchActionBar
+                            compact
+                            payload={{
+                              kind: 'news',
+                              title: item.title,
+                              sourceSurface: '新闻情报 · 收件箱',
+                              tradeDate: item.available_date || undefined,
+                              availableDate: item.available_date || undefined,
+                              summary: item.summary || undefined,
+                              facts: [
+                                { label: '来源', value: item.source_id },
+                                { label: 'available_date', value: item.available_date || '缺失' },
+                                { label: '盘中可用性', value: item.intraday_usable ? '可用' : '仅盘后研究（intraday_usable=False）' },
+                              ],
+                              citations: [`${item.source_id} · news_id=${item.news_id} · ${item.time_scope_notice || '盘后研究口径'}`],
+                            }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {data && data.total > 25 && (
+              <div className="flex items-center justify-between pt-2 text-xs">
+                <button
+                  type="button"
+                  className="quiet-button compact"
+                  disabled={offset === 0 || loading}
+                  onClick={() => {
+                    const next = Math.max(0, offset - 25);
+                    setOffset(next);
+                    loadInbox(next);
                   }}
                 >
-                  <input
-                    type="checkbox"
-                    aria-label={`选择新闻 ${item.title}`}
-                    checked={checked}
-                    disabled={disabled}
-                    onChange={() => toggleSelect(item.news_id)}
-                    className="mt-1 cursor-pointer"
-                  />
-                  <div className="min-w-0 flex-1 space-y-1.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <button
-                        type="button"
-                        data-action="open-news-detail-drawer"
-                        onClick={() => setDrawerNewsId(item.news_id)}
-                        className="text-left border-0 bg-transparent p-0 cursor-pointer hover:underline"
-                      >
-                        <strong className="text-xs sm:text-sm leading-snug" style={{ color: 'var(--fg-primary)' }}>
-                          {item.title}
-                        </strong>
-                      </button>
-                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                        <span
-                          className="text-[11px] font-semibold px-2 py-0.5 rounded-full"
-                          style={{ background: badge.bg, color: badge.color }}
-                        >
-                          {badge.label}
-                          {item.nav_status === 'navigated' ? ` · ${item.hit_object_count} 对象` : ''}
-                        </span>
-                        {(item.repost_count ?? 0) > 0 && (
-                          <span
-                            className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full"
-                            style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
-                          >
-                            +{item.repost_count} 转载
-                          </span>
-                        )}
-                        {!item.intraday_usable && (
-                          <span
-                            className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full"
-                            style={{ background: 'var(--gold-bg)', color: 'var(--gold)' }}
-                          >
-                            盘后口径
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    {item.summary && (
-                      <p className="text-xs m-0 leading-relaxed line-clamp-2" style={{ color: 'var(--fg-secondary)' }}>
-                        {item.summary}
-                      </p>
-                    )}
-
-                    {/* Direct stocks + predicted objects + macro tags capsules */}
-                    {((item.direct_linked_stocks?.length ?? 0) > 0 ||
-                      (item.predicted_objects?.length ?? 0) > 0 ||
-                      (item.macro_tags?.length ?? 0) > 0) && (
-                      <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
-                        {(item.direct_linked_stocks ?? []).slice(0, 3).map((st) => (
-                          <span
-                            key={st.stock_code}
-                            className="px-2 py-0.5 rounded-full font-medium border"
-                            style={{
-                              background: 'rgba(16, 185, 129, 0.12)',
-                              borderColor: 'rgba(16, 185, 129, 0.35)',
-                              color: '#10b981',
-                            }}
-                          >
-                            {st.stock_name} {st.stock_code}
-                          </span>
-                        ))}
-                        {(item.predicted_objects ?? []).slice(0, 3).map((obj) => (
-                          <span
-                            key={obj.object_id}
-                            className="px-2 py-0.5 rounded-full font-medium border"
-                            style={{
-                              background: 'var(--accent-soft)',
-                              borderColor: 'var(--accent)',
-                              color: 'var(--accent)',
-                            }}
-                          >
-                            预命中：{obj.name}
-                          </span>
-                        ))}
-                        {(item.macro_tags ?? []).slice(0, 2).map((tag) => (
-                          <span
-                            key={tag}
-                            className="px-2 py-0.5 rounded-full font-medium border"
-                            style={{
-                              background: 'var(--gold-bg)',
-                              borderColor: 'var(--gold)',
-                              color: 'var(--gold)',
-                            }}
-                          >
-                            {tag}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-
-                    {item.failure_summary && (
-                      <div className="text-[11px]" style={{ color: '#ef4444' }}>
-                        失败摘要：{item.failure_summary}
-                      </div>
-                    )}
-
-                    <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono tabular" style={{ color: 'var(--fg-muted)' }}>
-                      <span>来源：{item.source_id}</span>
-                      <span className="inline-flex items-center gap-1">
-                        <Clock size={11} />
-                        available_date: {item.available_date || '缺失'}
-                      </span>
-                      <span>news_id: {item.news_id.slice(0, 14)}</span>
-                    </div>
-
-                    <div className="pt-1 flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        className="quiet-button compact"
-                        onClick={() => setDrawerNewsId(item.news_id)}
-                      >
-                        {item.nav_status === 'failed' ? <RotateCcw size={12} /> : <BookOpen size={12} />}
-                        <span>{item.nav_status === 'failed' ? '诊断与断点重试' : '深读抽屉'}</span>
-                      </button>
-                      <ResearchActionBar
-                        compact
-                        payload={{
-                          kind: 'news',
-                          title: item.title,
-                          sourceSurface: '新闻情报 · 收件箱',
-                          tradeDate: item.available_date || undefined,
-                          availableDate: item.available_date || undefined,
-                          summary: item.summary || undefined,
-                          facts: [
-                            { label: '来源', value: item.source_id },
-                            { label: 'available_date', value: item.available_date || '缺失' },
-                            { label: '盘中可用性', value: item.intraday_usable ? '可用' : '仅盘后研究（intraday_usable=False）' },
-                          ],
-                          citations: [`${item.source_id} · news_id=${item.news_id} · ${item.time_scope_notice || '盘后研究口径'}`],
-                        }}
-                      />
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
+                  上一页
+                </button>
+                <span className="tabular" style={{ color: 'var(--fg-muted)' }}>
+                  第 {Math.floor(offset / 25) + 1} / {Math.ceil(data.total / 25)} 页
+                </span>
+                <button
+                  type="button"
+                  className="quiet-button compact"
+                  disabled={offset + 25 >= data.total || loading}
+                  onClick={() => {
+                    const next = offset + 25;
+                    setOffset(next);
+                    loadInbox(next);
+                  }}
+                >
+                  下一页
+                </button>
+              </div>
+            )}
           </div>
-        )}
 
-        {data && data.total > 25 && (
-          <div className="flex items-center justify-between pt-2 text-xs">
-            <button
-              type="button"
-              className="quiet-button compact"
-              disabled={offset === 0 || loading}
-              onClick={() => {
-                const next = Math.max(0, offset - 25);
-                setOffset(next);
-                loadInbox(next);
+          {/* Right 5 cols Sticky Embedded Preview Rail (>= 1280px only) */}
+          {isWideDesktop && (
+            <aside
+              className="sp-sticky-rail rounded-xl border p-3.5"
+              style={{
+                background: 'var(--surface-1)',
+                borderColor: 'var(--border-subtle)',
               }}
+              data-testid="news-inbox-inline-preview"
             >
-              上一页
-            </button>
-            <span className="tabular" style={{ color: 'var(--fg-muted)' }}>
-              第 {Math.floor(offset / 25) + 1} / {Math.ceil(data.total / 25)} 页
-            </span>
-            <button
-              type="button"
-              className="quiet-button compact"
-              disabled={offset + 25 >= data.total || loading}
-              onClick={() => {
-                const next = offset + 25;
-                setOffset(next);
-                loadInbox(next);
-              }}
-            >
-              下一页
-            </button>
-          </div>
-        )}
+              <NewsDetailBody
+                newsId={previewNewsId}
+                onUpdated={() => loadInbox(offset)}
+                embedded
+                onExpandDrawer={(id) => setDrawerNewsId(id)}
+              />
+            </aside>
+          )}
+        </div>
       </MagicCard>
 
       {/* One-Stop Right-Side Deep-Read & On-Demand Research Drawer */}

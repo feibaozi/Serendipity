@@ -59,9 +59,11 @@ function parseChainDoc(raw: string): EditableChainDoc | null {
 export function ChainTreeEditor({
   chainJson,
   onChangeChainJson,
+  stacked = false,
 }: {
   chainJson: string;
   onChangeChainJson: (nextJson: string) => void;
+  stacked?: boolean;
 }) {
   const doc = useMemo(() => parseChainDoc(chainJson), [chainJson]);
   const [collapsedLayers, setCollapsedLayers] = useState<Record<number, boolean>>({});
@@ -229,8 +231,13 @@ export function ChainTreeEditor({
   const activeNames = activeNode?.stocks?.a_share ?? [];
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-3" data-testid="chain-tree-editor">
-      <div className="lg:col-span-5 rounded-lg border border-[var(--border)] bg-[var(--surface-2)]/30 p-3 space-y-2 max-h-[540px] overflow-y-auto">
+    <div
+      className={stacked ? 'flex flex-col gap-3 min-w-0' : 'grid grid-cols-1 lg:grid-cols-12 gap-3'}
+      data-testid="chain-tree-editor"
+    >
+      <div
+        className={`${stacked ? 'w-full' : 'lg:col-span-5'} rounded-lg border border-[var(--border)] bg-[var(--surface-2)]/30 p-3 space-y-2 max-h-[420px] overflow-y-auto min-w-0`}
+      >
         {doc.layers.map((layer, lIdx) => {
           const isCollapsed = Boolean(collapsedLayers[lIdx]);
           return (
@@ -299,7 +306,9 @@ export function ChainTreeEditor({
         })}
       </div>
 
-      <div className="lg:col-span-7 rounded-lg border border-[var(--border)] bg-[var(--surface-2)]/30 p-3 space-y-3">
+      <div
+        className={`${stacked ? 'w-full' : 'lg:col-span-7'} rounded-lg border border-[var(--border)] bg-[var(--surface-2)]/30 p-3 space-y-3 min-w-0`}
+      >
         {!activeNode ? (
           <p className="text-xs text-[var(--muted)]">请在左侧选择一个产业链节点进行可视化编辑。</p>
         ) : (

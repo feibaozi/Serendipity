@@ -197,30 +197,20 @@ export function DomainPage({
             onRefreshSnapshots={refreshSnapshots}
           />
 
-          {selectedDomain && (
-            <Suspense fallback={null}>
-              <ResearchNoteAndSignalsCard
-                subjectType="domain"
-                subjectKey={selectedDomain}
-                subjectTitle={domains.find((d) => d.domain_id === selectedDomain)?.name || selectedDomain}
-                obsidianKind="theme"
-                domainId={selectedDomain}
-                compact
-              />
-            </Suspense>
-          )}
+          {/* Full-Width Supply Chain Heatmap */}
+          <div className="min-w-0" data-testid="domain-heatmap-fullwidth">
+            <ChainHeatmapPanel
+              heatmap={chainHeatmap}
+              loading={chainHeatmapLoading}
+              error={chainHeatmapError}
+              selectedNodeId={selectedTheme}
+              onSelectNode={handleInspectNode}
+            />
+          </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-            <div className="lg:col-span-8">
-              <ChainHeatmapPanel
-                heatmap={chainHeatmap}
-                loading={chainHeatmapLoading}
-                error={chainHeatmapError}
-                selectedNodeId={selectedTheme}
-                onSelectNode={handleInspectNode}
-              />
-            </div>
-            <div className="lg:col-span-4">
+          {/* 7:5 Bento: Left 7 cols ThemeRankPanel, Right 5 cols DomainTextEvidence + ResearchNoteAndSignalsCard */}
+          <div className="sp-bento-12" data-testid="domain-research-bento">
+            <div className="sp-col-7 min-w-0" data-testid="domain-rank-col">
               <ThemeRankPanel
                 themes={themes}
                 opportunities={chainOpportunities}
@@ -229,6 +219,21 @@ export function DomainPage({
                 error={chainOpportunityError || domainError}
                 onSelectTheme={handleInspectNode}
               />
+            </div>
+            <div className="sp-col-5 space-y-4 min-w-0" data-testid="domain-evidence-col">
+              {selectedDomain && (
+                <Suspense fallback={null}>
+                  <ResearchNoteAndSignalsCard
+                    subjectType="domain"
+                    subjectKey={selectedDomain}
+                    subjectTitle={domains.find((d) => d.domain_id === selectedDomain)?.name || selectedDomain}
+                    obsidianKind="theme"
+                    domainId={selectedDomain}
+                    compact
+                  />
+                </Suspense>
+              )}
+              <DomainTextEvidence domainId={selectedDomain} themes={themes} onPickStock={pickStock} />
             </div>
           </div>
 
@@ -241,9 +246,6 @@ export function DomainPage({
               <DataState loading={loading.domain} error={domainError}>
                 <DomainOverviewPanel overview={overview} />
               </DataState>
-            </AccordionItem>
-            <AccordionItem id="text-evidence" title="领域文本传导与新闻映射（AnimatedBeam）">
-              <DomainTextEvidence domainId={selectedDomain} themes={themes} onPickStock={pickStock} />
             </AccordionItem>
             <AccordionItem id="review-context" title="核心题材历史复盘上下文">
               <ThemeReviewContextPanel
