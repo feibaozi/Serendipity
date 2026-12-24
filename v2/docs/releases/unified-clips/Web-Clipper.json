@@ -21,6 +21,6 @@
     }
   ],
   "triggers": [],
-  "noteNameFormat": "{{title}}-{{date:YYYYMMDDHHmmss}}",
+  "noteNameFormat": "{{title}}-{{date|date:\"YYYYMMDDHHmmss\"}}",
   "path": "入口区/手动收件"
 }

@@ -61,7 +61,7 @@ def process():
             if attachments:
                 receipts.append("待配对")
                 continue
-            meta = yaml.safe_load(raw.decode("utf-8-sig").split("---\n", 2)[1])
+            meta = yaml.safe_load(raw.decode("utf-8-sig").replace("\r\n", "\n").split("---\n", 2)[1])
             reason = str(meta.get("收藏理由") or "").strip()
             domain = route(reason, body)
             if domain == "待分类":
@@ -103,6 +103,11 @@ def process():
 
 
 if __name__ == "__main__":
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--desktop-pilot", action="store_true")
+    if parser.parse_args().desktop_pilot:
+        ROOT = ROOT.parent / "统一收件剪藏隔离验收"
     print(process())
 
 
