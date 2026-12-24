@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import * as echarts from 'echarts';
 import {
   CandlestickSeries,
   ColorType,
@@ -15,6 +16,8 @@ import {
   type SeriesMarker,
   type Time,
 } from 'lightweight-charts';
+import type { KlineEventAnchor } from '../../api/stocks';
+import { fetchCockpitIntraday, type CockpitIntradayData } from '../../api/workspace';
 import { useTheme } from '../../features/theme/ThemeProvider';
 import { computeChipDistribution } from '../../utils/chipDistribution';
 import { FluidTabs, MagicCard } from '../ui';
@@ -38,9 +41,11 @@ export interface TradingViewKlineChartProps {
   bars: StockDailyBarInput[];
   suspensions?: Array<Record<string, unknown>>;
   stIntervals?: Array<Record<string, unknown>>;
+  eventAnchors?: KlineEventAnchor[];
 }
 
 type AdjustMode = 'hfq' | 'raw';
+type PeriodMode = '1d' | '1w' | '1m';
 
 interface NormalizedBar {
   date: string;
@@ -74,20 +79,73 @@ function inInterval(day: string, list: Array<Record<string, unknown>>, startKey:
   return false;
 }
 
+function isoWeekKey(dateStr: string): string {
+  const parts = dateStr.split('-').map(Number);
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return dateStr;
+  const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil((((d.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
+  return `${d.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+}
+
+function aggregateWeeklyBars(dailyBars: NormalizedBar[]): NormalizedBar[] {
+  if (!dailyBars.length) return [];
+  const out: NormalizedBar[] = [];
+  let curKey = '';
+  let bucket: NormalizedBar | null = null;
+  for (const b of dailyBars) {
+    const wk = isoWeekKey(b.date);
+    if (wk !== curKey || !bucket) {
+      if (bucket) out.push(bucket);
+      curKey = wk;
+      bucket = {
+        ...b,
+        exDividend: b.exDividend,
+      };
+    } else {
+      bucket.date = b.date;
+      bucket.high = Math.max(bucket.high, b.high);
+      bucket.low = Math.min(bucket.low, b.low);
+      bucket.close = b.close;
+      bucket.volume += b.volume;
+      bucket.amount += b.amount;
+      bucket.hfqFactor = b.hfqFactor;
+      bucket.exDividend = bucket.exDividend || b.exDividend;
+    }
+  }
+  if (bucket) out.push(bucket);
+  for (let i = 0; i < out.length; i++) {
+    const item = out[i];
+    const mult = item.volume > 0 && item.amount > 0 ? item.amount / item.volume : null;
+    item.vwap = mult != null ? mult : null;
+    const prevClose = i > 0 ? out[i - 1].close : item.open;
+    item.pctChange = prevClose > 0 ? ((item.close - prevClose) / prevClose) * 100 : null;
+  }
+  return out;
+}
+
 export default function TradingViewKlineChart({
   symbol,
   stockName,
   bars,
   suspensions = [],
   stIntervals = [],
+  eventAnchors = [],
 }: TradingViewKlineChartProps) {
   const { theme } = useTheme();
   const isLight = theme === 'light';
+  const [periodMode, setPeriodMode] = useState<PeriodMode>('1d');
   const [adjustMode, setAdjustMode] = useState<AdjustMode>('hfq');
   const [showChipPeak, setShowChipPeak] = useState<boolean>(true);
   const [hovered, setHovered] = useState<NormalizedBar | null>(null);
   const [scaleVersion, setScaleVersion] = useState<number>(0);
+  const [intradayData, setIntradayData] = useState<CockpitIntradayData | null>(null);
+  const [intradayLoading, setIntradayLoading] = useState<boolean>(false);
+  const [intradayError, setIntradayError] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const intradayHostRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const candleSeriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
 
@@ -141,31 +199,178 @@ export default function TradingViewKlineChart({
     return result;
   }, [bars, adjustMode]);
 
+  const displayBars = useMemo<NormalizedBar[]>(
+    () => (periodMode === '1w' ? aggregateWeeklyBars(normalized) : normalized),
+    [normalized, periodMode],
+  );
+
   const barMap = useMemo(() => {
     const map = new Map<string, NormalizedBar>();
-    for (const b of normalized) map.set(b.date, b);
+    for (const b of displayBars) map.set(b.date, b);
     return map;
-  }, [normalized]);
+  }, [displayBars]);
 
   const barIndexMap = useMemo(() => {
     const map = new Map<string, number>();
-    for (let i = 0; i < normalized.length; i++) map.set(normalized[i].date, i);
+    for (let i = 0; i < displayBars.length; i++) map.set(displayBars[i].date, i);
     return map;
-  }, [normalized]);
+  }, [displayBars]);
 
   const activeChipIndex = useMemo(() => {
-    if (!normalized.length) return -1;
+    if (!displayBars.length) return -1;
     if (hovered) {
       const idx = barIndexMap.get(hovered.date);
       if (idx !== undefined) return idx;
     }
-    return normalized.length - 1;
-  }, [normalized.length, hovered, barIndexMap]);
+    return displayBars.length - 1;
+  }, [displayBars.length, hovered, barIndexMap]);
 
   const chipDistribution = useMemo(() => {
-    if (!showChipPeak || activeChipIndex < 0) return null;
-    return computeChipDistribution(normalized, activeChipIndex);
-  }, [showChipPeak, normalized, activeChipIndex]);
+    if (!showChipPeak || periodMode === '1m' || activeChipIndex < 0) return null;
+    return computeChipDistribution(displayBars, activeChipIndex);
+  }, [showChipPeak, periodMode, displayBars, activeChipIndex]);
+
+  // Reset intraday cache when symbol changes
+  useEffect(() => {
+    setIntradayData(null);
+    setIntradayError(null);
+  }, [symbol]);
+
+  // On-demand lazy fetch for 1m intraday when user switches to '1m'
+  useEffect(() => {
+    if (periodMode !== '1m' || !symbol) return undefined;
+    let active = true;
+    const latestDay = normalized.length ? normalized[normalized.length - 1].date : undefined;
+    setIntradayLoading(true);
+    setIntradayError(null);
+    fetchCockpitIntraday({ symbol, tradeDate: latestDay, freq: '1m' })
+      .then((res) => {
+        if (!active) return;
+        if (!res.ok || !res.data) {
+          setIntradayError(res.error || '当日 1m 分时数据暂不可用');
+          setIntradayData(null);
+          return;
+        }
+        setIntradayData(res.data);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setIntradayError(err instanceof Error ? err.message : '加载 1m 分时失败');
+        setIntradayData(null);
+      })
+      .finally(() => {
+        if (active) setIntradayLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [periodMode, symbol, normalized]);
+
+  // Render ECharts SVGRenderer for 1m intraday mode
+  useEffect(() => {
+    if (periodMode !== '1m') return undefined;
+    const host = intradayHostRef.current;
+    const pts = intradayData?.points ?? [];
+    if (!host || !pts.length) return undefined;
+
+    const chart = echarts.init(host, undefined, { renderer: 'svg' });
+    const times = pts.map((p) => p.time);
+    const closes = pts.map((p) => p.close);
+    const vwaps = pts.map((p) => p.avg_price ?? null);
+    const vols = pts.map((p, idx) => {
+      const prev = idx > 0 ? (pts[idx - 1].close ?? p.close ?? 0) : (intradayData?.pre_close ?? p.open ?? p.close ?? 0);
+      const curClose = p.close ?? prev;
+      const isUp = curClose >= prev;
+      return {
+        value: p.volume,
+        itemStyle: {
+          color: isUp
+            ? isLight ? 'rgba(220,38,38,0.45)' : 'rgba(251,113,133,0.45)'
+            : isLight ? 'rgba(22,163,74,0.45)' : 'rgba(52,211,153,0.45)',
+        },
+      };
+    });
+
+    const textColor = isLight ? '#475569' : '#94a3b8';
+    const gridColor = isLight ? 'rgba(15, 23, 42, 0.06)' : 'rgba(148, 163, 184, 0.10)';
+
+    chart.setOption({
+      animation: false,
+      tooltip: {
+        trigger: 'axis',
+        backgroundColor: isLight ? 'rgba(255,255,255,0.96)' : 'rgba(15,23,36,0.94)',
+        borderColor: isLight ? 'rgba(15,23,42,0.12)' : 'rgba(148,163,184,0.25)',
+        textStyle: { color: isLight ? '#0f172a' : '#e2e8f0', fontSize: 11 },
+      },
+      axisPointer: { link: [{ xAxisIndex: 'all' }] },
+      grid: [
+        { left: 54, right: 20, top: 20, height: '62%' },
+        { left: 54, right: 20, top: '76%', height: '18%' },
+      ],
+      xAxis: [
+        { type: 'category', data: times, gridIndex: 0, axisLine: { lineStyle: { color: gridColor } }, axisLabel: { show: false } },
+        { type: 'category', data: times, gridIndex: 1, axisLine: { lineStyle: { color: gridColor } }, axisLabel: { color: textColor, fontSize: 10 } },
+      ],
+      yAxis: [
+        { type: 'value', scale: true, gridIndex: 0, splitLine: { lineStyle: { color: gridColor } }, axisLabel: { color: textColor, fontSize: 10 } },
+        { type: 'value', gridIndex: 1, splitNumber: 2, splitLine: { show: false }, axisLabel: { show: false } },
+      ],
+      series: [
+        {
+          name: '分时价',
+          type: 'line',
+          xAxisIndex: 0,
+          yAxisIndex: 0,
+          data: closes,
+          showSymbol: false,
+          lineStyle: { color: '#38bdf8', width: 2 },
+          areaStyle: {
+            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+              { offset: 0, color: 'rgba(56,189,248,0.20)' },
+              { offset: 1, color: 'rgba(56,189,248,0.01)' },
+            ]),
+          },
+          markLine: intradayData?.pre_close
+            ? {
+                silent: true,
+                symbol: ['none', 'none'],
+                data: [{ yAxis: intradayData.pre_close, lineStyle: { color: '#94a3b8', type: 'dashed' }, label: { formatter: `昨收 ${intradayData.pre_close.toFixed(2)}`, color: textColor } }],
+              }
+            : undefined,
+        },
+        {
+          name: '分时均价',
+          type: 'line',
+          xAxisIndex: 0,
+          yAxisIndex: 0,
+          data: vwaps,
+          showSymbol: false,
+          lineStyle: { color: '#f59e0b', width: 1.5, type: 'dashed' },
+        },
+        {
+          name: '成交量',
+          type: 'bar',
+          xAxisIndex: 1,
+          yAxisIndex: 1,
+          data: vols,
+        },
+      ],
+    });
+
+    const ro =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver((entries) => {
+            const rect = entries[0]?.contentRect;
+            if (rect && rect.width > 0) chart.resize();
+          });
+    ro?.observe(host);
+
+    return () => {
+      ro?.disconnect();
+      chart.dispose();
+    };
+  }, [periodMode, intradayData, isLight]);
 
   const priceToY = useCallback(
     (price: number): number | null => {
@@ -186,7 +391,7 @@ export default function TradingViewKlineChart({
 
   useEffect(() => {
     const container = containerRef.current;
-    if (!container || normalized.length === 0) return undefined;
+    if (periodMode === '1m' || !container || displayBars.length === 0) return undefined;
 
     const upColor = isLight ? '#dc2626' : '#fb7185';
     const downColor = isLight ? '#16a34a' : '#34d399';
@@ -268,8 +473,15 @@ export default function TradingViewKlineChart({
     const vwapData: LineData<Time>[] = [];
     const markers: SeriesMarker<Time>[] = [];
 
-    for (let i = 0; i < normalized.length; i++) {
-      const b = normalized[i];
+    const anchorByDate = new Map<string, KlineEventAnchor>();
+    if (periodMode === '1d') {
+      for (const a of eventAnchors) {
+        if (a.date) anchorByDate.set(a.date.slice(0, 10), a);
+      }
+    }
+
+    for (let i = 0; i < displayBars.length; i++) {
+      const b = displayBars[i];
       const t = b.date as Time;
       candleData.push({
         time: t,
@@ -291,14 +503,14 @@ export default function TradingViewKlineChart({
               : 'rgba(52, 211, 153, 0.36)',
       });
 
-      const slice5 = normalized.slice(Math.max(0, i - 4), i + 1);
+      const slice5 = displayBars.slice(Math.max(0, i - 4), i + 1);
       ma5Data.push({
         time: t,
         value: slice5.reduce((s, x) => s + x.close, 0) / slice5.length,
       });
 
       if (i >= 19) {
-        const slice20 = normalized.slice(i - 19, i + 1);
+        const slice20 = displayBars.slice(i - 19, i + 1);
         ma20Data.push({
           time: t,
           value: slice20.reduce((s, x) => s + x.close, 0) / slice20.length,
@@ -309,7 +521,16 @@ export default function TradingViewKlineChart({
         vwapData.push({ time: t, value: b.vwap });
       }
 
-      if (b.exDividend) {
+      const anchor = anchorByDate.get(b.date);
+      if (anchor) {
+        markers.push({
+          time: t,
+          position: anchor.kind === 'unlock' ? 'aboveBar' : 'belowBar',
+          color: anchor.kind === 'unlock' ? '#f43f5e' : '#38bdf8',
+          shape: anchor.kind === 'unlock' ? 'arrowDown' : 'circle',
+          text: anchor.kind === 'unlock' ? '解禁' : '财报',
+        });
+      } else if (b.exDividend) {
         markers.push({
           time: t,
           position: 'belowBar',
@@ -325,7 +546,7 @@ export default function TradingViewKlineChart({
           shape: 'square',
           text: '停牌',
         });
-      } else if (inInterval(b.date, stIntervals, 'st_start', 'st_end') && i === normalized.length - 1) {
+      } else if (inInterval(b.date, stIntervals, 'st_start', 'st_end') && i === displayBars.length - 1) {
         markers.push({
           time: t,
           position: 'aboveBar',
@@ -396,9 +617,9 @@ export default function TradingViewKlineChart({
       chartRef.current = null;
       candleSeriesRef.current = null;
     };
-  }, [normalized, barMap, isLight, suspensions, stIntervals]);
+  }, [displayBars, barMap, isLight, suspensions, stIntervals, periodMode, eventAnchors]);
 
-  const readout = hovered ?? normalized[normalized.length - 1] ?? null;
+  const readout = hovered ?? displayBars[displayBars.length - 1] ?? null;
 
   return (
     <MagicCard className="p-4 flex flex-col gap-3 h-full min-w-0">
@@ -418,32 +639,50 @@ export default function TradingViewKlineChart({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setShowChipPeak((v) => !v)}
-            className="px-2.5 py-1 rounded-lg border text-xs font-semibold cursor-pointer transition-colors"
-            style={{
-              background: showChipPeak ? 'var(--accent-soft)' : 'var(--surface-2)',
-              color: showChipPeak ? 'var(--accent)' : 'var(--fg-muted)',
-              borderColor: showChipPeak ? 'var(--accent)' : 'var(--border-subtle)',
-            }}
-            data-testid="kline-chip-peak-toggle"
-            title="开启/关闭右侧移动筹码峰（CYQ）"
-          >
-            筹码峰 {showChipPeak ? '开' : '关'}
-          </button>
-
-          <FluidTabs<AdjustMode>
+        <div className="flex flex-wrap items-center gap-2">
+          <FluidTabs<PeriodMode>
+            size="sm"
             options={[
-              { id: 'hfq', label: '后复权 hfq' },
-              { id: 'raw', label: '不复权 raw' },
+              { id: '1d', label: '日 K' },
+              { id: '1w', label: '周 K' },
+              { id: '1m', label: '当日 1m' },
             ]}
-            value={adjustMode}
-            onChange={setAdjustMode}
-            ariaLabel="K 线复权口径切换"
-            layoutId={`kline-adjust-${symbol}`}
+            value={periodMode}
+            onChange={setPeriodMode}
+            ariaLabel="K 线周期切换"
+            layoutId={`kline-period-${symbol}`}
           />
+
+          {periodMode !== '1m' && (
+            <>
+              <button
+                type="button"
+                onClick={() => setShowChipPeak((v) => !v)}
+                className="px-2.5 py-1 rounded-lg border text-xs font-semibold cursor-pointer transition-colors"
+                style={{
+                  background: showChipPeak ? 'var(--accent-soft)' : 'var(--surface-2)',
+                  color: showChipPeak ? 'var(--accent)' : 'var(--fg-muted)',
+                  borderColor: showChipPeak ? 'var(--accent)' : 'var(--border-subtle)',
+                }}
+                data-testid="kline-chip-peak-toggle"
+                title="开启/关闭右侧移动筹码峰（CYQ）"
+              >
+                筹码峰 {showChipPeak ? '开' : '关'}
+              </button>
+
+              <FluidTabs<AdjustMode>
+                size="sm"
+                options={[
+                  { id: 'hfq', label: '后复权 hfq' },
+                  { id: 'raw', label: '不复权 raw' },
+                ]}
+                value={adjustMode}
+                onChange={setAdjustMode}
+                ariaLabel="K 线复权口径切换"
+                layoutId={`kline-adjust-${symbol}`}
+              />
+            </>
+          )}
         </div>
       </div>
 
@@ -499,7 +738,29 @@ export default function TradingViewKlineChart({
           minHeight: 500,
         }}
       >
-        {normalized.length > 0 ? (
+        {periodMode === '1m' ? (
+          intradayLoading ? (
+            <div className="h-[500px] flex items-center justify-center text-xs" style={{ color: 'var(--fg-muted)' }}>
+              正在只读加载当日 1 分钟分时序列…
+            </div>
+          ) : intradayError ? (
+            <div className="h-[500px] flex items-center justify-center text-xs px-4 text-center" style={{ color: 'var(--fg-muted)' }}>
+              {intradayError}
+            </div>
+          ) : (intradayData?.points?.length ?? 0) > 0 ? (
+            <div className="w-full h-[500px] flex flex-col">
+              <div className="px-3 py-1.5 text-[11px] font-mono flex items-center justify-between border-b" style={{ borderColor: 'var(--border-subtle)', color: 'var(--fg-muted)' }}>
+                <span>交易日 {intradayData?.trade_date} · 1m 分时（{intradayData?.points.length} 根）</span>
+                <span>成交额 {formatAmountYuan(intradayData?.total_amount_yuan ?? 0)}</span>
+              </div>
+              <div ref={intradayHostRef} className="w-full flex-1" data-testid="kline-intraday-svg-chart" />
+            </div>
+          ) : (
+            <div className="h-[500px] flex items-center justify-center text-xs" style={{ color: 'var(--fg-muted)' }}>
+              暂无当日 1m 分时观测数据。
+            </div>
+          )
+        ) : displayBars.length > 0 ? (
           <div className="flex w-full h-[500px] min-w-0">
             <div ref={containerRef} className="flex-1 min-w-0 h-[500px]" aria-label="交互式 K 线图画布" />
             {showChipPeak && (
@@ -539,6 +800,14 @@ export default function TradingViewKlineChart({
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full inline-block" style={{ background: '#a855f7' }} />
             除权标记
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full inline-block" style={{ background: '#38bdf8' }} />
+            财报披露
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full inline-block" style={{ background: '#f43f5e' }} />
+            解禁锚点
           </span>
         </div>
         <span className="font-mono text-[11px]">

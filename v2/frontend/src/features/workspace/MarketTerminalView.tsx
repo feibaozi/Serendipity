@@ -95,7 +95,7 @@ export default function MarketTerminalView({
   const isDark = theme === 'dark';
 
   const [symbol, setSymbol] = useState<string>(initialSymbol);
-  const [assetType, setAssetType] = useState<'auto' | 'index' | 'etf'>('auto');
+  const [assetType, setAssetType] = useState<'auto' | 'index' | 'etf' | 'stock'>('auto');
   const [mode, setMode] = useState<ChartMode>('1d');
   const [mainOverlay, setMainOverlay] = useState<MainOverlay>('ma');
   const [showChipPeak, setShowChipPeak] = useState<boolean>(true);
@@ -1109,6 +1109,19 @@ export default function MarketTerminalView({
                   {fmtPct(latestPct)}
                 </span>
                 {loading && <RefreshCw size={13} className="animate-spin" style={{ color: 'var(--accent)' }} />}
+                {onPickStock && barsData?.asset_type === 'stock' && (
+                  <button
+                    type="button"
+                    className="quiet-button px-2.5 py-0.5 text-xs font-semibold"
+                    data-action="terminal-jump-stock-research"
+                    onClick={() => {
+                      const m = symbol.match(/(\d{6})/);
+                      onPickStock(m ? m[1] : symbol);
+                    }}
+                  >
+                    进入该股深度尽调 →
+                  </button>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2">

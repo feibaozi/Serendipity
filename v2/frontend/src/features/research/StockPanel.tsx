@@ -39,6 +39,7 @@ import {
   type TradeSignalReviewData,
   type TradeSignalSummaryData,
 } from '../../api/client';
+import type { KlineEventAnchor } from '../../api/stocks';
 import type { StockDailyBarInput } from '../../components/charts/TradingViewKlineChart';
 import { EvidencePanel } from '../../components/EvidencePanel';
 import { FactEvidencePanel } from '../../components/FactEvidencePanel';
@@ -65,6 +66,7 @@ import {
 } from '../shell/navigation';
 
 const TradingViewKlineChart = lazy(() => import('../../components/charts/TradingViewKlineChart'));
+const StockFundamentalsDeepPanel = lazy(() => import('./StockFundamentalsDeepPanel'));
 const StockQdcIntelPanel = lazy(() => import('./StockQdcIntelPanel'));
 const StockChipAndInstPanel = lazy(() => import('./StockChipAndInstPanel'));
 const StockEtfPassiveFlowPanel = lazy(() => import('./StockEtfPassiveFlowPanel'));
@@ -146,6 +148,7 @@ export function StockPanel({ nodeOptions, chainNodeId, onChainNodeChange, symbol
   const [watchlistItemId, setWatchlistItemId] = useState<string | null>(null);
   const [watchlistBusy, setWatchlistBusy] = useState(false);
   const [primaryDomainId, setPrimaryDomainId] = useState<string | null>(null);
+  const [klineAnchors, setKlineAnchors] = useState<KlineEventAnchor[]>([]);
   const [hypothesisOpen, setHypothesisOpen] = useState(false);
   const [hypothesisTitle, setHypothesisTitle] = useState('');
   const [hypothesisNote, setHypothesisNote] = useState('');
@@ -154,6 +157,10 @@ export function StockPanel({ nodeOptions, chainNodeId, onChainNodeChange, symbol
 
   const handlePrimaryDomainResolved = useCallback((domId: string | null) => {
     setPrimaryDomainId(domId);
+  }, []);
+
+  const handleKlineAnchorsLoaded = useCallback((anchors: KlineEventAnchor[]) => {
+    setKlineAnchors(anchors);
   }, []);
 
   useEffect(() => {
@@ -378,6 +385,7 @@ export function StockPanel({ nodeOptions, chainNodeId, onChainNodeChange, symbol
                 bars={Array.isArray(daily.recent_rows) ? (daily.recent_rows as StockDailyBarInput[]) : []}
                 suspensions={Array.isArray(qdcRisk?.suspensions) ? (qdcRisk.suspensions as Array<Record<string, unknown>>) : []}
                 stIntervals={Array.isArray(qdcRisk?.st_intervals) ? (qdcRisk.st_intervals as Array<Record<string, unknown>>) : []}
+                eventAnchors={klineAnchors}
               />
             </Suspense>
           </div>
@@ -549,6 +557,25 @@ export function StockPanel({ nodeOptions, chainNodeId, onChainNodeChange, symbol
             />
           </div>
         </section>
+
+        {/* Wave 1 · R1: 6:6 Valuation Percentile Band + 8-12Q Financial Trends & Revenue Structure */}
+        {resolvedCode6 && (
+          <Suspense
+            fallback={
+              <article className="panel">
+                <p className="text-xs m-0" style={{ color: 'var(--fg-muted)' }}>
+                  正在按需加载个股 3–5 年估值分位带与多季财务趋势面板…
+                </p>
+              </article>
+            }
+          >
+            <StockFundamentalsDeepPanel
+              symbol={resolvedCode6}
+              asOfDate={observationDate || researchContext?.snapshotDate}
+              onAnchorsLoaded={handleKlineAnchorsLoaded}
+            />
+          </Suspense>
+        )}
 
         {/* L1 Row 2: Hero-Rail — Left Primary Research Stream (~66%) + Right Sticky Research Rail (~34%) */}
         <section

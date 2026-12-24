@@ -484,7 +484,7 @@ export interface CockpitInstrumentItem {
   code: string;
   name: string;
   group: string;
-  asset_type: 'index' | 'etf';
+  asset_type: 'index' | 'etf' | 'stock';
   amount_yuan?: number | null;
   pct_chg?: number | null;
 }
@@ -528,7 +528,7 @@ export interface CockpitBarPoint {
 export interface CockpitBarsData {
   symbol: string;
   name: string;
-  asset_type: 'index' | 'etf';
+  asset_type: 'index' | 'etf' | 'stock';
   period: '1d' | '1w' | '1M' | '15m' | '30m' | '60m';
   latest_bar: CockpitBarPoint | null;
   bars: CockpitBarPoint[];
@@ -604,7 +604,7 @@ export interface CockpitIntradayFlowData {
 export interface CockpitIntradayData {
   symbol: string;
   name: string;
-  asset_type: 'index' | 'etf';
+  asset_type: 'index' | 'etf' | 'stock';
   trade_date: string | null;
   freq: '1m' | '5m';
   pre_close: number | null;
@@ -689,7 +689,7 @@ export function fetchCockpitBars(params: {
   period?: '1d' | '1w' | '1M' | '15m' | '30m' | '60m';
   endDate?: string;
   limit?: number;
-  assetType?: 'auto' | 'index' | 'etf';
+  assetType?: 'auto' | 'index' | 'etf' | 'stock';
   overlay?: string;
 }): Promise<ApiResponse<CockpitBarsData>> {
   return getJson<ApiResponse<CockpitBarsData>>(
@@ -708,7 +708,7 @@ export function fetchCockpitIntraday(params: {
   symbol: string;
   tradeDate?: string;
   freq?: '1m' | '5m';
-  assetType?: 'auto' | 'index' | 'etf';
+  assetType?: 'auto' | 'index' | 'etf' | 'stock';
   includeFlow?: boolean;
 }): Promise<ApiResponse<CockpitIntradayData>> {
   return getJson<ApiResponse<CockpitIntradayData>>(
