@@ -33,6 +33,7 @@ import duckdb
 from app.db.connection import get_market_db_path
 from app.platform_data.market_store import connect_ro
 from app.platform_data.sync_engine import default_qdc_root
+from app.stock_research.anomaly_signals import evaluate_stock_anomaly_signals
 
 _CODE6_RE = re.compile(r"(\d{6})")
 
@@ -759,6 +760,34 @@ def get_stock_fundamentals_deep(
 
     all_sources = list(dict.fromkeys(val_sources + fin_sources + rev_sources))
 
+    # Derive 0-LLM anomaly/divergence signals from valuation, financials & upcoming 30D unlocks
+    latest_fin = fin_trends[-1] if fin_trends else {}
+    anchor_dt_str = val_series[-1]["trade_day"] if val_series else (as_of or datetime.now(timezone.utc).date().isoformat())
+    anchor_dt = date.fromisoformat(anchor_dt_str)
+    d30_str = (anchor_dt + timedelta(days=30)).isoformat()
+    unlock_30d_ratio = sum(
+        float(u["float_ratio_pct"])
+        for u in unlock_anchors
+        if u.get("date") and anchor_dt_str <= str(u["date"]) <= d30_str and u.get("float_ratio_pct") is not None
+    )
+    pct_5d_val = None
+    pct_20d_val = None
+    if len(val_series) >= 6 and val_series[-1].get("close") and val_series[-6].get("close"):
+        pct_5d_val = ((val_series[-1]["close"] / val_series[-6]["close"]) - 1.0) * 100.0
+    if len(val_series) >= 21 and val_series[-1].get("close") and val_series[-21].get("close"):
+        pct_20d_val = ((val_series[-1]["close"] / val_series[-21]["close"]) - 1.0) * 100.0
+
+    anomaly_signals = evaluate_stock_anomaly_signals(
+        {
+            "pct_5d": pct_5d_val,
+            "pct_20d": pct_20d_val,
+            "pe_3y_percentile": pe_band.get("current_percentile"),
+            "revenue_yoy_pct": latest_fin.get("q_revenue_yoy_pct") or latest_fin.get("cum_revenue_yoy_pct"),
+            "netprofit_yoy_pct": latest_fin.get("q_deducted_netprofit_yoy_pct") or latest_fin.get("cum_parent_netprofit_yoy_pct"),
+            "unlock_ratio_30d_pct": unlock_30d_ratio if unlock_30d_ratio > 0 else None,
+        }
+    )
+
     return {
         "symbol": instrument_id,
         "code6": code6,
@@ -766,6 +795,7 @@ def get_stock_fundamentals_deep(
         "years": clamped_years,
         "quarters": clamped_quarters,
         "as_of_date": val_series[-1]["trade_day"] if val_series else as_of,
+        "anomaly_signals": anomaly_signals,
         "valuation": {
             "summary_text": " ｜ ".join(summary_parts) if summary_parts else "暂无有效历史估值分位数据",
             "point_count": len(val_series),

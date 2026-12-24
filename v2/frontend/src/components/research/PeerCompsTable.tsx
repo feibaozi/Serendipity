@@ -6,7 +6,7 @@ import {
   type PeerCompsData,
   type PeerCompsMedianRow,
 } from '../../api/stocks';
-import { toast } from '../ui';
+import { DataAuditBadge, toast } from '../ui';
 
 export interface PeerCompsTableProps {
   domainId?: string;
@@ -142,8 +142,8 @@ export default function PeerCompsTable({
   const sortedRows = useMemo<PeerCompRow[]>(() => {
     const rows = [...(data?.rows ?? [])];
     rows.sort((a, b) => {
-      const va = a[sortKey];
-      const vb = b[sortKey];
+      const va = a[sortKey] as number | null | undefined;
+      const vb = b[sortKey] as number | null | undefined;
       const aValid = va != null && Number.isFinite(Number(va));
       const bValid = vb != null && Number.isFinite(Number(vb));
       if (!aValid && !bValid) return 0;
@@ -195,7 +195,7 @@ export default function PeerCompsTable({
       row.code6,
       row.name,
       ...(data.has_exposure_weight ? [row.exposure_weight != null ? row.exposure_weight.toFixed(2) : '—'] : []),
-      ...cols.map((c) => c.format(row[c.key] as number | null)),
+      ...cols.map((c) => c.format(row[c.key] as number | null | undefined)),
     ]);
     const md = [
       `### ${data.scope_label} · 同行可比横向对比（${data.as_of_date || '最新'}）`,
@@ -278,6 +278,15 @@ export default function PeerCompsTable({
           <span className="font-mono text-[11px]" style={{ color: 'var(--fg-muted)' }}>
             截至 {data.as_of_date || '最新'} · 绿/红微标相对同行中位数
           </span>
+          <DataAuditBadge
+            source={data.contract.sources.join(' / ') || 'qdc_market.sqlite (?mode=ro)'}
+            timeMode="最新交易日行情 + 公告披露口径（ADR-01）"
+            missingPolicy={
+              data.source_mode === 'board_code'
+                ? '东财板块 expected_member_count=NULL, member_ranking_ready=False，仅已观测成员对比；缺失项保持 — 不补零'
+                : '缺失字段严格保持 — 不补零（ADR-02）'
+            }
+          />
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
@@ -341,6 +350,7 @@ export default function PeerCompsTable({
               >
                 标的 / 行业
               </th>
+              <th className="px-2 py-2 font-bold text-left">异常信号</th>
               {data.has_exposure_weight && (
                 <th className="px-2 py-2 font-bold text-right">
                   <button
@@ -388,6 +398,9 @@ export default function PeerCompsTable({
                 style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
               >
                 同行中位数 (Peer Median)
+              </td>
+              <td className="px-2 py-2 text-left text-[10px]" style={{ color: 'var(--fg-muted)' }}>
+                —
               </td>
               {data.has_exposure_weight && (
                 <td className="px-2 py-2 text-right font-mono" style={{ color: 'var(--fg-muted)' }}>
@@ -447,6 +460,38 @@ export default function PeerCompsTable({
                       </div>
                     </button>
                   </td>
+                  <td className="px-2 py-1.5">
+                    {(row.anomaly_signals?.length ?? 0) > 0 ? (
+                      <div className="flex flex-wrap gap-1 max-w-[160px]">
+                        {row.anomaly_signals!.slice(0, 2).map((sig) => (
+                          <span
+                            key={sig.code}
+                            title={sig.evidence}
+                            data-testid="peer-anomaly-signal-tag"
+                            className="px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                            style={{
+                              background:
+                                sig.tone === 'risk'
+                                  ? 'rgba(244,63,94,0.16)'
+                                  : sig.tone === 'warning'
+                                    ? 'rgba(245,158,11,0.16)'
+                                    : 'rgba(16,185,129,0.16)',
+                              color:
+                                sig.tone === 'risk'
+                                  ? 'var(--up)'
+                                  : sig.tone === 'warning'
+                                    ? '#f59e0b'
+                                    : 'var(--down)',
+                            }}
+                          >
+                            {sig.label}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <span style={{ color: 'var(--fg-muted)' }}>—</span>
+                    )}
+                  </td>
                   {data.has_exposure_weight && (
                     <td className="px-2 py-1.5 text-right font-mono">
                       {tLabel ? (
@@ -464,7 +509,7 @@ export default function PeerCompsTable({
                     </td>
                   )}
                   {COLUMNS.map((col) => {
-                    const val = row[col.key] as number | null;
+                    const val = (row[col.key] as number | null | undefined) ?? null;
                     const medVal = median[col.key as keyof PeerCompsMedianRow];
                     return (
                       <td

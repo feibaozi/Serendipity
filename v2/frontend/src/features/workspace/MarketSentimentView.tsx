@@ -17,11 +17,15 @@ import {
   Users,
 } from 'lucide-react';
 import {
+  fetchCockpitEtfFlows,
   fetchCockpitLhb,
+  fetchCockpitMacroSeries,
   fetchCockpitSentimentLadder,
   fetchCockpitStatus,
+  type CockpitEtfFlowsData,
   type CockpitLadderItem,
   type CockpitLhbOverviewData,
+  type CockpitMacroSeriesData,
   type CockpitSentimentLadderData,
   type CockpitStatusData,
 } from '../../api/workspace';
@@ -76,6 +80,8 @@ export default function MarketSentimentView({
   const [statusData, setStatusData] = useState<CockpitStatusData | null>(null);
   const [sentimentData, setSentimentData] = useState<CockpitSentimentLadderData | null>(null);
   const [lhbData, setLhbData] = useState<CockpitLhbOverviewData | null>(null);
+  const [macroCrossData, setMacroCrossData] = useState<CockpitMacroSeriesData | null>(null);
+  const [etfCrossData, setEtfCrossData] = useState<CockpitEtfFlowsData | null>(null);
 
   const [brokenPoolTab, setBrokenPoolTab] = useState<BrokenPoolTab>('broken');
   const [selectedSector, setSelectedSector] = useState<string>('');
@@ -120,6 +126,16 @@ export default function MarketSentimentView({
       .finally(() => {
         if (active) setLoading(false);
       });
+    fetchCockpitMacroSeries({ endDate: replayDate || undefined, limit: 5 })
+      .then((res) => {
+        if (active && res.data) setMacroCrossData(res.data);
+      })
+      .catch(() => {});
+    fetchCockpitEtfFlows({ tradeDate: replayDate || undefined, category: 'broad', limit: 15 })
+      .then((res) => {
+        if (active && res.data) setEtfCrossData(res.data);
+      })
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -395,6 +411,44 @@ export default function MarketSentimentView({
 
   return (
     <div className="space-y-4" data-panel="market-sentiment-view">
+      {/* Wave 3 · R5 Differentiation #2: Cross-perspective macro winner-rate & broad ETF support strip */}
+      {(() => {
+        const latestMacro = macroCrossData?.latest_day ?? null;
+        const winRate = latestMacro?.avg_winner_rate ?? null;
+        const winLabel =
+          winRate == null
+            ? '—'
+            : winRate < 25
+              ? `${winRate.toFixed(1)}%（冰点区）`
+              : winRate > 75
+                ? `${winRate.toFixed(1)}%（过热区）`
+                : `${winRate.toFixed(1)}%（中性）`;
+        const etfItems = etfCrossData?.items ?? [];
+        const broadNet = etfItems.length > 0
+          ? etfItems.reduce((acc, it) => acc + (it.est_net_flow_yuan ?? 0), 0)
+          : null;
+        return (
+          <div
+            className="rounded-xl border px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs tabular"
+            style={{ background: 'var(--surface-1)', borderColor: 'var(--border-subtle)' }}
+            data-testid="sentiment-cross-hint"
+          >
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="font-bold" style={{ color: 'var(--accent)' }}>跨视角温度印证</span>
+              <span style={{ color: 'var(--fg-secondary)' }}>
+                全市场平均获利盘：<strong style={{ color: winRate != null && winRate < 25 ? 'var(--down)' : winRate != null && winRate > 75 ? 'var(--up)' : 'var(--fg-primary)' }}>{winLabel}</strong>
+              </span>
+              <span style={{ color: 'var(--fg-secondary)' }}>
+                宽基 ETF 单日净流：<strong style={{ color: broadNet == null ? 'var(--fg-muted)' : broadNet >= 0 ? 'var(--up)' : 'var(--down)' }}>{fmtSignedYuan(broadNet)}</strong>
+              </span>
+            </div>
+            <span className="text-[11px]" style={{ color: 'var(--fg-muted)' }}>
+              短线连板情绪 × 机构资金水位交叉参考
+            </span>
+          </div>
+        );
+      })()}
+
       {/* Top Replay Date Bar + Obsidian Export */}
       <MagicCard className="p-3.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">

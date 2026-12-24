@@ -3,17 +3,19 @@ import * as echarts from 'echarts';
 import { BarChart3, Layers, TrendingUp } from 'lucide-react';
 import {
   fetchStockFundamentalsDeep,
+  type AnomalySignalTag,
   type KlineEventAnchor,
   type StockFundamentalsDeepData,
   type ValuationMetricBand,
 } from '../../api/stocks';
 import { useTheme } from '../theme/ThemeProvider';
-import { FluidTabs, MagicCard } from '../../components/ui';
+import { DataAuditBadge, FluidTabs, MagicCard } from '../../components/ui';
 
 export interface StockFundamentalsDeepPanelProps {
   symbol: string;
   asOfDate?: string;
   onAnchorsLoaded?: (anchors: KlineEventAnchor[]) => void;
+  onSignalsLoaded?: (signals: AnomalySignalTag[], valuationSummary: string) => void;
 }
 
 type ValuationMetricKey = 'pe_ttm' | 'pb' | 'ps_ttm';
@@ -53,6 +55,7 @@ export default function StockFundamentalsDeepPanel({
   symbol,
   asOfDate,
   onAnchorsLoaded,
+  onSignalsLoaded,
 }: StockFundamentalsDeepPanelProps) {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
@@ -94,6 +97,9 @@ export default function StockFundamentalsDeepPanel({
           ];
           onAnchorsLoaded(combined);
         }
+        if (onSignalsLoaded) {
+          onSignalsLoaded(res.data.anomaly_signals ?? [], res.data.valuation?.summary_text ?? '');
+        }
       })
       .catch((err) => {
         if (!active) return;
@@ -106,7 +112,7 @@ export default function StockFundamentalsDeepPanel({
     return () => {
       active = false;
     };
-  }, [symbol, years, asOfDate, onAnchorsLoaded]);
+  }, [symbol, years, asOfDate, onAnchorsLoaded, onSignalsLoaded]);
 
   const activeBand: ValuationMetricBand | null = useMemo(() => {
     if (!data?.valuation?.bands) return null;
@@ -442,6 +448,11 @@ export default function StockFundamentalsDeepPanel({
                   {activeBand.current_percentile != null ? ` · ${activeBand.current_percentile.toFixed(0)}%` : ''}
                 </span>
               )}
+              <DataAuditBadge
+                source="qdc_market.sqlite + QDC cn_valuation_1d / cn_financial_indicator / cn_revenue_segment"
+                timeMode="历史估值按交易日对齐；财报严格遵循 notice_date 披露口径（ADR-01）"
+                missingPolicy="负值与极值 PE 剔除分位计算，缺项保持 null 不补零（ADR-02）"
+              />
             </div>
 
             <div className="flex items-center gap-1.5">

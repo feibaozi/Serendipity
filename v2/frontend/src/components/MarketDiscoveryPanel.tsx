@@ -34,7 +34,7 @@ import {
 import { DomainCreationWorkbench } from './DomainCreationWorkbench';
 import { EastmoneySectorWorkbench } from './discovery/EastmoneySectorWorkbench';
 import { SectorRotationHeatmap } from './discovery/SectorRotationHeatmap';
-import { FluidTabs } from './ui';
+import { DataAuditBadge, FluidTabs } from './ui';
 import { useMarketDiscoveryBoardState } from '../features/discovery/useMarketDiscoveryBoardState';
 
 const ChipInstRadarStrip = lazy(() => import('./discovery/ChipInstRadarStrip'));
@@ -512,10 +512,10 @@ export function MarketDiscoveryPanel({
   const [readiness, setReadiness] = useState<MarketDiscoveryReadiness | null>(null);
   const [readinessLoading, setReadinessLoading] = useState(false);
   const [readinessMessage, setReadinessMessage] = useState<string | null>(null);
-  const [radarTab, setRadarTab] = useState<'treemap' | 'rotation' | 'dynamics'>(() => {
+  const [radarTab, setRadarTab] = useState<'treemap' | 'rotation' | 'dynamics' | 'chip_radar'>(() => {
     if (typeof window !== 'undefined') {
       const p = new URLSearchParams(window.location.search).get('radar_tab');
-      if (p === 'dynamics' || p === 'rotation' || p === 'treemap') return p;
+      if (p === 'dynamics' || p === 'rotation' || p === 'treemap' || p === 'chip_radar') return p;
     }
     return 'treemap';
   });
@@ -960,20 +960,25 @@ export function MarketDiscoveryPanel({
       </div>}
 
       {section === 'radar' && <>
-      <Suspense fallback={<div className="panel-loading">加载筹码排雷与机构暗线三榜单雷达…</div>}>
-        <ChipInstRadarStrip tradeDate={tradeDate} onPickStock={onPickStock} />
-      </Suspense>
       <section className={`market-discovery-readiness market-discovery-readiness-${publishedBoardReadiness?.status ?? 'passed'}`}>
         <div className="market-discovery-readiness-head">
-          <div>
-            <strong><ShieldCheck size={15} />东财 1,094 板块原生异动 &amp; 资金轮动雷达（QDC 一等源）</strong>
-            <span>{tradeDate} · 纯读 qdc_market.sqlite（共 {publishedBoardReadiness?.sector_scope.sector_count ?? rotationData?.total_boards ?? 0} 个板块 · 0 外部行情请求）</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <div>
+              <strong><ShieldCheck size={15} />东财全市场板块异动与资金轮动雷达</strong>
+              <span>{tradeDate} · 覆盖 {publishedBoardReadiness?.sector_scope.sector_count ?? rotationData?.total_boards ?? 0} 个行业与概念板块</span>
+            </div>
+            <DataAuditBadge
+              source="qdc_market.sqlite 东财板块行情与观测成员 (?mode=ro)"
+              timeMode="最新交易日收盘口径（ADR-01）"
+              missingPolicy="东财成员 expected_member_count=NULL, member_ranking_ready=False，仅作已观测成员统计，0 外部抓取"
+            />
           </div>
-          <FluidTabs<'treemap' | 'rotation' | 'dynamics'>
+          <FluidTabs<'treemap' | 'rotation' | 'dynamics' | 'chip_radar'>
             options={[
               { id: 'treemap', label: '面积热力图 & 成员', icon: <LayoutGrid size={13} /> },
               { id: 'rotation', label: '多周期资金轮动矩阵', icon: <Flame size={13} /> },
               { id: 'dynamics', label: '动态轮动（RRG / 日历 / 节奏）', icon: <Compass size={13} /> },
+              { id: 'chip_radar', label: '个股暗线与排雷', icon: <ShieldAlert size={13} /> },
             ]}
             value={radarTab}
             onChange={setRadarTab}
@@ -1050,6 +1055,10 @@ export function MarketDiscoveryPanel({
               setRadarTab('treemap');
             }}
           />
+        ) : radarTab === 'chip_radar' ? (
+          <Suspense fallback={<div className="panel-loading">正在加载全市场解禁排雷、大宗折价与机构调研三榜单…</div>}>
+            <ChipInstRadarStrip tradeDate={tradeDate} onPickStock={onPickStock} />
+          </Suspense>
         ) : (
           <Suspense fallback={<div className="panel-loading">正在加载动态轮动实验室（RRG / 日历排名 / 轮动速度与拥挤度）…</div>}>
             <SectorRotationDynamicsPanel

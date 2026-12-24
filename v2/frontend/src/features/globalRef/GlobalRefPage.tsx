@@ -16,7 +16,7 @@ import {
   type GlobalRefCategory,
   type GlobalRefDetailPayload,
 } from '../../api/globalRef';
-import { FluidTabs, KeepAlivePane, MagicCard } from '../../components/ui';
+import { DataAuditBadge, FluidTabs, KeepAlivePane, MagicCard } from '../../components/ui';
 import { GlobalRefDetailView } from './GlobalRefDetailView';
 
 export interface GlobalRefPageProps {
@@ -250,13 +250,18 @@ export default function GlobalRefPage({ externalSync, onNavigateTab }: GlobalRef
             <Globe2 size={18} style={{ color: 'var(--accent)' }} />
             <div>
               <h2 className="text-base font-semibold m-0" style={{ color: 'var(--fg-primary)' }}>
-                06 外部参考 · 全球跨资产玻璃箱观测中心
+                全球跨资产外部参考观测中心
               </h2>
               <p className="text-xs m-0" style={{ color: 'var(--fg-muted)' }}>
-                6 大 QDC 只读外部源独立分析（0 自动盲配 · 默认 0 LLM 规则拆解 · 可在 4 类研究主体中人工挂载为气泡）
+                商品、航运能源、美股 13F、港股 CCASS、关税制裁与宏观利率六大外部观测面
               </p>
             </div>
           </div>
+          <DataAuditBadge
+            source="D:\数据\QDCData 6 大外部参考 Parquet（零拷贝只读）"
+            timeMode="美股 13F 遵循 45 天披露滞后口径；商品/利率按交易日对齐（ADR-01）"
+            missingPolicy="0 自动盲配挂股；默认 0 LLM 规则拆解；仅在 4 类研究主体人工挂载为气泡（ADR-22）"
+          />
         </div>
 
         <FluidTabs<GlobalRefCategory>

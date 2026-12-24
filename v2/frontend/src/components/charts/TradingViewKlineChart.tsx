@@ -20,7 +20,7 @@ import type { KlineEventAnchor } from '../../api/stocks';
 import { fetchCockpitIntraday, type CockpitIntradayData } from '../../api/workspace';
 import { useTheme } from '../../features/theme/ThemeProvider';
 import { computeChipDistribution } from '../../utils/chipDistribution';
-import { FluidTabs, MagicCard } from '../ui';
+import { DataAuditBadge, FluidTabs, MagicCard } from '../ui';
 import ChipProfileStrip from './ChipProfileStrip';
 
 export interface StockDailyBarInput {
@@ -641,8 +641,14 @@ export default function TradingViewKlineChart({
     <MagicCard className="p-4 flex flex-col gap-3 h-full min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div className="text-xs font-semibold" style={{ color: 'var(--fg-muted)' }}>
-            TradingView Lightweight Charts v5 · QDC 原生行情
+          <div className="text-xs font-semibold flex items-center gap-2" style={{ color: 'var(--fg-muted)' }}>
+            <span>多周期 K 线与移动筹码分布</span>
+            <DataAuditBadge
+              source="qdc_market.sqlite stock_daily / stock_adj_factor (?mode=ro) + 分时 DuckDB 零拷贝"
+              timeMode="交易日历对齐；财报/解禁锚点按披露日与解禁日标注"
+              missingPolicy="缺观测日不插值不补零；VWAP 按成交额(元)/成交量(股)实算"
+              notes={[`当前复权口径：${adjustMode}`, '渲染引擎：Lightweight Charts v5 + SVG 移动筹码峰']}
+            />
           </div>
           <div className="text-sm font-black mt-0.5 flex items-center gap-2">
             <span>{symbol} {stockName || ''}</span>

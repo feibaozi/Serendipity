@@ -13,7 +13,7 @@ import {
 } from '../../api/client';
 import { EvidencePanel } from '../../components/EvidencePanel';
 import { StandardTargetImpacts } from '../../components/StandardTargetImpacts';
-import { SlideOverDrawer, FluidTabs, toast } from '../../components/ui';
+import { DataAuditBadge, SlideOverDrawer, FluidTabs, toast } from '../../components/ui';
 import { numberValue, textValue } from '../../utils/display';
 import { compactNumber } from '../shell/navigation';
 import { ThemeFactScoreSummaryPanel } from './ThemeRankPanel';
@@ -221,6 +221,11 @@ export function ThemeDetailPanel({
             { id: 'overview', label: '节点深度解析' },
             { id: 'peer_comps', label: `同行横向对比 (${mappedStocks.length})` },
           ]}
+        />
+        <DataAuditBadge
+          source="领域产业链配置 (stock_weights 纯度) + qdc_market.sqlite + rev=4 对象图谱"
+          timeMode="最新交易日快照与结构化边传导时滞口径（ADR-01）"
+          missingPolicy="无 A 股映射节点如实空态，缺项不补零（ADR-02）"
         />
       </div>
 

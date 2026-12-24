@@ -938,6 +938,13 @@ export interface KlineEventAnchor {
   float_ratio_pct?: number | null;
 }
 
+export interface AnomalySignalTag {
+  code: string;
+  label: string;
+  tone: 'bullish' | 'warning' | 'risk' | string;
+  evidence: string;
+}
+
 export interface StockFundamentalsDeepData {
   symbol: string;
   code6: string;
@@ -945,6 +952,7 @@ export interface StockFundamentalsDeepData {
   years: number;
   quarters: number;
   as_of_date: string | null;
+  anomaly_signals?: AnomalySignalTag[];
   valuation: {
     summary_text: string;
     point_count: number;
@@ -1019,6 +1027,7 @@ export interface PeerCompRow {
   main_net_5d_yuan: number | null;
   etf_passive_5d_yuan: number | null;
   inst_survey_90d_count: number | null;
+  anomaly_signals?: AnomalySignalTag[];
 }
 
 export interface PeerCompsMedianRow {

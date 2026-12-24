@@ -37,3 +37,7 @@ export {
   type GlassBoxExplainCardProps,
   type GlassBoxLineage,
 } from './GlassBoxExplainCard';
+export {
+  DataAuditBadge,
+  type DataAuditBadgeProps,
+} from './DataAuditBadge';

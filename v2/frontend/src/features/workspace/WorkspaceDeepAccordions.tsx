@@ -34,7 +34,7 @@ import {
   type ResearchEventPreview,
 } from '../../api/client';
 import { ThemeReviewContextPanel } from '../../components/ThemeReviewContextPanel';
-import { Accordion, AccordionItem, FluidTabs, toast } from '../../components/ui';
+import { Accordion, AccordionItem, DataAuditBadge, FluidTabs, toast } from '../../components/ui';
 import { compactNumber } from '../shell/navigation';
 import { buildBacktestBasketUrl } from '../shell/researchActionBus';
 
@@ -287,9 +287,99 @@ export default function WorkspaceDeepAccordions({
       : null;
 
   const domainPulseRows = crossDomainPulse?.domains ?? [];
+  const rotItems = rotationData?.items ?? [];
+  const sortedBy1d = [...rotItems].filter((x) => x.ret_1d != null).sort((a, b) => (b.ret_1d ?? 0) - (a.ret_1d ?? 0));
+  const top3Leading = sortedBy1d.slice(0, 3);
+  const top3Fading = sortedBy1d.length >= 3 ? [...sortedBy1d.slice(-3)].reverse() : [];
 
   return (
     <section className="space-y-3" aria-label="工作台深度折叠矩阵" data-panel="workspace-deep-accordions">
+      {/* Wave 3 · R5: 30-Second Decision Summary Card (Differentiation #1) */}
+      <div
+        className="rounded-2xl border p-3.5 space-y-2.5"
+        style={{ background: 'var(--surface-1)', borderColor: 'var(--border-subtle)' }}
+        data-testid="cockpit-30s-summary"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-extrabold" style={{ color: 'var(--fg-primary)' }}>
+            <Flame size={14} style={{ color: 'var(--accent)' }} />
+            <span>30 秒主线与板块轮动摘要</span>
+            <DataAuditBadge
+              source="qdc_market.sqlite 东财板块 + 领域 0-LLM 快照"
+              timeMode={`交易日 ${tradeDate || '最新'} 收盘口径`}
+              missingPolicy="仅展示已观测板块与已发布领域，缺失项保持 —"
+            />
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button type="button" className="quiet-button px-2 py-0.5 text-[11px]" onClick={onOpenDiscovery}>
+              深钻板块雷达 →
+            </button>
+            <button type="button" className="quiet-button px-2 py-0.5 text-[11px]" onClick={onOpenDomainMonitor}>
+              深钻产业图谱 →
+            </button>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5 text-xs tabular">
+          <div className="surface-2-card rounded-xl p-2.5 space-y-1.5">
+            <div className="text-[11px] font-semibold" style={{ color: 'var(--fg-muted)' }}>
+              东财板块领涨 / 退潮 Top 3（1D）
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {top3Leading.map((b) => (
+                <button
+                  key={`lead-${b.board_code}`}
+                  type="button"
+                  onClick={() => onQuickInspectSector(b)}
+                  className="px-2 py-0.5 rounded-md border text-[11px] font-semibold cursor-pointer"
+                  style={{ background: 'rgba(244,63,94,0.10)', borderColor: 'rgba(244,63,94,0.28)', color: 'var(--up)' }}
+                >
+                  {b.name} {fmtSignedPct(b.ret_1d)}
+                </button>
+              ))}
+              {top3Fading.map((b) => (
+                <button
+                  key={`fade-${b.board_code}`}
+                  type="button"
+                  onClick={() => onQuickInspectSector(b)}
+                  className="px-2 py-0.5 rounded-md border text-[11px] font-semibold cursor-pointer"
+                  style={{ background: 'rgba(16,185,129,0.10)', borderColor: 'rgba(16,185,129,0.28)', color: 'var(--down)' }}
+                >
+                  {b.name} {fmtSignedPct(b.ret_1d)}
+                </button>
+              ))}
+              {top3Leading.length === 0 && top3Fading.length === 0 && (
+                <span style={{ color: 'var(--fg-muted)' }}>加载中…</span>
+              )}
+            </div>
+          </div>
+          <div className="surface-2-card rounded-xl p-2.5 space-y-1.5">
+            <div className="text-[11px] font-semibold" style={{ color: 'var(--fg-muted)' }}>
+              跨领域脉搏速览（{domainPulseRows.length} 域）
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {domainPulseRows.slice(0, 4).map((d) => (
+                <button
+                  key={d.domain_id}
+                  type="button"
+                  onClick={() => {
+                    onSelectDomain?.(d.domain_id);
+                    onOpenDomainMonitor();
+                  }}
+                  className="px-2 py-0.5 rounded-md border text-[11px] cursor-pointer"
+                  style={{ background: 'var(--surface-1)', borderColor: 'var(--border-subtle)', color: 'var(--fg-primary)' }}
+                >
+                  <strong>{d.name}</strong>
+                  {d.top_theme ? ` · ${d.top_theme.theme_name} (${score(d.top_theme.total_score)})` : ''}
+                </button>
+              ))}
+              {domainPulseRows.length === 0 && (
+                <span style={{ color: 'var(--fg-muted)' }}>{crossDomainLoading ? '加载领域脉搏…' : '暂无已发布领域快照'}</span>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
       <Accordion
         type="multiple"
         persistKey="serendipity.workspace.accordions.v2"

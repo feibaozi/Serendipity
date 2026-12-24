@@ -30,6 +30,7 @@ from app.domains.catalog import (
 from app.platform_data.market_store import connect_ro
 from app.platform_data.sync_engine import default_qdc_root
 from app.quant_studio.config import get_quant_config
+from app.stock_research.anomaly_signals import evaluate_stock_anomaly_signals
 
 _CODE6_RE = re.compile(r"(\d{6})")
 MAX_PEER_SYMBOLS = 60
@@ -618,31 +619,31 @@ def get_stock_peer_comps(
         v = val_map.get(iid) or {}
         f = fin_map.get(iid) or {}
         rt = ret_map.get(iid) or {}
-        rows_out.append(
-            {
-                "code6": c6,
-                "symbol": iid,
-                "name": names_map.get(iid, c6),
-                "industry": ind_map.get(iid),
-                "exposure_weight": item["exposure_weight"],
-                "exposure_tier": item["exposure_tier"],
-                "market_cap_yuan": v.get("market_cap_yuan"),
-                "pe_ttm": v.get("pe_ttm"),
-                "pe_3y_percentile": pe_3y_pct_map.get(iid),
-                "pb": v.get("pb"),
-                "consensus_pe_fy1": consensus_pe_map.get(iid),
-                "revenue_yoy_pct": f.get("revenue_yoy_pct"),
-                "netprofit_yoy_pct": f.get("netprofit_yoy_pct"),
-                "gross_margin_pct": f.get("gross_margin_pct"),
-                "roe_pct": f.get("roe_pct"),
-                "pct_1d": rt.get("pct_1d"),
-                "pct_5d": rt.get("pct_5d"),
-                "pct_20d": rt.get("pct_20d"),
-                "main_net_5d_yuan": mf_map.get(iid),
-                "etf_passive_5d_yuan": etf_5d_map.get(iid),
-                "inst_survey_90d_count": surv_90d_map.get(ts, 0) if surv_dataset_ready else None,
-            }
-        )
+        row_dict = {
+            "code6": c6,
+            "symbol": iid,
+            "name": names_map.get(iid, c6),
+            "industry": ind_map.get(iid),
+            "exposure_weight": item["exposure_weight"],
+            "exposure_tier": item["exposure_tier"],
+            "market_cap_yuan": v.get("market_cap_yuan"),
+            "pe_ttm": v.get("pe_ttm"),
+            "pe_3y_percentile": pe_3y_pct_map.get(iid),
+            "pb": v.get("pb"),
+            "consensus_pe_fy1": consensus_pe_map.get(iid),
+            "revenue_yoy_pct": f.get("revenue_yoy_pct"),
+            "netprofit_yoy_pct": f.get("netprofit_yoy_pct"),
+            "gross_margin_pct": f.get("gross_margin_pct"),
+            "roe_pct": f.get("roe_pct"),
+            "pct_1d": rt.get("pct_1d"),
+            "pct_5d": rt.get("pct_5d"),
+            "pct_20d": rt.get("pct_20d"),
+            "main_net_5d_yuan": mf_map.get(iid),
+            "etf_passive_5d_yuan": etf_5d_map.get(iid),
+            "inst_survey_90d_count": surv_90d_map.get(ts, 0) if surv_dataset_ready else None,
+        }
+        row_dict["anomaly_signals"] = evaluate_stock_anomaly_signals(row_dict)
+        rows_out.append(row_dict)
 
     median_row = _compute_median_row(rows_out)
 
