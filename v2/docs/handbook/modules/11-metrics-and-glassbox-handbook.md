@@ -96,7 +96,8 @@
     - 横轴 X：人气排名跃升幅度（`rank_change`，排名越靠前提升越大越靠右）；
     - 纵轴 Y：主力资金净流入占比（`main_net_inflow_ratio`，%）；
     - 气泡颜色/大小：获利盘比例（`winner_rate`）与成交额。
-  - **板块轮动超额**：$\text{Excess}_{b, k} = R_{b, k} - R_{\text{HS300}, k}$（$k \in \{1\text{D}, 5\text{D}, 10\text{D}, 20\text{D}\}$），并统计观测成员上涨扩散度 $\frac{N_{\text{up, obs}}}{N_{\text{obs}}}$。
+  - **板块轮动超额与动态轨迹**：$\text{Excess}_{b, k} = R_{b, k} - R_{\text{HS300}, k}$（$k \in \{1\text{D}, 5\text{D}, 10\text{D}, 20\text{D}\}$），并统计观测成员上涨扩散度 $\frac{N_{\text{up, obs}}}{N_{\text{obs}}}$；动态轮动面板（`/qdc-sector-rotation/dynamics`）基于相对强弱截面的 **JdK-style Z-Score RRG（`RS-Ratio` × `RS-Momentum`）** 刻画板块在 `领涨 Leading / 转弱 Weakening / 落后 Lagging / 改善 Improving` 四象限的轨迹演进，并按日计算全池板块排名的 **Spearman 轮动速度（$1 - \rho_{\text{Spearman}}$）** 与 **Top 5 成交额拥挤度**（自动剔除融券/陆股通/指数成分等元标签板块，支持行业/全部/概念切换）。
+  - **行情深度多指数/ETF 原地叠加（`C5`）**：`MarketTerminalView` 通过 `TerminalOverlayControls` 复用统一多标的对比后端（`POST /api/v2/stocks/compare`），支持「同起点涨跌幅 % / 相对主标的超额 % / 动态回撤 %」与「主标的 K 线 + 右轴叠加对比折线」双模式，覆盖 `1d/1w/1M` 及单日 `1m/5m` 分时叠加。
 - **③ 投研含义与解读**：
   - **右上象限（人气升 + 主力进）**：真主线共振加速；
   - **右下象限（人气爆 + 主力出）**：高拥挤度派发陷阱（散户接盘预警）；
@@ -224,6 +225,18 @@
 - **③ 投研含义与解读**：专门检验“当时真实记下来的研究想法”，区分“选股真 Alpha”与“碰巧大盘普涨”。
 - **④ 局限与防误读红线**：题材快检为研究级等权复盘器，不含真实盘口排队撮合；严禁拿今日调整后的篮子冒充历史建档。
 - **⑤ 源码位置**：[service.py](../../../backend/app/research/service.py) · [static_executor.py](../../../backend/app/backtests/static_executor.py)
+
+### 4.6 通用多标的自由对比引擎（`C1–C5` · 无上限混排 & 7 大按需指标池）
+- **① 数据源与原始口径**：只读 `qdc_market.sqlite` + DuckDB 批量只读 `D:\数据\QDCData`（`cn_etf_1d`、`cn_margin`、`cn_etf_pcf` + `imai_etf`、`cn_fin_statements`、`cn_valuation_1d`、筹码/机构/人气/新闻与 `1m/5m` 分时）+ `market_cockpit.sqlite`（宏观参考锚），`writes_performed = False`、`llm_calls = 0`。
+- **② 精确公式与口径**：
+  - **统一对齐与多线型**：支持任意数量（`≥ 1`）A 股 / 指数 / ETF 混排与 `1d/1w/1M/1m/5m` 全周期（含自定义起止日），对齐交并轴后计算：
+    - 累计涨跌幅 $r_{i,t} = \left(\frac{P_{i,t}}{P_{i,0}} - 1\right) \times 100\%$ 与归一化净值 $\text{NAV}_{i,t} = 100 \times \frac{P_{i,t}}{P_{i,0}}$；
+    - 相对任意基准超额 $\text{Alpha}_{i,t} = r_{i,t} - r_{\text{bench}, t}$（基准可选任意宽基指数或当前列表中的任意龙头股实现 Pair Relative Strength）；
+    - 区间动态回撤 $\text{DD}_{i,t} = \left(\frac{P_{i,t}}{\max_{s \le t} P_{i,s}} - 1\right) \times 100\%$；
+    - 收益率相关性热力矩阵：基于对齐日收益率序列计算标的间皮尔逊相关系数 $\rho_{ij} \in [-1, 1]$。
+  - **7 大按需指标与智能分流**：仅在用户 `metrics` 显式勾选时单次批量扫描对应数据源（未勾 0 扫描）：`timeseries` 自动分配至共 X 轴同步十字光标的联动副图栈（支持单指标一键叠入主图右轴），`snapshot` 自动并入可排序矩阵表（`> 6` 只自动转置为「标的为行 × 指标为列」），`macro_anchor` 叠加为全市场参考虚线；当 `quant_lake/etf_passive_flow/` 未物化时，自动零拷贝回退至 `cn_etf_pcf + imai_etf` 实时批量穿透（乘以不复权收盘价并剔除除权拆分日与 `substitution_flag = '2'`）。
+- **③ 局限与防误读红线**：个股与指数/ETF 混排时严格遵守 **ADR-02**，指数/ETF 对 PE/ROE/个股主力/解禁/调研等个股专属字段一律返回 `NULL`（前端显示 `—`）绝不填 0；筹码解禁、户数、机构调研与财报 `ocf_to_netprofit` 均严格按公告日/披露日 $\le \text{as\_of}$ 截断（ADR-01）。
+- **④ 源码位置**：[universal_compare.py](../../../backend/app/stock_research/universal_compare.py) · [StockCompareWorkbench.tsx](../../../frontend/src/features/research/StockCompareWorkbench.tsx) · [TerminalOverlayControls.tsx](../../../frontend/src/features/workspace/TerminalOverlayControls.tsx)
 
 ---
 

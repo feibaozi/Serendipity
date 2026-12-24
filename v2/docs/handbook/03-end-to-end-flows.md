@@ -1,7 +1,7 @@
 # 03 · 跨模块核心端到端链路与当前边界图集
 
 > **文档角色**：串联 Serendipity V2 七条核心跨模块业务闭环，并在图上直接标明**当前已贯通环节与受控/待验边界**  
-> **核对日期**：2026-12-25（核实 `v3.0-serendipity-os`、盘面总控 M1-P1~P4、全站导航历史/保活 `N0–N4`、QDC 深度玻璃箱与外部参考 `E0–E7` + `EG1` 正式库补表、前端空间排版重构 `L0–L6` 及**券商研究所级投研终端升级 `R1–R6`**；模块详规见 [modules/01-market-tracking.md](modules/01-market-tracking.md)、[modules/02-domain-and-graph.md](modules/02-domain-and-graph.md)、[modules/04-stock-research-backtest.md](modules/04-stock-research-backtest.md)、[modules/07-visual-and-admin.md](modules/07-visual-and-admin.md) 与 [modules/09-quant-studio.md](modules/09-quant-studio.md)）
+> **核对日期**：2026-12-25（核实 `v3.0-serendipity-os`、盘面总控 M1-P1~P4、全站导航历史/保活 `N0–N4`、QDC 深度玻璃箱与外部参考 `E0–E7` + `EG1` 正式库补表、前端空间排版重构 `L0–L6`、券商研究所级投研终端升级 `R1–R6` 及**通用多标的自由对比引擎与大盘指数叠加 `C1–C6`**；模块详规见 [modules/01-market-tracking.md](modules/01-market-tracking.md)、[modules/02-domain-and-graph.md](modules/02-domain-and-graph.md)、[modules/04-stock-research-backtest.md](modules/04-stock-research-backtest.md)、[modules/07-visual-and-admin.md](modules/07-visual-and-admin.md) 与 [modules/09-quant-studio.md](modules/09-quant-studio.md)）
 
 ---
 
@@ -23,7 +23,7 @@ flowchart LR
 ```
 
 **已通与边界核实**：
-- **已通**：9 域统一建库 + `market_cockpit.sqlite` 6 派生表（`EG1` 已同步 `market_macro_erp_panel` `2,797` 行 2016–2026）、盘面总控 4 子视图（驾驶舱宏观 ERP 锚、30 秒主线/板块轮动摘要卡、未来 30 天催化日历 `CatalystCalendarCard` 与每日复盘一页纸 `TearSheetModal`；行情与资金深度含指数/ETF/A 股个股 `1m–60m`、分笔主动资金流与直达个股尽调按钮；情绪页跨视角获利盘/宽基 ETF 交叉提示条与东财人气拥挤度四象限；板块发现雷达 4 子 Tab 含东财 1,094 板块 Treemap/动态 RRG/个股暗线排雷与东财成员 `PeerCompsTable`）、产业图谱节点抽屉「同行横向对比」、个股深度尽调台（`stock_fact_rule_v3` + 3–5 年 PE/PB/PS 估值分位带与 8–12 季财务趋势 `StockFundamentalsDeepPanel` + K 线原地日K/周K/当日 1m 轻切 + 0-LLM 异常背离信号 + 多股同屏对比 `StockCompareWorkbench` + 结构化逻辑与证伪红线 + 个股一页纸 `TearSheetModal` + 6 大主视图 `<DataAuditBadge />` 口径收敛）、清爽研究假设账本、题材快检与 `qdc_eod_update` 盘后一键闭环（0 LLM）全部打通。
+- **已通**：9 域统一建库 + `market_cockpit.sqlite` 6 派生表（`EG1` 已同步 `market_macro_erp_panel` `2,797` 行 2016–2026）、盘面总控 4 子视图（驾驶舱宏观 ERP 锚、30 秒主线/板块轮动摘要卡、未来 30 天催化日历 `CatalystCalendarCard` 与每日复盘一页纸 `TearSheetModal`；行情与资金深度含指数/ETF/A 股个股 `1m–60m`、右侧移动筹码峰、分笔主动资金流、直达个股尽调按钮，以及 `C5` 原地多指数/ETF 双模式叠加 `TerminalOverlayControls` 与一键带入 `04` 工作台；情绪页跨视角获利盘/宽基 ETF 交叉提示条与东财人气拥挤度四象限；板块发现雷达 4 子 Tab 含东财 1,094 板块 Treemap/动态 RRG/个股暗线排雷与东财成员 `PeerCompsTable`）、产业图谱交互式 SVG 思维导图 `ChainGraphView` 与节点抽屉「同行横向对比」、个股深度尽调台（`stock_fact_rule_v3` + 3–5 年 PE/PB/PS 估值分位带与 8–12 季财务趋势 `StockFundamentalsDeepPanel` + K 线原地日K/周K/当日 1m 轻切 + 0-LLM 异常背离信号 + `C1–C5` 通用多标的自由对比工作台 `StockCompareWorkbench` 无上限混排/全周期含 `1m/5m`/7 大按需指标副图栈/自动转置排序表与 `user_compare_preset_v1` 方案持久化 + 结构化逻辑与证伪红线 + 个股一页纸 `TearSheetModal` + 6 大主视图 `<DataAuditBadge />` 口径收敛）、清爽研究假设账本、题材快检与 `qdc_eod_update` 盘后一键闭环（0 LLM）全部打通。
 - **边界**：自动调度保持关闭（`enabled=False`）；东财历史完整分母未知按 ADR-02 固定 `expected_member_count=NULL, member_ranking_ready=False`；2026-12-09 之后新交易日到货待连续多日 `qdc_eod_update` 观察。
 
 ---
