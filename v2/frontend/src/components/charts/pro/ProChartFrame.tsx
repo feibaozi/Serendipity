@@ -270,22 +270,22 @@ export default function ProChartFrame({
     </div>
   );
 
-  if (isFullscreen) {
-    return (
-      <div
-        className="fixed inset-0 z-50 p-3 sm:p-5 flex flex-col"
-        style={{
-          background: isDark ? 'rgba(2, 6, 23, 0.88)' : 'rgba(15, 23, 42, 0.55)',
-          backdropFilter: 'blur(4px)',
-        }}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title || '专业图表全屏精读'}
-      >
-        {renderContent(true)}
-      </div>
-    );
-  }
-
-  return renderContent(false);
+  return (
+    <div
+      className={isFullscreen ? 'fixed inset-0 z-50 p-3 sm:p-5 flex flex-col' : 'w-full'}
+      style={
+        isFullscreen
+          ? {
+              background: isDark ? 'rgba(2, 6, 23, 0.88)' : 'rgba(15, 23, 42, 0.55)',
+              backdropFilter: 'blur(4px)',
+            }
+          : undefined
+      }
+      role={isFullscreen ? 'dialog' : undefined}
+      aria-modal={isFullscreen ? 'true' : undefined}
+      aria-label={isFullscreen ? title || '专业图表全屏精读' : undefined}
+    >
+      {renderContent(isFullscreen)}
+    </div>
+  );
 }

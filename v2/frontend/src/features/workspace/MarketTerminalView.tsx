@@ -25,6 +25,14 @@ import {
   type CockpitMacroDay,
   type CockpitStatusData,
 } from '../../api/workspace';
+import {
+  ProChartFrame,
+  ProMarketChart,
+  createProEChartsOption,
+  fmtPrice,
+  getAssetPricePrecision,
+  type ProKlineBar,
+} from '../../components/charts/pro';
 import ChipProfileStrip from '../../components/charts/ChipProfileStrip';
 import { FluidTabs, MagicCard } from '../../components/ui';
 import { computeChipDistribution, type ChipBarInput } from '../../utils/chipDistribution';
@@ -241,7 +249,7 @@ export default function MarketTerminalView({
         tradeDate: intradayDate || replayDate || undefined,
         freq: mode,
         assetType,
-        includeFlow: intradaySubPane === 'flow',
+        includeFlow: true,
       })
         .then((res) => {
           if (!active) return;
@@ -268,6 +276,8 @@ export default function MarketTerminalView({
         limit: mode === '1d' ? 240 : 180,
         assetType,
         overlay: macroOverlay || undefined,
+        adjust: 'qfq',
+        includeFlow: true,
       })
         .then((res) => {
           if (!active) return;
@@ -462,35 +472,30 @@ export default function MarketTerminalView({
           itemStyle: { color: c },
         };
       });
-      return {
-        animation: false,
-        tooltip: {
-          trigger: 'axis',
-          axisPointer: { type: 'cross' },
-          backgroundColor: tooltipBg,
-          borderColor: gridLine,
-          textStyle: { color: tooltipText, fontSize: 12 },
+      return createProEChartsOption(
+        {
+          legend: {
+            type: 'scroll',
+            top: 4,
+            textStyle: { color: textMuted, fontSize: 11 },
+          },
+          grid: { left: 56, right: 24, top: 36, bottom: 44 },
+          xAxis: {
+            type: 'category',
+            data: overlayData.dates,
+            axisLine: { lineStyle: { color: gridLine } },
+            axisLabel: { color: textMuted, fontSize: 11 },
+          },
+          yAxis: {
+            type: 'value',
+            scale: true,
+            splitLine: { lineStyle: { color: gridLine } },
+            axisLabel: { color: textMuted, fontSize: 11, formatter: '{value}%' },
+          },
+          series: seriesList,
         },
-        legend: {
-          type: 'scroll',
-          top: 4,
-          textStyle: { color: textMuted, fontSize: 11 },
-        },
-        grid: { left: 56, right: 24, top: 36, bottom: 32 },
-        xAxis: {
-          type: 'category',
-          data: overlayData.dates,
-          axisLine: { lineStyle: { color: gridLine } },
-          axisLabel: { color: textMuted, fontSize: 11 },
-        },
-        yAxis: {
-          type: 'value',
-          scale: true,
-          splitLine: { lineStyle: { color: gridLine } },
-          axisLabel: { color: textMuted, fontSize: 11, formatter: '{value}%' },
-        },
-        series: seriesList,
-      };
+        { isDark, enableZoom: true, showCrosshair: true },
+      );
     }
 
     if (isIntraday) {
@@ -1061,11 +1066,19 @@ export default function MarketTerminalView({
     overlayData,
   ]);
 
-  // Mount & update ECharts SVG instance + click-to-drill-intraday listener
+  // Mount & update ECharts SVG instance (used when C5 multi-symbol overlay mode is active)
+  const isOverlayActive = overlaySymbols.length > 0;
   useEffect(() => {
+    if (!isOverlayActive) {
+      if (chartInstanceRef.current) {
+        chartInstanceRef.current.dispose();
+        chartInstanceRef.current = null;
+      }
+      return undefined;
+    }
     const el = chartHostRef.current;
-    if (!el) return;
-    if (!chartInstanceRef.current) {
+    if (!el) return undefined;
+    if (!chartInstanceRef.current || chartInstanceRef.current.isDisposed()) {
       chartInstanceRef.current = echarts.init(el, undefined, { renderer: 'svg' });
     }
     const chart = chartInstanceRef.current;
@@ -1145,7 +1158,38 @@ export default function MarketTerminalView({
       zr.off('click', onZrClick);
       zr.off('globalout', onZrOut);
     };
-  }, [chartOption, mode, barsData, isIntraday]);
+  }, [isOverlayActive, chartOption, mode, barsData, isIntraday]);
+
+  const proSingleBars = useMemo<ProKlineBar[]>(() => {
+    const raw = barsData?.bars ?? [];
+    const ovMap = new Map<string, number | null>(
+      (barsData?.overlay_series ?? []).map((p) => [p.trade_day.slice(0, 10), p.value]),
+    );
+    const out: ProKlineBar[] = [];
+    for (const b of raw) {
+      if (b.open == null || b.high == null || b.low == null || b.close == null) continue;
+      out.push({
+        time: b.trade_day,
+        open: Number(b.open),
+        high: Number(b.high),
+        low: Number(b.low),
+        close: Number(b.close),
+        raw_close: b.raw_close ?? null,
+        hfq_factor: b.hfq_factor ?? 1.0,
+        volume: Math.max(0, Number(b.volume ?? 0)),
+        amount: Math.max(0, Number(b.amount ?? 0)),
+        main_net_amount: b.main_net_amount ?? null,
+        mega_net_amount: b.mega_net_amount ?? null,
+        main_net_ratio: b.main_net_ratio ?? null,
+        turnover_rate_pct: b.turnover_rate_pct ?? null,
+        macro_overlay_value: ovMap.get(b.trade_day.slice(0, 10)) ?? null,
+      });
+    }
+    return out;
+  }, [barsData]);
+
+  const resolvedAssetKind = barsData?.asset_type ?? intradayData?.asset_type ?? (assetType === 'auto' ? 'index' : assetType);
+  const pricePrecision = getAssetPricePrecision(resolvedAssetKind, symbol);
 
   const chipBars = useMemo<ChipBarInput[]>(() => {
     const raw = barsData?.bars ?? [];
@@ -1311,7 +1355,7 @@ export default function MarketTerminalView({
                   {symbol}
                 </span>
                 <strong className="text-lg font-extrabold tabular" style={pctStyle}>
-                  {latestPrice != null ? latestPrice.toFixed(2) : '--'}
+                  {fmtPrice(latestPrice, pricePrecision)}
                 </strong>
                 <span className="text-sm font-bold tabular" style={pctStyle}>
                   {fmtPct(latestPct)}
@@ -1444,38 +1488,81 @@ export default function MarketTerminalView({
               onChangeOverlayMetric={setOverlayMetric}
             />
 
-            {/* ECharts SVG Canvas + Right Moving Chip Peak Strip (K-line modes) */}
-            {(() => {
-              const hasOverlay = Boolean(barsData?.overlay && (barsData?.overlay_series?.length ?? 0) > 0);
-              const showRightChip =
-                !isIntraday &&
-                showChipPeak &&
-                chipBars.length >= 2 &&
-                !(overlaySymbols.length > 0 && overlayMode === 'multi_line');
-              const chartH = !isIntraday && macroOverlay && !(overlaySymbols.length > 0 && overlayMode === 'multi_line') ? 560 : 470;
-              const klinePlotBottom = Math.round(18 + chartH * (hasOverlay ? 0.44 : 0.54));
-              return (
-                <div className="flex w-full min-w-0" style={{ height: chartH }}>
-                  <div
-                    ref={chartHostRef}
-                    className="flex-1 min-w-0"
-                    style={{ height: chartH }}
-                    data-testid="market-terminal-svg-chart"
-                  />
-                  {showRightChip && (
-                    <ChipProfileStrip
-                      distribution={terminalChipDist}
-                      priceToY={terminalPriceToY}
-                      height={chartH}
-                      plotTop={18}
-                      plotBottom={klinePlotBottom}
-                      isDark={isDark}
-                      width={144}
-                    />
-                  )}
-                </div>
-              );
-            })()}
+            {/* Unified ProMarketChart (single-asset mode) vs C5 ProChartFrame Multi-Overlay Mode */}
+            {!isOverlayActive ? (
+              <ProMarketChart
+                symbol={symbol}
+                name={headerTitle}
+                assetType={resolvedAssetKind}
+                period={mode}
+                periods={['1m', '5m', '15m', '30m', '60m', '1d', '1w', '1M']}
+                onPeriodChange={(next) => {
+                  setMode(next);
+                  if (next !== '1m' && next !== '5m') setDrilledFromDaily(false);
+                }}
+                bars={proSingleBars}
+                barsSourceAdjust={barsData?.adjust ?? 'qfq'}
+                defaultAdjustMode="qfq"
+                intradayData={intradayData}
+                intradayLoading={loading && isIntraday}
+                intradayError={isIntraday ? error : null}
+                autoFetchOverlays={resolvedAssetKind === 'stock'}
+                defaultSubPanes={
+                  resolvedAssetKind === 'stock'
+                    ? ['volume', 'macd', 'main_flow']
+                    : macroOverlay
+                      ? ['volume', 'macd', 'macro_anchor']
+                      : ['volume', 'macd']
+                }
+                macroOverlayLabel={barsData?.overlay?.label || '市场底盘'}
+                height={540}
+                testId="market-terminal-pro-chart"
+              />
+            ) : (
+              (() => {
+                const hasOverlay = Boolean(barsData?.overlay && (barsData?.overlay_series?.length ?? 0) > 0);
+                const showRightChip =
+                  !isIntraday &&
+                  showChipPeak &&
+                  chipBars.length >= 2 &&
+                  overlayMode !== 'multi_line';
+                const chartH = !isIntraday && macroOverlay && overlayMode !== 'multi_line' ? 560 : 480;
+                const klinePlotBottom = Math.round(18 + chartH * (hasOverlay ? 0.44 : 0.54));
+                return (
+                  <ProChartFrame
+                    title={`${headerTitle} · 多标的叠加对比 (${overlaySymbols.length + 1})`}
+                    exportFilename={`terminal_overlay_${symbol}`}
+                    getEChartsInstance={() => chartInstanceRef.current}
+                    testId="market-terminal-overlay-frame"
+                  >
+                    {({ isFullscreen }) => {
+                      const effH = isFullscreen ? Math.max(580, window.innerHeight - 150) : chartH;
+                      return (
+                        <div className="flex w-full min-w-0" style={{ height: effH }}>
+                          <div
+                            ref={chartHostRef}
+                            className="flex-1 min-w-0"
+                            style={{ height: effH }}
+                            data-testid="market-terminal-svg-chart"
+                          />
+                          {showRightChip && (
+                            <ChipProfileStrip
+                              distribution={terminalChipDist}
+                              priceToY={terminalPriceToY}
+                              height={effH}
+                              plotTop={18}
+                              plotBottom={isFullscreen ? Math.round(effH * 0.56) : klinePlotBottom}
+                              isDark={isDark}
+                              width={144}
+                            />
+                          )}
+                        </div>
+                      );
+                    }}
+                  </ProChartFrame>
+                );
+              })()
+            )}
 
             {/* C5: Compact Multi-Index / ETF Comparison Stats Strip + Carry to 04 */}
             {overlaySymbols.length > 0 && (
