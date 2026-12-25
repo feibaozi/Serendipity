@@ -1,0 +1,52 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Radix UI</title><style>body{margin:5vh auto;padding:0 5%;max-width:850px;color:#203348;font:18px/1.85 Microsoft YaHei;background:#fcfbf7}h1{font-size:2em;line-height:1.35}h2{margin-top:2em;color:#006861}pre{background:#143447;color:#b8f5dc;padding:24px;border-radius:12px;overflow:auto;font:16px/1.7 Consolas,monospace}table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid #ccd4da;text-align:left}th{background:#daeae5}a,small{color:#006861}figure{margin:1.2em 0}figure img{width:100%;height:auto;display:block}pre{white-space:pre-wrap;overflow-wrap:anywhere}td,th{vertical-align:top} @media(max-width:560px){body{font-size:16px}h1{font-size:1.7em}td,th{padding:7px}} </style><small>交互设计 / React</small><h1 id="radix-ui">Radix UI：谁决定弹窗何时关闭？</h1>
+<p>把「修改昵称」做成弹窗，最值得看的时刻是服务器拒绝了这个昵称。用户还要继续改，输入框却可能已经消失。Radix 的价值在于把焦点、键盘与开关行为拆出来，让应用决定保存成功后再关。</p>
+<h2 id="_1">一次失败，比一次成功更能说明问题</h2>
+<figure><img alt="弹窗保存的成功与失败分支" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA3MjAgMjQ4IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IuS/neWtmOaIkOWKn+WFs+mXreW5tui/lOWbnueEpueCue+8m+Wksei0peS/neeVmeiNieeov+W5tumHjeaWsOe8lui+kSI+PHJlY3Qgd2lkdGg9IjcyMCIgaGVpZ2h0PSIyNDgiIHJ4PSIxNiIgZmlsbD0iI2YzZjhmYSIvPjxkZWZzPjxtYXJrZXIgaWQ9ImFycm93IiBtYXJrZXJXaWR0aD0iOCIgbWFya2VySGVpZ2h0PSI4IiByZWZYPSI3IiByZWZZPSI0IiBvcmllbnQ9ImF1dG8iPjxwYXRoIGQ9Ik0wIDBMOCA0TDAgOFoiIGZpbGw9IiMzZTY0NzEiLz48L21hcmtlcj48L2RlZnM+PGcgZm9udC1mYW1pbHk9Ik1pY3Jvc29mdCBZYUhlaSwgTm90byBTYW5zIENKSyBTQywgc2Fucy1zZXJpZiIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE4MzU0MiI+PHJlY3QgeD0iMTgiIHk9IjIyIiB3aWR0aD0iMTE4IiBoZWlnaHQ9IjQ4IiByeD0iOSIgZmlsbD0iI2RjZWNlOSIgc3Ryb2tlPSIjOGVhZWIyIi8+PHRleHQgeD0iNzcuMCIgeT0iNTIuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSI+5omT5byA57yW6L6RPC90ZXh0PjxyZWN0IHg9IjE3NSIgeT0iMjIiIHdpZHRoPSIxMzIiIGhlaWdodD0iNDgiIHJ4PSI5IiBmaWxsPSIjZGNlY2U5IiBzdHJva2U9IiM4ZWFlYjIiLz48dGV4dCB4PSIyNDEuMCIgeT0iNTIuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSI+6L6T5YWl5pi156ewPC90ZXh0PjxyZWN0IHg9IjM0NiIgeT0iMjIiIHdpZHRoPSIxMTgiIGhlaWdodD0iNDgiIHJ4PSI5IiBmaWxsPSIjZGNlY2U5IiBzdHJva2U9IiM4ZWFlYjIiLz48dGV4dCB4PSI0MDUuMCIgeT0iNTIuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSI+5o+Q5Lqk5L+d5a2YPC90ZXh0PjxyZWN0IHg9IjUzOCIgeT0iMjIiIHdpZHRoPSIxNjQiIGhlaWdodD0iNDgiIHJ4PSI5IiBmaWxsPSIjZGNlY2U5IiBzdHJva2U9IiM4ZWFlYjIiLz48dGV4dCB4PSI2MjAuMCIgeT0iNTIuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSI+5oiQ5Yqf77ya5YWz6ZetPC90ZXh0PjxyZWN0IHg9IjUyOCIgeT0iMTA2IiB3aWR0aD0iMTc0IiBoZWlnaHQ9IjQ4IiByeD0iOSIgZmlsbD0iI2RjZWNlOSIgc3Ryb2tlPSIjOGVhZWIyIi8+PHRleHQgeD0iNjE1LjAiIHk9IjEzNi4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj7ov5Tlm57op6blj5HmjInpkq48L3RleHQ+PHJlY3QgeD0iMzI1IiB5PSIxMDYiIHdpZHRoPSIxNTAiIGhlaWdodD0iNDgiIHJ4PSI5IiBmaWxsPSIjZjllMGQ1IiBzdHJva2U9IiM4ZWFlYjIiLz48dGV4dCB4PSI0MDAuMCIgeT0iMTM2LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiPuWksei0pe+8muS/neeVmeiNieeovzwvdGV4dD48cmVjdCB4PSIxNzUiIHk9IjE4MSIgd2lkdGg9IjEzMiIgaGVpZ2h0PSI0OCIgcng9IjkiIGZpbGw9IiNmOWUwZDUiIHN0cm9rZT0iIzhlYWViMiIvPjx0ZXh0IHg9IjI0MS4wIiB5PSIyMTEuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSI+5o+Q56S65ZCO5YaN5L+u5pS5PC90ZXh0PjxwYXRoIGQ9Ik0xMzYgNDZIMTc1IiBmaWxsPSJub25lIiBzdHJva2U9IiMzZTY0NzEiIHN0cm9rZS13aWR0aD0iMiIgbWFya2VyLWVuZD0idXJsKCNhcnJvdykiLz48cGF0aCBkPSJNMzA3IDQ2SDM0NiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2U2NDcxIiBzdHJva2Utd2lkdGg9IjIiIG1hcmtlci1lbmQ9InVybCgjYXJyb3cpIi8+PHBhdGggZD0iTTQ2NCA0Nkg1MzgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNlNjQ3MSIgc3Ryb2tlLXdpZHRoPSIyIiBtYXJrZXItZW5kPSJ1cmwoI2Fycm93KSIvPjxwYXRoIGQ9Ik02MjAgNzBWMTA2IiBmaWxsPSJub25lIiBzdHJva2U9IiMzZTY0NzEiIHN0cm9rZS13aWR0aD0iMiIgbWFya2VyLWVuZD0idXJsKCNhcnJvdykiLz48cGF0aCBkPSJNNDA1IDcwVjEwNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2U2NDcxIiBzdHJva2Utd2lkdGg9IjIiIG1hcmtlci1lbmQ9InVybCgjYXJyb3cpIi8+PHBhdGggZD0iTTMyNSAxMzBIMjQxVjE4MSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2U2NDcxIiBzdHJva2Utd2lkdGg9IjIiIG1hcmtlci1lbmQ9InVybCgjYXJyb3cpIi8+PHBhdGggZD0iTTE3NSAyMDVINzZWOTFIMjQxVjcwIiBmaWxsPSJub25lIiBzdHJva2U9IiMzZTY0NzEiIHN0cm9rZS13aWR0aD0iMiIgbWFya2VyLWVuZD0idXJsKCNhcnJvdykiLz48L2c+PC9zdmc+"></figure>
+<p>示意 · 回到输入框时，用户只需把「小周」改成「小周同学」。这条回路是业务代码要保证的体验。</p>
+<h2 id="_2">拆开三个经常被混淆的状态</h2>
+<table>
+<thead>
+<tr>
+<th>状态</th>
+<th>谁负责</th>
+<th>失败时应看到什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>弹窗是否打开</td>
+<td>受控 Root</td>
+<td>仍然打开</td>
+</tr>
+<tr>
+<td>输入的昵称</td>
+<td>表单草稿</td>
+<td>小周</td>
+</tr>
+<tr>
+<td>保存请求</td>
+<td>应用</td>
+<td>解除等待，提示重名</td>
+</tr>
+</tbody>
+</table>
+<p>如果把提交按钮直接包在 Dialog.Close 里，点击动作就会请求关闭；网络还没返回，界面已经失去了展示错误的位置。把取消交给 Close，把保存交给表单，在成功分支改变 open，才能区分这两种意图。</p>
+<pre><code class="language-jsx">// 逻辑示意，省略外层表单和请求实现
+async function onSubmit(event) {
+  event.preventDefault();
+  setError(&quot;&quot;);
+  try {
+    await saveOrThrow(draft);
+    setOpen(false);
+  } catch {
+    setError(&quot;保存失败，请检查后重试&quot;);
+  }
+}
+</code></pre>
+<p>这里约定保存失败必须抛错。若接口用正常返回值表示业务失败，就要先检查返回状态，否则仍会误关。示例还没有处理请求途中取消、重复提交和旧请求晚到。尤其是重新打开后，上一轮的成功回调不能关闭这一轮的弹窗。</p>
+<h2 id="dom">为什么移动了 DOM，仍能共享状态？</h2>
+<figure><img alt="Dialog 结构图" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA3MjAgMjEwIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IlJvb3Qg5LiL55qEIFRyaWdnZXIg5LiOIFBvcnRhbO+8m1BvcnRhbCDlhoXlkKsgT3ZlcmxheSDkuI4gQ29udGVudCI+PHJlY3Qgd2lkdGg9IjcyMCIgaGVpZ2h0PSIyMTAiIHJ4PSIxNiIgZmlsbD0iI2YzZjhmYSIvPjxkZWZzPjxtYXJrZXIgaWQ9ImFycm93IiBtYXJrZXJXaWR0aD0iOCIgbWFya2VySGVpZ2h0PSI4IiByZWZYPSI3IiByZWZZPSI0IiBvcmllbnQ9ImF1dG8iPjxwYXRoIGQ9Ik0wIDBMOCA0TDAgOFoiIGZpbGw9IiMzZTY0NzEiLz48L21hcmtlcj48L2RlZnM+PGcgZm9udC1mYW1pbHk9Ik1pY3Jvc29mdCBZYUhlaSwgTm90byBTYW5zIENKSyBTQywgc2Fucy1zZXJpZiIgZm9udC1zaXplPSIxNyIgZmlsbD0iIzE4MzU0MiI+PHJlY3QgeD0iMjUiIHk9IjgwIiB3aWR0aD0iMTMwIiBoZWlnaHQ9IjQ4IiByeD0iOSIgZmlsbD0iI2RjZWNlOSIgc3Ryb2tlPSIjOGVhZWIyIi8+PHRleHQgeD0iOTAuMCIgeT0iMTEwLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiPlJvb3Q8L3RleHQ+PHJlY3QgeD0iMjMwIiB5PSIyNyIgd2lkdGg9IjE0MCIgaGVpZ2h0PSI0OCIgcng9IjkiIGZpbGw9IiNkY2VjZTkiIHN0cm9rZT0iIzhlYWViMiIvPjx0ZXh0IHg9IjMwMC4wIiB5PSI1Ny4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5UcmlnZ2VyPC90ZXh0PjxyZWN0IHg9IjIzMCIgeT0iMTMyIiB3aWR0aD0iMTQwIiBoZWlnaHQ9IjQ4IiByeD0iOSIgZmlsbD0iI2RjZWNlOSIgc3Ryb2tlPSIjOGVhZWIyIi8+PHRleHQgeD0iMzAwLjAiIHk9IjE2Mi4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5Qb3J0YWw8L3RleHQ+PHJlY3QgeD0iNTAwIiB5PSI3OCIgd2lkdGg9IjE4NyIgaGVpZ2h0PSI0OCIgcng9IjkiIGZpbGw9IiNkY2VjZTkiIHN0cm9rZT0iIzhlYWViMiIvPjx0ZXh0IHg9IjU5My41IiB5PSIxMDguMCIgdGV4dC1hbmNob3I9Im1pZGRsZSI+T3ZlcmxheSDpga7nvak8L3RleHQ+PHJlY3QgeD0iNTAwIiB5PSIxNDkiIHdpZHRoPSIxODciIGhlaWdodD0iNDgiIHJ4PSI5IiBmaWxsPSIjZGNlY2U5IiBzdHJva2U9IiM4ZWFlYjIiLz48dGV4dCB4PSI1OTMuNSIgeT0iMTc5LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiPkNvbnRlbnQg6KGo5Y2VPC90ZXh0PjxwYXRoIGQ9Ik0xNTUgMTA0SDE5MFY1MUgyMzAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNlNjQ3MSIgc3Ryb2tlLXdpZHRoPSIyIiBtYXJrZXItZW5kPSJ1cmwoI2Fycm93KSIvPjxwYXRoIGQ9Ik0xNTUgMTA0SDE5MFYxNTZIMjMwIiBmaWxsPSJub25lIiBzdHJva2U9IiMzZTY0NzEiIHN0cm9rZS13aWR0aD0iMiIgbWFya2VyLWVuZD0idXJsKCNhcnJvdykiLz48cGF0aCBkPSJNMzcwIDE1Nkg0MzVWMTAySDUwMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2U2NDcxIiBzdHJva2Utd2lkdGg9IjIiIG1hcmtlci1lbmQ9InVybCgjYXJyb3cpIi8+PHBhdGggZD0iTTM3MCAxNTZINDM1VjE3M0g1MDAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNlNjQ3MSIgc3Ryb2tlLXdpZHRoPSIyIiBtYXJrZXItZW5kPSJ1cmwoI2Fycm93KSIvPjwvZz48L3N2Zz4="></figure>
+<p>Portal 默认把浮层放到文档主体，能绕开某些父容器的裁切。React 中的上下文仍连着 Root。它不会自动替你解决全站层叠顺序，也不会替你写标题。默认模态下，应检查 Tab 是否留在弹窗、Esc 退出后焦点是否返回。若提交后触发按钮被移除，就要另选合理的返回位置。</p>
+<h2 id="_3">选型和回查</h2>
+<p>现有 React 设计系统想沿用自己的外观，优先看 Radix；需要已有外观的组件，先看 HeroUI；要把现成 Tailwind 页面区块嵌进 HTML，可从 Preline 开始。这里比较的是交付方式，未实跑。</p>
+<p><a href="https://www.radix-ui.com/primitives/docs/components/dialog">Dialog：Anatomy、异步关闭与 Keyboard Interactions</a> · <a href="https://react.dev/reference/react-dom/createPortal">React Portal</a> · <a href="https://github.com/radix-ui/primitives/blob/3d6a55007ad01f5175469a4ad462c3736f9dc069/README.md">首次归档版本</a></p></html>
