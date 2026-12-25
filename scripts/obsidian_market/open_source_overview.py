@@ -112,6 +112,21 @@ def chart(rows, fields, abilities):
     return output.getvalue()
 
 
+def apply_reader_profile(row, document, names):
+    """Preserve the findings of an adopted, source-backed reader edition."""
+    marker = "<!-- reader-profile: "
+    line = next((line for line in document.splitlines()
+                 if line.startswith(marker) and line.endswith(" -->")), None)
+    row["functions"] = [names[key] for key in row["primary_abilities"]]
+    if line is None:
+        return
+    profile = json.loads(line.removeprefix(marker).removesuffix(" -->"))
+    row["primary"] = profile["primary"]
+    row["functions"] = list(dict.fromkeys([*row["functions"], *profile["functions"]]))
+    row["labels"] = list(dict.fromkeys([*row["labels"], *profile["capabilities"]]))
+    row["tagline"] = profile["summary"]
+
+
 def refresh(root, inputs, watch_pages=()):
     rows, names = read_catalog(inputs)
     state = json.loads(safe_path(root, MANIFEST).read_bytes())
@@ -120,18 +135,18 @@ def refresh(root, inputs, watch_pages=()):
     links = {}
     for identity, row in rows.items():
         page = state["projects"][identity]
-        properties = {
-            "project_type": row["type"], "project_domain": row["field"],
-            "primary_function": row["primary"],
-            "functions": [names[key] for key in row["primary_abilities"]],
-            "capabilities": row["labels"], "stars": row.get("stars"), "stars_as_of": row["snapshot"],
-        }
         existing = safe_path(root, page).read_text(encoding="utf-8")
         header = ""
         if existing.startswith("---\n"):
             header, boundary, existing = existing[4:].partition("\n---\n")
             if not boundary:
                 raise ValueError("invalid_project_frontmatter")
+        apply_reader_profile(row, existing, names)
+        properties = {
+            "project_type": row["type"], "project_domain": row["field"],
+            "primary_function": row["primary"], "functions": row["functions"],
+            "capabilities": row["labels"], "stars": row.get("stars"), "stars_as_of": row["snapshot"],
+        }
         if PROPERTIES_BEGIN in header or PROPERTIES_END in header:
             if (header.count(PROPERTIES_BEGIN) != 1 or header.count(PROPERTIES_END) != 1
                     or header.index(PROPERTIES_BEGIN) > header.index(PROPERTIES_END)):
@@ -172,6 +187,12 @@ def refresh(root, inputs, watch_pages=()):
         candidates = [links[identity] for identity, row in rows.items() if key in row["abilities"]]
         if candidates:
             lines.append(f"- **{names[key]}** · " + "、".join(candidates))
+    reviewed_functions = {}
+    for identity, row in rows.items():
+        if row["primary"] not in names.values() and row["primary"] != "待核":
+            reviewed_functions.setdefault(row["primary"], []).append(links[identity])
+    for function, candidates in reviewed_functions.items():
+        lines.append(f"- **{function}** · " + "、".join(candidates))
     columns = ("U1", "U2", "U3", "U4")
     lines += ["", "## 前端与 UI 能力对照", "", "✓ 表示固定索引明确标注该能力。",
               "", "| 项目 | " + " | ".join(names[key] for key in columns) + " |",
