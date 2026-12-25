@@ -288,13 +288,13 @@ def test_a0_invariants_323_routes_84_tables_and_sealed_zero() -> None:
     app = create_app()
     v2_routes = [r.path for r in app.routes if hasattr(r, "path") and r.path.startswith("/api/v2")]
     sealed = [p for p in v2_routes if "/research-lab/" in p or "/research-team/" in p]
-    assert len(v2_routes) == 377
+    assert len(v2_routes) == 382
     assert len(sealed) == 0
 
     repo_root = Path(__file__).resolve().parents[4]
     schema_sql = (repo_root / "v2" / "db" / "schema_app_core.sql").read_text(encoding="utf-8")
     table_count = sum(1 for line in schema_sql.splitlines() if line.strip().upper().startswith("CREATE TABLE"))
-    assert table_count == 88
+    assert table_count == 89
 
     for rel in (
         "v2/backend/app/api/workbench.py",

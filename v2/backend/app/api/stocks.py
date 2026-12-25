@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from app.data_history.stock_basic import search_stock_basic_records
 from app.db.connection import get_market_db_path
+from app.stock_research.chart_overlays import get_stock_chart_overlays
 from app.stock_research.chip_and_inst import get_stock_chip_and_inst_intel
 from app.stock_research.compare_presets import (
     create_compare_preset,
@@ -226,6 +227,30 @@ def stock_heat_and_cb(
     """Read-only stock Eastmoney logic keywords and CB 1m T+0 lead-lag analysis (0 LLM)."""
     try:
         data = get_stock_heat_and_cb(symbol, trade_date=trade_date, cb_symbol=cb_symbol, qdc_root=qdc_root)
+    except ValueError as exc:
+        return StockProfileResponse(ok=False, data=None, error=str(exc))
+    return StockProfileResponse(ok=True, data=data, error=None)
+
+
+@router.get("/{symbol}/chart-overlays", response_model=StockProfileResponse)
+def stock_chart_overlays(
+    symbol: str,
+    start_date: str | None = Query(default=None, max_length=10),
+    end_date: str | None = Query(default=None, max_length=10),
+    as_of_date: str | None = Query(default=None, max_length=10),
+    include_etf_flow: bool = Query(default=False),
+    qdc_root: str | None = Query(default=None, max_length=300),
+) -> StockProfileResponse:
+    """Read-only Pro Charting price anchors (3Y PE median & thesis) + PIT multi-source events (0 LLM)."""
+    try:
+        data = get_stock_chart_overlays(
+            symbol,
+            start_date=start_date,
+            end_date=end_date,
+            as_of_date=as_of_date,
+            include_etf_flow=include_etf_flow,
+            qdc_root=qdc_root,
+        )
     except ValueError as exc:
         return StockProfileResponse(ok=False, data=None, error=str(exc))
     return StockProfileResponse(ok=True, data=data, error=None)

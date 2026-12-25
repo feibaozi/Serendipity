@@ -929,7 +929,7 @@ def test_r0r1_route_counts_323_schema_84_and_sealed_isolation(
                 "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
             ).fetchall()
         }
-        assert len(tables) == 88
+        assert len(tables) == 89
     finally:
         conn.close()
 
@@ -947,8 +947,8 @@ def test_r0r1_route_counts_323_schema_84_and_sealed_isolation(
     assert sealed_after == sealed_before
 
     v2_routes = [r for r in app.routes if getattr(r, "path", "").startswith("/api/v2")]
-    assert len(v2_routes) == 377
-    assert len(api_stocks.router.routes) == 17
+    assert len(v2_routes) == 382
+    assert len(api_stocks.router.routes) == 18
     assert len(api_research.router.routes) == 27
     assert len(api_backtests.router.routes) == 23
     assert not any(

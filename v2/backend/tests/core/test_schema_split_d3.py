@@ -21,8 +21,9 @@ def test_default_init_db_loads_only_core_schema(monkeypatch) -> None:
                 "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
             ).fetchall()
         }
-        assert len(tables) == 88
+        assert len(tables) == 89
         assert "user_compare_preset_v1" in tables
+        assert "user_chart_drawing_v1" in tables
         assert "standard_object_v2" in tables
         assert "user_research_note_v1" in tables
         assert "user_external_signal_link_v1" in tables
@@ -62,7 +63,7 @@ def test_legacy_compat_schema_loads_only_when_opted_in(monkeypatch) -> None:
                 "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
             ).fetchall()
         }
-        assert len(tables) == 162
+        assert len(tables) == 163
         assert "stock_daily_v2" in tables
         assert "knowledge_change_set_v2" in tables
         assert "market_universe_snapshot_v2" in tables
