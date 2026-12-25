@@ -29,7 +29,7 @@ import {
   type QuantTradeRecord,
   type QuantTrialLedgerResponse,
 } from '../../api/quant';
-import { useECharts } from '../../components/charts/useECharts';
+import { QuantProSvgChart } from './QuantProSvgChart';
 import { toast } from '../../components/ui';
 import { HedgeAndAssetPanel } from './HedgeAndAssetPanel';
 import { CopilotPostmortemCard } from './CopilotPostmortemCard';
@@ -62,13 +62,13 @@ function QuantSvgChart({
   testId: string;
   marginTop?: number;
 }) {
-  const ref = useECharts(echarts, option, 'svg');
   return (
-    <div
-      ref={ref}
-      className="quant-chart-box"
-      style={{ height, marginTop }}
-      data-testid={testId}
+    <QuantProSvgChart
+      option={option}
+      height={height}
+      testId={testId}
+      marginTop={marginTop}
+      enableZoom={testId === 'quant-bt-nav-chart'}
     />
   );
 }

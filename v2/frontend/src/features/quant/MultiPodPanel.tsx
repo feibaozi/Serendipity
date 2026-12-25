@@ -8,7 +8,7 @@ import {
   type QuantBacktestRunItem,
   type QuantMultiPodItem,
 } from '../../api/quant';
-import { useECharts } from '../../components/charts/useECharts';
+import { QuantProSvgChart } from './QuantProSvgChart';
 import { toast } from '../../components/ui';
 
 function MultiPodSvgChart({
@@ -20,8 +20,14 @@ function MultiPodSvgChart({
   height: number;
   testId: string;
 }) {
-  const ref = useECharts(echarts, option, 'svg');
-  return <div ref={ref} className="quant-chart-box" style={{ height }} data-testid={testId} />;
+  return (
+    <QuantProSvgChart
+      option={option}
+      height={height}
+      testId={testId}
+      enableZoom={testId === 'quant-multipod-nav-chart'}
+    />
+  );
 }
 
 export function MultiPodPanel({ refreshTick }: { refreshTick: number }) {

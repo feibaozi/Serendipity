@@ -3,6 +3,7 @@ import * as echarts from 'echarts/core';
 import { BarChart, HeatmapChart, LineChart } from 'echarts/charts';
 import {
   AxisPointerComponent,
+  DataZoomComponent,
   GridComponent,
   LegendComponent,
   TooltipComponent,
@@ -25,6 +26,7 @@ import {
 } from '../../api/quant';
 import { useECharts } from '../../components/charts/useECharts';
 import type { EChartsCoreOption } from '../../components/charts/chartRuntimeTypes';
+import { ProChartFrame } from '../../components/charts/pro';
 import { FluidTabs, toast } from '../../components/ui';
 import { useTheme } from '../theme/ThemeProvider';
 import { EventStudyPanel } from './EventStudyPanel';
@@ -36,6 +38,7 @@ echarts.use([
   HeatmapChart,
   LineChart,
   AxisPointerComponent,
+  DataZoomComponent,
   GridComponent,
   LegendComponent,
   TooltipComponent,
@@ -104,15 +107,53 @@ function SvgChartCard({
   testId?: string;
   className?: string;
 }) {
+  const enhancedOption = useMemo<EChartsCoreOption | null>(() => {
+    if (!option) return null;
+    const rawSeries = (option as { series?: unknown }).series;
+    const sList = Array.isArray(rawSeries) ? rawSeries : rawSeries ? [rawSeries] : [];
+    const isHeatmap = sList.some((s) => Boolean(s && typeof s === 'object' && (s as { type?: string }).type === 'heatmap'));
+    const hasXCategory = Boolean(
+      option &&
+        typeof option === 'object' &&
+        'xAxis' in option &&
+        !Array.isArray((option as { xAxis?: unknown }).xAxis) &&
+        ((option as { xAxis?: { data?: unknown[] } }).xAxis?.data?.length ?? 0) > 12,
+    );
+    const shouldZoom = !isHeatmap && hasXCategory && !('dataZoom' in option);
+    return {
+      ...option,
+      ...(shouldZoom
+        ? {
+            dataZoom: [
+              { type: 'inside', xAxisIndex: [0], start: 0, end: 100 },
+              { type: 'slider', xAxisIndex: [0], height: 14, bottom: 2, start: 0, end: 100 },
+            ],
+          }
+        : {}),
+    };
+  }, [option]);
+
   // Strictly SVGRenderer ('svg') to prevent Windows Chromium canvas white-box artifacts
-  const ref = useECharts(echarts, option, 'svg');
+  const ref = useECharts(echarts, enhancedOption, 'svg');
   return (
     <div className={className ? `quant-card ${className}` : 'quant-card'} data-testid={testId}>
-      <div className="quant-card-header" style={{ marginBottom: 6 }}>
-        <h3 className="quant-card-title" style={{ fontSize: 13.5 }}>{title}</h3>
-        {headerRight}
-      </div>
-      <div ref={ref} className={tall ? 'quant-chart-box-tall' : 'quant-chart-box'} />
+      <ProChartFrame
+        title={title}
+        headerExtra={headerRight}
+        exportFilename={testId || 'quant_single_factor'}
+        getEChartsInstance={() => {
+          const el = ref.current;
+          return el ? (echarts.getInstanceByDom(el) as unknown as import('echarts').ECharts | null) : null;
+        }}
+      >
+        {({ isFullscreen }) => (
+          <div
+            ref={ref}
+            className={tall ? 'quant-chart-box-tall' : 'quant-chart-box'}
+            style={isFullscreen ? { height: Math.max(520, window.innerHeight - 150) } : undefined}
+          />
+        )}
+      </ProChartFrame>
     </div>
   );
 }

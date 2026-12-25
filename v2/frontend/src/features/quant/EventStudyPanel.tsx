@@ -8,7 +8,7 @@ import {
   type QuantEventStudyResponse,
   type QuantIntradayCatalog,
 } from '../../api/quant';
-import { useECharts } from '../../components/charts/useECharts';
+import { QuantProSvgChart } from './QuantProSvgChart';
 import { toast } from '../../components/ui';
 
 function EventSvgChart({
@@ -20,8 +20,7 @@ function EventSvgChart({
   height: number;
   testId: string;
 }) {
-  const ref = useECharts(echarts, option, 'svg');
-  return <div ref={ref} className="quant-chart-box" style={{ height }} data-testid={testId} />;
+  return <QuantProSvgChart option={option} height={height} testId={testId} enableZoom={true} />;
 }
 
 export function EventStudyPanel() {

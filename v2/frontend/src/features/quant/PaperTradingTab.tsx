@@ -18,7 +18,7 @@ import {
   type QuantPaperPortfolioItem,
   type QuantStrategyListItem,
 } from '../../api/quant';
-import { useECharts } from '../../components/charts/useECharts';
+import { QuantProSvgChart } from './QuantProSvgChart';
 import { toast } from '../../components/ui';
 import {
   buildPaperPortfolioObsidianMarkdown,
@@ -44,8 +44,7 @@ function QuantSvgChart({
   height: number;
   testId: string;
 }) {
-  const ref = useECharts(echarts, option, 'svg');
-  return <div ref={ref} className="quant-chart-box" style={{ height }} data-testid={testId} />;
+  return <QuantProSvgChart option={option} height={height} testId={testId} enableZoom={true} />;
 }
 
 export function PaperTradingTab({ refreshTick }: PaperTradingTabProps) {
