@@ -27,7 +27,7 @@
    - 全站所有金额字段统一为 **元（`amount_yuan`）**；全站日线成交量统一为 **股（`volume_shares`）**；
    - 原始 `cn_tick` 成交量单位为 **手**（100 股），在分笔主动资金流与 E7 微观结构蒸馏中强制执行 $\text{金额} = \text{price} \times \text{volume}_{\text{手}} \times 100$；可转债 `cn_cb_tick` 1 手 = 10 张，单笔金额强制按 $\text{price} \times \text{volume}_{\text{手}} \times 10$ 核算。
 3. **复权口径统一**：
-   - 日常看盘 K 线可切换不复权/前复权，但**全站收益率（5D/20D/60D）、研究假设 T+5/10/20 结算、题材快检与量化回测全部采用后复权 `hfq_close = close × hfq_factor`**，确保跨分红送转连续可比。
+   - 日常看盘 K 线默认 **前复权（`qfq`）**（`qfq_factor = hfq_factor / latest_hfq_factor`，使末日现价与真实盘面一致且区间涨跌幅与 `hfq` 严格等价，支持瞬时切换 `hfq` / `raw`）；**全站收益率（5D/20D/60D）、研究假设 T+5/10/20 结算、题材快检与量化回测全部采用后复权 `hfq_close = close × hfq_factor`**，确保跨分红送转连续可比。
 4. **局部缺失不补零（[ADR-02](../04-decisions-and-glossary.md)）与文本零污染（[ADR-05](../04-decisions-and-glossary.md)）**：
    - 单股或单日缺数保持 `NULL` 并标注 `partial`，绝不静默填 0 伪造均值或分母；
    - 文本轻导航、卖方研报、个股富矿、筹码供给、ETF 被动流与外部参考信号**均显式标 `formal_score_impact=False`**，与客观规则评分并列展示、绝不互相加减污染。
@@ -167,7 +167,7 @@
 
 ## 四、04 个股验证
 
-> **前端入口**：`/?view=stock`（3 Tab：个股尽调 / 假设账本 / 题材快检）
+> **前端入口**：`/?view=stock`（4 Tab：个股尽调 / 多标的对比 / 假设账本 / 题材快检）
 
 ### 4.1 QDC 5 域原生个股事实分（`stock_fact_rule_v3`）
 - **① 数据源与原始口径**：只读 `qdc_market.sqlite` 5 域（量价复权与元成交额、估值、主力资金、当前财务摘要 `current_revision`、真实 ST/停牌/涨跌停风险），0 LLM。
@@ -237,6 +237,15 @@
   - **7 大按需指标与智能分流**：仅在用户 `metrics` 显式勾选时单次批量扫描对应数据源（未勾 0 扫描）：`timeseries` 自动分配至共 X 轴同步十字光标的联动副图栈（支持单指标一键叠入主图右轴），`snapshot` 自动并入可排序矩阵表（`> 6` 只自动转置为「标的为行 × 指标为列」），`macro_anchor` 叠加为全市场参考虚线；当 `quant_lake/etf_passive_flow/` 未物化时，自动零拷贝回退至 `cn_etf_pcf + imai_etf` 实时批量穿透（乘以不复权收盘价并剔除除权拆分日与 `substitution_flag = '2'`）。
 - **③ 局限与防误读红线**：个股与指数/ETF 混排时严格遵守 **ADR-02**，指数/ETF 对 PE/ROE/个股主力/解禁/调研等个股专属字段一律返回 `NULL`（前端显示 `—`）绝不填 0；筹码解禁、户数、机构调研与财报 `ocf_to_netprofit` 均严格按公告日/披露日 $\le \text{as\_of}$ 截断（ADR-01）。
 - **④ 源码位置**：[universal_compare.py](../../../backend/app/stock_research/universal_compare.py) · [StockCompareWorkbench.tsx](../../../frontend/src/features/research/StockCompareWorkbench.tsx) · [TerminalOverlayControls.tsx](../../../frontend/src/features/workspace/TerminalOverlayControls.tsx)
+
+### 4.7 专业看盘前复权（`qfq`）、区间测距资金穿透与投研叠层（`V1–V7`）
+- **① 数据源与原始口径**：只读 `qdc_market.sqlite`（`stock_adj_factor`、`stock_mainflow_daily`、`stock_valuation_daily`、`stock_financial_current`）+ DuckDB 只读 `QDCData`（`cn_valuation_1d`、`cn_restricted_release`、`cn_governance/stk_surv`、`cn_block_trade`）+ 只读 `serendipity_app.sqlite`（`user_research_note_v1`、`research_event_v2`、`research_basket_return_v2`），`writes_performed = False`、`llm_calls = 0`。
+- **② 精确公式与口径**：
+  - **无损前复权（`qfq`）**：$f^{\text{qfq}}_t = \frac{f^{\text{hfq}}_t}{f^{\text{hfq}}_{T}}$，$P^{\text{qfq}}_t = P^{\text{raw}}_t \times f^{\text{qfq}}_t$，确保末日价格 $P^{\text{qfq}}_T \equiv P^{\text{raw}}_T$ 且任意区间涨跌幅与 `hfq` 严格一致；指数/ETF 保持 $f^{\text{hfq}}_t = 1.0$；
+  - **区间测距资金穿透（`Shift + 拖拽`）**：在选中区间 $[t_1, t_2]$ 内确定性汇总交易日数、区间涨跌幅、振幅、高低均价、累计成交额、累计换手率（$\sum \frac{\text{volume\_shares}}{\text{circulating\_shares}} \times 100\%$）、区间主力累计净流入、区间 ETF 被动累计流与筹码获利盘演变（$\text{ProfitRatio}_{t_1} \to \text{ProfitRatio}_{t_2}$）；
+  - **投研叠层（`GET /api/v2/stocks/{symbol}/chart-overlays`）**：3Y PE 中枢隐含价 $= \frac{\text{close}_T}{\text{PE}_{\text{TTM}, T}} \times \text{median}(\text{PE}_{\text{TTM}, 3Y})$（仅当 $\text{PE}_{\text{TTM}} > 0$ 且样本 $\ge 5$ 时输出）；用户目标价/证伪红线仅从 `thesis_json` 提取明确数值（解析不到返 `NULL` 绝不猜测）；财报/除权/解禁/调研/大宗/个人研究假设（`T+5/10/20`）均按 ADR-01 公告日 $\le \text{as\_of}$ 截断，指数/ETF 严守 ADR-02 返空/NULL。
+- **③ 局限与防误读红线**：投研叠层与个人 3 件套画线（`user_chart_drawing_v1`）均不篡改任何正式评分（ADR-05）；后端回测与假设结算仍严格使用后复权 `hfq`。
+- **④ 源码位置**：[chart_overlays.py](../../../backend/app/stock_research/chart_overlays.py) · [ProMarketChart.tsx](../../../frontend/src/components/charts/pro/ProMarketChart.tsx) · [ProKlineCanvas.tsx](../../../frontend/src/components/charts/pro/ProKlineCanvas.tsx)
 
 ---
 

@@ -43,7 +43,7 @@
 |---|---|---|---|
 | 00 | [00-README.md](00-README.md) | 总导航、阅读路径与维护约定 | 仅结构变动时 |
 | 01 | [01-project-overview.md](01-project-overview.md) | 项目设计初衷、解决的问题、预期效果、总架构、数据层总览与九大模块全景 | 架构演进时 |
-| 02 | [02-data-layer-and-apis.md](02-data-layer-and-apis.md) | 数据层架构（D 盘统一双库 `qdc_market.sqlite` 9 域 + `serendipity_app.sqlite` `88` 核心表/`74` 兼容表 + `market_cockpit.sqlite` `6` 表 + `quant_lake/` 5 年 PIT 列式湖/ETF 被动流/微观结构）、铺设标准、默认 `377` 活跃 API 清单与异常处理标准 | Schema/合同/接口变更时 |
+| 02 | [02-data-layer-and-apis.md](02-data-layer-and-apis.md) | 数据层架构（D 盘统一双库 `qdc_market.sqlite` 9 域 + `serendipity_app.sqlite` `89` 核心表/`74` 兼容表 + `market_cockpit.sqlite` `6` 表 + `quant_lake/` 5 年 PIT 列式湖/ETF 被动流/微观结构）、铺设标准、默认 `382` 活跃 API 清单与异常处理标准 | Schema/合同/接口变更时 |
 | 03 | [03-end-to-end-flows.md](03-end-to-end-flows.md) | 7 条跨模块核心端到端业务链路时序/流程图（含 ADR-22 `06 外部参考` 与 4 类主体人工气泡闭环），明确标出当前真实边界 | 链路打通或改道时 |
 | 04 | [04-decisions-and-glossary.md](04-decisions-and-glossary.md) | 已拍板架构决议录（ADR-01~ADR-22）与核心术语表（三时间、局部缺失、评分、权限、统一 LLM 凭证、量化与玻璃箱/外部参考解耦口径） | 新拍板口径时 |
 | 05 | [05-status-and-gaps.md](05-status-and-gaps.md) | **唯一动态台账（精简版）**：全模块实现度矩阵、正式启用边界、真实缺口清单、旧文档冲突修正与黄金里程碑索引 | **每次施工后更新** |
@@ -62,7 +62,7 @@
 | M7 | [modules/07-visual-and-admin.md](modules/07-visual-and-admin.md) | 可视化工作台（3D/2D 图谱与实时流水线）、全站导航历史/Keep-Alive/后台任务中心与系统管理/DPAPI 统一 LLM 凭证 | 模块设计/缺口变动时 |
 | M8 | [modules/08-cloud-and-runtime.md](modules/08-cloud-and-runtime.md) | 本地多运行环境、脚本工具链与个人云端部署规划（C0–C8） | 环境/部署推进时 |
 | M9 | [modules/09-quant-studio.md](modules/09-quant-studio.md) | 独立量化工作坊（`/?view=quant`）：PIT 数据湖、6 独门开箱 PIT 因子、微观结构 6 特征蒸馏、183 维防换皮正交照妖镜、极值跳 `1m` 分时、双引擎/多资产回测、AI 副驾与盘后模拟盘 | 模块设计/缺口变动时 |
-| M10 | [modules/10-data-layer-schema-dictionary.md](modules/10-data-layer-schema-dictionary.md) | **数据层架构与全库表字段字典**：四层存储全景、三库 115 张活跃表逐表全字段/主键/索引字典（含 `R4` `user_research_note_v1.thesis_json`、`user_catalyst_event_v1` 与 `C1` `user_compare_preset_v1`）、`quant_lake/` 100 列 PIT 与 69 活跃 QDCData SKU 血缘、74 张兼容表精简索引 | Schema/存储变更时 |
+| M10 | [modules/10-data-layer-schema-dictionary.md](modules/10-data-layer-schema-dictionary.md) | **数据层架构与全库表字段字典**：四层存储全景、三库 116 张活跃表逐表全字段/主键/索引字典（含 `R4` `user_research_note_v1.thesis_json`、`user_catalyst_event_v1`、`C1` `user_compare_preset_v1` 与 `V1` `user_chart_drawing_v1`）、`quant_lake/` 100 列 PIT 与 69 活跃 QDCData SKU 血缘、74 张兼容表精简索引 | Schema/存储变更时 |
 | M11 | [modules/11-metrics-and-glassbox-handbook.md](modules/11-metrics-and-glassbox-handbook.md) | **全模块数据类型、投研解读与玻璃箱计算方法手册**：6 大主战区核心指标统一五段式卡片（数据源、精确数学公式、高低/背离解读、局限红线、源码路径与真实代入算例） | 指标/算法变更时 |
 
 #### 3. 演进与拓展构想暂存池（`backlog/` · 按日期累积）

@@ -8,7 +8,7 @@
 1. [四层存储架构全景与并发隔离红线](#一四层存储架构全景与并发隔离红线)
 2. [QDC 统一市场事实库 `qdc_market.sqlite`（21 表全字段）](#二qdc-统一市场事实库-qdc_marketsqlite21-表全字段)
 3. [盘面总控派生库 `market_cockpit.sqlite`（6 业务表全字段）](#三盘面总控派生库-market_cockpitsqlite6-业务表全字段)
-4. [V2 精简业务应用库 `serendipity_app.sqlite`（88 张活跃核心表全字段）](#四v2-精简业务应用库-serendipity_appsqlite88-张活跃核心表全字段)
+4. [V2 精简业务应用库 `serendipity_app.sqlite`（89 张活跃核心表全字段）](#四v2-精简业务应用库-serendipity_appsqlite89-张活跃核心表全字段)
 5. [量化列式湖 `quant_lake/` Parquet 分区与列定义](#五量化列式湖-quant_lake-parquet-分区与列定义)
 6. [只读原卷 `D:\数据\QDCData` 活跃 SKU 与模块直读血缘图](#六只读原卷-d数据qdcdata-活跃-sku-与模块直读血缘图)
 7. [独立轻量存储与封存历史兼容表精简索引（74 表 + 1 视图）](#七独立轻量存储与封存历史兼容表精简索引74-表--1-视图)
@@ -22,13 +22,13 @@ flowchart TB
     L0["Layer 0 · 原始只读数据湖<br/>D:/数据/QDCData (110 目录 / Parquet 原卷 · 全程只读)"]
     L1["Layer 1 · 统一市场事实底座<br/>qdc_market.sqlite (21 表 · 9 核心域 · 单写者发布 / 读路径 ?mode=ro)"]
     L2["Layer 2 · 盘面派生加速库<br/>market_cockpit.sqlite (6 业务表 · 宏观宽表/ERP 2,797行/龙虎榜/天梯/ETF流)"]
-    L3["Layer 3 · 业务状态与用户资产库<br/>serendipity_app.sqlite (88 核心表 + 按需 74 兼容表/1 视图 · WAL + 30s busy_timeout)"]
+    L3["Layer 3 · 业务状态与用户资产库<br/>serendipity_app.sqlite (89 核心表 + 按需 74 兼容表/1 视图 · WAL + 30s busy_timeout)"]
     L4["Layer 4 · 量化派生列式湖<br/>quant_lake/ (PIT 5年面板 100列 / 8风格 / ETF被动流 / 微观结构6特征 / 本地NLP / 回测流水)"]
     L5["独立隔离存储<br/>news_observation.sqlite3 (实时光点只读) · data/single_agent/ (单Agent容器会话) · .secrets/llm_profiles.dpapi.json"]
     L0 -->|"sync_engine 幂等发布"| L1
     L0 -->|"DuckDB 增量聚合"| L2
     L0 -->|"DuckDB/Polars 零拷贝 ASOF JOIN"| L4
-    L0 -.->|"DuckDB/PyArrow 直读 (06外部参考/个股富矿/估值财务/催化日历/1m分时/183维正交)"| APP["FastAPI /api/v2 (377 活跃路由)"]
+    L0 -.->|"DuckDB/PyArrow 直读 (06外部参考/个股富矿/估值财务/催化日历/1m分时/183维正交)"| APP["FastAPI /api/v2 (382 活跃路由)"]
     L1 -->|"?mode=ro"| APP
     L2 -->|"?mode=ro"| APP
     L3 <-->|"WAL 读写"| APP
@@ -552,10 +552,10 @@ flowchart TB
 
 ---
 
-## 四、V2 精简业务应用库 `serendipity_app.sqlite`（88 张活跃核心表全字段）
+## 四、V2 精简业务应用库 `serendipity_app.sqlite`（89 张活跃核心表全字段）
 
 > **物理路径**：`D:\数据\SerendipityDATAbase\serendipity_app.sqlite`（环境变量 `SERENDIPITY_APP_DB`）  
-> **DDL 源码**：[schema_app_core.sql](../../../db/schema_app_core.sql)（默认 `init_db()` 仅建这 88 张活跃核心表；WAL 模式 + 30s `busy_timeout` + `foreign_keys=ON`）
+> **DDL 源码**：[schema_app_core.sql](../../../db/schema_app_core.sql)（默认 `init_db()` 仅建这 89 张活跃核心表；WAL 模式 + 30s `busy_timeout` + `foreign_keys=ON`）
 
 ### A. 市场环境、板块发现与跨源映射（13 表）
 
@@ -1349,7 +1349,7 @@ flowchart TB
 | `answer_hash` | `TEXT` | NOT NULL, DEFAULT `''` | SHA-256 内容/配置指纹哈希 |
 | `attempts_json` | `TEXT` | NOT NULL, DEFAULT `'[]'` | 结构化 JSON 载荷（`attempts` 详情） |
 
-### D. 个股评分、研究假设账本、回测与个人资产（22 表）
+### D. 个股评分、研究假设账本、回测与个人资产（23 表）
 
 #### `stock_score_snapshot_v2`
 - **用途**：个股评分历史快照（stock_fact_rule_v3 / 兼容历史规则）
@@ -1823,6 +1823,24 @@ flowchart TB
 | `symbols_json` | `TEXT` | NOT NULL, DEFAULT `'[]'` | 对比标的清单 JSON 数组（支持 A股/指数/ETF 混排） |
 | `metrics_json` | `TEXT` | NOT NULL, DEFAULT `'[]'` | 勾选的 7 大模块指标 key 列表 JSON 数组 |
 | `config_json` | `TEXT` | NOT NULL, DEFAULT `'{}'` | 周期、窗口、主图线型、基准与复权等配置 JSON 对象 |
+| `created_at` | `TEXT` | NOT NULL | 记录创建时间（UTC ISO-8601） |
+| `updated_at` | `TEXT` | NOT NULL | 记录最后更新时间（UTC ISO-8601） |
+
+#### `user_chart_drawing_v1`
+- **用途**：V1 全站专业看盘图表（`<ProMarketChart />`）个人 3 件套画线标注持久化表（纳入 `personal_backup.py` WAL 在线冷备白名单）
+- **列数**：11 ｜ **主键**：`drawing_id` ｜ **索引**：`idx_user_chart_drawing_symbol_period` (symbol, period, drawing_id ASC)
+
+| 字段名 | 类型 | 约束 / 默认值 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `drawing_id` | `INTEGER` | PK AUTOINCREMENT | 画线标注唯一标识 ID |
+| `symbol` | `TEXT` | NOT NULL | 标的代码（如 `600519.XSHG` / `000001.XSHG`） |
+| `period` | `TEXT` | NOT NULL, DEFAULT `'1d'` | 所属周期（`1d`/`1w`/`1M`/`15m`/`30m`/`60m`） |
+| `drawing_type` | `TEXT` | NOT NULL, CHECK(`'hline'`, `'trendline'`, `'price_note'`) | 画线类型（水平支撑压力线 / 两点趋势线 / 价格文字标注） |
+| `label` | `TEXT` | NOT NULL, DEFAULT `''` | 画线标签或文字标注内容 |
+| `color` | `TEXT` | NOT NULL, DEFAULT `'#f59e0b'` | 画线颜色（十六进制色值） |
+| `line_style` | `TEXT` | NOT NULL, DEFAULT `'solid'`, CHECK(`'solid'`, `'dashed'`, `'dotted'`) | 线型样式 |
+| `points_json` | `TEXT` | NOT NULL | 锚点坐标数组 JSON（`[{"time?": "...", "price": ...}]`） |
+| `visible` | `INTEGER` | NOT NULL, DEFAULT `1` | 显示开关（`1` 显示 / `0` 隐藏） |
 | `created_at` | `TEXT` | NOT NULL | 记录创建时间（UTC ISO-8601） |
 | `updated_at` | `TEXT` | NOT NULL | 记录最后更新时间（UTC ISO-8601） |
 

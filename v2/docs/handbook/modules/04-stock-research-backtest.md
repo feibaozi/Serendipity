@@ -1,7 +1,7 @@
 # 模块 04 · 个股深度尽调、研究假设账本、对象报告与题材快检（原回测复盘）
 
 > **前端入口**：`04 个股验证`（`/?view=stock`，6 大主战区第 4 入口，顶部 **4 Tab** 统一收口「个股尽调」↔「多标的对比」↔「假设账本」↔「题材快检」，100% 兼容旧 `?view=research`、`?view=backtest`、`?view=stock&compare=...` 直达；支持日 K/周 K/当日 `1m` 轻切与移动筹码峰、`StockFundamentalsDeepPanel` 估值分位带与 8–12 季财务、`PeerCompsTable`、**`StockCompareWorkbench` 通用无上限多标的自由对比工作台（A股/指数/ETF 混排、全周期含 `1m/5m` 分时、7 大按需指标池联动副图栈、智能转置排序表与 `user_compare_preset_v1` 个人方案）**、0-LLM 异常背离信号标签、`E2–E4` 三大默认展开玻璃箱面板、`R4` 结构化逻辑证伪红线与个股催化条、以及 `R6` A4/Markdown 个股一页纸 `TearSheetModal`）  
-> **核对日期**：2026-12-25（完成 `R1–R6` 券商研究所级投研终端升级与 `C1–C6` 通用多标的自由对比引擎全栈收官；`/api/v2/stocks/*` 扩展至 **`17`** 路由）  
+> **核对日期**：2026-12-25（完成 `R1–R6` 券商研究所级投研终端升级、`C1–C6` 通用多标的自由对比引擎与 `V1–V8` 全站专业金融图表体系重构；`/api/v2/stocks/*` 扩展至 **`18`** 路由）  
 > **动态进度参考**：[../05-status-and-gaps.md](../05-status-and-gaps.md)
 
 ---
@@ -25,7 +25,7 @@
   - 前端：`v2/frontend/src/components/StockPanel.tsx`、`v2/frontend/src/features/research/{StockGraphExposureCard,StockQdcIntelPanel}.tsx`（`StockQdcIntelPanel` 独立 `lazy()` 拆包）
 - **统一只读评价引擎 `evaluate_stock`**：直连 D 盘 `qdc_market.sqlite` 5 域原生事实（量价与 `amount_yuan` / 估值水位 / 主力净流 / 当前财报 `current_revision` / 真实涨跌停与 ST 停牌风险），零外部行情请求、零 LLM 调用。
 - **评分收敛与顶部闭环动作条**：
-  - **主轴评分（`stock_fact_rule_v3`）与交互主图**：支持 ADR-02 局部缺失维度的权重重归一化（绝不填 0 惩罚），彻底脱钩旧 `market_universe_snapshot_v2`（回落 `qdc_native_all_a`）；`TradingViewKlineChart.tsx` 支持 **日 K / 周 K / 当日 `1m` 分时原地轻切**、`hfq/raw` 复权、财报披露日/解禁锚点标记及右侧像素对齐移动筹码峰 `ChipProfileStrip`，配 3D 五维雷达卡与顶部 0-LLM 异常背离信号胶囊；
+  - **主轴评分（`stock_fact_rule_v3`）与统一专业交互主图（`<ProMarketChart />`）**：支持 ADR-02 局部缺失维度的权重重归一化（绝不填 0 惩罚），彻底脱钩旧 `market_universe_snapshot_v2`（回落 `qdc_native_all_a`）；`TradingViewKlineChart.tsx` 已重构为 `<ProMarketChart />` 薄兼容层，支持 **默认前复权 `qfq` ↔ `hfq` ↔ `raw` 无损切换**、最多 3 联动副图（成交额+MA5/10、MACD、KDJ、RSI、主力/超大单日频流、ETF 被动流）、各窗零遮挡随动彩色 HUD、可视高低尖角标、241 分钟标准对称 `1m` 分时、`←/→` 键盘步进驱动 `ChipProfileStrip` 逐日演化、`Shift+拖拽` 区间测距卡（含主力净流入与筹码获利盘演变）、3 件套画线 SQLite 持久化（`/api/v2/workspace/chart-drawings`）与 ✨「投研叠层」（`GET /api/v2/stocks/{symbol}/chart-overlays`：3Y PE 中枢隐含价、目标/证伪红线、PIT 财报/除权/解禁/调研/大宗/个人研究假设 `T+5/10/20` 旗标气泡），配 3D 五维雷达卡与顶部 0-LLM 异常背离信号胶囊；
   - **基本面纵深、同行对比与多股同屏对比（`R1–R3` + `R5–R6`）**：
     - `GET /api/v2/stocks/{symbol}/fundamentals-deep`（`StockFundamentalsDeepPanel.tsx`）：3–5 年 PE-TTM/PB/PS 历史估值分位带（20%/50%/80% 线与隐含价格通道）+ 近 8–12 季单季营收/扣非净利同比、毛利率/净利率/ROE、经营现金流/净利比与最新主营收入结构 Top 6，并附带 `anomaly_signals.py` 0-LLM 确定性背离标签（`底部筹码收集` / `高位分歧预警` / `业绩估值错配` / `解禁压制临近` / `主线启动共振`）；
     - `POST /api/v2/stocks/peer-comps`（`PeerCompsTable.tsx`）：支持 `symbols`、`domain_id+node_id`（透传 M2 纯度）与 `board_code` 三种模式批量返回估值/3Y 分位/一致预期 PE/成长/盈利/涨跌/资金/90D 调研/背离标签及同行中位数；
@@ -93,7 +93,7 @@
 
 - **QDC 只读市场库（`qdc_market.sqlite`）与 Parquet 原卷（`D:\数据\QDCData`）**：`stock_daily`、`stock_adj_factor`、`stock_st_status`、`stock_suspension`、`index_daily`、`limit_status`、`valuation_mainflow`、`financial_current`、`board_member`；只读 Parquet：`cn_revenue_segment`、`imai_events/{disclosure_rt,forecast_value,fulfillment,revision}`、`imai_research`、`imai_infolayer/panel_news_symbol_daily`。
 - **应用库（`serendipity_app.sqlite`）**：`stock_score_snapshot_v2`、`trade_signal_snapshot_v2`、`research_event_v2`、`research_basket_v2`、`research_basket_return_v2`、`research_event_ai_report{_feedback}_v2`、`backtest_{run,position,order_fact,equity_curve,analytics}_v2`、`user_watchlist_item_v1`、`user_compare_preset_v1`、`user_research_note_v1`、`user_external_signal_link_v1`、`data_exception_case_v2`。
-- **核心 API**：`/api/v2/stocks/*`（**17**，含 `/{symbol}/{qdc-intel,graph-exposure,chip-inst-intel,etf-passive-flow,heat-and-cb,fundamentals-deep}`、`POST /{peer-comps,compare}` 及 `C2` 新增 `/compare/{catalog,resolve-group,presets*}` 6 条路由）、`/api/v2/research-notes/*`（**4**，兼容 `note_markdown` + `thesis`）、`/api/v2/scores/*`（6）、`/api/v2/signals/*`（6）、`/api/v2/research/*`（**27**，含 `POST /events/quick-create` 与 `ai-report`/`daily-brief-comment` 403 门禁）、`/api/v2/backtests/*`（23，`POST /resolve-basket` 支持 `min_exposure_weight`）。
+- **核心 API**：`/api/v2/stocks/*`（**18**，含 `/{symbol}/{qdc-intel,graph-exposure,chip-inst-intel,etf-passive-flow,heat-and-cb,fundamentals-deep,chart-overlays}`、`POST /{peer-comps,compare}` 及 `C2` 新增 `/compare/{catalog,resolve-group,presets*}` 6 条路由）、`/api/v2/research-notes/*`（**4**，兼容 `note_markdown` + `thesis`）、`/api/v2/scores/*`（6）、`/api/v2/signals/*`（6）、`/api/v2/research/*`（**27**，含 `POST /events/quick-create` 与 `ai-report`/`daily-brief-comment` 403 门禁）、`/api/v2/backtests/*`（23，`POST /resolve-basket` 支持 `min_exposure_weight`）。
 
 ---
 

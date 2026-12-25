@@ -1,7 +1,7 @@
 # 06 · 运行环境、红线清单与人工授权关口手册
 
 > **文档角色**：接手开工前的**必读防踩坑手册**（环境拓扑、端口分工、环境变量清单、LLM 路由配置、运维脚本、安全红线与人工授权边界）  
-> **核对日期**：2026-12-25（同步 `v3.0-serendipity-os` 及 QDC 深度拓展 `E0–E7` / ADR-22 安全门禁、`R1–R6` / `C1–C6`、`.env.example`、`config/llm_routing.yaml`、`v2/backend/scripts/` 核验；**未读取 `.env` 与 `.secrets` 密钥明文**）
+> **核对日期**：2026-12-25（同步 `v3.0-serendipity-os` 及 QDC 深度拓展 `E0–E7` / ADR-22 安全门禁、`R1–R6` / `C1–C6` / `V1–V8`、`.env.example`、`config/llm_routing.yaml`、`v2/backend/scripts/` 核验；**未读取 `.env` 与 `.secrets` 密钥明文**）
 
 ---
 
@@ -86,7 +86,7 @@ Serendipity V2 实际存在 **3 套独立运行环境**，**严禁混用 Python 
   - `v2/scripts/sync_qdc_market.py`：9 域全量/增量幂等同步至 `qdc_market.sqlite`；
   - `v2/scripts/migrate_app_db_selective.py`：选择性迁移 28 张白名单表至 `serendipity_app.sqlite`（已于包 S2 建成）；
   - `v2/backend/scripts/migrate_eg1_formal_dbs.py`：`EG1` 幂等补表脚本（须显式传 `--confirm-formal-write` 才允许触碰正式 D 盘库，支持 `--app-db`/`--cockpit-db` 隔离演练并强制验证 `PRAGMA quick_check=ok`）；
-  - `v2/backend/scripts/migrate_r4_analyst_tables.py` 与 `v2/backend/scripts/migrate_compare_presets_table.py`：`R4`（`user_research_note_v1.thesis_json` + `user_catalyst_event_v1`）与 `C1`（`user_compare_preset_v1`）幂等补表脚本（均内置 `--db-path` 隔离演练与 `--confirm-formal-write` 正式库防误写护栏，正式 D 盘 `serendipity_app.sqlite` 已就绪且 `quick_check=ok`）。
+  - `v2/backend/scripts/migrate_r4_analyst_tables.py`、`v2/backend/scripts/migrate_compare_presets_table.py` 与 `v2/backend/scripts/migrate_chart_drawings_table.py`：`R4`（`user_research_note_v1.thesis_json` + `user_catalyst_event_v1`）、`C1`（`user_compare_preset_v1`）与 `V1`（`user_chart_drawing_v1`）幂等补表脚本（均内置 `--db-path` 隔离演练与 `--confirm-formal-write` 正式库防误写护栏；`R4`/`C1` 正式库已就绪，`V1` 待用户二次授权执行）。
 - **Obsidian 维护脚本（`scripts/obsidian_market/`）**：`start_charts.py`（正式 8874 / 隔离 8896）、`live_chart.py`（已切 `qdc_market.sqlite`）、`unified_clips.py`（统一手动网页/组件剪藏收件）、`personal_clips.py`（加 `--formal` 才写正式库）、`clipper.py`（仅隔离）、`preparation.py`（只读 S4 预检）。
 - **标准回归与构建命令**（严格遵守 [AGENTS.md](../../../AGENTS.md)）：
   - 后端核心回归（`v2/backend`，`<35s`）：`python -m pytest -m core -q --basetemp ../../_tmp/pytest-<tag>`（跑完即删 `_tmp/pytest-<tag>`）；
