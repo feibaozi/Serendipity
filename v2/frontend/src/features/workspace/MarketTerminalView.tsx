@@ -169,7 +169,7 @@ export default function MarketTerminalView({
     }
     if (externalSync.mode) {
       setMode(externalSync.mode);
-      if (externalSync.mode === '1m' || externalSync.mode === '5m') {
+      if (externalSync.mode === '1m') {
         if (externalSync.intradayDate) {
           setIntradayDate(externalSync.intradayDate);
           setDrilledFromDaily(true);
@@ -227,7 +227,7 @@ export default function MarketTerminalView({
   // Fetch macro snapshot for active replay date
   useEffect(() => {
     let active = true;
-    const effectiveEnd = (mode === '1m' || mode === '5m' ? intradayDate : replayDate) || undefined;
+    const effectiveEnd = (mode === '1m' ? intradayDate : replayDate) || undefined;
     fetchCockpitMacroSeries({ endDate: effectiveEnd, limit: 5 })
       .then((res) => {
         if (active && res.data) setMacroRecent(res.data.items);
@@ -243,11 +243,11 @@ export default function MarketTerminalView({
     let active = true;
     setLoading(true);
     setError(null);
-    if (mode === '1m' || mode === '5m') {
+    if (mode === '1m') {
       fetchCockpitIntraday({
         symbol,
         tradeDate: intradayDate || replayDate || undefined,
-        freq: mode,
+        freq: '1m',
         assetType,
         includeFlow: true,
       })
@@ -273,7 +273,7 @@ export default function MarketTerminalView({
         symbol,
         period: mode,
         endDate: replayDate || undefined,
-        limit: mode === '1d' ? 240 : 180,
+        limit: mode === '1d' || mode === '5m' ? 240 : 180,
         assetType,
         overlay: macroOverlay || undefined,
         adjust: 'qfq',
@@ -299,7 +299,7 @@ export default function MarketTerminalView({
     };
   }, [symbol, assetType, mode, replayDate, intradayDate, macroOverlay, intradaySubPane]);
 
-  const isIntraday = mode === '1m' || mode === '5m';
+  const isIntraday = mode === '1m';
   const compareFreq: CompareFreq =
     mode === '1m' || mode === '5m' || mode === '1w' || mode === '1M' ? mode : '1d';
 
@@ -317,8 +317,8 @@ export default function MarketTerminalView({
       symbols: allSyms,
       freq: compareFreq,
       window_days: compareFreq === '1d' ? 120 : 80,
-      end_date: !isIntraday && replayDate ? replayDate : null,
-      intraday_date: isIntraday ? intradayDate || replayDate || null : null,
+      end_date: compareFreq !== '1m' && compareFreq !== '5m' && replayDate ? replayDate : null,
+      intraday_date: compareFreq === '1m' || compareFreq === '5m' ? intradayDate || replayDate || null : null,
       benchmark: symbol,
       adjust: 'hfq',
       metrics: ['period_return_pct', 'excess_return_pct', 'max_drawdown_pct', 'amount_yuan'],
@@ -412,8 +412,8 @@ export default function MarketTerminalView({
     onTerminalStateChange?.({
       symbol: item.symbol,
       mode,
-      intradayDate: mode === '1m' || mode === '5m' ? intradayDate : undefined,
-      label: `${item.name || item.symbol}${mode === '1m' || mode === '5m' ? ` · ${intradayDate || ''} 分时` : ''}`,
+      intradayDate: mode === '1m' ? intradayDate : undefined,
+      label: `${item.name || item.symbol}${mode === '1m' ? ` · ${intradayDate || ''} 分时` : ''}`,
     });
   };
 
@@ -1103,8 +1103,8 @@ export default function MarketTerminalView({
         handleDrillIntoIntraday(params.name);
       }
     };
-    chart.off('click');
-    chart.on('click', onClick);
+    chart.off('dblclick');
+    chart.on('dblclick', onClick);
 
     const onDataZoom = () => bumpChipScale();
     chart.off('datazoom');
@@ -1121,9 +1121,9 @@ export default function MarketTerminalView({
     chart.off('updateAxisPointer');
     chart.on('updateAxisPointer', onAxisPointer);
 
-    // Also allow clicking empty space on a daily K-line date column via ZRender
+    // Double-click daily K-line date column via ZRender to drill into intraday
     const zr = chart.getZr();
-    const onZrClick = (event: { offsetX: number; offsetY: number }) => {
+    const onZrDblClick = (event: { offsetX: number; offsetY: number }) => {
       if (mode !== '1d' || !barsData?.bars?.length) return;
       const pointInPixel = [event.offsetX, event.offsetY];
       if (!chart.containPixel({ gridIndex: 0 }, pointInPixel)) return;
@@ -1135,8 +1135,8 @@ export default function MarketTerminalView({
       }
     };
     const onZrOut = () => setHoveredBarIdx(null);
-    zr.off('click');
-    zr.on('click', onZrClick);
+    zr.off('dblclick');
+    zr.on('dblclick', onZrDblClick);
     zr.off('globalout');
     zr.on('globalout', onZrOut);
 
@@ -1153,9 +1153,10 @@ export default function MarketTerminalView({
       if (chipRafId != null) window.cancelAnimationFrame(chipRafId);
       ro?.disconnect();
       window.removeEventListener('resize', onResize);
+      chart.off('dblclick', onClick);
       chart.off('datazoom', onDataZoom);
       chart.off('updateAxisPointer', onAxisPointer);
-      zr.off('click', onZrClick);
+      zr.off('dblclick', onZrDblClick);
       zr.off('globalout', onZrOut);
     };
   }, [isOverlayActive, chartOption, mode, barsData, isIntraday]);
@@ -1384,11 +1385,11 @@ export default function MarketTerminalView({
                   value={mode}
                   onChange={(next) => {
                     setMode(next);
-                    if (next !== '1m' && next !== '5m') setDrilledFromDaily(false);
+                    if (next !== '1m') setDrilledFromDaily(false);
                   }}
                   options={[
                     { id: '1m', label: '分时 1m' },
-                    { id: '5m', label: '分时 5m' },
+                    { id: '5m', label: '5m' },
                     { id: '15m', label: '15m' },
                     { id: '30m', label: '30m' },
                     { id: '60m', label: '60m' },
@@ -1413,7 +1414,7 @@ export default function MarketTerminalView({
                 <div className="flex flex-wrap items-center gap-2">
                   <Clock size={14} style={{ color: 'var(--accent)' }} />
                   <span>
-                    正在回放 <strong>{intradayData?.trade_date || intradayDate}</strong> {mode === '1m' ? '1 分钟' : '5 分钟'}分时
+                    正在回放 <strong>{intradayData?.trade_date || intradayDate}</strong> 1 分钟分时
                     {intradayData?.points?.length ? `（${intradayData.points.length} 根 · 成交额 ${fmtAmountPlain(intradayData.total_amount_yuan)}）` : ''}
                   </span>
                 </div>
@@ -1463,7 +1464,7 @@ export default function MarketTerminalView({
             {mode === '1d' && (
               <div className="text-[11px] flex items-center gap-1.5" style={{ color: 'var(--fg-muted)' }}>
                 <Sparkles size={12} style={{ color: 'var(--accent)' }} />
-                <span>交互提示：在下方日 K 线中<strong>点击任意一根历史 K 线柱</strong>，即可瞬间钻入当日 1 分钟历史分时图。</span>
+                <span>交互提示：鼠标移至日 K 线任意一天蜡烛图并<strong>双击</strong>，即可瞬间钻入对应日的 1 分钟历史分时图。</span>
               </div>
             )}
 
@@ -1498,8 +1499,9 @@ export default function MarketTerminalView({
                 periods={['1m', '5m', '15m', '30m', '60m', '1d', '1w', '1M']}
                 onPeriodChange={(next) => {
                   setMode(next);
-                  if (next !== '1m' && next !== '5m') setDrilledFromDaily(false);
+                  if (next !== '1m') setDrilledFromDaily(false);
                 }}
+                onDrillIntraday={handleDrillIntoIntraday}
                 bars={proSingleBars}
                 barsSourceAdjust={barsData?.adjust ?? 'qfq'}
                 defaultAdjustMode="qfq"

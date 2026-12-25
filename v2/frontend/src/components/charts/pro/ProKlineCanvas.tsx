@@ -145,6 +145,7 @@ export interface ProKlineCanvasProps {
   ) => void;
   onSelectEvent?: (event: ChartOverlayEventItem, anchorX: number, anchorY: number) => void;
   onRangeMeasureChange?: (result: RangeMeasureResult | null) => void;
+  onBarDoubleClick?: (bar: ProKlineBar) => void;
 }
 
 interface VisibleExtremum {
@@ -212,6 +213,7 @@ const ProKlineCanvas = forwardRef<ProKlineCanvasHandle, ProKlineCanvasProps>(fun
     onCreateDrawing,
     onSelectEvent,
     onRangeMeasureChange,
+    onBarDoubleClick,
   },
   ref,
 ) {
@@ -1017,6 +1019,25 @@ const ProKlineCanvas = forwardRef<ProKlineCanvasHandle, ProKlineCanvasProps>(fun
 
   const pane0H = paneHeights[0] ?? Math.round(height * 0.65);
 
+  const handleOverlayDoubleClick = (e: ReactMouseEvent<HTMLDivElement>) => {
+    if (!onBarDoubleClick || activeTool !== 'none' || e.shiftKey || !bars.length) return;
+    const host = containerRef.current;
+    const chart = chartRef.current;
+    if (!host || !chart) return;
+    const rect = host.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    // Ignore double-clicks on the right price axis or below the main candle pane
+    if (x < 0 || x > rect.width - 68 || y < 0 || y > pane0H) return;
+    const logical = chart.timeScale().coordinateToLogical(x);
+    if (logical == null || logical < -0.5 || logical > bars.length - 0.5) return;
+    const idx = Math.max(0, Math.min(bars.length - 1, Math.round(logical)));
+    const targetBar = bars[idx];
+    if (targetBar) {
+      onBarDoubleClick(targetBar);
+    }
+  };
+
   // Compute top offsets for each sub-pane HUD
   const subPaneTops = useMemo(() => {
     const tops: number[] = [];
@@ -1052,6 +1073,7 @@ const ProKlineCanvas = forwardRef<ProKlineCanvasHandle, ProKlineCanvasProps>(fun
         onMouseMove={handleOverlayMouseMove}
         onMouseUp={handleOverlayMouseUp}
         onMouseLeave={handleOverlayMouseUp}
+        onDoubleClick={handleOverlayDoubleClick}
       >
         <div ref={containerRef} className="w-full h-full" data-testid="pro-kline-canvas" />
 

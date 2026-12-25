@@ -427,37 +427,40 @@ def get_instrument_bars(
     db_path: Path | None = None,
     market_db_path: Path | None = None,
 ) -> dict[str, Any]:
-    if period not in ("1d", "1w", "1M", "15m", "30m", "60m"):
-        raise ValueError("period must be one of 1d, 1w, 1M, 15m, 30m, 60m")
+    if period not in ("1d", "1w", "1M", "5m", "15m", "30m", "60m"):
+        raise ValueError("period must be one of 1d, 1w, 1M, 5m, 15m, 30m, 60m")
     adj = str(adjust or "qfq").strip().lower()
     if adj not in ("qfq", "hfq", "raw"):
         raise ValueError("adjust must be one of qfq, hfq, raw")
     sym, resolved_type = normalize_qdc_symbol(symbol, asset_type=asset_type)
     root = (qdc_root or default_qdc_root()).resolve()
-    is_minute_kline = period in ("15m", "30m", "60m")
+    is_minute_kline = period in ("5m", "15m", "30m", "60m")
     dataset_map = {
         ("index", "1d"): "cn_index_1d",
         ("index", "1w"): "cn_index_weekly",
         ("index", "1M"): "cn_index_monthly",
+        ("index", "5m"): "cn_index_5m",
         ("index", "15m"): "cn_index_15m",
         ("index", "30m"): "cn_index_30m",
         ("index", "60m"): "cn_index_60m",
         ("etf", "1d"): "cn_etf_1d",
         ("etf", "1w"): "cn_etf_weekly",
         ("etf", "1M"): "cn_etf_monthly",
+        ("etf", "5m"): "cn_etf_5m",
         ("etf", "15m"): "cn_etf_15m",
         ("etf", "30m"): "cn_etf_30m",
         ("etf", "60m"): "cn_etf_60m",
         ("stock", "1d"): "cn_daily_full",
         ("stock", "1w"): "cn_weekly",
         ("stock", "1M"): "cn_monthly",
+        ("stock", "5m"): "stocks_5m",
         ("stock", "15m"): "stocks_15m",
         ("stock", "30m"): "stocks_30m",
         ("stock", "60m"): "stocks_60m",
     }
     dataset = dataset_map[(resolved_type, period)]
     if is_minute_kline:
-        max_files = 45 if period == "60m" else 30 if period == "30m" else 22
+        max_files = 45 if period == "60m" else 30 if period == "30m" else 22 if period == "15m" else 10
         files = _resolve_minute_kline_parquet_files(root, dataset, end_date, max_files=max_files)
     else:
         lookback_years = 3 if period == "1d" and limit <= 360 else 10

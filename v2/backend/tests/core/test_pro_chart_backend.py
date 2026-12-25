@@ -365,6 +365,63 @@ def test_get_instrument_bars_qfq_hfq_raw_consistency_and_flow_adr02(tmp_path: Pa
 
 
 @pytest.mark.core
+def test_get_instrument_bars_5m_candlesticks(tmp_path: Path) -> None:
+    fx = _build_fixture(tmp_path)
+    qdc_root = fx["qdc_root"]
+    market_db = fx["market_db"]
+    days = fx["days"]
+    assert isinstance(qdc_root, Path) and isinstance(market_db, Path) and isinstance(days, list)
+
+    target_day = days[-1]
+    times = ["09:35", "09:40", "09:45", "09:50", "09:55"]
+    for subdir, sym, base_px in (
+        ("stocks_5m", "600519.XSHG", 670.0),
+        ("cn_index_5m", "000300.XSHG", 3840.0),
+        ("cn_etf_5m", "510300.XSHG", 4.12),
+    ):
+        (qdc_root / subdir).mkdir(parents=True, exist_ok=True)
+        rows = []
+        for idx_i, hm in enumerate(times):
+            ts_ms = int(datetime.fromisoformat(f"{target_day}T{hm}:00+08:00").timestamp() * 1000)
+            px = base_px + idx_i * 0.5
+            rows.append(
+                {
+                    "symbol": sym,
+                    "ts": ts_ms,
+                    "open": px - 0.2,
+                    "high": px + 0.3,
+                    "low": px - 0.4,
+                    "close": px,
+                    "volume": 10000.0 + idx_i * 100.0,
+                    "amount": px * (10000.0 + idx_i * 100.0),
+                }
+            )
+        pl.DataFrame(rows).write_parquet(qdc_root / subdir / "2026.parquet")
+
+    for sym, expected_type in (
+        ("600519", "stock"),
+        ("000300.XSHG", "index"),
+        ("510300.XSHG", "etf"),
+    ):
+        res = get_instrument_bars(
+            symbol=sym,
+            period="5m",
+            limit=20,
+            adjust="qfq",
+            qdc_root=qdc_root,
+            market_db_path=market_db,
+        )
+        assert res["period"] == "5m"
+        assert res["asset_type"] == expected_type
+        assert res["writes_performed"] is False
+        assert res["llm_calls"] == 0
+        assert len(res["bars"]) == 5
+        assert res["bars"][0]["trade_day"] == f"{target_day} 09:35"
+        assert res["bars"][-1]["trade_day"] == f"{target_day} 09:55"
+        assert res["bars"][-1]["high"] >= res["bars"][-1]["close"] >= res["bars"][-1]["low"]
+
+
+@pytest.mark.core
 def test_chart_overlays_anchors_pit_events_and_adr02(tmp_path: Path) -> None:
     fx = _build_fixture(tmp_path)
     days = fx["days"]

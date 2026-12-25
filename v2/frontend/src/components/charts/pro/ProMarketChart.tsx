@@ -70,7 +70,9 @@ export interface ProMarketChartProps {
   /** Default display adjustment mode (defaults to 'qfq') */
   defaultAdjustMode?: PriceAdjustMode;
   onAdjustModeChange?: (mode: PriceAdjustMode) => void;
-  /** Intraday data when period is '1m' or '5m' */
+  /** Optional double-click drilldown from daily K-line into that trading day's 1m intraday */
+  onDrillIntraday?: (tradeDate: string) => void;
+  /** Intraday data when period is '1m' */
   intradayData?: CockpitIntradayData | null;
   intradayLoading?: boolean;
   intradayError?: string | null;
@@ -112,6 +114,7 @@ export default function ProMarketChart({
   defaultPeriod = '1d',
   periods = DEFAULT_PERIODS,
   onPeriodChange,
+  onDrillIntraday,
   bars,
   barsSourceAdjust = 'qfq',
   defaultAdjustMode = 'qfq',
@@ -135,7 +138,7 @@ export default function ProMarketChart({
 
   const [internalPeriod, setInternalPeriod] = useState<ProChartPeriod>(defaultPeriod);
   const period = controlledPeriod ?? internalPeriod;
-  const isIntraday = period === '1m' || period === '5m';
+  const isIntraday = period === '1m';
 
   const [adjustMode, setAdjustMode] = useState<PriceAdjustMode>(defaultAdjustMode);
   const [mainOverlay, setMainOverlay] = useState<ProMainOverlayMode>('ma');
@@ -539,6 +542,16 @@ export default function ProMarketChart({
                   onCreateDrawing={handleCreateDrawing}
                   onSelectEvent={(ev) => setSelectedEvent(ev)}
                   onRangeMeasureChange={setRangeMeasure}
+                  onBarDoubleClick={
+                    period === '1d' && onDrillIntraday
+                      ? (bar) => {
+                          const day = bar.time.slice(0, 10);
+                          if (/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+                            onDrillIntraday(day);
+                          }
+                        }
+                      : undefined
+                  }
                 />
               )}
 

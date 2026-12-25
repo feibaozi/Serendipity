@@ -99,9 +99,12 @@ export default function TradingViewKlineChart({
   stIntervals = [],
 }: TradingViewKlineChartProps) {
   const [period, setPeriod] = useState<ProChartPeriod>('1d');
+  const [intradayDate, setIntradayDate] = useState<string | null>(null);
+  const [drilledFromDaily, setDrilledFromDaily] = useState(false);
   const [intradayData, setIntradayData] = useState<CockpitIntradayData | null>(null);
   const [intradayLoading, setIntradayLoading] = useState(false);
   const [intradayError, setIntradayError] = useState<string | null>(null);
+  const [minute5Bars, setMinute5Bars] = useState<ProKlineBar[]>([]);
   const [flowEnrichMap, setFlowEnrichMap] = useState<Map<string, CockpitBarPoint>>(new Map());
 
   // Lazily enrich daily bars with main_net_amount / mega_net_amount / turnover_rate_pct (0 LLM, read-only)
@@ -110,6 +113,9 @@ export default function TradingViewKlineChart({
     let active = true;
     setIntradayData(null);
     setIntradayError(null);
+    setIntradayDate(null);
+    setDrilledFromDaily(false);
+    setMinute5Bars([]);
 
     fetchCockpitBars({
       symbol,
@@ -175,19 +181,56 @@ export default function TradingViewKlineChart({
   }, [bars, flowEnrichMap]);
 
   const displayBars = useMemo<ProKlineBar[]>(() => {
+    if (period === '5m') return minute5Bars;
     if (period === '1w') return aggregateBars(dailyBars, isoWeekKey);
     if (period === '1M') return aggregateBars(dailyBars, (d) => d.slice(0, 7));
     return dailyBars;
-  }, [dailyBars, period]);
+  }, [dailyBars, minute5Bars, period]);
 
-  // Lazy fetch 1m intraday when user switches to '1m'
+  // Lazy fetch 5m candlestick bars when user switches to '5m'
+  useEffect(() => {
+    if (period !== '5m' || !symbol) return undefined;
+    let active = true;
+    fetchCockpitBars({
+      symbol,
+      period: '5m',
+      limit: 240,
+      assetType: 'stock',
+      adjust: 'qfq',
+    })
+      .then((res) => {
+        if (!active || !res.ok || !res.data?.bars?.length) return;
+        setMinute5Bars(
+          res.data.bars.map((pt) => ({
+            time: pt.trade_day,
+            open: Number(pt.open),
+            high: Number(pt.high),
+            low: Number(pt.low),
+            close: Number(pt.close),
+            raw_close: pt.raw_close ?? Number(pt.close),
+            hfq_factor: pt.hfq_factor ?? 1.0,
+            volume: Math.max(0, Number(pt.volume ?? 0)),
+            amount: Math.max(0, Number(pt.amount ?? 0)),
+          })),
+        );
+      })
+      .catch(() => {
+        if (active) setMinute5Bars([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [period, symbol]);
+
+  // Lazy fetch 1m intraday when user switches to '1m' (supports double-clicked historical date)
   useEffect(() => {
     if (period !== '1m' || !symbol) return undefined;
     let active = true;
     const latestDay = dailyBars.length ? dailyBars[dailyBars.length - 1].time : undefined;
+    const targetDay = intradayDate || latestDay;
     setIntradayLoading(true);
     setIntradayError(null);
-    fetchCockpitIntraday({ symbol, tradeDate: latestDay, freq: '1m', assetType: 'stock' })
+    fetchCockpitIntraday({ symbol, tradeDate: targetDay, freq: '1m', assetType: 'stock', includeFlow: true })
       .then((res) => {
         if (!active) return;
         if (!res.ok || !res.data) {
@@ -208,7 +251,7 @@ export default function TradingViewKlineChart({
     return () => {
       active = false;
     };
-  }, [period, symbol, dailyBars]);
+  }, [period, symbol, dailyBars, intradayDate]);
 
   const auditNote = useMemo(() => {
     const flags: string[] = [];
@@ -223,10 +266,22 @@ export default function TradingViewKlineChart({
       name={stockName}
       assetType="stock"
       period={period}
-      periods={['1m', '1d', '1w', '1M']}
-      onPeriodChange={setPeriod}
+      periods={['1m', '5m', '1d', '1w', '1M']}
+      onPeriodChange={(next) => {
+        setPeriod(next);
+        if (next !== '1m') {
+          setDrilledFromDaily(false);
+        } else if (!drilledFromDaily) {
+          setIntradayDate(null);
+        }
+      }}
+      onDrillIntraday={(clickedDay) => {
+        setIntradayDate(clickedDay);
+        setDrilledFromDaily(true);
+        setPeriod('1m');
+      }}
       bars={displayBars}
-      barsSourceAdjust="raw"
+      barsSourceAdjust={period === '5m' ? 'qfq' : 'raw'}
       defaultAdjustMode="qfq"
       intradayData={intradayData}
       intradayLoading={intradayLoading}
@@ -235,18 +290,39 @@ export default function TradingViewKlineChart({
       defaultSubPanes={['volume', 'macd']}
       height={540}
       headerExtra={
-        auditNote ? (
-          <span
-            className="px-2 py-0.5 rounded text-[10.5px] font-semibold border"
-            style={{
-              background: 'rgba(245, 158, 11, 0.14)',
-              borderColor: 'rgba(245, 158, 11, 0.4)',
-              color: 'var(--gold)',
-            }}
-          >
-            {auditNote}
-          </span>
-        ) : undefined
+        <div className="flex flex-wrap items-center gap-1.5">
+          {period === '1m' && drilledFromDaily && (
+            <button
+              type="button"
+              className="quiet-button px-2 py-0.5 text-[11px] font-semibold"
+              onClick={() => {
+                setDrilledFromDaily(false);
+                setIntradayDate(null);
+                setPeriod('1d');
+              }}
+              data-testid="stock-kline-back-to-daily"
+            >
+              ← 返回日K（{intradayData?.trade_date || intradayDate}）
+            </button>
+          )}
+          {period === '1d' && (
+            <span className="text-[10.5px]" style={{ color: 'var(--fg-muted)' }}>
+              双击蜡烛进当日分时
+            </span>
+          )}
+          {auditNote && (
+            <span
+              className="px-2 py-0.5 rounded text-[10.5px] font-semibold border"
+              style={{
+                background: 'rgba(245, 158, 11, 0.14)',
+                borderColor: 'rgba(245, 158, 11, 0.4)',
+                color: 'var(--gold)',
+              }}
+            >
+              {auditNote}
+            </span>
+          )}
+        </div>
       }
       testId="tradingview-kline-chart"
     />

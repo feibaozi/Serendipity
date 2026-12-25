@@ -693,7 +693,7 @@ export function fetchCockpitInstruments(
 
 export function fetchCockpitBars(params: {
   symbol: string;
-  period?: '1d' | '1w' | '1M' | '15m' | '30m' | '60m';
+  period?: '1d' | '1w' | '1M' | '5m' | '15m' | '30m' | '60m';
   endDate?: string;
   limit?: number;
   assetType?: 'auto' | 'index' | 'etf' | 'stock';
