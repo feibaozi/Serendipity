@@ -42,6 +42,7 @@ SHANGHAI_TZ = ZoneInfo("Asia/Shanghai")
 CORE_ASSET_TABLES: tuple[tuple[str, str], ...] = (
     ("user_watchlist_item_v1", "自选池"),
     ("user_compare_preset_v1", "多标的对比方案"),
+    ("user_chart_drawing_v1", "图表画线标注"),
     ("research_event_v2", "研究事件"),
     ("quant_paper_portfolio_v1", "模拟盘"),
     ("matching_network_snapshot_v2", "图谱版本"),

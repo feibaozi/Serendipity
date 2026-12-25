@@ -1764,3 +1764,22 @@ CREATE TABLE IF NOT EXISTS user_compare_preset_v1 (
 );
 CREATE INDEX IF NOT EXISTS idx_user_compare_preset_updated
     ON user_compare_preset_v1(updated_at DESC, preset_id DESC);
+
+-- ---------------------------------------------------------------------------
+-- Package V1: Pro Charting User Drawings & Annotations
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS user_chart_drawing_v1 (
+    drawing_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    symbol TEXT NOT NULL,
+    period TEXT NOT NULL DEFAULT '1d',
+    drawing_type TEXT NOT NULL CHECK(drawing_type IN ('hline','trendline','price_note')),
+    label TEXT NOT NULL DEFAULT '',
+    color TEXT NOT NULL DEFAULT '#f59e0b',
+    line_style TEXT NOT NULL DEFAULT 'solid' CHECK(line_style IN ('solid','dashed','dotted')),
+    points_json TEXT NOT NULL,
+    visible INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_user_chart_drawing_symbol_period
+    ON user_chart_drawing_v1(symbol, period, drawing_id ASC);

@@ -45,6 +45,12 @@ from app.quant_studio.etf_passive_flow import get_market_etf_passive_leaders
 from app.stock_research.chip_and_inst import get_market_chip_inst_radars
 from app.stock_research.heat_and_cb import get_market_heat_crowding
 from app.platform_data.queries.market_pulse import get_market_pulse
+from app.workspace.chart_drawings import (
+    create_chart_drawing,
+    delete_chart_drawing,
+    list_chart_drawings,
+    update_chart_drawing,
+)
 from app.workspace.cockpit_service import (
     get_command_strip,
     get_cross_domain_pulse,
@@ -207,6 +213,8 @@ def workspace_cockpit_bars(
     limit: int = Query(default=240, ge=20, le=2000),
     asset_type: str = Query(default="auto", max_length=12),
     overlay: str | None = Query(default=None, max_length=40),
+    adjust: str = Query(default="qfq", max_length=8),
+    include_flow: bool = Query(default=False),
 ) -> WorkspaceResponse:
     try:
         data = get_instrument_bars(
@@ -216,6 +224,8 @@ def workspace_cockpit_bars(
             limit=limit,
             asset_type=asset_type,
             overlay=overlay,
+            adjust=adjust,
+            include_flow=include_flow,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -425,6 +435,95 @@ def workspace_catalyst_calendar_delete(
     """Delete a user-defined catalyst event by event_id."""
     try:
         data = delete_custom_catalyst_event(event_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return WorkspaceResponse(ok=True, data=data, error=None)
+
+
+class ChartDrawingCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    symbol: str = Field(min_length=1, max_length=24)
+    period: str = Field(default="1d", max_length=8)
+    drawing_type: str = Field(min_length=1, max_length=16)
+    label: str = Field(default="", max_length=120)
+    color: str = Field(default="#f59e0b", max_length=32)
+    line_style: str = Field(default="solid", max_length=16)
+    points: list[dict[str, Any]] = Field(min_length=1, max_length=16)
+    visible: bool = Field(default=True)
+
+
+class ChartDrawingUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    period: str | None = Field(default=None, max_length=8)
+    label: str | None = Field(default=None, max_length=120)
+    color: str | None = Field(default=None, max_length=32)
+    line_style: str | None = Field(default=None, max_length=16)
+    points: list[dict[str, Any]] | None = Field(default=None, min_length=1, max_length=16)
+    visible: bool | None = Field(default=None)
+
+
+@router.get("/chart-drawings", response_model=WorkspaceResponse)
+def workspace_chart_drawings_list(
+    symbol: str = Query(..., min_length=1, max_length=24),
+    period: str | None = Query(default=None, max_length=8),
+) -> WorkspaceResponse:
+    """Read-only list of saved personal chart drawings for a symbol (0 LLM, 0 writes)."""
+    try:
+        data = list_chart_drawings(symbol, period=period)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return WorkspaceResponse(ok=True, data=data, error=None)
+
+
+@router.post("/chart-drawings", response_model=WorkspaceResponse)
+def workspace_chart_drawings_create(payload: ChartDrawingCreateRequest) -> WorkspaceResponse:
+    """Create a saved personal chart drawing in user_chart_drawing_v1."""
+    try:
+        data = create_chart_drawing(
+            payload.symbol,
+            period=payload.period,
+            drawing_type=payload.drawing_type,
+            label=payload.label,
+            color=payload.color,
+            line_style=payload.line_style,
+            points=payload.points,
+            visible=payload.visible,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return WorkspaceResponse(ok=True, data=data, error=None)
+
+
+@router.put("/chart-drawings/{drawing_id}", response_model=WorkspaceResponse)
+def workspace_chart_drawings_update(
+    payload: ChartDrawingUpdateRequest,
+    drawing_id: int = FastAPIPath(ge=1),
+) -> WorkspaceResponse:
+    """Update a saved personal chart drawing by drawing_id."""
+    try:
+        data = update_chart_drawing(
+            drawing_id,
+            period=payload.period,
+            label=payload.label,
+            color=payload.color,
+            line_style=payload.line_style,
+            points=payload.points,
+            visible=payload.visible,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return WorkspaceResponse(ok=True, data=data, error=None)
+
+
+@router.delete("/chart-drawings/{drawing_id}", response_model=WorkspaceResponse)
+def workspace_chart_drawings_delete(
+    drawing_id: int = FastAPIPath(ge=1),
+) -> WorkspaceResponse:
+    """Delete a saved personal chart drawing by drawing_id."""
+    try:
+        data = delete_chart_drawing(drawing_id)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return WorkspaceResponse(ok=True, data=data, error=None)

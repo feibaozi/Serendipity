@@ -16,7 +16,9 @@ from typing import Any
 
 import duckdb
 
+from app.db.connection import get_market_db_path
 from app.market_cockpit.store import connect_cockpit_ro, default_cockpit_db_path
+from app.platform_data.market_store import connect_ro as connect_market_ro
 from app.platform_data.sync_engine import default_qdc_root
 
 SHANGHAI_TZ = timezone(timedelta(hours=8))
@@ -419,11 +421,17 @@ def get_instrument_bars(
     limit: int = 240,
     asset_type: str = "auto",
     overlay: str | None = None,
+    adjust: str = "qfq",
+    include_flow: bool = False,
     qdc_root: Path | None = None,
     db_path: Path | None = None,
+    market_db_path: Path | None = None,
 ) -> dict[str, Any]:
     if period not in ("1d", "1w", "1M", "15m", "30m", "60m"):
         raise ValueError("period must be one of 1d, 1w, 1M, 15m, 30m, 60m")
+    adj = str(adjust or "qfq").strip().lower()
+    if adj not in ("qfq", "hfq", "raw"):
+        raise ValueError("adjust must be one of qfq, hfq, raw")
     sym, resolved_type = normalize_qdc_symbol(symbol, asset_type=asset_type)
     root = (qdc_root or default_qdc_root()).resolve()
     is_minute_kline = period in ("15m", "30m", "60m")
@@ -505,12 +513,12 @@ def get_instrument_bars(
             params = {"files": files, "sym": sym, "lim": fetch_limit}
             end_clause = ""
             if end_date:
-                end_clause = "AND strftime(to_timestamp(ts / 1000.0) + INTERVAL 8 HOUR, '%Y-%m-%d') <= $end_date"
+                end_clause = "AND strftime((to_timestamp(ts / 1000.0) AT TIME ZONE 'UTC') + INTERVAL 8 HOUR, '%Y-%m-%d') <= $end_date"
                 params["end_date"] = end_date[:10]
             rows = con.execute(
                 f"""
                 SELECT
-                    strftime(to_timestamp(ts / 1000.0) + INTERVAL 8 HOUR, '%Y-%m-%d') AS trade_day,
+                    strftime((to_timestamp(ts / 1000.0) AT TIME ZONE 'UTC') + INTERVAL 8 HOUR, '%Y-%m-%d') AS trade_day,
                     LAST(open) AS open,
                     MAX(high) AS high,
                     MIN(low) AS low,
@@ -541,6 +549,136 @@ def get_instrument_bars(
             ]
     finally:
         con.close()
+    # V1: Price adjustment (qfq / hfq / raw) + optional stock mainflow & turnover enrichment (read-only)
+    mpath = Path(market_db_path).resolve() if market_db_path else get_market_db_path(configured_only=False)
+    if bars:
+        if resolved_type == "stock" and mpath is not None and mpath.exists():
+            mconn = connect_market_ro(mpath)
+            try:
+                last_day = bars[-1]["trade_day"][:10]
+                first_day = bars[0]["trade_day"][:10]
+                adj_rows = mconn.execute(
+                    """
+                    SELECT effective_day, hfq_factor
+                    FROM stock_adj_factor
+                    WHERE instrument_id = ? AND effective_day <= ?
+                    ORDER BY effective_day ASC, publication_id ASC
+                    """,
+                    (sym, last_day),
+                ).fetchall()
+                adj_pairs: list[tuple[str, float]] = [
+                    (str(r[0]), float(r[1]))
+                    for r in adj_rows
+                    if r[1] is not None and math.isfinite(float(r[1])) and float(r[1]) > 0
+                ]
+
+                def _hfq_for_day(tday: str) -> float:
+                    if not adj_pairs:
+                        return 1.0
+                    fac = 1.0
+                    for eff, val in adj_pairs:
+                        if eff <= tday:
+                            fac = val
+                        else:
+                            break
+                    return fac
+
+                bar_hfqs = [_hfq_for_day(b["trade_day"][:10]) for b in bars]
+                latest_hfq = bar_hfqs[-1] if bar_hfqs and bar_hfqs[-1] > 0 else 1.0
+                for b, hf in zip(bars, bar_hfqs):
+                    b["raw_close"] = b["close"]
+                    b["hfq_factor"] = _clean_float(hf, 6)
+                    mult = (hf / latest_hfq) if adj == "qfq" else (hf if adj == "hfq" else 1.0)
+                    if abs(mult - 1.0) > 1e-9:
+                        for col in ("open", "high", "low", "close"):
+                            if b.get(col) is not None:
+                                b[col] = _clean_float(float(b[col]) * mult, 3)
+
+                if include_flow and period in ("1d", "1w", "1M"):
+                    mf_by_day: dict[str, tuple[float | None, float | None, float | None]] = {}
+                    for r in mconn.execute(
+                        """
+                        SELECT trade_day, main_net_amount, mega_net_amount, main_net_ratio
+                        FROM stock_mainflow_daily
+                        WHERE instrument_id = ? AND trade_day >= ? AND trade_day <= ?
+                        ORDER BY trade_day ASC, publication_id ASC
+                        """,
+                        (sym, first_day, last_day),
+                    ).fetchall():
+                        mf_by_day[str(r[0])] = (
+                            _clean_float(r[1], 2),
+                            _clean_float(r[2], 2),
+                            _clean_float(r[3], 2),
+                        )
+
+                    circ_by_day: dict[str, float] = {}
+                    for r in mconn.execute(
+                        """
+                        SELECT trade_day, circulating_shares
+                        FROM stock_valuation_daily
+                        WHERE instrument_id = ? AND trade_day >= ? AND trade_day <= ?
+                        ORDER BY trade_day ASC, publication_id ASC
+                        """,
+                        (sym, first_day, last_day),
+                    ).fetchall():
+                        if r[1] is not None and float(r[1]) > 0:
+                            circ_by_day[str(r[0])] = float(r[1])
+
+                    if period == "1d":
+                        last_circ: float | None = None
+                        for b in bars:
+                            td = b["trade_day"][:10]
+                            mf = mf_by_day.get(td)
+                            b["main_net_amount"] = mf[0] if mf else None
+                            b["mega_net_amount"] = mf[1] if mf else None
+                            b["main_net_ratio"] = mf[2] if mf else None
+                            c_sh = circ_by_day.get(td) or last_circ
+                            if td in circ_by_day:
+                                last_circ = circ_by_day[td]
+                            vol = b.get("volume")
+                            b["turnover_rate_pct"] = (
+                                _clean_float((float(vol) / c_sh) * 100.0, 4)
+                                if (vol is not None and c_sh and c_sh > 0)
+                                else None
+                            )
+                    else:
+                        # Weekly / Monthly bucket aggregation over daily mainflow & circulating shares
+                        prev_bound = ""
+                        for b in bars:
+                            td = b["trade_day"][:10]
+                            bucket_days = [d for d in mf_by_day if prev_bound < d <= td]
+                            if bucket_days:
+                                m_vals = [mf_by_day[d][0] for d in bucket_days if mf_by_day[d][0] is not None]
+                                mg_vals = [mf_by_day[d][1] for d in bucket_days if mf_by_day[d][1] is not None]
+                                r_vals = [mf_by_day[d][2] for d in bucket_days if mf_by_day[d][2] is not None]
+                                b["main_net_amount"] = _clean_float(sum(m_vals), 2) if m_vals else None
+                                b["mega_net_amount"] = _clean_float(sum(mg_vals), 2) if mg_vals else None
+                                b["main_net_ratio"] = _clean_float(sum(r_vals) / len(r_vals), 2) if r_vals else None
+                            else:
+                                b["main_net_amount"] = None
+                                b["mega_net_amount"] = None
+                                b["main_net_ratio"] = None
+                            c_days = [d for d in circ_by_day if prev_bound < d <= td]
+                            c_sh = circ_by_day[c_days[-1]] if c_days else None
+                            vol = b.get("volume")
+                            b["turnover_rate_pct"] = (
+                                _clean_float((float(vol) / c_sh) * 100.0, 4)
+                                if (vol is not None and c_sh and c_sh > 0)
+                                else None
+                            )
+                            prev_bound = td
+            finally:
+                mconn.close()
+        else:
+            for b in bars:
+                b["raw_close"] = b["close"]
+                b["hfq_factor"] = 1.0
+                if include_flow and period in ("1d", "1w", "1M"):
+                    b["main_net_amount"] = None
+                    b["mega_net_amount"] = None
+                    b["main_net_ratio"] = None
+                    b["turnover_rate_pct"] = None
+
     _compute_technical_indicators(bars)
     trimmed = bars[-limit:] if len(bars) > limit else bars
 
@@ -602,6 +740,7 @@ def get_instrument_bars(
         "name": display_name or sym,
         "asset_type": resolved_type,
         "period": period,
+        "adjust": adj,
         "latest_bar": trimmed[-1] if trimmed else None,
         "bars": trimmed,
         "overlay": {"id": overlay, **overlay_meta} if overlay_meta else None,
