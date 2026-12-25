@@ -16,8 +16,10 @@ export {
 } from './ProKlineCanvas';
 export {
   default as ProIntradayCanvas,
+  INTRADAY_OVERLAY_PALETTE,
   type IntradayOverlayMode,
   type IntradaySubMode,
+  type IntradayVwapMode,
   type ProIntradayCanvasHandle,
   type ProIntradayCanvasProps,
 } from './ProIntradayCanvas';

@@ -42,6 +42,7 @@ import ProChartToolbarAndDrawings, {
 import ProIntradayCanvas, {
   type IntradayOverlayMode,
   type IntradaySubMode,
+  type IntradayVwapMode,
   type ProIntradayCanvasHandle,
 } from './ProIntradayCanvas';
 import ProKlineCanvas, {
@@ -57,6 +58,7 @@ import {
   getDefaultVisibleBars,
   type ProChartRangeKey,
   type ProCustomDateRange,
+  type ProIntradayRangeKey,
 } from './rangePresets';
 
 export interface ProMarketChartProps {
@@ -91,6 +93,13 @@ export interface ProMarketChartProps {
   intradayData?: CockpitIntradayData | null;
   intradayLoading?: boolean;
   intradayError?: string | null;
+  /** M3: Multi-day continuous intraday range & overlay symbols */
+  intradayRangeKey?: ProIntradayRangeKey;
+  onIntradayRangeKeyChange?: (next: ProIntradayRangeKey) => void;
+  intradayCustomRange?: ProCustomDateRange | null;
+  onIntradayCustomRangeChange?: (next: ProCustomDateRange | null) => void;
+  intradayOverlaySymbols?: string[];
+  onIntradayOverlaySymbolsChange?: (next: string[]) => void;
   /** Optional external research overlays; if omitted and autoFetchOverlays=true for stock, fetches automatically */
   overlays?: StockChartOverlaysData | null;
   autoFetchOverlays?: boolean;
@@ -144,6 +153,12 @@ export default function ProMarketChart({
   intradayData = null,
   intradayLoading = false,
   intradayError = null,
+  intradayRangeKey = '1D',
+  onIntradayRangeKeyChange,
+  intradayCustomRange = null,
+  onIntradayCustomRangeChange,
+  intradayOverlaySymbols = [],
+  onIntradayOverlaySymbolsChange,
   overlays: externalOverlays,
   autoFetchOverlays = true,
   defaultSubPanes,
@@ -166,7 +181,9 @@ export default function ProMarketChart({
   const [mainOverlay, setMainOverlay] = useState<ProMainOverlayMode>('ma');
   const [maPeriods, setMaPeriods] = useState<number[]>([5, 10, 20, 60]);
   const [intradayOverlay, setIntradayOverlay] = useState<IntradayOverlayMode>('avg');
+  const [intradayVwapMode, setIntradayVwapMode] = useState<IntradayVwapMode>('daily');
   const [intradaySub, setIntradaySub] = useState<IntradaySubMode>('volume');
+  const [intradayFlowNotice, setIntradayFlowNotice] = useState<string | null>(null);
 
   const [subPanes, setSubPanes] = useState<ProSubPaneId[]>(
     () => defaultSubPanes ?? ['volume', 'macd'],
@@ -272,6 +289,37 @@ export default function ProMarketChart({
     },
     [onPeriodChange],
   );
+
+  const handleSelectIntradayQuick = useCallback(
+    (nextRange: ProIntradayRangeKey) => {
+      setInternalPeriod('1m');
+      onPeriodChange?.('1m');
+      onIntradayRangeKeyChange?.(nextRange);
+      setRangeMeasure(null);
+      setSelectedEvent(null);
+      setActiveTool('none');
+    },
+    [onPeriodChange, onIntradayRangeKeyChange],
+  );
+
+  const handleAutoFallbackSubMode = useCallback((next: IntradaySubMode, reason: string) => {
+    setIntradaySub(next);
+    setIntradayFlowNotice(reason);
+  }, []);
+
+  const intradayOverlayNames = useMemo<Record<string, string>>(() => {
+    const map: Record<string, string> = {};
+    for (const ov of intradayData?.overlay_series ?? []) {
+      map[ov.symbol] = ov.name || ov.symbol;
+    }
+    return map;
+  }, [intradayData?.overlay_series]);
+
+  useEffect(() => {
+    if ((intradayData?.days_count ?? 1) <= 5) {
+      setIntradayFlowNotice(null);
+    }
+  }, [intradayData?.days_count]);
 
   const handleAdjustChange = useCallback(
     (m: PriceAdjustMode) => {
@@ -512,6 +560,26 @@ export default function ProMarketChart({
               barStartDate={adjustedBars.length ? adjustedBars[0].time : undefined}
               barEndDate={adjustedBars.length ? adjustedBars[adjustedBars.length - 1].time : undefined}
               barsCount={adjustedBars.length}
+              primarySymbol={symbol}
+              intradayRangeKey={intradayRangeKey}
+              onIntradayRangeKeyChange={onIntradayRangeKeyChange}
+              onSelectIntradayQuick={handleSelectIntradayQuick}
+              intradayCustomRange={intradayCustomRange}
+              onIntradayCustomRangeChange={onIntradayCustomRangeChange}
+              intradayDaysCount={intradayData?.days_count ?? (intradayData?.trade_dates?.length || 1)}
+              intradayStartDate={intradayData?.start_date ?? intradayData?.trade_date ?? null}
+              intradayEndDate={intradayData?.end_date ?? intradayData?.trade_date ?? null}
+              intradayPointsCount={intradayData?.points?.length ?? 0}
+              intradayAutoDownsampled={Boolean(intradayData?.auto_downsampled)}
+              intradayTruncated={Boolean(intradayData?.truncated)}
+              intradayVwapMode={intradayVwapMode}
+              onIntradayVwapModeChange={setIntradayVwapMode}
+              intradayOverlaySymbols={intradayOverlaySymbols}
+              intradayOverlayNames={intradayOverlayNames}
+              onIntradayOverlaySymbolsChange={onIntradayOverlaySymbolsChange}
+              intradayFlowDisabledReason={intradayData?.intraday_flow?.disabled_reason ?? null}
+              intradayFlowNotice={intradayFlowNotice}
+              onDismissIntradayFlowNotice={() => setIntradayFlowNotice(null)}
             />
 
             <div className="relative w-full" style={{ minHeight: effHeight }}>
@@ -521,7 +589,7 @@ export default function ProMarketChart({
                     className="w-full flex items-center justify-center text-xs"
                     style={{ height: effHeight, color: pal.textMuted }}
                   >
-                    正在加载 {period} 分时数据…
+                    正在加载 {intradayRangeKey === '1D' ? '分时' : `${intradayRangeKey} 连续分时`}数据…
                   </div>
                 ) : intradayError ? (
                   <div
@@ -538,7 +606,9 @@ export default function ProMarketChart({
                     isDark={isDark}
                     height={effHeight}
                     overlayMode={intradayOverlay}
+                    vwapMode={intradayVwapMode}
                     subMode={intradaySub}
+                    onAutoFallbackSubMode={handleAutoFallbackSubMode}
                   />
                 )
               ) : adjustedBars.length === 0 ? (

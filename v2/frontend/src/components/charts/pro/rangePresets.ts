@@ -153,3 +153,59 @@ export function resolveRangeQuery(
     limit: matched.limit,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Multi-Day Continuous Intraday Range Presets (SOP M3)
+// ---------------------------------------------------------------------------
+
+export type ProIntradayRangeKey = '1D' | '3D' | '5D' | '10D' | '20D' | 'CUSTOM';
+
+export interface ProIntradayRangeOption {
+  key: Exclude<ProIntradayRangeKey, 'CUSTOM'>;
+  label: string;
+  days: number;
+  title: string;
+}
+
+export const PRO_INTRADAY_1M_MAX_DAYS = 20;
+export const PRO_INTRADAY_HARD_MAX_DAYS = 60;
+export const PRO_INTRADAY_FLOW_MAX_DAYS = 5;
+
+export const PRO_INTRADAY_RANGE_PRESETS: readonly ProIntradayRangeOption[] = [
+  { key: '1D', label: '1日', days: 1, title: '单日 241 分钟分时（含逐笔资金流）' },
+  { key: '3D', label: '3日', days: 3, title: '近 3 个交易日连续 1m 分时（含逐笔资金流）' },
+  { key: '5D', label: '5日', days: 5, title: '近 5 个交易日连续 1m 分时（含逐笔资金流）' },
+  { key: '10D', label: '10日', days: 10, title: '近 10 个交易日连续 1m 分时' },
+  { key: '20D', label: '20日', days: 20, title: '近 20 个交易日连续 1m 分时（1m 精度上限）' },
+];
+
+export interface ResolvedIntradayRangeQuery {
+  days: number;
+  tradeDate?: string;
+  startDate?: string;
+  endDate?: string;
+}
+
+export function resolveIntradayRangeQuery(
+  rangeKey: ProIntradayRangeKey,
+  customRange: ProCustomDateRange | null,
+  fallbackTradeDate?: string,
+): ResolvedIntradayRangeQuery {
+  if (rangeKey === 'CUSTOM' && customRange && (customRange.startDate || customRange.endDate)) {
+    return {
+      days: 1,
+      tradeDate: customRange.endDate || fallbackTradeDate || undefined,
+      startDate: customRange.startDate || undefined,
+      endDate: customRange.endDate || fallbackTradeDate || undefined,
+    };
+  }
+  const matched =
+    PRO_INTRADAY_RANGE_PRESETS.find((p) => p.key === rangeKey) ??
+    PRO_INTRADAY_RANGE_PRESETS[0];
+  return {
+    days: matched.days,
+    tradeDate: fallbackTradeDate || undefined,
+    startDate: undefined,
+    endDate: undefined,
+  };
+}
