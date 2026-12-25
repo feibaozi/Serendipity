@@ -142,6 +142,9 @@ BROAD_ETF_TICK_CODES: tuple[str, ...] = ("510300", "510050", "510500", "512100",
 
 
 MAX_BARS_HARD_CAP = 4000
+INTRADAY_1M_MAX_DAYS = 20
+INTRADAY_HARD_MAX_DAYS = 60
+INTRADAY_FLOW_MAX_DAYS = 5
 
 _WARMUP_CALENDAR_DAYS: dict[str, int] = {
     "5m": 15,
@@ -1063,115 +1066,673 @@ def _compute_intraday_tick_flow(
     }
 
 
+def _resolve_display_names_batch(
+    symbols_with_types: list[tuple[str, str]],
+    *,
+    db_path: Path | None = None,
+) -> dict[str, str]:
+    """Resolve human-readable display names for a batch of (symbol, asset_type) pairs."""
+    names: dict[str, str] = {}
+    missing_stocks: list[str] = []
+    missing_etfs: list[str] = []
+    for sym, atype in symbols_with_types:
+        if sym in names:
+            continue
+        known = NAME_BY_SYMBOL.get(sym)
+        if known:
+            names[sym] = known
+        elif atype == "stock":
+            missing_stocks.append(sym)
+        elif atype == "etf":
+            missing_etfs.append(sym)
+        else:
+            names[sym] = sym
+
+    if missing_stocks:
+        try:
+            from app.quant_studio.etf_passive_flow import _load_stock_name_and_industry_map
+
+            nm, _ = _load_stock_name_and_industry_map()
+            for sym in missing_stocks:
+                names[sym] = nm.get(sym.split(".", 1)[0]) or sym
+        except Exception:
+            for sym in missing_stocks:
+                names[sym] = sym
+
+    if missing_etfs:
+        cpath = (db_path or default_cockpit_db_path()).resolve()
+        if cpath.exists():
+            conn = connect_cockpit_ro(cpath)
+            try:
+                placeholders = ",".join("?" for _ in missing_etfs)
+                rows = conn.execute(
+                    f"""
+                    SELECT symbol, name
+                    FROM etf_daily_flow_panel
+                    WHERE symbol IN ({placeholders})
+                    ORDER BY trade_day DESC
+                    """,
+                    tuple(missing_etfs),
+                ).fetchall()
+                for r in rows:
+                    s_key = str(r["symbol"])
+                    if s_key not in names and r["name"]:
+                        names[s_key] = str(r["name"])
+            except Exception:
+                pass
+            finally:
+                conn.close()
+        for sym in missing_etfs:
+            names.setdefault(sym, sym)
+
+    return names
+
+
+def _parse_iso_day_or_none(raw: str | None, field_name: str) -> str | None:
+    if raw is None:
+        return None
+    s = str(raw).strip()[:10]
+    if not s:
+        return None
+    try:
+        datetime.fromisoformat(f"{s}T00:00:00+08:00")
+    except ValueError as exc:
+        raise ValueError(f"Invalid {field_name}: {raw}") from exc
+    return s
+
+
+def _parse_overlay_symbols(
+    overlay_symbols: str | list[str] | None,
+    *,
+    primary_sym: str,
+) -> list[tuple[str, str]]:
+    if not overlay_symbols:
+        return []
+    raw_items = (
+        overlay_symbols.split(",")
+        if isinstance(overlay_symbols, str)
+        else list(overlay_symbols)
+    )
+    out: list[tuple[str, str]] = []
+    seen: set[str] = {primary_sym}
+    for tok in raw_items:
+        s = str(tok or "").strip()
+        if not s:
+            continue
+        ov_sym, ov_type = normalize_qdc_symbol(s, asset_type="auto")
+        if ov_sym in seen:
+            continue
+        seen.add(ov_sym)
+        out.append((ov_sym, ov_type))
+    return out
+
+
+def _compute_overlay_intraday_series(
+    con: duckdb.DuckDBPyConnection,
+    qdc_root: Path,
+    *,
+    overlays: list[tuple[str, str]],
+    trade_dates: list[str],
+    effective_freq: str,
+    names_map: dict[str, str],
+) -> list[dict[str, Any]]:
+    """Batch-load intraday overlay series grouped by asset_type (1 DuckDB query per type, no N+1)."""
+    if not overlays or not trade_dates:
+        return []
+
+    trade_date_set = set(trade_dates)
+    first_day = trade_dates[0]
+    last_day = trade_dates[-1]
+    win_start = datetime.fromisoformat(f"{first_day}T00:00:00+08:00")
+    win_end = datetime.fromisoformat(f"{last_day}T00:00:00+08:00") + timedelta(days=1)
+    ts_min = int(win_start.timestamp() * 1000)
+    ts_max = int(win_end.timestamp() * 1000)
+
+    by_type: dict[str, list[str]] = {}
+    for ov_sym, ov_type in overlays:
+        by_type.setdefault(ov_type, []).append(ov_sym)
+
+    daily_pre_by_sym: dict[str, dict[str, float]] = {}
+    points_by_sym: dict[str, list[dict[str, Any]]] = {}
+
+    for g_type, g_syms in by_type.items():
+        # 1. Batch daily close lookup for base_pre_close & day_pre_closes
+        daily_ds = (
+            "cn_etf_1d"
+            if g_type == "etf"
+            else ("cn_daily_full" if g_type == "stock" else "cn_index_1d")
+        )
+        daily_files = _resolve_series_parquet_files(
+            qdc_root,
+            daily_ds,
+            last_day,
+            lookback_years=3,
+            start_date=_shift_iso_date(first_day, -30),
+        )
+        if daily_files:
+            d_rows = con.execute(
+                """
+                SELECT
+                    symbol,
+                    strftime((to_timestamp(ts / 1000.0) AT TIME ZONE 'UTC') + INTERVAL 8 HOUR, '%Y-%m-%d') AS d,
+                    LAST(close) AS close
+                FROM read_parquet($files, union_by_name=true)
+                WHERE symbol = ANY($syms)
+                  AND close IS NOT NULL
+                  AND strftime((to_timestamp(ts / 1000.0) AT TIME ZONE 'UTC') + INTERVAL 8 HOUR, '%Y-%m-%d') <= $end_d
+                GROUP BY 1, 2
+                ORDER BY 1 ASC, 2 ASC
+                """,
+                {"files": daily_files, "syms": g_syms, "end_d": last_day},
+            ).fetchall()
+            series_by_sym: dict[str, list[tuple[str, float]]] = {}
+            for r in d_rows:
+                c_val = _clean_float(r[2], 4)
+                if c_val is not None and c_val > 0:
+                    series_by_sym.setdefault(str(r[0]), []).append((str(r[1]), c_val))
+            for ov_sym in g_syms:
+                hist = series_by_sym.get(ov_sym, [])
+                pre_map: dict[str, float] = {}
+                h_idx = 0
+                h_len = len(hist)
+                last_prev_close: float | None = None
+                for td in trade_dates:
+                    while h_idx < h_len and hist[h_idx][0] < td:
+                        last_prev_close = hist[h_idx][1]
+                        h_idx += 1
+                    if last_prev_close is not None:
+                        pre_map[td] = last_prev_close
+                daily_pre_by_sym[ov_sym] = pre_map
+
+        # 2. Single batch DuckDB query for minute bars across all symbols of this asset type
+        min_ds = f"stocks_{effective_freq}" if g_type == "stock" else f"cn_{g_type}_{effective_freq}"
+        if len(trade_dates) == 1:
+            min_files = _resolve_intraday_parquet_files(qdc_root, min_ds, first_day)
+        else:
+            min_files = _resolve_minute_kline_parquet_files(
+                qdc_root, min_ds, last_day, max_files=65, start_date=first_day
+            )
+        if not min_files:
+            continue
+
+        m_rows = con.execute(
+            """
+            SELECT symbol, ts, close
+            FROM read_parquet($files, union_by_name=true)
+            WHERE symbol = ANY($syms) AND ts >= $t0 AND ts < $t1 AND close IS NOT NULL
+            ORDER BY symbol ASC, ts ASC
+            """,
+            {"files": min_files, "syms": g_syms, "t0": ts_min, "t1": ts_max},
+        ).fetchall()
+
+        for r in m_rows:
+            ov_sym = str(r[0])
+            ts_ms = int(r[1])
+            c_val = _clean_float(r[2], 4)
+            if c_val is None:
+                continue
+            dt = datetime.fromtimestamp(ts_ms / 1000.0, SHANGHAI_TZ)
+            d_str = dt.strftime("%Y-%m-%d")
+            if d_str not in trade_date_set:
+                continue
+            hhmm = dt.strftime("%H:%M")
+            pre_map = daily_pre_by_sym.get(ov_sym, {})
+            ov_base = pre_map.get(first_day)
+            ov_day_pre = pre_map.get(d_str)
+            pct = (
+                _clean_float((c_val - ov_base) / ov_base * 100.0, 2)
+                if ov_base and ov_base > 0
+                else None
+            )
+            intraday_pct = (
+                _clean_float((c_val - ov_day_pre) / ov_day_pre * 100.0, 2)
+                if ov_day_pre and ov_day_pre > 0
+                else None
+            )
+            points_by_sym.setdefault(ov_sym, []).append({
+                "date": d_str,
+                "time": hhmm,
+                "close": c_val,
+                "pct_chg": pct,
+                "intraday_pct_chg": intraday_pct,
+            })
+
+    result: list[dict[str, Any]] = []
+    for ov_sym, ov_type in overlays:
+        pre_map = daily_pre_by_sym.get(ov_sym, {})
+        result.append({
+            "symbol": ov_sym,
+            "name": names_map.get(ov_sym, ov_sym),
+            "asset_type": ov_type,
+            "base_pre_close": pre_map.get(first_day),
+            "points": points_by_sym.get(ov_sym, []),
+        })
+    return result
+
+
+def _compute_multi_day_tick_flow(
+    con: duckdb.DuckDBPyConnection,
+    qdc_root: Path,
+    *,
+    sym: str,
+    resolved_type: str,
+    trade_dates: list[str],
+    points: list[dict[str, Any]],
+    display_name: str,
+) -> dict[str, Any] | None:
+    """Aggregate tick-level active capital flow for 1..5 trading days; degrade cleanly above 5 days."""
+    if len(trade_dates) > INTRADAY_FLOW_MAX_DAYS:
+        if resolved_type == "etf":
+            scope = "etf_single"
+            scope_label = f"{display_name or sym} 分笔主动资金流"
+        elif resolved_type == "stock":
+            scope = "stock_single"
+            scope_label = f"{sym} 分笔主动资金流"
+        else:
+            scope = "market_all_a"
+            scope_label = "全市场A股分笔主动资金流 + 核心宽基ETF护盘流"
+        return {
+            "ready": False,
+            "disabled_reason": "flow_days_limit_exceeded",
+            "max_flow_days": INTRADAY_FLOW_MAX_DAYS,
+            "scope": scope,
+            "scope_label": scope_label,
+            "tick_count": 0,
+            "summary": None,
+            "points": [],
+            "methodology_note": "逐笔主动资金流仅支持 ≤5 个交易日，超过 5 日已自动切换为成交额副图以保证响应流畅。",
+        }
+
+    if not points or not trade_dates:
+        return None
+
+    if len(trade_dates) == 1:
+        single = _compute_intraday_tick_flow(
+            con,
+            qdc_root,
+            sym=sym,
+            resolved_type=resolved_type,
+            target_day=trade_dates[0],
+            point_times=[p["time"] for p in points],
+        )
+        if single is not None:
+            single["disabled_reason"] = None
+            single["max_flow_days"] = INTRADAY_FLOW_MAX_DAYS
+            for fp in single.get("points", []):
+                fp["date"] = trade_dates[0]
+        return single
+
+    # 2..5 trading days: aggregate per day and stitch into continuous cumulative series
+    pts_by_day: dict[str, list[str]] = {}
+    for p in points:
+        pts_by_day.setdefault(str(p["date"]), []).append(str(p["time"]))
+
+    stitched_points: list[dict[str, Any]] = []
+    off_mega = 0.0
+    off_large = 0.0
+    off_mid = 0.0
+    off_small = 0.0
+    off_main = 0.0
+    off_total = 0.0
+    off_broad_etf = 0.0
+    total_buy = 0.0
+    total_sell = 0.0
+    total_ticks = 0
+    has_broad_etf = False
+    scope = ""
+    scope_label = ""
+    methodology_note = ""
+
+    for td in trade_dates:
+        day_times = pts_by_day.get(td)
+        if not day_times:
+            continue
+        day_flow = _compute_intraday_tick_flow(
+            con,
+            qdc_root,
+            sym=sym,
+            resolved_type=resolved_type,
+            target_day=td,
+            point_times=day_times,
+        )
+        if not day_flow or not day_flow.get("ready"):
+            continue
+        scope = str(day_flow["scope"])
+        scope_label = str(day_flow["scope_label"])
+        methodology_note = str(day_flow["methodology_note"])
+        total_ticks += int(day_flow.get("tick_count") or 0)
+        summary = day_flow.get("summary") or {}
+        total_buy += float(summary.get("active_buy_amt") or 0.0)
+        total_sell += float(summary.get("active_sell_amt") or 0.0)
+        day_has_etf = summary.get("broad_etf_net") is not None
+        if day_has_etf:
+            has_broad_etf = True
+
+        for fp in day_flow.get("points", []):
+            etf_v = fp.get("cum_broad_etf_net")
+            stitched_points.append({
+                "date": td,
+                "time": fp["time"],
+                "bar_main_net": fp["bar_main_net"],
+                "cum_main_net": _clean_float(off_main + float(fp["cum_main_net"] or 0.0), 2),
+                "cum_mega_net": _clean_float(off_mega + float(fp["cum_mega_net"] or 0.0), 2),
+                "cum_large_net": _clean_float(off_large + float(fp["cum_large_net"] or 0.0), 2),
+                "cum_mid_net": _clean_float(off_mid + float(fp["cum_mid_net"] or 0.0), 2),
+                "cum_small_net": _clean_float(off_small + float(fp["cum_small_net"] or 0.0), 2),
+                "cum_total_net": _clean_float(off_total + float(fp["cum_total_net"] or 0.0), 2),
+                "cum_broad_etf_net": (
+                    _clean_float(off_broad_etf + float(etf_v), 2)
+                    if etf_v is not None
+                    else (_clean_float(off_broad_etf, 2) if has_broad_etf else None)
+                ),
+            })
+
+        off_mega += float(summary.get("mega_net") or 0.0)
+        off_large += float(summary.get("large_net") or 0.0)
+        off_mid += float(summary.get("mid_net") or 0.0)
+        off_small += float(summary.get("small_net") or 0.0)
+        off_main += float(summary.get("main_net") or 0.0)
+        off_total += float(summary.get("total_net") or 0.0)
+        if day_has_etf:
+            off_broad_etf += float(summary.get("broad_etf_net") or 0.0)
+
+    if not stitched_points:
+        return None
+
+    return {
+        "ready": True,
+        "disabled_reason": None,
+        "max_flow_days": INTRADAY_FLOW_MAX_DAYS,
+        "scope": scope,
+        "scope_label": scope_label,
+        "tick_count": total_ticks,
+        "summary": {
+            "main_net": _clean_float(off_main, 2),
+            "mega_net": _clean_float(off_mega, 2),
+            "large_net": _clean_float(off_large, 2),
+            "mid_net": _clean_float(off_mid, 2),
+            "small_net": _clean_float(off_small, 2),
+            "total_net": _clean_float(off_total, 2),
+            "active_buy_amt": _clean_float(total_buy, 2),
+            "active_sell_amt": _clean_float(total_sell, 2),
+            "broad_etf_net": _clean_float(off_broad_etf, 2) if has_broad_etf else None,
+        },
+        "points": stitched_points,
+        "methodology_note": methodology_note,
+    }
+
+
 def get_instrument_intraday(
     *,
     symbol: str,
     trade_date: str | None = None,
+    start_date: str | None = None,
+    end_date: str | None = None,
+    days: int = 1,
     freq: str = "1m",
     asset_type: str = "auto",
+    overlay_symbols: str | list[str] | None = None,
     include_flow: bool = False,
     qdc_root: Path | None = None,
     db_path: Path | None = None,
 ) -> dict[str, Any]:
     if freq not in ("1m", "5m"):
         raise ValueError("freq must be 1m or 5m")
+    if days < 1:
+        raise ValueError("days must be >= 1")
+
+    clean_trade_date = _parse_iso_day_or_none(trade_date, "trade_date")
+    clean_start = _parse_iso_day_or_none(start_date, "start_date")
+    clean_end = _parse_iso_day_or_none(end_date, "end_date")
+    resolved_end_hint = clean_end or clean_trade_date
+
+    if clean_start and resolved_end_hint and clean_start > resolved_end_hint:
+        raise ValueError("start_date must be <= end_date")
+
     sym, resolved_type = normalize_qdc_symbol(symbol, asset_type=asset_type)
+    overlays = _parse_overlay_symbols(overlay_symbols, primary_sym=sym)
     root = (qdc_root or default_qdc_root()).resolve()
 
-    # Resolve target trade_date + prev/next dates + pre_close from daily bars
     daily_dataset = (
         "cn_etf_1d"
         if resolved_type == "etf"
         else ("cn_daily_full" if resolved_type == "stock" else "cn_index_1d")
     )
-    daily_files = _resolve_series_parquet_files(root, daily_dataset, trade_date, lookback_years=2)
-    target_day = trade_date[:10] if trade_date else None
-    pre_close: float | None = None
+    daily_files = _resolve_series_parquet_files(
+        root,
+        daily_dataset,
+        resolved_end_hint,
+        lookback_years=3,
+        start_date=_shift_iso_date(clean_start, -30) if clean_start else None,
+    )
+
+    trade_dates: list[str] = []
+    day_pre_closes: dict[str, float] = {}
+    base_pre_close: float | None = None
     prev_trade_date: str | None = None
     next_trade_date: str | None = None
+    truncated = False
+    effective_freq = freq
+    auto_downsampled = False
     warmup_rows: list[tuple[Any, ...]] = []
     intraday_flow: dict[str, Any] | None = None
+    overlay_series: list[dict[str, Any]] = []
+
+    names_map = _resolve_display_names_batch(
+        [(sym, resolved_type), *overlays],
+        db_path=db_path,
+    )
+    display_name = names_map.get(sym, sym)
 
     con = duckdb.connect()
     try:
+        ordered_daily: list[tuple[str, float | None]] = []
         if daily_files:
-            if not target_day:
+            if not resolved_end_hint:
                 mx = con.execute(
-                    "SELECT MAX(strftime(to_timestamp(ts / 1000.0) + INTERVAL 8 HOUR, '%Y-%m-%d')) "
+                    "SELECT MAX(strftime((to_timestamp(ts / 1000.0) AT TIME ZONE 'UTC') + INTERVAL 8 HOUR, '%Y-%m-%d')) "
                     "FROM read_parquet($files, union_by_name=true) WHERE symbol = $sym",
                     {"files": daily_files, "sym": sym},
                 ).fetchone()
-                target_day = mx[0] if mx and mx[0] else None
+                resolved_end_hint = str(mx[0]) if mx and mx[0] else None
 
-            if target_day:
-                # Find previous trading day (for pre_close & navigation) and next trading day
-                prev_row = con.execute(
+            if resolved_end_hint:
+                if clean_start and clean_start > resolved_end_hint:
+                    raise ValueError("start_date must be <= end_date")
+                d_rows = con.execute(
                     """
-                    SELECT strftime(to_timestamp(ts / 1000.0) + INTERVAL 8 HOUR, '%Y-%m-%d') AS d, close
+                    SELECT
+                        strftime((to_timestamp(ts / 1000.0) AT TIME ZONE 'UTC') + INTERVAL 8 HOUR, '%Y-%m-%d') AS d,
+                        LAST(close) AS close
                     FROM read_parquet($files, union_by_name=true)
                     WHERE symbol = $sym
-                      AND strftime(to_timestamp(ts / 1000.0) + INTERVAL 8 HOUR, '%Y-%m-%d') < $td
-                    ORDER BY ts DESC LIMIT 1
+                      AND strftime((to_timestamp(ts / 1000.0) AT TIME ZONE 'UTC') + INTERVAL 8 HOUR, '%Y-%m-%d') <= $end_d
+                    GROUP BY 1
+                    ORDER BY 1 ASC
                     """,
-                    {"files": daily_files, "sym": sym, "td": target_day},
-                ).fetchone()
-                if prev_row:
-                    prev_trade_date = prev_row[0]
-                    pre_close = _clean_float(prev_row[1], 4)
+                    {"files": daily_files, "sym": sym, "end_d": resolved_end_hint},
+                ).fetchall()
+                ordered_daily = [(str(r[0]), _clean_float(r[1], 4)) for r in d_rows if r[0]]
 
-                next_files = _resolve_series_parquet_files(root, daily_dataset, None, lookback_years=10)
+        if not resolved_end_hint:
+            return {
+                "symbol": sym,
+                "name": display_name,
+                "asset_type": resolved_type,
+                "trade_date": None,
+                "freq": freq,
+                "effective_freq": effective_freq,
+                "auto_downsampled": False,
+                "truncated": False,
+                "max_days_cap": INTRADAY_HARD_MAX_DAYS,
+                "days_count": 0,
+                "trade_dates": [],
+                "start_date": clean_start,
+                "end_date": None,
+                "pre_close": None,
+                "base_pre_close": None,
+                "day_pre_closes": {},
+                "prev_trade_date": None,
+                "next_trade_date": None,
+                "day_boundaries": [],
+                "total_amount_yuan": 0.0,
+                "points": [],
+                "overlay_series": [],
+                "intraday_flow": None,
+                "writes_performed": False,
+                "llm_calls": 0,
+            }
+
+        # Resolve ordered trade_dates window (<= 60 trading days)
+        if clean_start:
+            in_range = [d for d, _ in ordered_daily if clean_start <= d <= resolved_end_hint]
+            if len(in_range) > INTRADAY_HARD_MAX_DAYS:
+                truncated = True
+                trade_dates = in_range[-INTRADAY_HARD_MAX_DAYS:]
+            else:
+                trade_dates = in_range
+        else:
+            if days > INTRADAY_HARD_MAX_DAYS:
+                truncated = True
+            cap_days = min(days, INTRADAY_HARD_MAX_DAYS)
+            if ordered_daily:
+                if ordered_daily[-1][0] == resolved_end_hint:
+                    trade_dates = [d for d, _ in ordered_daily[-cap_days:]]
+                elif cap_days == 1:
+                    trade_dates = [resolved_end_hint]
+                else:
+                    trade_dates = [d for d, _ in ordered_daily[-cap_days:]]
+            else:
+                trade_dates = [resolved_end_hint]
+
+        target_day = trade_dates[-1] if trade_dates else resolved_end_hint
+
+        # Compute base_pre_close, day_pre_closes, prev_trade_date, next_trade_date
+        if trade_dates and ordered_daily:
+            h_idx = 0
+            h_len = len(ordered_daily)
+            last_prev_day: str | None = None
+            last_prev_close: float | None = None
+            for td in trade_dates:
+                while h_idx < h_len and ordered_daily[h_idx][0] < td:
+                    last_prev_day = ordered_daily[h_idx][0]
+                    if ordered_daily[h_idx][1] is not None and ordered_daily[h_idx][1] > 0:
+                        last_prev_close = ordered_daily[h_idx][1]
+                    h_idx += 1
+                if td == trade_dates[0]:
+                    prev_trade_date = last_prev_day
+                    base_pre_close = last_prev_close
+                if last_prev_close is not None:
+                    day_pre_closes[td] = last_prev_close
+
+        if daily_files and target_day:
+            next_files = _resolve_series_parquet_files(root, daily_dataset, None, lookback_years=10)
+            if next_files:
                 next_row = con.execute(
                     """
-                    SELECT strftime(to_timestamp(ts / 1000.0) + INTERVAL 8 HOUR, '%Y-%m-%d') AS d
+                    SELECT strftime((to_timestamp(ts / 1000.0) AT TIME ZONE 'UTC') + INTERVAL 8 HOUR, '%Y-%m-%d') AS d
                     FROM read_parquet($files, union_by_name=true)
                     WHERE symbol = $sym
-                      AND strftime(to_timestamp(ts / 1000.0) + INTERVAL 8 HOUR, '%Y-%m-%d') > $td
+                      AND strftime((to_timestamp(ts / 1000.0) AT TIME ZONE 'UTC') + INTERVAL 8 HOUR, '%Y-%m-%d') > $td
                     ORDER BY ts ASC LIMIT 1
                     """,
                     {"files": next_files, "sym": sym, "td": target_day},
                 ).fetchone()
                 if next_row:
-                    next_trade_date = next_row[0]
+                    next_trade_date = str(next_row[0])
 
-        if not target_day:
+        # Smart precision guardrail: 1..20d -> 1m, 21..60d -> auto 5m
+        if freq == "1m" and len(trade_dates) > INTRADAY_1M_MAX_DAYS:
+            effective_freq = "5m"
+            auto_downsampled = True
+
+        if not trade_dates:
             return {
                 "symbol": sym,
-                "name": NAME_BY_SYMBOL.get(sym, sym),
-                "asset_type": resolved_type,
-                "trade_date": None,
-                "freq": freq,
-                "pre_close": None,
-                "prev_trade_date": None,
-                "next_trade_date": None,
-                "points": [],
-                "intraday_flow": None,
-                "writes_performed": False,
-                "llm_calls": 0,
-            }
-
-        intraday_dataset = f"stocks_{freq}" if resolved_type == "stock" else f"cn_{resolved_type}_{freq}"
-        files = _resolve_intraday_parquet_files(root, intraday_dataset, target_day)
-        if not files:
-            return {
-                "symbol": sym,
-                "name": NAME_BY_SYMBOL.get(sym, sym),
+                "name": display_name,
                 "asset_type": resolved_type,
                 "trade_date": target_day,
                 "freq": freq,
-                "pre_close": pre_close,
+                "effective_freq": effective_freq,
+                "auto_downsampled": auto_downsampled,
+                "truncated": truncated,
+                "max_days_cap": INTRADAY_HARD_MAX_DAYS,
+                "days_count": 0,
+                "trade_dates": [],
+                "start_date": clean_start,
+                "end_date": target_day,
+                "pre_close": base_pre_close,
+                "base_pre_close": base_pre_close,
+                "day_pre_closes": day_pre_closes,
                 "prev_trade_date": prev_trade_date,
                 "next_trade_date": next_trade_date,
+                "day_boundaries": [],
+                "total_amount_yuan": 0.0,
                 "points": [],
+                "overlay_series": [],
                 "intraday_flow": None,
                 "writes_performed": False,
                 "llm_calls": 0,
             }
 
-        # Exact Shanghai day window in epoch ms for super-fast DuckDB min/max row-group pruning!
-        day_start = datetime.fromisoformat(f"{target_day}T00:00:00+08:00")
-        day_end = day_start + timedelta(days=1)
-        ts_min = int(day_start.timestamp() * 1000)
-        ts_max = int(day_end.timestamp() * 1000)
+        intraday_dataset = (
+            f"stocks_{effective_freq}"
+            if resolved_type == "stock"
+            else f"cn_{resolved_type}_{effective_freq}"
+        )
+        if len(trade_dates) == 1:
+            files = _resolve_intraday_parquet_files(root, intraday_dataset, trade_dates[0])
+        else:
+            files = _resolve_minute_kline_parquet_files(
+                root, intraday_dataset, trade_dates[-1], max_files=65, start_date=trade_dates[0]
+            )
+
+        if not files:
+            return {
+                "symbol": sym,
+                "name": display_name,
+                "asset_type": resolved_type,
+                "trade_date": target_day,
+                "freq": freq,
+                "effective_freq": effective_freq,
+                "auto_downsampled": auto_downsampled,
+                "truncated": truncated,
+                "max_days_cap": INTRADAY_HARD_MAX_DAYS,
+                "days_count": len(trade_dates),
+                "trade_dates": trade_dates,
+                "start_date": trade_dates[0],
+                "end_date": trade_dates[-1],
+                "pre_close": base_pre_close,
+                "base_pre_close": base_pre_close,
+                "day_pre_closes": day_pre_closes,
+                "prev_trade_date": prev_trade_date,
+                "next_trade_date": next_trade_date,
+                "day_boundaries": [],
+                "total_amount_yuan": 0.0,
+                "points": [],
+                "overlay_series": [],
+                "intraday_flow": (
+                    _compute_multi_day_tick_flow(
+                        con,
+                        root,
+                        sym=sym,
+                        resolved_type=resolved_type,
+                        trade_dates=trade_dates,
+                        points=[],
+                        display_name=display_name,
+                    )
+                    if include_flow
+                    else None
+                ),
+                "writes_performed": False,
+                "llm_calls": 0,
+            }
+
+        # Exact Shanghai window in epoch ms for super-fast DuckDB min/max row-group pruning
+        win_start = datetime.fromisoformat(f"{trade_dates[0]}T00:00:00+08:00")
+        win_end = datetime.fromisoformat(f"{trade_dates[-1]}T00:00:00+08:00") + timedelta(days=1)
+        ts_min = int(win_start.timestamp() * 1000)
+        ts_max = int(win_end.timestamp() * 1000)
 
         rows = con.execute(
             """
@@ -1207,18 +1768,34 @@ def get_instrument_intraday(
                 raw_prev.reverse()
                 warmup_rows = raw_prev
 
+        is_multi_day = len(trade_dates) > 1
+        trade_date_set = set(trade_dates)
         points: list[dict[str, Any]] = []
+        day_boundaries: list[int] = []
+
+        # Continuous multi-day VWAP accumulators
         cum_amt = 0.0
         cum_vol = 0.0
         cum_weighted_price = 0.0
         cum_weight = 0.0
 
+        # Daily-reset VWAP accumulators
+        cur_day: str | None = None
+        day_cum_amt = 0.0
+        day_cum_vol = 0.0
+        day_cum_wp = 0.0
+        day_cum_w = 0.0
+
         first_open = _clean_float(rows[0][1], 4) if rows and rows[0][1] is not None else None
-        ref_close = pre_close if pre_close and pre_close > 0 else first_open
+        ref_close = base_pre_close if base_pre_close and base_pre_close > 0 else first_open
 
         for r in rows:
             ts_ms = int(r[0])
-            hhmm = datetime.fromtimestamp(ts_ms / 1000.0, SHANGHAI_TZ).strftime("%H:%M")
+            dt = datetime.fromtimestamp(ts_ms / 1000.0, SHANGHAI_TZ)
+            d_str = dt.strftime("%Y-%m-%d")
+            if d_str not in trade_date_set:
+                continue
+            hhmm = dt.strftime("%H:%M")
             o = _clean_float(r[1], 4)
             h = _clean_float(r[2], 4)
             lo = _clean_float(r[3], 4)
@@ -1227,30 +1804,63 @@ def get_instrument_intraday(
             amt = float(r[6] or 0.0)
             if c is None:
                 continue
-            cum_amt += max(0.0, amt)
-            cum_vol += max(0.0, vol)
+
+            if d_str != cur_day:
+                cur_day = d_str
+                day_boundaries.append(len(points))
+                day_cum_amt = 0.0
+                day_cum_vol = 0.0
+                day_cum_wp = 0.0
+                day_cum_w = 0.0
+
+            pos_amt = max(0.0, amt)
+            pos_vol = max(0.0, vol)
             w = vol if vol > 0 else 1.0
+
+            day_cum_amt += pos_amt
+            day_cum_vol += pos_vol
+            day_cum_wp += c * w
+            day_cum_w += w
+
+            cum_amt += pos_amt
+            cum_vol += pos_vol
             cum_weighted_price += c * w
             cum_weight += w
-            if resolved_type == "etf" and cum_vol > 0 and cum_amt > 0:
-                avg_px = cum_amt / cum_vol
+
+            if resolved_type == "etf" and day_cum_vol > 0 and day_cum_amt > 0:
+                day_avg_px = day_cum_amt / day_cum_vol
             else:
-                avg_px = cum_weighted_price / cum_weight if cum_weight > 0 else c
+                day_avg_px = day_cum_wp / day_cum_w if day_cum_w > 0 else c
+
+            if resolved_type == "etf" and cum_vol > 0 and cum_amt > 0:
+                cont_avg_px = cum_amt / cum_vol
+            else:
+                cont_avg_px = cum_weighted_price / cum_weight if cum_weight > 0 else c
+
             pct = ((c - ref_close) / ref_close * 100.0) if ref_close and ref_close > 0 else None
+            d_pre = day_pre_closes.get(d_str)
+            if not is_multi_day and (d_pre is None or d_pre <= 0):
+                d_pre = ref_close
+            intraday_pct = ((c - d_pre) / d_pre * 100.0) if d_pre and d_pre > 0 else None
+
             points.append({
+                "date": d_str,
                 "time": hhmm,
+                "slot_label": f"{d_str[5:]} {hhmm}" if is_multi_day else hhmm,
                 "ts": ts_ms,
                 "open": o if o is not None else c,
                 "high": h if h is not None else c,
                 "low": lo if lo is not None else c,
                 "close": c,
-                "avg_price": _clean_float(avg_px, 4),
+                "avg_price": _clean_float(day_avg_px, 4),
+                "cum_avg_price": _clean_float(cont_avg_px, 4),
                 "volume": _clean_float(vol, 2),
                 "amount": _clean_float(amt, 2),
                 "pct_chg": _clean_float(pct, 2),
+                "intraday_pct_chg": _clean_float(intraday_pct, 2),
             })
 
-        # Compute intraday MA / BOLL / MACD / KDJ / RSI with cross-day warm-up, preserving intraday pct_chg vs pre_close
+        # Compute intraday MA / BOLL / MACD / KDJ / RSI with cross-day warm-up, preserving pct_chg
         if points:
             saved_pcts = [p["pct_chg"] for p in points]
             warmup_bars = [
@@ -1268,55 +1878,56 @@ def get_instrument_intraday(
             for p, saved_pct in zip(points, saved_pcts):
                 p["pct_chg"] = saved_pct
 
-        if include_flow and points:
+        # Batch-load optional multi-symbol overlays
+        if overlays:
+            overlay_series = _compute_overlay_intraday_series(
+                con,
+                root,
+                overlays=overlays,
+                trade_dates=trade_dates,
+                effective_freq=effective_freq,
+                names_map=names_map,
+            )
+
+        if include_flow:
             try:
-                intraday_flow = _compute_intraday_tick_flow(
+                intraday_flow = _compute_multi_day_tick_flow(
                     con,
                     root,
                     sym=sym,
                     resolved_type=resolved_type,
-                    target_day=target_day,
-                    point_times=[p["time"] for p in points],
+                    trade_dates=trade_dates,
+                    points=points,
+                    display_name=display_name,
                 )
             except Exception:
                 intraday_flow = None
     finally:
         con.close()
 
-    display_name = NAME_BY_SYMBOL.get(sym)
-    if not display_name and resolved_type == "stock":
-        try:
-            from app.quant_studio.etf_passive_flow import _load_stock_name_and_industry_map
-
-            nm, _ = _load_stock_name_and_industry_map()
-            display_name = nm.get(sym.split(".", 1)[0])
-        except Exception:
-            display_name = None
-    if not display_name and resolved_type == "etf":
-        cpath = (db_path or default_cockpit_db_path()).resolve()
-        if cpath.exists():
-            conn = connect_cockpit_ro(cpath)
-            try:
-                nr = conn.execute(
-                    "SELECT name FROM etf_daily_flow_panel WHERE symbol = ? ORDER BY trade_day DESC LIMIT 1",
-                    (sym,),
-                ).fetchone()
-                if nr and nr["name"]:
-                    display_name = str(nr["name"])
-            finally:
-                conn.close()
-
     return {
         "symbol": sym,
-        "name": display_name or sym,
+        "name": display_name,
         "asset_type": resolved_type,
         "trade_date": target_day,
         "freq": freq,
+        "effective_freq": effective_freq,
+        "auto_downsampled": auto_downsampled,
+        "truncated": truncated,
+        "max_days_cap": INTRADAY_HARD_MAX_DAYS,
+        "days_count": len(trade_dates),
+        "trade_dates": trade_dates,
+        "start_date": trade_dates[0],
+        "end_date": trade_dates[-1],
         "pre_close": ref_close,
+        "base_pre_close": base_pre_close if base_pre_close is not None else ref_close,
+        "day_pre_closes": day_pre_closes,
         "prev_trade_date": prev_trade_date,
         "next_trade_date": next_trade_date,
+        "day_boundaries": day_boundaries,
         "total_amount_yuan": _clean_float(cum_amt, 2),
         "points": points,
+        "overlay_series": overlay_series,
         "intraday_flow": intraday_flow,
         "writes_performed": False,
         "llm_calls": 0,

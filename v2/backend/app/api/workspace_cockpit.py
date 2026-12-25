@@ -238,16 +238,24 @@ def workspace_cockpit_bars(
 def workspace_cockpit_intraday(
     symbol: str = Query(default="000001.XSHG", max_length=24),
     trade_date: str | None = Query(default=None, max_length=10),
+    start_date: str | None = Query(default=None, max_length=10),
+    end_date: str | None = Query(default=None, max_length=10),
+    days: int = Query(default=1, ge=1, le=60),
     freq: str = Query(default="1m", max_length=4),
     asset_type: str = Query(default="auto", max_length=12),
+    overlay_symbols: str | None = Query(default=None, max_length=600),
     include_flow: bool = Query(default=False),
 ) -> WorkspaceResponse:
     try:
         data = get_instrument_intraday(
             symbol=symbol,
             trade_date=trade_date,
+            start_date=start_date,
+            end_date=end_date,
+            days=days,
             freq=freq,
             asset_type=asset_type,
+            overlay_symbols=overlay_symbols,
             include_flow=include_flow,
         )
     except ValueError as exc:
