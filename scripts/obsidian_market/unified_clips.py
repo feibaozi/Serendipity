@@ -9,6 +9,7 @@ from .open_source_overview import PROJECT, ZONE, OVERVIEW, write, wiki, read_opt
 from .personal_clips import read_clip, finished_bytes
 from .delivery import safe_path, atomic_json
 from .locking import zone_lock
+from .naming import filename, named_document, project_title
 
 ROOT = PROJECT / "_tmp/unified-clips/vault"
 INBOX = "入口区/手动收件"
@@ -101,27 +102,46 @@ def process(reviews=None):
             if item["versions"] and any(not v.startswith(f"分区/{domain}/") for v in item["versions"]):
                 raise ValueError("review_existing_domain")
             if domain == "开源项目与工具":
-                page = f"{ZONE}/项目档案/web/{key}.md"
                 if "page" not in item:
-                    item.update(page=page, title=urlsplit(url).hostname,
+                    display = filename(review.get('display_name') or project_title(urlsplit(url).hostname, review['summary'][:65]))
+                    page = f"{ZONE}/项目档案/web/{display}.md"
+                    if any(value.get('page') == page for value in index.values()):
+                        raise ValueError('collection_name_collision')
+                    existing = read_optional(ROOT, page)
+                    if existing is not None and url.encode() not in existing:
+                        raise ValueError('collection_name_collision')
+                    item.update(page=page, title=display,
                                 summary=review["summary"])
+                page = item['page']
                 if read_optional(ROOT, page) is None:
-                    write(ROOT, page, ('---\nproject_domain: 待核\nproject_type: 网站\n'
-                        'primary_function: 待核\n---\n# ' + item["title"] + "\n\n" + item["summary"]
-                        + "\n\n" + url + "\n\n" + wiki(target, "固定网页原件")).encode())
+                    document = ('---\nproject_domain: 待核\nproject_type: 网站\n'
+                        'primary_function: 待核\n---\n# ' + title + "\n\n" + item["summary"]
+                        + "\n\n" + url + "\n\n" + wiki(target, "固定网页原件"))
+                    write(ROOT, page, named_document(document, item['title'], [title, urlsplit(url).hostname]).encode())
                 item["summary"] = review["summary"]
-                sites = [v for v in index.values() if "page" in v]
+                sites = [v for v in index.values() if v.get('page', '').startswith(f'{ZONE}/项目档案/web/')]
                 item["frontend"] = bool(review.get("frontend"))
                 update_list(OVERVIEW, sites)
                 if item["frontend"] or START.encode() in (read_optional(ROOT, WATCH) or b""):
                     update_list(WATCH, [v for v in sites if v.get("frontend", False)])
+            if domain == '个人收藏':
+                if 'page' not in item:
+                    display = filename(review.get('display_name') or title)
+                    page = f'分区/个人收藏/网页/{display}.md'
+                    if any(value.get('page') == page for value in index.values()):
+                        raise ValueError('collection_name_collision')
+                    existing = read_optional(ROOT, page)
+                    if existing is not None and wiki(target, '归档原件').encode() not in existing:
+                        raise ValueError('collection_name_collision')
+                    item.update(page=page, title=display)
+                card = item['page']
+            else:
+                card = page
             if not repeated:
-                card = "分区/个人收藏/网页/" + key + ".md" if domain == "个人收藏" else page
-                old = read_optional(ROOT, card) or ("# " + urlsplit(url).hostname + "\n").encode()
+                old = read_optional(ROOT, card) or named_document('# ' + title + '\n', item['title'], [title, urlsplit(url).hostname]).encode()
                 link = wiki(target, "归档原件")
                 if link.encode() not in old:
                     write(ROOT, card, old + ("\n- " + link + " · " + json.dumps(reason or "未填写", ensure_ascii=False) + "\n").encode())
-            card = "分区/个人收藏/网页/" + key + ".md" if domain == "个人收藏" else page
             marker = "<!-- reading:" + review_key(raw) + " -->"
             current_card = read_optional(ROOT, card).decode()
             if marker not in current_card:

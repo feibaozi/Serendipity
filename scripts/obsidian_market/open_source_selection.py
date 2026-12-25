@@ -7,6 +7,7 @@ from pathlib import Path
 from .delivery import safe_path
 from .open_source_import import CATALOG, MANIFEST, ZONE, link_from, repository
 from .open_source_overview import OVERVIEW, BASE, wiki, write
+from .naming import document_title
 
 CONFIG = f"{ZONE}/项目选型分类.json"
 FAMILY_CHART = f"{ZONE}/项目选型分类图.svg"
@@ -35,7 +36,7 @@ def selection_properties(document, fields):
         _, boundary, after = rest.partition(PROPERTY_END)
         if not boundary:
             raise ValueError("invalid_selection_properties")
-        header = (before + after).strip("\n")
+        header = "\n".join(part for part in (before.rstrip("\n"), after.lstrip("\n")) if part)
     if any(line.partition(":")[0] in fields for line in header.splitlines()):
         raise ValueError("selection_property_conflict")
     values = [f"{key}: {json.dumps(value, ensure_ascii=False)}" for key, value in fields.items()]
@@ -151,9 +152,10 @@ def render(root):
     for key, path in project_paths.items():
         note = safe_path(root, path).read_text(encoding="utf-8")
         heading = next((line[2:] for line in note.splitlines() if line.startswith("# ")), Path(path).stem)
-        names[key] = catalog_names.get(key, heading) if key in state["projects"] else heading
+        names[key] = document_title(note, catalog_names.get(key, heading) if key in state["projects"] else heading)
     for row in config["frontend"]:
-        names[row["id"]] = row["name"]
+        path = project_paths[row['id']]
+        names[row['id']] = document_title(safe_path(root, path).read_text(encoding='utf-8'), row['name'])
 
     seen = set()
     counts = Counter()
@@ -214,7 +216,7 @@ def render(root):
     for row in frontend:
         if row["id"] not in project_paths or len(row["marks"]) != len(dims) or set(row["marks"]) - {0, 1, 2}:
             raise ValueError("invalid_frontend_row")
-        link = f"[{row['name']}]({link_from(FRONT_PAGE, project_paths[row['id']])})"
+        link = f"[{names[row['id']]}]({link_from(FRONT_PAGE, project_paths[row['id']])})"
         front.append(f"| {link} | {row['stack']} | {row['delivery']} | {row['choice']} |")
     front += [
         "", "## 能力地图", "",
@@ -224,7 +226,7 @@ def render(root):
     ]
     marks = {2: "●", 1: "◐", 0: "—"}
     for row in frontend:
-        link = f"[{row['name']}]({link_from(FRONT_PAGE, project_paths[row['id']])})"
+        link = f"[{names[row['id']]}]({link_from(FRONT_PAGE, project_paths[row['id']])})"
         front.append("| " + " | ".join([link, *(marks[m] for m in row["marks"])]) + " |")
     front += [
         "", "## 典型场景的组合选择", "",
@@ -239,7 +241,7 @@ def render(root):
         OVERVIEW: replace_selection(safe_path(root, OVERVIEW).read_text(encoding="utf-8"), "\n".join(overview)),
         FRONT_PAGE: replace_selection(safe_path(root, FRONT_PAGE).read_text(encoding="utf-8"), "\n".join(front)),
         FAMILY_CHART: family_graph(counts),
-        FRONT_CHART: frontend_graph(dims, frontend),
+        FRONT_CHART: frontend_graph(dims, [{**row, 'name': names[row['id']].split('｜')[-1][:12]} for row in frontend]),
     }
     for key, path in project_paths.items():
         fields = {"selection_name": names[key], **metadata.get(key, {

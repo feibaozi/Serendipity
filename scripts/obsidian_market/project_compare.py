@@ -47,7 +47,7 @@ def catalog(root):
         def labels(key):
             value = fields.get(key)
             return [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
-        row = {'id': identity, 'path': relative, 'name': fields.get('selection_name') or heading,
+        row = {'id': identity, 'path': relative, 'name': fields.get('canonical_name') or fields.get('selection_name') or heading,
                'family': fields.get('selection_family') or '待归类',
                'primary': fields.get('primary_function'), 'type': fields.get('project_type'),
                'tech': labels('tech_stack'), 'functions': labels('functions'), 'capabilities': labels('capabilities'),

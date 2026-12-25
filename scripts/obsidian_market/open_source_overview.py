@@ -7,6 +7,7 @@ import stat
 
 from .delivery import atomic_json, restrict_writes, safe_path
 from .locking import zone_lock
+from .naming import document_title
 from .open_source_import import CATALOG, ENTRY, MANIFEST, ZONE, import_inputs, link_from, repository
 from .open_source_trial import (
     FORMAL, LOCK, PROJECT, README, SKILL, SOURCE, fingerprint, read_optional, replace_navigation,
@@ -146,6 +147,8 @@ def refresh(root, inputs, watch_pages=()):
     for identity, row in rows.items():
         page = state["projects"][identity]
         existing = safe_path(root, page).read_text(encoding="utf-8")
+        display_name = document_title(existing, row['name'])
+        row['name'] = display_name
         header = ""
         if existing.startswith("---\n"):
             header, boundary, existing = existing[4:].partition("\n---\n")
@@ -163,7 +166,7 @@ def refresh(root, inputs, watch_pages=()):
                 raise ValueError("invalid_managed_properties")
             before, _, rest = header.partition(PROPERTIES_BEGIN)
             _, _, after = rest.partition(PROPERTIES_END)
-            header = (before + after).strip("\n")
+            header = "\n".join(part for part in (before.rstrip("\n"), after.lstrip("\n")) if part)
         if any(line.partition(":")[0] in properties for line in header.splitlines()):
             raise ValueError("manual_property_conflict")
         files = [entries[f"星标项目介绍/{row[key]}"]["archive"]
@@ -175,7 +178,7 @@ def refresh(root, inputs, watch_pages=()):
         fields = [f"{key}: {json.dumps(value, ensure_ascii=False)}" for key, value in properties.items()]
         frontmatter = "\n".join([*([header] if header else []), PROPERTIES_BEGIN, *fields, PROPERTIES_END])
         write(root, page, f"---\n{frontmatter}\n---\n".encode() + block(existing.encode(), content))
-        links[identity] = wiki(page, row["name"])
+        links[identity] = wiki(page, display_name)
         outputs.append(page)
 
     fields = Counter(row["field"] for row in rows.values())

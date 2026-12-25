@@ -24,7 +24,7 @@ SAMPLES = (
 )
 ARCHIVES = tuple(f"{ZONE}/来源/导入原件/{name}" for name in SAMPLES)
 BATCH = f"{ENTRY}/第0001批.md"
-PAGE = f"{ZONE}/项目档案/microsoft/qlib.md"
+PAGE = f"{ZONE}/项目档案/microsoft/Qlib｜微软开源的 AI 量化投资平台.md"
 README = f"{ZONE}/README.md"
 NAVIGATION = ("首页.md", "README.md")
 LOCK = "state/locks/open-source.lock"
@@ -74,7 +74,7 @@ def prepare(root, control, source):
         "# 开源项目与工具\n\n"
         "本区整理 GitHub 项目、工具与专题。固定原件保存在本区来源目录。\n\n"
         "- [[入口区/开源项目与工具/第0001批|首批资料与原件]]\n"
-        "- [[分区/开源项目与工具/项目档案/microsoft/qlib|Qlib 项目档案]]\n"
+        f"- [[{PAGE.removesuffix('.md')}|Qlib｜微软开源的 AI 量化投资平台]]\n"
         "- [[分区/开源项目与工具/skills/open-source-library-import/SKILL|维护 skill]]\n\n"
         "由 Codex 手动接手资料判断。首批许可为一次性，后续批次需另行批准。\n"
     ).encode())

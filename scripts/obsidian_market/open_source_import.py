@@ -10,6 +10,7 @@ from uuid import uuid4
 
 from .delivery import _reparse, atomic_json, check_write, restrict_writes, safe_path
 from .locking import zone_lock
+from .naming import named_document, project_title, repository_page
 
 
 ZONE = "分区/开源项目与工具"
@@ -105,6 +106,7 @@ def import_inputs(root, source, *, inputs=None):
     if inputs is None:
         inputs = scan(source)
     catalog = declarations(inputs)
+    catalog_rows = {repository(row['url']): row for row in json.loads(inputs[CATALOG])["projects"]} if CATALOG in inputs else {}
     previous = state["current"]
     missing = previous.keys() - inputs.keys()
     current, events = {}, []
@@ -148,11 +150,19 @@ def import_inputs(root, source, *, inputs=None):
         project = record["project"]
         if not project or project in projects:
             continue
-        owner, name = project.split("/")
-        page = f"{ZONE}/项目档案/{owner}/{name}.md"
+        _, name = project.split("/")
+        row = catalog_rows.get(project, {})
+        description = row.get('naming_description') or re.split(r'[，。；、]', row.get('tagline') or '用途待核', maxsplit=1)[0]
+        title = project_title(row.get('name') or name, description[:80])
+        page = repository_page(ZONE, project, title)
         evidence = link_from(page, record["archive"])
-        put_once(safe_path(root, page),
-                 f"# {name}\n\n仓库 <https://github.com/{project}>\n\n[首次固定原件]({evidence})\n".encode())
+        document = named_document(f"# {name}\n\n仓库 <https://github.com/{project}>\n\n[首次固定原件]({evidence})\n", title, [name, row.get('name')]).encode()
+        if page in projects.values():
+            raise ValueError('project_name_collision')
+        path = safe_path(root, page)
+        put_once(path, document)
+        if path.read_bytes() != document:
+            raise ValueError('project_name_collision')
         projects[project] = page
     if events:
         batch_id = len(state["history"]) + 1
