@@ -1,4 +1,4 @@
-import { deleteJson, getJson, postJson, type ApiResponse } from './http';
+import { deleteJson, getJson, postJson, putJson, type ApiResponse } from './http';
 import type { SampleAdequacyDetail } from './quant';
 
 export type CommandStripLevel = 'ok' | 'warn' | 'info' | 'muted';
@@ -523,6 +523,12 @@ export interface CockpitBarPoint {
   rsi6?: number | null;
   rsi12?: number | null;
   rsi24?: number | null;
+  raw_close?: number | null;
+  hfq_factor?: number | null;
+  main_net_amount?: number | null;
+  mega_net_amount?: number | null;
+  main_net_ratio?: number | null;
+  turnover_rate_pct?: number | null;
 }
 
 export interface CockpitBarsData {
@@ -530,6 +536,7 @@ export interface CockpitBarsData {
   name: string;
   asset_type: 'index' | 'etf' | 'stock';
   period: '1d' | '1w' | '1M' | '15m' | '30m' | '60m';
+  adjust?: 'qfq' | 'hfq' | 'raw';
   latest_bar: CockpitBarPoint | null;
   bars: CockpitBarPoint[];
   overlay?: CockpitOverlayOption | null;
@@ -691,6 +698,8 @@ export function fetchCockpitBars(params: {
   limit?: number;
   assetType?: 'auto' | 'index' | 'etf' | 'stock';
   overlay?: string;
+  adjust?: 'qfq' | 'hfq' | 'raw';
+  includeFlow?: boolean;
 }): Promise<ApiResponse<CockpitBarsData>> {
   return getJson<ApiResponse<CockpitBarsData>>(
     `/api/v2/workspace/cockpit/bars${buildQuery({
@@ -700,6 +709,8 @@ export function fetchCockpitBars(params: {
       limit: params.limit ? String(params.limit) : '240',
       asset_type: params.assetType || 'auto',
       overlay: params.overlay || undefined,
+      adjust: params.adjust,
+      include_flow: params.includeFlow ? 'true' : undefined,
     })}`,
   );
 }
@@ -1290,5 +1301,97 @@ export function deleteCustomCatalystEvent(
 ): Promise<ApiResponse<{ deleted: boolean; event_id: number; llm_calls: number }>> {
   return deleteJson<ApiResponse<{ deleted: boolean; event_id: number; llm_calls: number }>>(
     `/api/v2/workspace/catalyst-calendar/custom/${eventId}`,
+  );
+}
+
+/* ---------- Pro Charting Overhaul · V1/V3: Chart Drawings CRUD ---------- */
+
+export type ChartDrawingType = 'hline' | 'trendline' | 'price_note';
+export type ChartDrawingLineStyle = 'solid' | 'dashed' | 'dotted';
+
+export interface ChartDrawingPoint {
+  time?: string;
+  price: number;
+}
+
+export interface ChartDrawingItem {
+  drawing_id: number;
+  symbol: string;
+  period: string;
+  drawing_type: ChartDrawingType;
+  label: string;
+  color: string;
+  line_style: ChartDrawingLineStyle;
+  points: ChartDrawingPoint[];
+  visible: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ChartDrawingListData {
+  symbol: string;
+  period: string | null;
+  items: ChartDrawingItem[];
+  count: number;
+  table_ready: boolean;
+  writes_performed: boolean;
+  llm_calls: number;
+}
+
+export interface ChartDrawingCreatePayload {
+  symbol: string;
+  period?: string;
+  drawing_type: ChartDrawingType;
+  label?: string;
+  color?: string;
+  line_style?: ChartDrawingLineStyle;
+  points: ChartDrawingPoint[];
+  visible?: boolean;
+}
+
+export interface ChartDrawingUpdatePayload {
+  label?: string;
+  color?: string;
+  line_style?: ChartDrawingLineStyle;
+  points?: ChartDrawingPoint[];
+  visible?: boolean;
+}
+
+export function fetchChartDrawings(params: {
+  symbol: string;
+  period?: string;
+}): Promise<ApiResponse<ChartDrawingListData>> {
+  return getJson<ApiResponse<ChartDrawingListData>>(
+    `/api/v2/workspace/chart-drawings${buildQuery({
+      symbol: params.symbol,
+      period: params.period,
+    })}`,
+  );
+}
+
+export function createChartDrawing(
+  payload: ChartDrawingCreatePayload,
+): Promise<ApiResponse<{ item: ChartDrawingItem; llm_calls: number }>> {
+  return postJson<ApiResponse<{ item: ChartDrawingItem; llm_calls: number }>>(
+    '/api/v2/workspace/chart-drawings',
+    payload,
+  );
+}
+
+export function updateChartDrawing(
+  drawingId: number,
+  payload: ChartDrawingUpdatePayload,
+): Promise<ApiResponse<{ item: ChartDrawingItem; llm_calls: number }>> {
+  return putJson<ApiResponse<{ item: ChartDrawingItem; llm_calls: number }>>(
+    `/api/v2/workspace/chart-drawings/${drawingId}`,
+    payload,
+  );
+}
+
+export function deleteChartDrawing(
+  drawingId: number,
+): Promise<ApiResponse<{ deleted: boolean; drawing_id: number; llm_calls: number }>> {
+  return deleteJson<ApiResponse<{ deleted: boolean; drawing_id: number; llm_calls: number }>>(
+    `/api/v2/workspace/chart-drawings/${drawingId}`,
   );
 }

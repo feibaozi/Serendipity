@@ -26,6 +26,11 @@ export default defineConfig({
               priority: 28,
             },
             {
+              name: 'pro-chart-kit',
+              test: /[\\/]src[\\/]components[\\/]charts[\\/]pro[\\/]/,
+              priority: 26,
+            },
+            {
               name: 'vendor-icons',
               test: /[\\/]node_modules[\\/]lucide-react[\\/]/,
               priority: 25,

@@ -1325,3 +1325,74 @@ export function fetchStockCompare(
 ): Promise<ApiResponse<StockCompareData>> {
   return postJson<ApiResponse<StockCompareData>>('/api/v2/stocks/compare', payload);
 }
+
+/* ---------- Pro Charting Overhaul · V2/V3: Proprietary Research Overlays ---------- */
+
+export interface ChartOverlayPriceAnchors {
+  pe_3y_median_price: number | null;
+  pe_3y_median: number | null;
+  pe_3y_sample_count: number;
+  user_target_price: number | null;
+  user_target_excerpt: string | null;
+  user_kill_price: number | null;
+  user_kill_excerpt: string | null;
+}
+
+export type ChartOverlayEventCategory =
+  | 'ex_dividend'
+  | 'earnings'
+  | 'unlock'
+  | 'inst_survey'
+  | 'block_trade'
+  | 'hypothesis';
+
+export interface ChartOverlayEventItem {
+  date: string;
+  category: ChartOverlayEventCategory | string;
+  badge: string;
+  title: string;
+  detail: string;
+  tone: 'positive' | 'warning' | 'info' | 'accent' | 'neutral' | string;
+  meta: Record<string, string | number | boolean | null>;
+}
+
+export interface StockChartOverlaysData {
+  symbol: string;
+  code6: string;
+  asset_type: 'stock' | 'index' | 'etf' | string;
+  start_date: string;
+  end_date: string;
+  as_of_date: string;
+  price_anchors: ChartOverlayPriceAnchors;
+  events: ChartOverlayEventItem[];
+  range_flow_series: {
+    etf_passive_daily?: Record<string, number | null>;
+  };
+  contract: {
+    writes_performed: boolean;
+    llm_calls: number;
+    pit_policy: string;
+    missing_policy: string;
+    sources: string[];
+  };
+}
+
+export function fetchStockChartOverlays(
+  symbol: string,
+  params?: {
+    startDate?: string;
+    endDate?: string;
+    asOfDate?: string;
+    includeEtfFlow?: boolean;
+  },
+): Promise<ApiResponse<StockChartOverlaysData>> {
+  const qs = new URLSearchParams();
+  if (params?.startDate) qs.set('start_date', params.startDate);
+  if (params?.endDate) qs.set('end_date', params.endDate);
+  if (params?.asOfDate) qs.set('as_of_date', params.asOfDate);
+  if (params?.includeEtfFlow) qs.set('include_etf_flow', 'true');
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+  return getJson<ApiResponse<StockChartOverlaysData>>(
+    `/api/v2/stocks/${encodeURIComponent(symbol)}/chart-overlays${suffix}`,
+  );
+}
