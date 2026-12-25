@@ -324,3 +324,42 @@ Obsidian 1.16.2 正式阅读视图：文章卡核收藏理由、四步推导、�
 - 通用收件、仓库/网页工具、文章/教程/研究/设计入口及分区 README 均已明确调用资源采编 SOP 与两个 skill；GitHub 导入候选 skill 同步，避免下一批恢复旧固定章节门槛。四份重点核心资料未写，private 未访问，无调度。项目使用场景为逻辑推演。下一步由用户手动触发新增收藏或星标维护，按该标准采编。
 
 附加全站 core 回归（沙箱）268 通过 / 8 失败：量化论文因子、因子注册、SDK 沙箱路径相关断言、个人备份临时目录权限、正式 QDC 只读查询无法打开数据库。失败原因未全部归因、未修改这些模块，独立于本次已通过的 Obsidian 专项验收。
+
+## 开源全库读者版分批重写（2026-12-25）
+
+冻结 38 个 GitHub 项目 + 1 个独立网站。已采纳 Radix UI 与 llmfit 跳过，待处理 36 项仓库 + Preline UI。授权覆盖七批逐件核读、采编、正式发布与汇总刷新。原件、手写及旧记录保留，private 禁读，无调度。
+
+### 第一批 前端与 UI 组件
+
+8/8：Watermelon Platform、Libraries.dev、beUI、HeroUI、bencho、BoardUI、Archify、genoffice。逐件读官方仓库 README，记录具体章节和补充官方入口；Libraries.dev 首次访问失败后小写地址重开。每件发布一份深度档案、一份本地图、一份内嵌同一图的离线 HTML。27 个公开输出逐一回读，固定 Markdown、HTML、目录索引哈希前后完全一致。正式 Obsidian 打开 Watermelon 档案，观察属性、图、例子和固定依据；从卡片点新版 HTML 经确认进入默认浏览器，实际确认完整标题、图、例子、链接和宽屏可读性。正式前端关注页看见 Watermelon、beUI、HeroUI 等新简介，首版历史对照保留。其余七篇 Markdown/HTML 构造及引用程序核验通过，本批实际界面为代表抽查。
+
+### 第二批 AI Agent 工具
+
+4/4：pynecore-skills、AI Agent Lens、homedroid、Argus。官方 README 分别核读技能转换、告警 JSON、宿主监督与隐私/资源诊断。15 项正式输出回读一致，固定原件与目录哈希一致；从 Argus 正式档案进入浏览器本地 HTML，核到图、逻辑示例、链接，本批代表实显通过。当前无 AI Agent 专题关注页，保留前端页既有内容。
+
+### 第三批 量化基础设施
+
+6 份读者版：Qlib、vectorbt、Spectre、QuantConnect LEAN fork、pynecore-strategies、kandle。21 项正式输出回读及固定来源哈希核验通过。五项直接核读仓库；LEAN fork 直开、大小写、raw README、API、blob 均失败，已读该 fork 官方搜索索引和上游架构文档，档案明确「待补读」，仅按索引及固定资料解释，未宣称 fork 最新构建已验证。正式 Obsidian 与浏览器代表 Qlib 核对属性、图、例子和来源；未启动量化回测或模型执行。
+
+### 第四批 AI × 金融
+
+4/4：FinGPT、FinRL-Trading、FinRL_Crypto、RD-Agent。FinRL_Crypto 重试后原站直开成功。15 个正式公开输出、固定原件哈希、源链接及同源 SVG 核验通过。Obsidian 和浏览器代表 RD-Agent 正式档案实际显示流程、例子、原文依据；保留研究、实验与实际表现边界，未运行模型或策略。
+
+### 第五批 个股分析工具
+
+7/7：stock-analysis、SmartStock、Smart Money Concept、RSI-2、RSI+、Forever Model、Bill Williams Fractal Theory。逐项核官方 README，涉及信号细节的 Pine 项目补查对应源码与确认时点。24 个正式输出回读、固定原件哈希一致；正式 Obsidian 和浏览器代表 stock-analysis 实显图、原文、示例和属性。历史时点、重绘、数据缺失、风险与投资判断边界明确，未执行任何策略。
+
+### 第六批 情报与内容工具
+
+7/7：World Monitor、n8n、YuE、claude-ai-music-skills、HelloGitHub、ruanyf/weekly、marketingdashboard。官方 README 与必要的官方 issue、文档核读完成。音乐相关仅介绍项目文本与功能、流程和边界，未生成任何音乐或执行项目。24 项正式输出和固定原件哈希一致。正式 Obsidian 及默认浏览器代表 World Monitor 实际打开，核对新正文、图示、逻辑案例与出处。
+
+### 第七批 独立功能性网站
+
+1/1 Preline UI。核官网 Installation、CSS Variants、JS 初始化、Dropdown 与许可页；6 项正式输出回读，固定剪藏哈希一致。新版图、逻辑示例、HTML 及明确许可来源在正式 Obsidian 和默认浏览器实显，历史核读、空收藏理由保留。预览发现新版入口排在历史核读后，调整为原件链接与理由之后、原核读之前，并保持原段原文，修正后读回核验。总览和前端关注页独立网站仍为 1 项，简介已刷新。
+
+### 全库收口及 LEAN 补读
+
+- 第三批 LEAN fork 的搜索接口直开失败已通过联想浏览器解决。实际打开精确仓库 master，页面显示 cabc5d2；逐段读取 Introduction/System Overview 五类处理器、macOS/Linux/Windows 历史安装、Python/R Support 与贡献说明。Markdown 与 HTML 正式修订回读，通过 Obsidian 正式档案和浏览器 HTML 再次核到提交简码、核读范围和图示。历史安装兼容性仍未实跑，无原站待补读项。
+- 七批共重写 37 份（36 GitHub 项目、1 网站），合并前次两篇，正式库 38 个仓库与 1 个网站均有新版读者段。所有新增 Markdown、37 张局部 SVG、37 份离线 HTML 检查了读者段唯一性、内嵌图与本地图字节一致、回查 URL 对应本地路径存在，74 份不同固定来源哈希最终一致，全部通过。
+- 每项原站核读由维护 Agent 或工程子代理逐项执行，由主 Agent 审核、生成、正式发布。每批实际界面代表抽查 Watermelon、Argus、Qlib（另 LEAN 补验）、RD-Agent、stock-analysis、World Monitor、Preline；界面验收与全量文件静态核对分别记证。未逐份运行项目，未实际安装任何组件或生成音乐。
+- 最终 Obsidian 真实总览仍为 38 项仓库、能力待核 0 项、前端关注页原首版对照及当前项目保留，独立 Preline 一条。Stars 与采集日期沿用冻结目录。能力待核 0 表示每个项目已有能力归类，非所有细分能力均实测。原件、原收藏理由、手写和历史部分保留，无调度，private 未接触。本次授权只对批次范围有效，已收口。
