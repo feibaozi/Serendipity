@@ -1,0 +1,493 @@
+{
+  "families": [
+    {
+      "name": "界面组件与设计系统",
+      "purpose": "搭网站、后台、表单、聊天界面；在源码复用、现成样式和行为原语之间选择",
+      "items": [
+        {
+          "id": "watermeloncorp/watermelon-platform",
+          "best_for": "发现可直接集成的组件、区块和模板",
+          "distinctive": "MDX 目录、shadcn registry、MCP 搜索",
+          "boundary": "引入前核依赖、版本与组件许可"
+        },
+        {
+          "id": "heroui-inc/heroui",
+          "best_for": "希望快速统一 React 产品风格",
+          "distinctive": "React Aria、Tailwind v4、复合组件",
+          "boundary": "自定义设计须适配主题和组件 API"
+        },
+        {
+          "id": "boardui/boardui",
+          "best_for": "制作 Agent 对话、过程状态与仪表盘",
+          "distinctive": "Agent UI 与常规控件、源码安装和样板",
+          "boundary": "免费目录与 Pro 资产分开核验；模型服务另配"
+        },
+        {
+          "id": "radix-ui/primitives",
+          "best_for": "已有设计稿，要控制弹窗、菜单、焦点与异步行为",
+          "distinctive": "可组合、无默认视觉样式的 React 原语",
+          "boundary": "样式、业务状态及实际键盘验证需自行完成"
+        },
+        {
+          "id": "preline.co",
+          "best_for": "已有 HTML/Tailwind 页面，要快速加区块或交互菜单",
+          "distinctive": "HTML 区块、Tailwind、JavaScript 插件",
+          "boundary": "动态初始化与许可/再分发条件需核对",
+          "path": "分区/开源项目与工具/项目档案/web/ed44d5920e2bb4636e8d61c43b3be9dea1f353858dfa1481eb8dbf150de7fb91.md"
+        }
+      ]
+    },
+    {
+      "name": "视觉动效与交互反馈",
+      "purpose": "局部提升按钮、等待、动效和复杂交互，不需要替换整套 UI",
+      "items": [
+        {
+          "id": "jakubantalik/libraries.dev",
+          "best_for": "给现有卡片、按钮及加载状态添加效果",
+          "distinctive": "独立 npm 包与参数可调视觉部件",
+          "boundary": "模型、Pro 配方与基础库许可有区别"
+        },
+        {
+          "id": "starc007/ui-components",
+          "best_for": "复用动画组件、整块交互或 React Native 界面",
+          "distinctive": "shadcn registry、Web/Native 源码、Agent 界面",
+          "boundary": "按目标平台核依赖和初始化，不能自动保证业务逻辑"
+        },
+        {
+          "id": "cabralorenzo/bencho",
+          "best_for": "打磨按压、滑动确认、拖拽等微交互",
+          "distinctive": "按动作组织的 React 源码区块",
+          "boundary": "交互成功/失败、键盘等状态仍由业务验证"
+        }
+      ]
+    },
+    {
+      "name": "可视解释与内容交付",
+      "purpose": "将关系、技术架构、研究材料或设计概念交付为可打开的文件",
+      "items": [
+        {
+          "id": "tt-a1i/archify",
+          "best_for": "解释架构、调用路径、变更或依赖关系",
+          "distinctive": "来源绑定的离线交互图与解释页",
+          "boundary": "图的结论依赖输入与证据；不自动证明运行关系"
+        },
+        {
+          "id": "genspark-ai/genoffice",
+          "best_for": "从设计 brief 产出单文件网页或编辑办公文件",
+          "distinctive": "本地可编辑 Office/HTML、CLI 与 Agent",
+          "boundary": "模型提供方、外部搜索和格式一致性需分别核验"
+        }
+      ]
+    },
+    {
+      "name": "量化研究与策略回测",
+      "purpose": "从因子、参数、事件驱动、策略素材到回测记录",
+      "items": [
+        {
+          "id": "microsoft/qlib",
+          "best_for": "搭建可复现的特征、模型和组合研究工作流",
+          "distinctive": "模块化数据、训练、组合及记录",
+          "boundary": "数据时点、复权与交易成本需单独保证"
+        },
+        {
+          "id": "polakowo/vectorbt",
+          "best_for": "快速比较多资产、多参数策略",
+          "distinctive": "向量化广播、交易和回撤统计",
+          "boundary": "组合维度增大占内存；成交假设需明确"
+        },
+        {
+          "id": "heerozh/spectre",
+          "best_for": "研究大规模滚动/横截面因子",
+          "distinctive": "PyTorch/GPU 因子计算及分析",
+          "boundary": "硬件与数据质量影响性能；基准需复现"
+        },
+        {
+          "id": "gridgentoo/quantconnectlean",
+          "best_for": "理解事件驱动订单与成交生命周期",
+          "distinctive": "模块化数据、算法、订单及结果处理",
+          "boundary": "历史 fork 安装很旧；现代版本能力另核"
+        },
+        {
+          "id": "theonetrade/pynecore-strategies",
+          "best_for": "寻找 Pine 策略的 Python 转换研究样本",
+          "distinctive": "策略素材、参数、离线回测结果",
+          "boundary": "按数据时点和 Pine 语义逐一核对转换"
+        },
+        {
+          "id": "kernel-hunter/kandle",
+          "best_for": "Agent 联动行情图、画线和策略测试",
+          "distinctive": "本地 MCP 桥、CSV、图表交互",
+          "boundary": "本地数据与工具权限按任务限定"
+        }
+      ]
+    },
+    {
+      "name": "金融 AI 与策略模型",
+      "purpose": "金融文本模型、强化学习组合及 Agent 研究迭代",
+      "items": [
+        {
+          "id": "ai4finance-foundation/fingpt",
+          "best_for": "金融语料情感、文本理解或微调研究",
+          "distinctive": "领域数据、开源基座、基准任务",
+          "boundary": "模型输出需用当期事实与样本验证"
+        },
+        {
+          "id": "ai4finance-foundation/finrl-trading",
+          "best_for": "研究多策略的选股、仓位及风险模块",
+          "distinctive": "目标权重接口与 RL 研究流程",
+          "boundary": "交易费用、成交约束与样本外表现需实证"
+        },
+        {
+          "id": "ai4finance-foundation/finrl_crypto",
+          "best_for": "研究加密策略的稳健性和过拟合风险",
+          "distinctive": "DRL、超参搜索与交叉验证",
+          "boundary": "数据切分、手续费和泛化不可省略"
+        },
+        {
+          "id": "microsoft/rd-agent",
+          "best_for": "持续生成与评价因子、模型假设",
+          "distinctive": "Agent 驱动研发实验闭环",
+          "boundary": "需明确实验基线与安全执行环境，结果须复核"
+        }
+      ]
+    },
+    {
+      "name": "公司与市场研究",
+      "purpose": "把个股资料或投资问题转换为可阅读、可复核的研究结果",
+      "items": [
+        {
+          "id": "advancingtitans/stock-analysis",
+          "best_for": "做有出处、层次清楚的个股或市场报告",
+          "distinctive": "场景化研究、来源时点、证据分级",
+          "boundary": "证据不足时保留缺口；不替代投资决策"
+        },
+        {
+          "id": "ym3642/stock_analyzer",
+          "best_for": "直观比较单股估值、财务与风险",
+          "distinctive": "Streamlit 图表、DCF、指标与比较",
+          "boundary": "数据覆盖、币种、估值假设需核验"
+        }
+      ]
+    },
+    {
+      "name": "技术指标与图表信号",
+      "purpose": "观察价格结构、市场广度、跨周期指标与交易规则",
+      "items": [
+        {
+          "id": "prasad1612/smart-money-concept",
+          "best_for": "批量标记 OHLCV 的结构和缺口",
+          "distinctive": "Python 市场结构及图形叠加",
+          "boundary": "形态是规则定义，需防时点或重绘误用"
+        },
+        {
+          "id": "handiko/rsi-2-stock-trading-strategy-pinescript",
+          "best_for": "查看短 RSI 与长 EMA 组合策略",
+          "distinctive": "Pine v5、进出场与持仓状态",
+          "boundary": "回测参数、成本和成交时点需另验"
+        },
+        {
+          "id": "aaajiao/rsi--breadth-multi-factor-indicator",
+          "best_for": "合看美股多指数 RSI、量能和宽度",
+          "distinctive": "Pine v6、质量等级和预警锁存",
+          "boundary": "美股指数口径不能直接套 A 股；警报需确认"
+        },
+        {
+          "id": "cantolab/forever-model",
+          "best_for": "查阅高周期缺口与相关资产背离",
+          "distinctive": "跨周期 FVG、SMT、订单块",
+          "boundary": "作者已讨论统计与叙事限制"
+        },
+        {
+          "id": "mabdullahns007/bill-williams-fractal-theory-indicator",
+          "best_for": "理解分形确认、动能及保护规则",
+          "distinctive": "分形、平衡线、AO/AC 与策略回测",
+          "boundary": "确认滞后、重绘和成交时点必须严格区分"
+        },
+        {
+          "id": "roan-maverick/tradingview-indicator-for-ai-agents",
+          "best_for": "将闭合 K 线指标以结构化方式交给 Agent",
+          "distinctive": "Pine 收盘 JSON、Webhook、多周期输入",
+          "boundary": "接收端另建；告警时点和输入来源需核验"
+        }
+      ]
+    },
+    {
+      "name": "Agent 运行与开发工具",
+      "purpose": "选择本地模型、调试宿主和准备策略开发工作流",
+      "items": [
+        {
+          "id": "alexsjones/llmfit",
+          "best_for": "估算本机可运行的模型与量化方案",
+          "distinctive": "硬件识别、内存上下文预算、候选筛选",
+          "boundary": "适配估算不等于实际速度或任务质量"
+        },
+        {
+          "id": "sudiptacmd/homedroid",
+          "best_for": "把闲置 Android 设备作为小型自托管宿主",
+          "distinctive": "模块化服务、SSH/SFTP、本地 AI",
+          "boundary": "设备性能、安全边界和远程访问需核验"
+        },
+        {
+          "id": "ray-lea/argus",
+          "best_for": "追查 Windows 卡顿、文件占用和端口",
+          "distinctive": "资源历史、进程映射、只读 MCP",
+          "boundary": "只读诊断后仍需判断处置，权限按实际环境"
+        },
+        {
+          "id": "theonetrade/pynecore-skills",
+          "best_for": "让 Agent 理解 Pine 转 Python、离线策略研究",
+          "distinctive": "CLI 与离线文档、Pine 语义核对",
+          "boundary": "转换与回测的等价性须逐策略核验"
+        }
+      ]
+    },
+    {
+      "name": "新闻情报与数据仪表盘",
+      "purpose": "发现事件线索、查看行情与产业变化",
+      "items": [
+        {
+          "id": "koala73/worldmonitor",
+          "best_for": "按地理和时间关系查看全球事件",
+          "distinctive": "新闻、地图、交通与市场关联",
+          "boundary": "事件共现不代表因果；看源头与延迟"
+        },
+        {
+          "id": "thebiggavin/marketingdashboard",
+          "best_for": "集中看市场指数、商品、热点及产业数据",
+          "distinctive": "金融大屏、统一报价及缓存",
+          "boundary": "行情源口径、时间和历史范围需确认"
+        }
+      ]
+    },
+    {
+      "name": "工作流编排",
+      "purpose": "从触发到数据处理、人工审核和业务交接",
+      "items": [
+        {
+          "id": "n8n-io/n8n",
+          "best_for": "将事件、API、数据转化和审批连接起来",
+          "distinctive": "可视节点、自定义代码、自托管",
+          "boundary": "配置凭证、执行重试、权限及副作用审查"
+        }
+      ]
+    },
+    {
+      "name": "资源发现与持续策展",
+      "purpose": "快速发现新项目、工具、文章和观点",
+      "items": [
+        {
+          "id": "521xueweihan/hellogithub",
+          "best_for": "定期发现新颖开源项目",
+          "distinctive": "月刊、语言分类、项目入口",
+          "boundary": "策展只是发现线索，需回上游复核"
+        },
+        {
+          "id": "ruanyf/weekly",
+          "best_for": "定期发现科技文章、资源和工具",
+          "distinctive": "周刊、期号、文章及工具分类",
+          "boundary": "观点与事实区分，原站另行核读"
+        }
+      ]
+    },
+    {
+      "name": "音乐相关工具研究",
+      "purpose": "了解生成技术架构与制作管理工作流",
+      "items": [
+        {
+          "id": "multimodal-art-projection/yue",
+          "best_for": "研究音乐生成模型的阶段设计",
+          "distinctive": "计划、语义和声学中间表示",
+          "boundary": "硬件、许可和模型版本需另核"
+        },
+        {
+          "id": "bitwize-music-studio/claude-ai-music-skills",
+          "best_for": "了解音乐制作项目的协作和审核流程",
+          "distinctive": "模块化 skills、资料版本、发布阶段",
+          "boundary": "实际制作、授权与费用必须另行判断"
+        }
+      ]
+    }
+  ],
+  "frontend_dimensions": [
+    "组件/区块",
+    "无障碍行为",
+    "局部动效",
+    "源码/Registry",
+    "Agent 接口",
+    "独立 HTML",
+    "Agent UI",
+    "移动端"
+  ],
+  "frontend": [
+    {
+      "id": "watermeloncorp/watermelon-platform",
+      "name": "Watermelon Platform",
+      "stack": "React / Vite / shadcn",
+      "delivery": "目录、区块源码 / Registry",
+      "choice": "组件发现与代码交付；可作参考目录",
+      "marks": [
+        2,
+        0,
+        2,
+        2,
+        2,
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "jakubantalik/libraries.dev",
+      "name": "Libraries.dev",
+      "stack": "React / 独立 npm 包",
+      "delivery": "参数化效果组件",
+      "choice": "现有组件局部加效果；核 Pro 及模型许可",
+      "marks": [
+        1,
+        0,
+        2,
+        1,
+        1,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "starc007/ui-components",
+      "name": "beUI",
+      "stack": "React / Next.js / React Native",
+      "delivery": "动画组件源码 / Registry",
+      "choice": "丰富预制交互；Web 与 Native 分别核依赖",
+      "marks": [
+        2,
+        1,
+        2,
+        2,
+        2,
+        0,
+        2,
+        2
+      ]
+    },
+    {
+      "id": "heroui-inc/heroui",
+      "name": "HeroUI",
+      "stack": "React / React Aria / Tailwind v4",
+      "delivery": "带主题的复合组件",
+      "choice": "完整产品视觉及交互约定；按设计系统定制",
+      "marks": [
+        2,
+        2,
+        1,
+        1,
+        1,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "cabralorenzo/bencho",
+      "name": "bencho",
+      "stack": "React / shadcn",
+      "delivery": "可复制交互动效区块",
+      "choice": "滑动确认、按钮反馈、细节交互",
+      "marks": [
+        1,
+        0,
+        2,
+        2,
+        1,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "boardui/boardui",
+      "name": "BoardUI",
+      "stack": "React / Next.js / React Aria",
+      "delivery": "Agent UI 源码 / 设计系统",
+      "choice": "侧重聊天、工具结果、表格与仪表盘",
+      "marks": [
+        2,
+        1,
+        1,
+        2,
+        2,
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "id": "radix-ui/primitives",
+      "name": "Radix Primitives",
+      "stack": "React",
+      "delivery": "无默认样式的交互原语",
+      "choice": "自有设计稿、焦点、键盘及受控状态",
+      "marks": [
+        1,
+        2,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "tt-a1i/archify",
+      "name": "Archify",
+      "stack": "Agent Skill / HTML",
+      "delivery": "交互图及解释页",
+      "choice": "架构图、PR 关系图和离线说明页",
+      "marks": [
+        0,
+        0,
+        0,
+        0,
+        2,
+        2,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "genspark-ai/genoffice",
+      "name": "GenOffice",
+      "stack": "桌面套件 / CLI / HTML",
+      "delivery": "单文件网页与可编辑 Office",
+      "choice": "设计 brief 到页面和文档交付",
+      "marks": [
+        1,
+        0,
+        0,
+        0,
+        2,
+        2,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "preline.co",
+      "name": "Preline UI",
+      "stack": "HTML / Tailwind / JavaScript",
+      "delivery": "HTML 区块、模板与插件",
+      "choice": "已有 Tailwind 项目；核初始化与许可",
+      "marks": [
+        2,
+        1,
+        1,
+        2,
+        0,
+        1,
+        0,
+        0
+      ]
+    }
+  ]
+}

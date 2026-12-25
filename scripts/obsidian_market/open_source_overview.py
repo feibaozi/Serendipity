@@ -128,6 +128,16 @@ def apply_reader_profile(row, document, names):
 
 
 def refresh(root, inputs, watch_pages=()):
+    from . import open_source_selection
+
+    selection_enabled = safe_path(root, open_source_selection.CONFIG).is_file()
+    frontend_ids = set()
+    if selection_enabled:
+        frontend_ids = {row["id"] for row in open_source_selection.selection_config(root)["frontend"]}
+        watch_pages = list(watch_pages)
+        if not any(page == open_source_selection.FRONT_PAGE for page, *_ in watch_pages):
+            watch_pages.append((open_source_selection.FRONT_PAGE, "前端制作类项目",
+                                "前端与 UI 组件", ("U1", "U2", "U3", "U4")))
     rows, names = read_catalog(inputs)
     state = json.loads(safe_path(root, MANIFEST).read_bytes())
     entries = state["current"]
@@ -181,27 +191,28 @@ def refresh(root, inputs, watch_pages=()):
         "",
         f"- 领域 · {counts(fields)}", f"- 形态 · {counts(shapes)}",
         f"- 能力待核 · {sum(not row['labels'] for row in rows.values())} 项", "",
-        "## 按需求找候选", "",
     ]
-    for key in ("A2", "U1", "U2", "O2"):
-        candidates = [links[identity] for identity, row in rows.items() if key in row["abilities"]]
-        if candidates:
-            lines.append(f"- **{names[key]}** · " + "、".join(candidates))
-    reviewed_functions = {}
-    for identity, row in rows.items():
-        if row["primary"] not in names.values() and row["primary"] != "待核":
-            reviewed_functions.setdefault(row["primary"], []).append(links[identity])
-    for function, candidates in reviewed_functions.items():
-        lines.append(f"- **{function}** · " + "、".join(candidates))
-    columns = ("U1", "U2", "U3", "U4")
-    lines += ["", "## 前端与 UI 能力对照", "", "✓ 表示固定索引明确标注该能力。",
-              "", "| 项目 | " + " | ".join(names[key] for key in columns) + " |",
-              "| --- | --- | --- | --- | --- |"]
-    for identity, row in rows.items():
-        if row["group"] == "frontend-ui":
-            marks = ["✓" if key in row["abilities"] else "待核" for key in columns]
-            project_link = f"[{row['name']}]({link_from(OVERVIEW, state['projects'][identity])})"
-            lines.append("| " + " | ".join([project_link, *marks]) + " |")
+    if not selection_enabled:
+        lines.extend(["## 按需求找候选", ""])
+        for key in ("A2", "U1", "U2", "O2"):
+            candidates = [links[identity] for identity, row in rows.items() if key in row["abilities"]]
+            if candidates:
+                lines.append(f"- **{names[key]}** · " + "、".join(candidates))
+        reviewed_functions = {}
+        for identity, row in rows.items():
+            if row["primary"] not in names.values() and row["primary"] != "待核":
+                reviewed_functions.setdefault(row["primary"], []).append(links[identity])
+        for function, candidates in reviewed_functions.items():
+            lines.append(f"- **{function}** · " + "、".join(candidates))
+        columns = ("U1", "U2", "U3", "U4")
+        lines += ["", "## 前端与 UI 能力对照", "", "✓ 表示固定索引明确标注该能力。",
+                  "", "| 项目 | " + " | ".join(names[key] for key in columns) + " |",
+                  "| --- | --- | --- | --- | --- |"]
+        for identity, row in rows.items():
+            if row["group"] == "frontend-ui":
+                marks = ["✓" if key in row["abilities"] else "待核" for key in columns]
+                project_link = f"[{row['name']}]({link_from(OVERVIEW, state['projects'][identity])})"
+                lines.append("| " + " | ".join([project_link, *marks]) + " |")
     lines += ["", "## 项目索引", ""]
     for field in fields:
         items = [f"{links[identity]}（{row['stars']:,}）" if row.get("stars") is not None else links[identity]
@@ -214,7 +225,8 @@ def refresh(root, inputs, watch_pages=()):
             raise ValueError("watch_page_must_be_created_on_request")
         matched = [f"- {links[identity]} · {row['tagline']}"
                    for identity, row in rows.items()
-                   if row["field"] == field and set(keys).intersection(row["abilities"])]
+                   if (row["field"] == field and set(keys).intersection(row["abilities"]))
+                   or (page == open_source_selection.FRONT_PAGE and identity in frontend_ids)]
         write(root, page, block(existing, "\n".join(["## 当前项目", "", *matched])))
         outputs.append(page)
         watch_links.append(f"- {wiki(page, title)}")
@@ -226,7 +238,9 @@ def refresh(root, inputs, watch_pages=()):
     if read_optional(root, BASE) is None:
         write(root, BASE, (CANDIDATE / Path(BASE).name).read_bytes())
     write(root, CHART, chart(rows.values(), fields, capabilities))
-    return outputs
+    if selection_enabled:
+        outputs.extend(open_source_selection.render(root))
+    return list(dict.fromkeys(outputs))
 
 
 def integrate(root, source, inputs, watch_pages=()):
@@ -281,7 +295,9 @@ def publish(stage, control):
 
 
 def allowed_output(name):
-    return name in {"首页.md", README, BASE, OVERVIEW, CHART, MANIFEST, f"{ZONE}/{SKILL}"} or (
+    from .open_source_selection import CONFIG, FAMILY_CHART, FRONT_CHART
+
+    return name in {CONFIG, FAMILY_CHART, FRONT_CHART, "首页.md", README, BASE, OVERVIEW, CHART, MANIFEST, f"{ZONE}/{SKILL}"} or (
         name.startswith((f"{ZONE}/项目档案/", f"{ZONE}/来源/导入原件/",
                          f"{ZONE}/skills/starred-repo-library/", f"{ZONE}/维护记录/GitHub 星标 ")) or
         name == f"{ENTRY}/GitHub 星标待办.json" or
