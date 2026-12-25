@@ -17,7 +17,37 @@ properties:
     displayName: 功能
   note.capabilities:
     displayName: 能力
+  note.selection_name:
+    displayName: 项目名称
+  note.selection_family:
+    displayName: 功能分类
+  note.tech_stack:
+    displayName: 技术栈
+  note.selection_best_for:
+    displayName: 适用场景
+  note.selection_distinctive:
+    displayName: 关键差异
+  note.selection_boundary:
+    displayName: 使用边界
 views:
+  - type: table
+    name: 项目筛选
+    order: [file.name, note.selection_name, note.selection_family, note.tech_stack, note.capabilities, note.stars, note.stars_as_of]
+    sort:
+      - property: note.stars
+        direction: DESC
+  - type: table
+    name: 自由对比
+    order: [file.name, note.selection_name, note.tech_stack, note.functions, note.capabilities, note.selection_best_for, note.selection_distinctive, note.selection_boundary, note.stars, note.stars_as_of]
+  - type: table
+    name: Stars 排行
+    filters:
+      and:
+        - note.stars != null
+    order: [file.name, note.selection_name, note.selection_family, note.stars, note.stars_as_of]
+    sort:
+      - property: note.stars
+        direction: DESC
   - type: table
     name: 按领域
     groupBy:

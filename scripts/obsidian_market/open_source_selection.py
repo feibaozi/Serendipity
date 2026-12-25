@@ -6,13 +6,34 @@ from pathlib import Path
 
 from .delivery import safe_path
 from .open_source_import import CATALOG, MANIFEST, ZONE, link_from, repository
-from .open_source_overview import OVERVIEW, wiki, write
+from .open_source_overview import OVERVIEW, BASE, wiki, write
 
 CONFIG = f"{ZONE}/项目选型分类.json"
 FAMILY_CHART = f"{ZONE}/项目选型分类图.svg"
 FRONT_CHART = f"{ZONE}/长期页/前端能力对照图.svg"
 FRONT_PAGE = f"{ZONE}/长期页/前端制作类项目.md"
 BEGIN, END = "<!-- selection:begin -->", "<!-- selection:end -->"
+PROPERTY_BEGIN, PROPERTY_END = "# selection:begin", "# selection:end"
+
+
+def selection_properties(document, fields):
+    if not document.startswith("---\n"):
+        raise ValueError("missing_project_frontmatter")
+    header, boundary, body = document[4:].partition("\n---\n")
+    if not boundary:
+        raise ValueError("invalid_project_frontmatter")
+    if PROPERTY_BEGIN in header or PROPERTY_END in header:
+        if header.count(PROPERTY_BEGIN) != 1 or header.count(PROPERTY_END) != 1:
+            raise ValueError("invalid_selection_properties")
+        before, _, rest = header.partition(PROPERTY_BEGIN)
+        _, boundary, after = rest.partition(PROPERTY_END)
+        if not boundary:
+            raise ValueError("invalid_selection_properties")
+        header = (before + after).strip("\n")
+    if any(line.partition(":")[0] in fields for line in header.splitlines()):
+        raise ValueError("selection_property_conflict")
+    values = [f"{key}: {json.dumps(value, ensure_ascii=False)}" for key, value in fields.items()]
+    return "\n".join(["---", header, PROPERTY_BEGIN, *values, PROPERTY_END, "---", body])
 
 
 def selection_config(root):
@@ -134,10 +155,15 @@ def render(root):
         "## 按任务查找工具", "",
         f"覆盖 **{len(state['projects'])} 个 GitHub 项目**和 **{len(project_paths) - len(state['projects'])} 个独立网站**。",
         "首要功能按一个项目计一次；同类对照基于已采纳的项目档案，适用场景属于选型判断。项目名称可点击回查。",
-        "",
+        "", "## 交互式筛选与自由对比", "",
+        f"[[{BASE}|打开完整项目筛选与横向对比]]。筛选视图可按功能分类、技术栈、能力和 Stars 组合条件，列表属性使用包含条件。切换到「自由对比」，在筛选器中对「项目名称」添加任意多个等于条件，用 OR（任一）连接；删除条件即可换一组。各视图条件独立。",
+        "Stars 仅为有日期的快照，空值代表无可比数据；技术栈空白表示待核。", "",
+        f"![[{BASE}#项目筛选]]", "",
+        "## 功能分类索引", "",
         "| 首要功能 | 数量 | 适用任务 |", "| --- | ---: | --- |",
     ]
     detail = []
+    metadata = {}
     for family in config["families"]:
         items = family["items"]
         title = family["name"]
@@ -152,6 +178,13 @@ def render(root):
             if key in seen or key not in project_paths:
                 raise ValueError(f"invalid_selection_identity: {key}")
             seen.add(key)
+            metadata[key] = {
+                "selection_family": title, "tech_stack": item.get("tech_stack", []),
+                "selection_best_for": item["best_for"], "selection_distinctive": item["distinctive"],
+                "selection_boundary": item["boundary"],
+            }
+            if "path" in item:
+                metadata[key].update({field: item[field] for field in ("functions", "capabilities") if field in item})
             link = f"[{names[key]}]({link_from(OVERVIEW, project_paths[key])})"
             detail.append(f"| {link} | {item['best_for']} | {item['distinctive']} | {item['boundary']} |")
     unclassified = sorted(set(project_paths) - seen)
@@ -202,6 +235,15 @@ def render(root):
         FAMILY_CHART: family_graph(counts),
         FRONT_CHART: frontend_graph(dims, frontend),
     }
+    for key, path in project_paths.items():
+        fields = {"selection_name": names[key], **metadata.get(key, {
+            "selection_family": "待归类", "tech_stack": [], "selection_best_for": None,
+            "selection_distinctive": None, "selection_boundary": None,
+        })}
+        document = safe_path(root, path).read_text(encoding="utf-8")
+        updated = selection_properties(document, fields)
+        if updated != document:
+            outputs[path] = updated
     for path, content in outputs.items():
         write(root, path, content.encode("utf-8"))
     return list(outputs)
