@@ -24,10 +24,12 @@ import {
   getDefaultRangeKey,
   getDefaultVisibleBars,
   ProMarketChart,
+  resolveIntradayRangeQuery,
   resolveRangeQuery,
   type ProChartPeriod,
   type ProChartRangeKey,
   type ProCustomDateRange,
+  type ProIntradayRangeKey,
   type ProKlineBar,
 } from './pro';
 
@@ -88,6 +90,9 @@ export default function TradingViewKlineChart({
 
   const [intradayDate, setIntradayDate] = useState<string | null>(null);
   const [drilledFromDaily, setDrilledFromDaily] = useState(false);
+  const [intradayRangeKey, setIntradayRangeKey] = useState<ProIntradayRangeKey>('1D');
+  const [intradayCustomRange, setIntradayCustomRange] = useState<ProCustomDateRange | null>(null);
+  const [intradayOverlaySymbols, setIntradayOverlaySymbols] = useState<string[]>([]);
   const [intradayData, setIntradayData] = useState<CockpitIntradayData | null>(null);
   const [intradayLoading, setIntradayLoading] = useState(false);
   const [intradayError, setIntradayError] = useState<string | null>(null);
@@ -101,6 +106,7 @@ export default function TradingViewKlineChart({
     setIntradayData(null);
     setIntradayError(null);
     setIntradayDate(null);
+    setIntradayCustomRange(null);
     setDrilledFromDaily(false);
     setFetchedBars(null);
     setRangeTruncated(false);
@@ -173,7 +179,7 @@ export default function TradingViewKlineChart({
     };
   }, [symbol, period, rangeKey, customRange]);
 
-  // Lazy fetch 1m intraday when user switches to '1m' (supports double-clicked historical date)
+  // Lazy fetch 1m/multi-day intraday when user switches to '1m' (supports double-clicked historical date)
   useEffect(() => {
     if (period !== '1m' || !symbol) return undefined;
     let active = true;
@@ -181,13 +187,24 @@ export default function TradingViewKlineChart({
       (fetchedBars && fetchedBars.length ? fetchedBars[fetchedBars.length - 1].time.slice(0, 10) : undefined) ||
       (fallbackDailyBars.length ? fallbackDailyBars[fallbackDailyBars.length - 1].time : undefined);
     const targetDay = intradayDate || latestDay;
+    const iq = resolveIntradayRangeQuery(intradayRangeKey, intradayCustomRange, targetDay);
     setIntradayLoading(true);
     setIntradayError(null);
-    fetchCockpitIntraday({ symbol, tradeDate: targetDay, freq: '1m', assetType: 'stock', includeFlow: true })
+    fetchCockpitIntraday({
+      symbol,
+      tradeDate: iq.tradeDate,
+      startDate: iq.startDate,
+      endDate: iq.endDate,
+      days: iq.days,
+      freq: '1m',
+      assetType: 'stock',
+      overlaySymbols: intradayOverlaySymbols,
+      includeFlow: true,
+    })
       .then((res) => {
         if (!active) return;
         if (!res.ok || !res.data) {
-          setIntradayError(res.error || '当日 1m 分时数据暂不可用');
+          setIntradayError(res.error || '分时数据暂不可用');
           setIntradayData(null);
           return;
         }
@@ -195,7 +212,7 @@ export default function TradingViewKlineChart({
       })
       .catch((err) => {
         if (!active) return;
-        setIntradayError(err instanceof Error ? err.message : '加载 1m 分时失败');
+        setIntradayError(err instanceof Error ? err.message : '加载分时失败');
         setIntradayData(null);
       })
       .finally(() => {
@@ -204,7 +221,16 @@ export default function TradingViewKlineChart({
     return () => {
       active = false;
     };
-  }, [period, symbol, intradayDate, fallbackDailyBars, fetchedBars]);
+  }, [
+    period,
+    symbol,
+    intradayDate,
+    intradayRangeKey,
+    intradayCustomRange,
+    intradayOverlaySymbols,
+    fallbackDailyBars,
+    fetchedBars,
+  ]);
 
   const handlePeriodChange = useCallback(
     (next: ProChartPeriod) => {
@@ -248,6 +274,8 @@ export default function TradingViewKlineChart({
       onPeriodChange={handlePeriodChange}
       onDrillIntraday={(clickedDay) => {
         setIntradayDate(clickedDay);
+        setIntradayRangeKey('1D');
+        setIntradayCustomRange(null);
         setDrilledFromDaily(true);
         setPeriod('1m');
       }}
@@ -279,6 +307,18 @@ export default function TradingViewKlineChart({
       intradayData={intradayData}
       intradayLoading={intradayLoading}
       intradayError={intradayError}
+      intradayRangeKey={intradayRangeKey}
+      onIntradayRangeKeyChange={(next) => {
+        setIntradayRangeKey(next);
+        if (next !== 'CUSTOM') setIntradayCustomRange(null);
+      }}
+      intradayCustomRange={intradayCustomRange}
+      onIntradayCustomRangeChange={(next) => {
+        setIntradayCustomRange(next);
+        setIntradayRangeKey(next ? 'CUSTOM' : '1D');
+      }}
+      intradayOverlaySymbols={intradayOverlaySymbols}
+      onIntradayOverlaySymbolsChange={setIntradayOverlaySymbols}
       autoFetchOverlays={true}
       defaultSubPanes={['volume', 'macd']}
       height={540}

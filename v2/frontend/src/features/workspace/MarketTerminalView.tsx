@@ -33,9 +33,11 @@ import {
   getAssetPricePrecision,
   getDefaultRangeKey,
   getDefaultVisibleBars,
+  resolveIntradayRangeQuery,
   resolveRangeQuery,
   type ProChartRangeKey,
   type ProCustomDateRange,
+  type ProIntradayRangeKey,
   type ProKlineBar,
 } from '../../components/charts/pro';
 import ChipProfileStrip from '../../components/charts/ChipProfileStrip';
@@ -139,6 +141,9 @@ export default function MarketTerminalView({
   const [replayDate, setReplayDate] = useState<string>(tradeDate || '');
   const [intradayDate, setIntradayDate] = useState<string>(tradeDate || '');
   const [drilledFromDaily, setDrilledFromDaily] = useState<boolean>(false);
+  const [intradayRangeKey, setIntradayRangeKey] = useState<ProIntradayRangeKey>('1D');
+  const [intradayCustomRange, setIntradayCustomRange] = useState<ProCustomDateRange | null>(null);
+  const [intradayOverlaySymbols, setIntradayOverlaySymbols] = useState<string[]>([]);
 
   const [statusData, setStatusData] = useState<CockpitStatusData | null>(null);
   const [catalog, setCatalog] = useState<CockpitInstrumentCatalog | null>(null);
@@ -262,11 +267,20 @@ export default function MarketTerminalView({
     setLoading(true);
     setError(null);
     if (mode === '1m') {
+      const iq = resolveIntradayRangeQuery(
+        intradayRangeKey,
+        intradayCustomRange,
+        intradayDate || replayDate || undefined,
+      );
       fetchCockpitIntraday({
         symbol,
-        tradeDate: intradayDate || replayDate || undefined,
+        tradeDate: iq.tradeDate,
+        startDate: iq.startDate,
+        endDate: iq.endDate,
+        days: iq.days,
         freq: '1m',
         assetType,
+        overlaySymbols: intradayOverlaySymbols,
         includeFlow: true,
       })
         .then((res) => {
@@ -317,7 +331,20 @@ export default function MarketTerminalView({
     return () => {
       active = false;
     };
-  }, [symbol, assetType, mode, rangeKey, customRange, replayDate, intradayDate, macroOverlay, intradaySubPane]);
+  }, [
+    symbol,
+    assetType,
+    mode,
+    rangeKey,
+    customRange,
+    replayDate,
+    intradayDate,
+    intradayRangeKey,
+    intradayCustomRange,
+    intradayOverlaySymbols,
+    macroOverlay,
+    intradaySubPane,
+  ]);
 
   const isIntraday = mode === '1m';
   const compareFreq: CompareFreq =
@@ -440,6 +467,8 @@ export default function MarketTerminalView({
   const handleDrillIntoIntraday = (clickedDay: string) => {
     if (!clickedDay) return;
     setIntradayDate(clickedDay);
+    setIntradayRangeKey('1D');
+    setIntradayCustomRange(null);
     setDrilledFromDaily(true);
     setMode('1m');
     onTerminalStateChange?.({
@@ -1430,28 +1459,42 @@ export default function MarketTerminalView({
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <Clock size={14} style={{ color: 'var(--accent)' }} />
-                  <span>
-                    正在回放 <strong>{intradayData?.trade_date || intradayDate}</strong> 1 分钟分时
-                    {intradayData?.points?.length ? `（${intradayData.points.length} 根 · 成交额 ${fmtAmountPlain(intradayData.total_amount_yuan)}）` : ''}
-                  </span>
+                  {(intradayData?.days_count ?? 1) > 1 ? (
+                    <span>
+                      正在查看 <strong>{intradayData?.start_date} ~ {intradayData?.end_date}</strong> 连续{' '}
+                      <strong>{intradayData?.days_count}</strong> 日分时
+                      {intradayData?.points?.length
+                        ? `（${intradayData.effective_freq ?? '1m'} · ${intradayData.points.length.toLocaleString()} 根 · 成交额 ${fmtAmountPlain(intradayData.total_amount_yuan)}）`
+                        : ''}
+                    </span>
+                  ) : (
+                    <span>
+                      正在回放 <strong>{intradayData?.trade_date || intradayDate}</strong> 1 分钟分时
+                      {intradayData?.points?.length ? `（${intradayData.points.length} 根 · 成交额 ${fmtAmountPlain(intradayData.total_amount_yuan)}）` : ''}
+                    </span>
+                  )}
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    className="quiet-button px-2 py-0.5 text-xs"
-                    disabled={!intradayData?.prev_trade_date}
-                    onClick={() => intradayData?.prev_trade_date && setIntradayDate(intradayData.prev_trade_date)}
-                  >
-                    ← 前一日分时
-                  </button>
-                  <button
-                    type="button"
-                    className="quiet-button px-2 py-0.5 text-xs"
-                    disabled={!intradayData?.next_trade_date}
-                    onClick={() => intradayData?.next_trade_date && setIntradayDate(intradayData.next_trade_date)}
-                  >
-                    后一日分时 →
-                  </button>
+                  {(intradayData?.days_count ?? 1) <= 1 && (
+                    <>
+                      <button
+                        type="button"
+                        className="quiet-button px-2 py-0.5 text-xs"
+                        disabled={!intradayData?.prev_trade_date}
+                        onClick={() => intradayData?.prev_trade_date && setIntradayDate(intradayData.prev_trade_date)}
+                      >
+                        ← 前一日分时
+                      </button>
+                      <button
+                        type="button"
+                        className="quiet-button px-2 py-0.5 text-xs"
+                        disabled={!intradayData?.next_trade_date}
+                        onClick={() => intradayData?.next_trade_date && setIntradayDate(intradayData.next_trade_date)}
+                      >
+                        后一日分时 →
+                      </button>
+                    </>
+                  )}
                   {intradayData?.trade_date && intradayData.trade_date !== replayDate && (
                     <button
                       type="button"
@@ -1544,6 +1587,18 @@ export default function MarketTerminalView({
                 intradayData={intradayData}
                 intradayLoading={loading && isIntraday}
                 intradayError={isIntraday ? error : null}
+                intradayRangeKey={intradayRangeKey}
+                onIntradayRangeKeyChange={(next) => {
+                  setIntradayRangeKey(next);
+                  if (next !== 'CUSTOM') setIntradayCustomRange(null);
+                }}
+                intradayCustomRange={intradayCustomRange}
+                onIntradayCustomRangeChange={(next) => {
+                  setIntradayCustomRange(next);
+                  setIntradayRangeKey(next ? 'CUSTOM' : '1D');
+                }}
+                intradayOverlaySymbols={intradayOverlaySymbols}
+                onIntradayOverlaySymbolsChange={setIntradayOverlaySymbols}
                 autoFetchOverlays={resolvedAssetKind === 'stock'}
                 defaultSubPanes={
                   resolvedAssetKind === 'stock'
@@ -1613,7 +1668,7 @@ export default function MarketTerminalView({
             )}
 
             {/* Intraday Tick-Level Flow Summary Strip */}
-            {isIntraday && intradaySubPane === 'flow' && intradayData?.intraday_flow?.ready && (
+            {isIntraday && intradaySubPane === 'flow' && intradayData?.intraday_flow?.ready && intradayData.intraday_flow.summary && (
               <div
                 className="rounded-xl border p-3 space-y-2 text-xs"
                 style={{ background: 'var(--surface-2)', borderColor: 'var(--border-subtle)' }}
