@@ -12,6 +12,7 @@ def main():
     database = Path("D:/数据/SerendipityDATAbase/qdc_market.sqlite")
     library = project / "v2/frontend/node_modules/echarts/dist/echarts.min.js"
     archive = Path("D:/个人知识库/分区/Serendipity/来源/动态图版本")
+    vault = Path("D:/个人知识库")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--isolation-root", type=Path, help="验收包目录（含 vault）")
     parser.add_argument("--replay", action="store_true", help="读取隔离包内的 QDC 回放副本")
@@ -23,6 +24,7 @@ def main():
         if not root.is_relative_to(project / "v2/docs/audits") or not (root/"vault/vault.json").is_file():
             parser.error("需要 audits 内已登记的隔离库")
         archive = root / "vault/分区/Serendipity/来源/动态图版本"
+        vault = root / "vault"
         port = 8896
         if args.replay:
             qdc = root / "replay-qdc"
@@ -42,7 +44,7 @@ def main():
     print(f"QDC 市场库（只读）：{database}")
     print("正在启动知识库图表。请保留本窗口，关闭窗口即可停止服务。", flush=True)
     try:
-        serve(database, archive, library, port, "qdc", qdc)
+        serve(database, archive, library, port, "qdc", qdc, project_vault=vault)
     except OSError as error:
         if getattr(error, "winerror", None) == 10048:
             raise SystemExit(f"图表端口 {port} 已被占用，请检查已打开的服务窗口。")

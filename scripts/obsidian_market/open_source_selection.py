@@ -14,6 +14,12 @@ FRONT_CHART = f"{ZONE}/长期页/前端能力对照图.svg"
 FRONT_PAGE = f"{ZONE}/长期页/前端制作类项目.md"
 BEGIN, END = "<!-- selection:begin -->", "<!-- selection:end -->"
 PROPERTY_BEGIN, PROPERTY_END = "# selection:begin", "# selection:end"
+COMPARE_GUIDE = "\n".join([
+    "组合筛选后直接勾选项目，能力对照表实时生成。双击知识库根目录或桌面的「启动知识库图表」即可使用，项目入库后点击面板「刷新项目」读取最新公开档案。",
+    "", "[在独立窗口打开对比面板](http://127.0.0.1:8874/projects/compare)", "",
+    '<iframe src="http://127.0.0.1:8874/projects/compare" width="100%" height="980" style="border:0;" title="项目选型对比"></iframe>', "",
+    f"[[{BASE}|打开完整项目 Bases]]，可继续使用原生分类、排序和持久筛选。",
+])
 
 
 def selection_properties(document, fields):
@@ -156,7 +162,7 @@ def render(root):
         f"覆盖 **{len(state['projects'])} 个 GitHub 项目**和 **{len(project_paths) - len(state['projects'])} 个独立网站**。",
         "首要功能按一个项目计一次；同类对照基于已采纳的项目档案，适用场景属于选型判断。项目名称可点击回查。",
         "", "## 交互式筛选与自由对比", "",
-        f"[[{BASE}|打开完整项目筛选与横向对比]]。筛选视图可按功能分类、技术栈、能力和 Stars 组合条件，列表属性使用包含条件。切换到「自由对比」，在筛选器中对「项目名称」添加任意多个等于条件，用 OR（任一）连接；删除条件即可换一组。各视图条件独立。",
+        COMPARE_GUIDE,
         "Stars 仅为有日期的快照，空值代表无可比数据；技术栈空白表示待核。", "",
         f"![[{BASE}#项目筛选]]", "",
         "## 功能分类索引", "",

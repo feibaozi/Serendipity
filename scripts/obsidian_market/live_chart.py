@@ -466,7 +466,7 @@ def snapshot(database, archive, series, source_mode='synthetic', window='5y', qd
 
 
 def serve(database, archive, library, port, source_mode='synthetic', qdc_root=None,
-          published_selection=None):
+          published_selection=None, project_vault=None):
     if source_mode == 'published_daily' and qdc_root is not None:
         raise ValueError('Published daily charts use the explicit platform database selection')
     available_series = PUBLISHED_DAILY_SERIES if source_mode == 'published_daily' else (
@@ -487,7 +487,14 @@ def serve(database, archive, library, port, source_mode='synthetic', qdc_root=No
         def do_GET(self):
             route = urlsplit(self.path).path
             try:
-                if route == '/echarts.js':
+                if route == '/projects/compare' and project_vault is not None:
+                    body = Path(__file__).with_name('project_compare.html').read_bytes()
+                    mime = 'text/html; charset=utf-8'
+                elif route == '/projects/catalog' and project_vault is not None:
+                    from .project_compare import catalog
+                    body = json.dumps(catalog(project_vault), ensure_ascii=False, allow_nan=False).encode('utf-8')
+                    mime = 'application/json; charset=utf-8'
+                elif route == '/echarts.js':
                     body, mime = library.read_bytes(), 'text/javascript'
                 elif route.startswith('/chart/'):
                     series = route.rsplit('/', 1)[1]

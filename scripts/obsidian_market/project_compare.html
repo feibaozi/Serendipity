@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>项目选型对比</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:16px;color:#20313b;background:#fff;font:14px/1.5 system-ui,"Microsoft YaHei",sans-serif}h2{margin:0;font-size:20px}h3{margin:12px 0 6px;font-size:15px}p{margin:5px 0;color:#536773}button,input,select{font:inherit;color:inherit;border:1px solid #bdcbd0;background:white;border-radius:6px;padding:7px}button{cursor:pointer}button:hover{background:#e9f3f1}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #087e78;outline-offset:2px}header,.bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between}.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px;margin:12px 0}label{display:grid;gap:4px;font-weight:600}label input,label select{width:100%;min-width:0;font-weight:400}.list{max-height:265px;overflow:auto;border:1px solid #d8e1e5;border-radius:8px}.list label{display:flex;align-items:center;gap:9px;border-bottom:1px solid #e6ecee;padding:8px 10px;font-weight:400;cursor:pointer}.list label:hover{background:#f1f8f7}.list input{width:auto;accent-color:#087e78}.name{font-weight:650}.meta{color:#647781;font-size:12px;margin-left:auto;text-align:right}.selected{display:flex;gap:6px;flex-wrap:wrap;min-height:28px}.selected button{padding:3px 8px;background:#e8f4f1}.table-wrap{overflow:auto;border:1px solid #d8e1e5;border-radius:8px;margin-top:8px}table{border-collapse:separate;border-spacing:0;width:100%;table-layout:auto}th,td{padding:9px 10px;vertical-align:top;border-bottom:1px solid #e1e8eb;border-right:1px solid #e1e8eb;min-width:165px;text-align:left;overflow-wrap:anywhere}th:first-child,td:first-child{position:sticky;left:0;min-width:108px;width:108px;background:#f5f8f9;z-index:1}thead th{background:#e6f2f0}.mark{font-weight:650}.yes{color:#146c50;background:#ebf7ef}.partial{color:#8c620d;background:#fff8e6}.unknown{color:#677983}.error{color:#a22222}.empty{padding:10px;color:#61727a}a{color:#096e71}small{color:#586b75}#status{font-weight:600}@media(max-width:420px){body{padding:9px}.filters{grid-template-columns:repeat(2,minmax(0,1fr))}.meta{max-width:44%}}
+</style></head><body>
+<header><h2>项目选型对比</h2><button id="refresh">刷新项目</button></header>
+<p>组合筛选后直接勾选项目。切换筛选条件仍保留已选项目。</p>
+<div class="filters">
+ <label>关键词<input id="query" type="search" placeholder="项目名称或功能"></label>
+ <label>功能分类<select id="family"><option value="">全部</option></select></label>
+ <label>技术栈<select id="tech"><option value="">全部</option></select></label>
+ <label>能力<select id="capability"><option value="">全部</option></select></label>
+ <label>最低 Stars<input id="minstars" type="number" min="0" step="1" placeholder="不限"></label>
+ <label>排序<select id="sort"><option value="stars">Stars 从高到低</option><option value="name">名称</option></select></label>
+</div>
+<div class="bar"><span id="status" aria-live="polite">正在读取项目…</span><button id="reset">清除筛选</button></div>
+<div id="list" class="list" aria-label="候选项目"></div>
+<div class="bar"><h3>已选项目 <span id="count">0</span></h3><button id="clear">清空选择</button></div>
+<div id="selected" class="selected" aria-live="polite"></div>
+<h3>能力对照表</h3><small>● 明确支持　◐ 部分或间接支持　— 当前档案未建立该能力依据。Stars 为带日期快照。</small>
+<div id="comparison" class="table-wrap" aria-live="polite"></div>
+<script>
+const $ = id => document.getElementById(id);
+let projects = [], dimensions = [], selected = new Set(), vaultName = '';
+
+function make(tag, text, cls) {
+    const element = document.createElement(tag);
+    if (text !== undefined) element.textContent = text;
+    if (cls) element.className = cls;
+    return element;
+}
+
+const unique = items => [...new Set(items.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'zh-CN'));
+
+function options(id, items) {
+    const element = $(id);
+    const previous = element.value;
+    element.replaceChildren(new Option('全部', ''), ...unique(items).map(value => new Option(value, value)));
+    if ([...element.options].some(option => option.value === previous)) element.value = previous;
+}
+
+function matches(project) {
+    const query = $('query').value.trim().toLowerCase();
+    const min = $('minstars').value;
+    const searchable = [project.name, project.family, project.primary, ...project.functions,
+        ...project.capabilities, ...project.tech, project.best_for].join(' ').toLowerCase();
+    return (!query || searchable.includes(query))
+        && (!$('family').value || project.family === $('family').value)
+        && (!$('tech').value || project.tech.includes($('tech').value))
+        && (!$('capability').value || project.capabilities.includes($('capability').value))
+        && (!min || (typeof project.stars === 'number' && project.stars >= Number(min)));
+}
+
+function renderList() {
+    const rows = projects.filter(matches);
+    rows.sort((a, b) => $('sort').value === 'name'
+        ? a.name.localeCompare(b.name, 'zh-CN')
+        : (b.stars ?? -1) - (a.stars ?? -1) || a.name.localeCompare(b.name, 'zh-CN'));
+    $('status').textContent = `${rows.length} / ${projects.length} 个项目`;
+    const list = $('list');
+    list.replaceChildren();
+    if (!rows.length) list.append(make('div', '没有符合条件的项目', 'empty'));
+    for (const project of rows) {
+        const label = make('label');
+        const check = make('input');
+        check.type = 'checkbox';
+        check.checked = selected.has(project.id);
+        check.setAttribute('aria-label', project.name);
+        check.addEventListener('change', () => {
+            if (check.checked) selected.add(project.id);
+            else selected.delete(project.id);
+            renderComparison();
+        });
+        const stars = project.stars == null ? 'Stars 待核' : `${project.stars.toLocaleString()} ★`;
+        label.append(check, make('span', project.name, 'name'), make('span', `${project.family} · ${stars}`, 'meta'));
+        list.append(label);
+    }
+}
+
+function renderComparison() {
+    const rows = [...selected].map(id => projects.find(project => project.id === id)).filter(Boolean);
+    $('count').textContent = rows.length;
+    const chips = $('selected');
+    chips.replaceChildren();
+    for (const project of rows) {
+        const button = make('button', project.name + ' ×');
+        button.setAttribute('aria-label', '移除 ' + project.name);
+        button.onclick = () => {
+            selected.delete(project.id);
+            renderList();
+            renderComparison();
+        };
+        chips.append(button);
+    }
+    const box = $('comparison');
+    box.replaceChildren();
+    if (!rows.length) {
+        box.append(make('div', '勾选项目后，在这里查看逐列对比。', 'empty'));
+        return;
+    }
+    const table = make('table');
+    const head = make('thead');
+    const headers = make('tr');
+    headers.append(make('th', '对比维度'));
+    for (const project of rows) headers.append(make('th', project.name));
+    head.append(headers);
+    const body = make('tbody');
+    table.append(head, body);
+    const marks = {2: '● 明确支持', 1: '◐ 部分支持', 0: '— 待核'};
+    function addRow(name, valueForProject) {
+        const row = make('tr');
+        row.append(make('th', name));
+        for (const project of rows) {
+            const value = valueForProject(project);
+            const cell = make('td', Array.isArray(value) ? (value.join('、') || '待核') : (value ?? '待核'));
+            if (value === marks[2]) cell.className = 'mark yes';
+            if (value === marks[1]) cell.className = 'mark partial';
+            if (value === marks[0]) cell.className = 'unknown';
+            row.append(cell);
+        }
+        body.append(row);
+    }
+    const fields = [ ['功能分类', 'family'], ['主要功能', 'primary'], ['技术栈', 'tech'],
+        ['功能', 'functions'], ['已核能力', 'capabilities'], ['交付方式', 'delivery'],
+        ['适用场景', 'best_for'], ['关键区别', 'distinctive'], ['使用边界', 'boundary'] ];
+    for (const [title, key] of fields) addRow(title, project => project[key]);
+    addRow('Stars 快照', project => project.stars == null ? '待核'
+        : project.stars.toLocaleString() + (project.stars_date ? ' · ' + project.stars_date : ''));
+    if (rows.some(project => project.matrix)) {
+        for (const dimension of dimensions) addRow(dimension, project => marks[project.matrix?.[dimension]] ?? marks[0]);
+    }
+    for (const capability of unique(rows.flatMap(project => project.capabilities))) {
+        addRow(capability, project => project.capabilities.includes(capability) ? marks[2] : marks[0]);
+    }
+    const links = make('tr');
+    links.append(make('th', '项目档案'));
+    for (const project of rows) {
+        const cell = make('td');
+        const link = make('a', '打开档案');
+        link.href = 'obsidian://open?vault=' + encodeURIComponent(vaultName) + '&file=' + encodeURIComponent(project.path);
+        cell.append(link);
+        links.append(cell);
+    }
+    body.append(links);
+    box.append(table);
+}
+
+async function load() {
+    try {
+        const response = await fetch('/projects/catalog', {cache: 'no-store'});
+        if (!response.ok) throw Error('catalog');
+        const data = await response.json();
+        projects = data.projects;
+        dimensions = data.dimensions;
+        vaultName = data.vault_name;
+        selected = new Set([...selected].filter(id => projects.some(project => project.id === id)));
+        options('family', projects.map(project => project.family));
+        options('tech', projects.flatMap(project => project.tech));
+        options('capability', projects.flatMap(project => project.capabilities));
+        $('status').className = '';
+        renderList();
+        renderComparison();
+    } catch (error) {
+        $('status').textContent = '读取失败，请确认知识库图表服务已启动后重试。';
+        $('status').className = 'error';
+    }
+}
+
+for (const id of ['query', 'family', 'tech', 'capability', 'minstars', 'sort']) {
+    $(id).addEventListener('input', renderList);
+}
+$('refresh').onclick = load;
+$('reset').onclick = () => {
+    for (const id of ['query', 'family', 'tech', 'capability', 'minstars']) $(id).value = '';
+    renderList();
+};
+$('clear').onclick = () => {
+    selected.clear();
+    renderList();
+    renderComparison();
+};
+load();
+</script></body></html>
