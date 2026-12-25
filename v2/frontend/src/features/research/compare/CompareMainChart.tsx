@@ -3,6 +3,7 @@ import * as echarts from 'echarts';
 import { ArrowDownLeft, Info } from 'lucide-react';
 import type { CompareMetricMeta, StockCompareData, StockCompareItem } from '../../../api/stocks';
 import { MagicCard } from '../../../components/ui';
+import { ProChartFrame, createProEChartsOption } from '../../../components/charts/pro';
 import {
   COMPARE_COLORS,
   COMPARE_SYNC_GROUP,
@@ -187,35 +188,33 @@ export function CompareMainChart({
       });
     }
 
-    chart.setOption({
-      animation: false,
-      tooltip: {
-        trigger: 'axis',
-        axisPointer: { type: 'cross' },
-        backgroundColor: isDark ? 'rgba(15, 23, 36, 0.94)' : 'rgba(255, 255, 255, 0.96)',
-        borderColor: isDark ? 'rgba(148,163,184,0.25)' : 'rgba(15,23,42,0.12)',
-        textStyle: { color: isDark ? '#e2e8f0' : '#0f172a', fontSize: 11 },
-      },
-      legend: {
-        type: 'scroll',
-        top: 0,
-        textStyle: { color: textColor, fontSize: 11 },
-      },
-      grid: {
-        left: 56,
-        right: hasRightAxis ? 62 : 24,
-        top: 34,
-        bottom: 26,
-      },
-      xAxis: {
-        type: 'category',
-        data: data.dates,
-        axisLine: { lineStyle: { color: gridColor } },
-        axisLabel: { color: textColor, fontSize: 10 },
-      },
-      yAxis: yAxes,
-      series,
-    });
+    chart.setOption(
+      createProEChartsOption(
+        {
+          legend: {
+            type: 'scroll',
+            top: 0,
+            textStyle: { color: textColor, fontSize: 11 },
+          },
+          grid: {
+            left: 56,
+            right: hasRightAxis ? 62 : 24,
+            top: 34,
+            bottom: 42,
+          },
+          xAxis: {
+            type: 'category',
+            data: data.dates,
+            axisLine: { lineStyle: { color: gridColor } },
+            axisLabel: { color: textColor, fontSize: 10 },
+          },
+          yAxis: yAxes,
+          series,
+        },
+        { isDark, enableZoom: true, showCrosshair: true },
+      ),
+      true,
+    );
 
     const ro =
       typeof ResizeObserver === 'undefined'
@@ -316,12 +315,21 @@ export function CompareMainChart({
         </div>
       )}
 
-      <div
-        ref={hostRef}
-        className="w-full"
-        style={{ height: 350 }}
-        data-testid="compare-nav-svg-chart"
-      />
+      <ProChartFrame
+        title={MODE_TITLES[mainMode]}
+        exportFilename={`compare_${mainMode}`}
+        getEChartsInstance={() => chartRef.current}
+        testId="compare-main-pro-frame"
+      >
+        {({ isFullscreen }) => (
+          <div
+            ref={hostRef}
+            className="w-full"
+            style={{ height: isFullscreen ? Math.max(540, window.innerHeight - 140) : 370 }}
+            data-testid="compare-nav-svg-chart"
+          />
+        )}
+      </ProChartFrame>
     </MagicCard>
   );
 }

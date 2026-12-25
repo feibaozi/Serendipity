@@ -6,6 +6,7 @@ import {
   type StockHeatAndCbData,
 } from '../../api/stocks';
 import { GlassBoxExplainCard, MagicCard } from '../../components/ui';
+import { ProChartFrame, createProEChartsOption } from '../../components/charts/pro';
 import { useTheme } from '../theme/ThemeProvider';
 
 export interface StockHeatAndCbPanelProps {
@@ -75,53 +76,80 @@ export default function StockHeatAndCbPanel({ symbol, tradeDate }: StockHeatAndC
     const stockColor = isDark ? '#38bdf8' : '#0284c7';
     const cbColor = isDark ? '#fbbf24' : '#d97706';
 
-    chart.setOption({
-      animation: false,
-      tooltip: {
-        trigger: 'axis',
-        backgroundColor: isDark ? 'rgba(15,23,36,0.95)' : 'rgba(255,255,255,0.96)',
-        borderColor: isDark ? 'rgba(148,163,184,0.28)' : 'rgba(15,23,42,0.16)',
-        textStyle: { color: isDark ? '#f1f5f9' : '#0f172a', fontSize: 11 },
-      },
-      legend: {
-        top: 0,
-        right: 4,
-        textStyle: { color: textColor, fontSize: 11 },
-      },
-      grid: { left: 46, right: 16, top: 26, bottom: 24 },
-      xAxis: {
-        type: 'category',
-        data: cb.series.map((s) => s.time),
-        axisLabel: { color: textColor, fontSize: 10 },
-        axisLine: { lineStyle: { color: splitColor } },
-      },
-      yAxis: {
-        type: 'value',
-        name: '分时涨跌(%)',
-        nameTextStyle: { color: textColor, fontSize: 10 },
-        axisLabel: { color: textColor, fontSize: 10, formatter: '{value}%' },
-        splitLine: { lineStyle: { color: splitColor } },
-        scale: true,
-      },
-      series: [
+    // Build standard 241-minute A-share slots for aligned stock vs CB intraday
+    const slots241: string[] = [];
+    for (let m = 9 * 60 + 30; m <= 11 * 60 + 30; m++) {
+      slots241.push(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
+    }
+    for (let m = 13 * 60 + 1; m <= 15 * 60; m++) {
+      slots241.push(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
+    }
+    const byTime = new Map(cb.series.map((s) => [String(s.time).slice(-5), s]));
+    const use241 = cb.series.some((s) => byTime.has(String(s.time).slice(-5)) && /^\d{2}:\d{2}$/.test(String(s.time).slice(-5)));
+    const xTimes = use241 ? slots241 : cb.series.map((s) => s.time);
+    const stockPctSeries = use241 ? slots241.map((t) => byTime.get(t)?.stock_pct ?? null) : cb.series.map((s) => s.stock_pct);
+    const cbPctSeries = use241 ? slots241.map((t) => byTime.get(t)?.cb_pct ?? null) : cb.series.map((s) => s.cb_pct);
+
+    chart.setOption(
+      createProEChartsOption(
         {
-          name: `正股 (${data?.code6})`,
-          type: 'line',
-          data: cb.series.map((s) => s.stock_pct),
-          showSymbol: false,
-          lineStyle: { width: 2, color: stockColor },
-          itemStyle: { color: stockColor },
+          legend: {
+            top: 0,
+            right: 4,
+            textStyle: { color: textColor, fontSize: 11 },
+          },
+          grid: { left: 46, right: 16, top: 26, bottom: 26 },
+          xAxis: {
+            type: 'category',
+            data: xTimes,
+            boundaryGap: false,
+            axisLabel: {
+              color: textColor,
+              fontSize: 10,
+              interval: use241
+                ? (_idx: number, val: string) =>
+                    val === '09:30' || val === '10:30' || val === '11:30' || val === '14:00' || val === '15:00'
+                : 'auto',
+            },
+            axisLine: { lineStyle: { color: splitColor } },
+          },
+          yAxis: {
+            type: 'value',
+            name: '分时涨跌(%)',
+            nameTextStyle: { color: textColor, fontSize: 10 },
+            axisLabel: { color: textColor, fontSize: 10, formatter: '{value}%' },
+            splitLine: { lineStyle: { color: splitColor } },
+            scale: true,
+          },
+          series: [
+            {
+              name: `正股 (${data?.code6})`,
+              type: 'line',
+              data: stockPctSeries,
+              showSymbol: false,
+              lineStyle: { width: 2, color: stockColor },
+              itemStyle: { color: stockColor },
+              markLine: {
+                silent: true,
+                symbol: 'none',
+                lineStyle: { type: 'dashed', color: splitColor },
+                data: use241 ? [{ yAxis: 0 }, { xAxis: '11:30' }] : [{ yAxis: 0 }],
+              },
+            },
+            {
+              name: `${cb.cb_name || cb.cb_symbol} (T+0转债)`,
+              type: 'line',
+              data: cbPctSeries,
+              showSymbol: false,
+              lineStyle: { width: 2, color: cbColor },
+              itemStyle: { color: cbColor },
+            },
+          ],
         },
-        {
-          name: `${cb.cb_name || cb.cb_symbol} (T+0转债)`,
-          type: 'line',
-          data: cb.series.map((s) => s.cb_pct),
-          showSymbol: false,
-          lineStyle: { width: 2, color: cbColor },
-          itemStyle: { color: cbColor },
-        },
-      ],
-    }, true);
+        { isDark, showCrosshair: true },
+      ),
+      true,
+    );
 
     const onResize = () => {
       if (!chart.isDisposed() && el.clientWidth > 0 && el.clientHeight > 0) {
@@ -204,7 +232,19 @@ export default function StockHeatAndCbPanel({ symbol, tradeDate }: StockHeatAndC
             </span>
           </div>
 
-          <div ref={chartRef} className="w-full" style={{ height: 210 }} />
+          <ProChartFrame
+            title={`正股 vs ${cb.cb_name || cb.cb_symbol} 1m 分时联动`}
+            exportFilename={`cb_linkage_${data.code6}`}
+            getEChartsInstance={() => chartInstRef.current}
+          >
+            {({ isFullscreen }) => (
+              <div
+                ref={chartRef}
+                className="w-full"
+                style={{ height: isFullscreen ? Math.max(460, window.innerHeight - 150) : 220 }}
+              />
+            )}
+          </ProChartFrame>
 
           <GlassBoxExplainCard
             title="正股 / 可转债分钟级领先滞后相关系数拆解"

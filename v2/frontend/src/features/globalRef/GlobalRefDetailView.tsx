@@ -13,6 +13,7 @@ import {
   type GlobalRefDetailPayload,
 } from '../../api/globalRef';
 import { GlassBoxExplainCard, toast } from '../../components/ui';
+import { ProChartFrame, createProEChartsOption } from '../../components/charts/pro';
 import { useTheme } from '../theme/ThemeProvider';
 
 export interface GlobalRefDetailViewProps {
@@ -124,29 +125,25 @@ export function GlobalRefDetailView({
     }
 
     chart.setOption(
-      {
-        animation: false,
-        tooltip: {
-          trigger: 'axis',
-          backgroundColor: isDark ? 'rgba(15,23,36,0.95)' : 'rgba(255,255,255,0.96)',
-          borderColor: isDark ? 'rgba(148,163,184,0.28)' : 'rgba(15,23,42,0.16)',
-          textStyle: { color: isDark ? '#f1f5f9' : '#0f172a', fontSize: 11 },
+      createProEChartsOption(
+        {
+          legend: {
+            top: 0,
+            right: 6,
+            textStyle: { color: textColor, fontSize: 11 },
+          },
+          grid: { left: 52, right: hasSecond ? 52 : 18, top: 28, bottom: 42 },
+          xAxis: {
+            type: 'category',
+            data: dates,
+            axisLabel: { color: textColor, fontSize: 10 },
+            axisLine: { lineStyle: { color: splitColor } },
+          },
+          yAxis,
+          series,
         },
-        legend: {
-          top: 0,
-          right: 6,
-          textStyle: { color: textColor, fontSize: 11 },
-        },
-        grid: { left: 52, right: hasSecond ? 52 : 18, top: 28, bottom: 24 },
-        xAxis: {
-          type: 'category',
-          data: dates,
-          axisLabel: { color: textColor, fontSize: 10 },
-          axisLine: { lineStyle: { color: splitColor } },
-        },
-        yAxis,
-        series,
-      },
+        { isDark, enableZoom: true, showCrosshair: true },
+      ),
       { notMerge: true },
     );
 
@@ -279,12 +276,26 @@ export function GlobalRefDetailView({
 
   const chartBlock =
     detail.series && detail.series.length > 0 ? (
-      <div
-        className="rounded-xl p-2 border min-w-0"
-        style={{ background: 'var(--surface-1)', borderColor: 'var(--border-subtle)' }}
+      <ProChartFrame
+        title={`${detail.label} 历史走势`}
+        exportFilename={`global_ref_${detail.key}`}
+        getEChartsInstance={() => chartInstRef.current}
+        testId="global-ref-pro-frame"
       >
-        <div ref={chartRef} className="w-full" style={{ height: compact ? 200 : 270 }} />
-      </div>
+        {({ isFullscreen }) => (
+          <div
+            ref={chartRef}
+            className="w-full"
+            style={{
+              height: isFullscreen
+                ? Math.max(500, window.innerHeight - 150)
+                : compact
+                  ? 215
+                  : 285,
+            }}
+          />
+        )}
+      </ProChartFrame>
     ) : null;
 
   const ruleReadingBlock = (

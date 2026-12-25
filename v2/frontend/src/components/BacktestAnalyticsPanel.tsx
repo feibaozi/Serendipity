@@ -1,14 +1,15 @@
 import * as echarts from 'echarts/core';
 import { BarChart, HeatmapChart, LineChart } from 'echarts/charts';
-import { AxisPointerComponent, GridComponent, LegendComponent, TooltipComponent, VisualMapComponent } from 'echarts/components';
+import { AxisPointerComponent, DataZoomComponent, GridComponent, LegendComponent, TooltipComponent, VisualMapComponent } from 'echarts/components';
 import { SVGRenderer } from 'echarts/renderers';
 import { useECharts } from './charts/useECharts';
+import { ProChartFrame } from './charts/pro';
 import type { EChartsCoreOption } from './charts/chartRuntimeTypes';
 import { Download, FileJson } from 'lucide-react';
 import type { BacktestAnalytics, BacktestMetric } from '../api/client';
 import { useTheme } from '../features/theme/ThemeProvider';
 
-echarts.use([BarChart, HeatmapChart, LineChart, AxisPointerComponent, GridComponent, LegendComponent, TooltipComponent, VisualMapComponent, SVGRenderer]);
+echarts.use([BarChart, HeatmapChart, LineChart, AxisPointerComponent, DataZoomComponent, GridComponent, LegendComponent, TooltipComponent, VisualMapComponent, SVGRenderer]);
 
 interface ChartPalette {
   axisText: string;
@@ -82,9 +83,26 @@ function metricFormula(metric: BacktestMetric | string | null | undefined) {
   return metric && typeof metric === 'object' ? metric.formula : '-';
 }
 
-function Chart({ option, className = '' }: { option: EChartsCoreOption; className?: string }) {
+function Chart({ option, className = '', title }: { option: EChartsCoreOption; className?: string; title?: string }) {
   const containerRef = useECharts(echarts, option, 'svg');
-  return <div ref={containerRef} className={'backtest-echart ' + className} />;
+  return (
+    <ProChartFrame
+      title={title}
+      exportFilename="backtest_analytics"
+      getEChartsInstance={() => {
+        const el = containerRef.current;
+        return el ? (echarts.getInstanceByDom(el) as unknown as import('echarts').ECharts | null) : null;
+      }}
+    >
+      {({ isFullscreen }) => (
+        <div
+          ref={containerRef}
+          className={'backtest-echart ' + className}
+          style={isFullscreen ? { height: Math.max(500, window.innerHeight - 150) } : undefined}
+        />
+      )}
+    </ProChartFrame>
+  );
 }
 
 function lineOption(analytics: BacktestAnalytics, p: ChartPalette): EChartsCoreOption {
@@ -120,6 +138,10 @@ function lineOption(analytics: BacktestAnalytics, p: ChartPalette): EChartsCoreO
       },
     },
     axisPointer: { link: [{ xAxisIndex: 'all' }] },
+    dataZoom: [
+      { type: 'inside', xAxisIndex: [0, 1], start: 0, end: 100 },
+      { type: 'slider', xAxisIndex: [0, 1], height: 14, bottom: 2, start: 0, end: 100 },
+    ],
     xAxis: [
       { type: 'category', data: nav.map((point) => point.trade_date), boundaryGap: false, axisLabel: { color: p.axisText, hideOverlap: true }, axisLine: { lineStyle: { color: p.gridLine } } },
       { type: 'category', gridIndex: 1, data: drawdown.map((point) => point.trade_date), boundaryGap: false, axisLabel: { show: false }, axisLine: { lineStyle: { color: p.gridLine } } },

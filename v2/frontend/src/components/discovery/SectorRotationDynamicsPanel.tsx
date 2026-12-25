@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ProChartFrame } from '../charts/pro';
 import {
   Activity,
   CalendarRange,
@@ -118,6 +119,46 @@ export default function SectorRotationDynamicsPanel({
   const [focusedCode, setFocusedCode] = useState<string | null>(null);
   const [hoveredCode, setHoveredCode] = useState<string | null>(null);
   const [hiddenCodes, setHiddenCodes] = useState<Set<string>>(() => new Set());
+  const rrgSvgRef = useRef<SVGSVGElement | null>(null);
+
+  const exportRrgSvg = () => {
+    const svgEl = rrgSvgRef.current;
+    if (!svgEl) return;
+    const svgStr = new XMLSerializer().serializeToString(svgEl);
+    const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `sector_rrg_${sectorType}.svg`;
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const exportRrgPng = () => {
+    const svgEl = rrgSvgRef.current;
+    if (!svgEl) return;
+    const svgStr = new XMLSerializer().serializeToString(svgEl);
+    const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = 1480;
+      c.height = 920;
+      const ctx = c.getContext('2d');
+      if (ctx) {
+        ctx.fillStyle = isDark ? '#0b1220' : '#ffffff';
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        const a = document.createElement('a');
+        a.href = c.toDataURL('image/png');
+        a.download = `sector_rrg_${sectorType}.png`;
+        a.click();
+      }
+      URL.revokeObjectURL(url);
+    };
+    img.src = url;
+  };
 
   // Calendar interactive states
   const [calMode, setCalMode] = useState<CalendarViewMode>('bump');
@@ -499,14 +540,22 @@ export default function SectorRotationDynamicsPanel({
                     );
 
                     return (
-                      <svg
-                        viewBox={`0 0 ${W} ${H}`}
-                        className="w-full min-w-[540px] h-auto block rounded-xl border"
-                        style={{ background: chartBg, borderColor: 'var(--border-subtle)' }}
-                        role="img"
-                        aria-label="东财板块 RRG 相对旋转图"
-                        data-testid="rrg-svg-chart"
+                      <ProChartFrame
+                        title={`RRG 相对旋转轨迹 (${days[effCursor] || ''})`}
+                        exportFilename={`sector_rrg_${sectorType}`}
+                        onExportSvg={exportRrgSvg}
+                        onExportPng={exportRrgPng}
+                        testId="rrg-pro-frame"
                       >
+                        <svg
+                          ref={rrgSvgRef}
+                          viewBox={`0 0 ${W} ${H}`}
+                          className="w-full min-w-[540px] h-auto block"
+                          style={{ background: chartBg }}
+                          role="img"
+                          aria-label="东财板块 RRG 相对旋转图"
+                          data-testid="rrg-svg-chart"
+                        >
                         {/* 4 Quadrant Tints */}
                         <rect x={cx} y={padT} width={padL + plotW - cx} height={cy - padT} fill="rgba(239,68,68,0.065)" />
                         <rect x={cx} y={cy} width={padL + plotW - cx} height={padT + plotH - cy} fill="rgba(245,158,11,0.065)" />
@@ -652,7 +701,8 @@ export default function SectorRotationDynamicsPanel({
                             </g>
                           );
                         })}
-                      </svg>
+                        </svg>
+                      </ProChartFrame>
                     );
                   })()}
                 </div>

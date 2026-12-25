@@ -6,6 +6,7 @@ import {
   type StockChipInstIntelData,
 } from '../../api/stocks';
 import { GlassBoxExplainCard, MagicCard } from '../../components/ui';
+import { ProChartFrame, createProEChartsOption } from '../../components/charts/pro';
 import { useTheme } from '../theme/ThemeProvider';
 
 export interface StockChipAndInstPanelProps {
@@ -45,45 +46,41 @@ function HolderCountStepChart({
     const lineColor = isDark ? '#38bdf8' : '#0284c7';
 
     chart.setOption(
-      {
-        animation: false,
-        tooltip: {
-          trigger: 'axis',
-          backgroundColor: isDark ? 'rgba(15,23,36,0.94)' : 'rgba(255,255,255,0.96)',
-          borderColor: isDark ? 'rgba(148,163,184,0.28)' : 'rgba(15,23,42,0.16)',
-          textStyle: { color: isDark ? '#f1f5f9' : '#0f172a', fontSize: 11 },
-        },
-        grid: { left: 52, right: 16, top: 18, bottom: 24 },
-        xAxis: {
-          type: 'category',
-          data: periods.map((p) => p.report_date),
-          axisLabel: { color: textColor, fontSize: 10 },
-          axisLine: { lineStyle: { color: splitColor } },
-        },
-        yAxis: {
-          type: 'value',
-          axisLabel: {
-            color: textColor,
-            fontSize: 10,
-            formatter: (v: number) => (v >= 10000 ? `${(v / 10000).toFixed(1)}万` : String(v)),
+      createProEChartsOption(
+        {
+          grid: { left: 52, right: 16, top: 18, bottom: 26 },
+          xAxis: {
+            type: 'category',
+            data: periods.map((p) => p.report_date),
+            axisLabel: { color: textColor, fontSize: 10 },
+            axisLine: { lineStyle: { color: splitColor } },
           },
-          splitLine: { lineStyle: { color: splitColor } },
-          scale: true,
-        },
-        series: [
-          {
-            name: '股东户数',
-            type: 'line',
-            step: 'end',
-            data: periods.map((p) => p.holder_count),
-            lineStyle: { width: 2, color: lineColor },
-            itemStyle: { color: lineColor },
-            areaStyle: {
-              color: isDark ? 'rgba(56,189,248,0.10)' : 'rgba(2,132,199,0.08)',
+          yAxis: {
+            type: 'value',
+            axisLabel: {
+              color: textColor,
+              fontSize: 10,
+              formatter: (v: number) => (v >= 10000 ? `${(v / 10000).toFixed(1)}万` : String(v)),
             },
+            splitLine: { lineStyle: { color: splitColor } },
+            scale: true,
           },
-        ],
-      },
+          series: [
+            {
+              name: '股东户数',
+              type: 'line',
+              step: 'end',
+              data: periods.map((p) => p.holder_count),
+              lineStyle: { width: 2, color: lineColor },
+              itemStyle: { color: lineColor },
+              areaStyle: {
+                color: isDark ? 'rgba(56,189,248,0.10)' : 'rgba(2,132,199,0.08)',
+              },
+            },
+          ],
+        },
+        { isDark, showCrosshair: true },
+      ),
       true,
     );
 
@@ -108,7 +105,21 @@ function HolderCountStepChart({
     };
   }, []);
 
-  return <div ref={hostRef} className="w-full" style={{ height: 145 }} />;
+  return (
+    <ProChartFrame
+      title="股东户数趋势"
+      exportFilename="stock_holder_count"
+      getEChartsInstance={() => instRef.current}
+    >
+      {({ isFullscreen }) => (
+        <div
+          ref={hostRef}
+          className="w-full"
+          style={{ height: isFullscreen ? Math.max(420, window.innerHeight - 160) : 155 }}
+        />
+      )}
+    </ProChartFrame>
+  );
 }
 
 export default function StockChipAndInstPanel({ symbol, asOfDate }: StockChipAndInstPanelProps) {

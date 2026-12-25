@@ -22,6 +22,7 @@ import {
 } from '../../api/workspace';
 import { FluidTabs, MagicCard } from '../../components/ui';
 import { useTheme } from '../theme/ThemeProvider';
+import { ProChartFrame, createProEChartsOption } from '../../components/charts/pro';
 
 export interface MarketCapitalMatrixProps {
   tradeDate?: string;
@@ -68,22 +69,29 @@ function fmtSignedPct(val: number | null | undefined, digits = 2): string {
 function SvgChartBox({
   option,
   height = 280,
+  title,
 }: {
   option: echarts.EChartsOption | null;
   height?: number;
+  title?: string;
 }) {
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
   const hostRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<echarts.ECharts | null>(null);
 
   useEffect(() => {
     const el = hostRef.current;
     if (!el) return;
-    if (!chartRef.current) {
+    if (!chartRef.current || chartRef.current.isDisposed()) {
       chartRef.current = echarts.init(el, undefined, { renderer: 'svg' });
     }
     const chart = chartRef.current;
     if (option) {
-      chart.setOption(option, { notMerge: true, lazyUpdate: false });
+      chart.setOption(
+        createProEChartsOption(option, { isDark, enableZoom: true, showCrosshair: true }),
+        { notMerge: true, lazyUpdate: false },
+      );
     } else {
       chart.clear();
     }
@@ -99,7 +107,7 @@ function SvgChartBox({
       ro?.disconnect();
       window.removeEventListener('resize', resize);
     };
-  }, [option]);
+  }, [option, isDark]);
 
   useEffect(() => {
     return () => {
@@ -108,7 +116,21 @@ function SvgChartBox({
     };
   }, []);
 
-  return <div ref={hostRef} className="w-full" style={{ height }} />;
+  return (
+    <ProChartFrame
+      title={title}
+      exportFilename="market_capital_matrix"
+      getEChartsInstance={() => chartRef.current}
+    >
+      {({ isFullscreen }) => (
+        <div
+          ref={hostRef}
+          className="w-full"
+          style={{ height: isFullscreen ? Math.max(480, window.innerHeight - 150) : height }}
+        />
+      )}
+    </ProChartFrame>
+  );
 }
 
 export default function MarketCapitalMatrix({

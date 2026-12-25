@@ -8,6 +8,7 @@ import type {
   StockCompareItem,
 } from '../../../api/stocks';
 import { MagicCard } from '../../../components/ui';
+import { ProChartFrame, createProEChartsOption } from '../../../components/charts/pro';
 import { COMPARE_COLORS, COMPARE_SYNC_GROUP, fmtAxisCompact } from './compareUtils';
 
 export interface CompareSubChartStackProps {
@@ -48,6 +49,7 @@ function SubChartCard({
   );
   const [collapsed, setCollapsed] = useState(false);
   const hostRef = useRef<HTMLDivElement | null>(null);
+  const chartInstRef = useRef<echarts.ECharts | null>(null);
 
   const hasAnyData = useMemo(
     () =>
@@ -65,6 +67,7 @@ function SubChartCard({
     const chart = echarts.init(host, undefined, { renderer: 'svg' });
     chart.group = COMPARE_SYNC_GROUP;
     echarts.connect(COMPARE_SYNC_GROUP);
+    chartInstRef.current = chart;
 
     const textColor = isDark ? '#94a3b8' : '#475569';
     const gridColor = isDark ? 'rgba(148, 163, 184, 0.10)' : 'rgba(15, 23, 42, 0.07)';
@@ -86,35 +89,36 @@ function SubChartCard({
       });
     }
 
-    chart.setOption({
-      animation: false,
-      tooltip: {
-        trigger: 'axis',
-        axisPointer: { type: 'cross' },
-        backgroundColor: isDark ? 'rgba(15, 23, 36, 0.94)' : 'rgba(255, 255, 255, 0.96)',
-        borderColor: isDark ? 'rgba(148,163,184,0.25)' : 'rgba(15,23,42,0.12)',
-        textStyle: { color: isDark ? '#e2e8f0' : '#0f172a', fontSize: 11 },
-      },
-      grid: { left: 56, right: 24, top: 14, bottom: 22 },
-      xAxis: {
-        type: 'category',
-        data: dates,
-        axisLine: { lineStyle: { color: gridColor } },
-        axisLabel: { color: textColor, fontSize: 10 },
-      },
-      yAxis: {
-        type: 'value',
-        scale: true,
-        inverse: isRank,
-        splitLine: { lineStyle: { color: gridColor } },
-        axisLabel: {
-          color: textColor,
-          fontSize: 10,
-          formatter: (val: number) => fmtAxisCompact(val, metric.unit),
+    chart.setOption(
+      createProEChartsOption(
+        {
+          grid: { left: 56, right: 24, top: 14, bottom: 24 },
+          dataZoom: [
+            { type: 'inside', xAxisIndex: [0], start: 0, end: 100 },
+          ],
+          xAxis: {
+            type: 'category',
+            data: dates,
+            axisLine: { lineStyle: { color: gridColor } },
+            axisLabel: { color: textColor, fontSize: 10 },
+          },
+          yAxis: {
+            type: 'value',
+            scale: true,
+            inverse: isRank,
+            splitLine: { lineStyle: { color: gridColor } },
+            axisLabel: {
+              color: textColor,
+              fontSize: 10,
+              formatter: (val: number) => fmtAxisCompact(val, metric.unit),
+            },
+          },
+          series,
         },
-      },
-      series,
-    });
+        { isDark, showCrosshair: true },
+      ),
+      true,
+    );
 
     const ro =
       typeof ResizeObserver === 'undefined'
@@ -128,6 +132,7 @@ function SubChartCard({
     return () => {
       ro?.disconnect();
       chart.dispose();
+      chartInstRef.current = null;
     };
   }, [collapsed, dates, visibleAssets, colorMap, seriesMap, chartType, isDark, metric.unit, hasAnyData]);
 
@@ -185,13 +190,20 @@ function SubChartCard({
 
       {!collapsed &&
         (hasAnyData ? (
-          <div
+          <ProChartFrame
             key="echarts-host"
-            ref={hostRef}
-            className="w-full"
-            style={{ height: 195 }}
-            data-testid={`compare-subchart-svg-${metric.key}`}
-          />
+            exportFilename={`compare_sub_${metric.key}`}
+            getEChartsInstance={() => chartInstRef.current}
+          >
+            {({ isFullscreen }) => (
+              <div
+                ref={hostRef}
+                className="w-full"
+                style={{ height: isFullscreen ? Math.max(460, window.innerHeight - 140) : 195 }}
+                data-testid={`compare-subchart-svg-${metric.key}`}
+              />
+            )}
+          </ProChartFrame>
         ) : (
           <div
             key="echarts-empty"
@@ -217,6 +229,7 @@ function CorrelationHeatmapCard({
   onRemove: () => void;
 }) {
   const hostRef = useRef<HTMLDivElement | null>(null);
+  const chartInstRef = useRef<echarts.ECharts | null>(null);
   const nameMap = useMemo(() => new Map(assets.map((a) => [a.symbol, a.name || a.code6])), [assets]);
 
   useEffect(() => {
@@ -224,6 +237,7 @@ function CorrelationHeatmapCard({
     if (!host || !corr.symbols.length) return undefined;
 
     const chart = echarts.init(host, undefined, { renderer: 'svg' });
+    chartInstRef.current = chart;
     const textColor = isDark ? '#cbd5e1' : '#334155';
     const labels = corr.symbols.map((s) => nameMap.get(s) || s.split('.')[0]);
 
@@ -289,6 +303,7 @@ function CorrelationHeatmapCard({
     return () => {
       ro?.disconnect();
       chart.dispose();
+      chartInstRef.current = null;
     };
   }, [corr, nameMap, isDark]);
 
@@ -306,12 +321,23 @@ function CorrelationHeatmapCard({
           <X size={13} />
         </button>
       </div>
-      <div
-        ref={hostRef}
-        className="w-full"
-        style={{ height: Math.max(240, Math.min(420, corr.symbols.length * 34 + 90)) }}
-        data-testid="compare-corr-svg-chart"
-      />
+      <ProChartFrame
+        exportFilename="compare_correlation_matrix"
+        getEChartsInstance={() => chartInstRef.current}
+      >
+        {({ isFullscreen }) => (
+          <div
+            ref={hostRef}
+            className="w-full"
+            style={{
+              height: isFullscreen
+                ? Math.max(480, window.innerHeight - 140)
+                : Math.max(240, Math.min(420, corr.symbols.length * 34 + 90)),
+            }}
+            data-testid="compare-corr-svg-chart"
+          />
+        )}
+      </ProChartFrame>
     </MagicCard>
   );
 }

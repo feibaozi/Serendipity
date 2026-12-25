@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
 import * as echarts from 'echarts/core';
 import { BarChart, LineChart } from 'echarts/charts';
-import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components';
+import { DataZoomComponent, GridComponent, LegendComponent, TooltipComponent } from 'echarts/components';
 import { SVGRenderer } from 'echarts/renderers';
 import type { EChartsCoreOption } from './charts/chartRuntimeTypes';
 import { useECharts } from './charts/useECharts';
+import { ProChartFrame } from './charts/pro';
 import type { HistoricalScoringLinkageReplay } from '../api/client';
 
-echarts.use([BarChart, LineChart, GridComponent, LegendComponent, TooltipComponent, SVGRenderer]);
+echarts.use([BarChart, LineChart, DataZoomComponent, GridComponent, LegendComponent, TooltipComponent, SVGRenderer]);
 
 const axisText = '#687987';
 const gridLine = '#e6eef2';
@@ -16,7 +17,11 @@ function optionForSeries(series: HistoricalScoringLinkageReplay['theme_series'][
   const points = series.points;
   return {
     animation: false,
-    grid: [{ left: 48, right: 52, top: 32, bottom: 36 }],
+    grid: [{ left: 48, right: 52, top: 32, bottom: 48 }],
+    dataZoom: [
+      { type: 'inside', xAxisIndex: [0], start: 0, end: 100 },
+      { type: 'slider', xAxisIndex: [0], height: 14, bottom: 4, start: 0, end: 100 },
+    ],
     tooltip: {
       trigger: 'axis',
       axisPointer: { type: 'cross' },
@@ -87,7 +92,22 @@ export function HistoricalLinkageReplayChart({ replay }: { replay: HistoricalSco
           {availableSeries.map((item) => <option key={item.theme_id} value={item.theme_id}>{item.theme_name || item.theme_id}</option>)}
         </select>
       </div>
-      <div ref={containerRef} className='historical-linkage-replay-echart' />
+      <ProChartFrame
+        title={`题材评分联动趋势 · ${selected.theme_name || selected.theme_id}`}
+        exportFilename={`linkage_replay_${selected.theme_id}`}
+        getEChartsInstance={() => {
+          const el = containerRef.current;
+          return el ? (echarts.getInstanceByDom(el) as unknown as import('echarts').ECharts | null) : null;
+        }}
+      >
+        {({ isFullscreen }) => (
+          <div
+            ref={containerRef}
+            className='historical-linkage-replay-echart'
+            style={isFullscreen ? { height: Math.max(480, window.innerHeight - 150) } : undefined}
+          />
+        )}
+      </ProChartFrame>
       <small className='muted'>有效日期才进入曲线；阻断日期保留在上方日级状态中，不用缺失数据连接曲线。</small>
     </div>
   );

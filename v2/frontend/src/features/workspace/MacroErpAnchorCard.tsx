@@ -6,6 +6,7 @@ import {
   type CockpitMacroErpData,
 } from '../../api/workspace';
 import { GlassBoxExplainCard, MagicCard } from '../../components/ui';
+import { ProChartFrame, createProEChartsOption } from '../../components/charts/pro';
 import { useTheme } from '../theme/ThemeProvider';
 
 export interface MacroErpAnchorCardProps {
@@ -89,71 +90,67 @@ export default function MacroErpAnchorCard({ tradeDate }: MacroErpAnchorCardProp
     }
 
     chart.setOption(
-      {
-        animation: false,
-        tooltip: {
-          trigger: 'axis',
-          backgroundColor: isDark ? 'rgba(15,23,36,0.94)' : 'rgba(255,255,255,0.96)',
-          borderColor: isDark ? 'rgba(148,163,184,0.28)' : 'rgba(15,23,42,0.16)',
-          textStyle: { color: isDark ? '#f1f5f9' : '#0f172a', fontSize: 11 },
-        },
-        legend: {
-          top: 0,
-          left: 'center',
-          textStyle: { color: textColor, fontSize: 11 },
-          itemWidth: 12,
-          itemHeight: 8,
-        },
-        grid: { left: 48, right: 56, top: 34, bottom: 24 },
-        xAxis: {
-          type: 'category',
-          data: dates,
-          axisLabel: { color: textColor, fontSize: 10 },
-          axisLine: { lineStyle: { color: splitColor } },
-        },
-        yAxis: [
-          {
-            type: 'value',
-            name: 'ERP(%)',
-            nameTextStyle: { color: textColor, fontSize: 10 },
+      createProEChartsOption(
+        {
+          legend: {
+            top: 0,
+            left: 'center',
+            textStyle: { color: textColor, fontSize: 11 },
+            itemWidth: 12,
+            itemHeight: 8,
+          },
+          grid: { left: 48, right: 56, top: 34, bottom: 42 },
+          xAxis: {
+            type: 'category',
+            data: dates,
             axisLabel: { color: textColor, fontSize: 10 },
-            splitLine: { lineStyle: { color: splitColor } },
-            scale: true,
+            axisLine: { lineStyle: { color: splitColor } },
           },
-          {
-            type: 'value',
-            name: '10Y国债(%)',
-            nameTextStyle: { color: bondColor, fontSize: 10 },
-            axisLabel: { color: bondColor, fontSize: 10 },
-            splitLine: { show: false },
-            scale: true,
-          },
-        ],
-        series: [
-          {
-            name: '沪深300 ERP(%)',
-            type: 'line',
-            yAxisIndex: 0,
-            data: erpVals,
-            showSymbol: false,
-            lineStyle: { width: 2, color: erpColor },
-            itemStyle: { color: erpColor },
-            areaStyle: {
-              color: isDark ? 'rgba(45,212,191,0.10)' : 'rgba(15,118,110,0.08)',
+          yAxis: [
+            {
+              type: 'value',
+              name: 'ERP(%)',
+              nameTextStyle: { color: textColor, fontSize: 10 },
+              axisLabel: { color: textColor, fontSize: 10 },
+              splitLine: { lineStyle: { color: splitColor } },
+              scale: true,
             },
-            markLine: markLines.length > 0 ? { symbol: 'none', silent: true, label: { position: 'insideEndTop', fontSize: 9, color: textColor, formatter: '{b}' }, data: markLines } : undefined,
-          },
-          {
-            name: '中债10Y(%)',
-            type: 'line',
-            yAxisIndex: 1,
-            data: cn10yVals,
-            showSymbol: false,
-            lineStyle: { width: 1.5, color: bondColor, type: 'dotted' },
-            itemStyle: { color: bondColor },
-          },
-        ],
-      },
+            {
+              type: 'value',
+              name: '10Y国债(%)',
+              nameTextStyle: { color: bondColor, fontSize: 10 },
+              axisLabel: { color: bondColor, fontSize: 10 },
+              splitLine: { show: false },
+              scale: true,
+            },
+          ],
+          series: [
+            {
+              name: '沪深300 ERP(%)',
+              type: 'line',
+              yAxisIndex: 0,
+              data: erpVals,
+              showSymbol: false,
+              lineStyle: { width: 2, color: erpColor },
+              itemStyle: { color: erpColor },
+              areaStyle: {
+                color: isDark ? 'rgba(45,212,191,0.10)' : 'rgba(15,118,110,0.08)',
+              },
+              markLine: markLines.length > 0 ? { symbol: 'none', silent: true, label: { position: 'insideEndTop', fontSize: 9, color: textColor, formatter: '{b}' }, data: markLines } : undefined,
+            },
+            {
+              name: '中债10Y(%)',
+              type: 'line',
+              yAxisIndex: 1,
+              data: cn10yVals,
+              showSymbol: false,
+              lineStyle: { width: 1.5, color: bondColor, type: 'dotted' },
+              itemStyle: { color: bondColor },
+            },
+          ],
+        },
+        { isDark, enableZoom: true, showCrosshair: true },
+      ),
       true,
     );
 
@@ -297,7 +294,20 @@ export default function MacroErpAnchorCard({ tradeDate }: MacroErpAnchorCardProp
           </div>
 
           {/* ECharts SVG ERP Curve + 10Y Percentile Bands */}
-          <div ref={chartRef} className="w-full" style={{ height: 220 }} />
+          <ProChartFrame
+            title="沪深300 ERP × 中债10Y 历史分位带"
+            exportFilename="macro_erp_anchor"
+            getEChartsInstance={() => instanceRef.current}
+            testId="macro-erp-pro-frame"
+          >
+            {({ isFullscreen }) => (
+              <div
+                ref={chartRef}
+                className="w-full"
+                style={{ height: isFullscreen ? Math.max(500, window.innerHeight - 150) : 240 }}
+              />
+            )}
+          </ProChartFrame>
 
           {/* Overview Page: GlassBox defaultExpanded={false} */}
           {gb ? (

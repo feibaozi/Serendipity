@@ -6,6 +6,7 @@ import {
   type MarketHeatCrowdingData,
 } from '../../api/workspace';
 import { GlassBoxExplainCard, MagicCard } from '../../components/ui';
+import { ProChartFrame, createProEChartsOption } from '../../components/charts/pro';
 import { useTheme } from '../theme/ThemeProvider';
 
 export interface HeatCrowdingQuadrantCardProps {
@@ -102,64 +103,66 @@ export default function HeatCrowdingQuadrantCard({
       },
     }));
 
-    chart.setOption({
-      animation: false,
-      tooltip: {
-        trigger: 'item',
-        backgroundColor: isDark ? 'rgba(15,23,36,0.95)' : 'rgba(255,255,255,0.96)',
-        borderColor: isDark ? 'rgba(148,163,184,0.28)' : 'rgba(15,23,42,0.16)',
-        textStyle: { color: isDark ? '#f1f5f9' : '#0f172a', fontSize: 11 },
-        formatter: (params: unknown) => {
-          const p = params as { name?: string; value?: [number, number, number, string, number, string] };
-          const v = p.value;
-          if (!v) return '';
-          return [
-            `<strong>${p.name || ''} (${v[3]})</strong> · 人气 #${v[2]}`,
-            `主力净占比：${v[0] > 0 ? '+' : ''}${v[0].toFixed(2)}% · 获利盘：${v[1].toFixed(1)}%`,
-            `当日涨跌：${v[4] > 0 ? '+' : ''}${v[4].toFixed(2)}%`,
-            v[5] ? `热词：${v[5]}` : '',
-          ]
-            .filter(Boolean)
-            .join('<br/>');
-        },
-      },
-      grid: { left: 48, right: 24, top: 34, bottom: 38 },
-      xAxis: {
-        type: 'value',
-        name: '主力净流入占比 (%)',
-        nameLocation: 'middle',
-        nameGap: 24,
-        nameTextStyle: { color: textColor, fontSize: 10 },
-        axisLabel: { color: textColor, fontSize: 10 },
-        splitLine: { lineStyle: { color: splitColor } },
-      },
-      yAxis: {
-        type: 'value',
-        name: '筹码获利盘 (%)',
-        nameGap: 14,
-        min: 0,
-        max: 100,
-        nameTextStyle: { color: textColor, fontSize: 10 },
-        axisLabel: { color: textColor, fontSize: 10 },
-        splitLine: { lineStyle: { color: splitColor } },
-      },
-      series: [
+    chart.setOption(
+      createProEChartsOption(
         {
-          type: 'scatter',
-          data: seriesData,
-          symbolSize: (val: number[]) => {
-            const rank = val[2] || 100;
-            return Math.max(7, Math.min(20, 22 - Math.sqrt(rank) * 1.4));
+          tooltip: {
+            trigger: 'item',
+            formatter: (params: unknown) => {
+              const p = params as { name?: string; value?: [number, number, number, string, number, string] };
+              const v = p.value;
+              if (!v) return '';
+              return [
+                `<strong>${p.name || ''} (${v[3]})</strong> · 人气 #${v[2]}`,
+                `主力净占比：${v[0] > 0 ? '+' : ''}${v[0].toFixed(2)}% · 获利盘：${v[1].toFixed(1)}%`,
+                `当日涨跌：${v[4] > 0 ? '+' : ''}${v[4].toFixed(2)}%`,
+                v[5] ? `热词：${v[5]}` : '',
+              ]
+                .filter(Boolean)
+                .join('<br/>');
+            },
           },
-          markLine: {
-            silent: true,
-            symbol: 'none',
-            lineStyle: { type: 'dashed', color: textColor, opacity: 0.45 },
-            data: [{ xAxis: 0 }, { yAxis: 50 }],
+          grid: { left: 48, right: 24, top: 34, bottom: 38 },
+          xAxis: {
+            type: 'value',
+            name: '主力净流入占比 (%)',
+            nameLocation: 'middle',
+            nameGap: 24,
+            nameTextStyle: { color: textColor, fontSize: 10 },
+            axisLabel: { color: textColor, fontSize: 10 },
+            splitLine: { lineStyle: { color: splitColor } },
           },
+          yAxis: {
+            type: 'value',
+            name: '筹码获利盘 (%)',
+            nameGap: 14,
+            min: 0,
+            max: 100,
+            nameTextStyle: { color: textColor, fontSize: 10 },
+            axisLabel: { color: textColor, fontSize: 10 },
+            splitLine: { lineStyle: { color: splitColor } },
+          },
+          series: [
+            {
+              type: 'scatter',
+              data: seriesData,
+              symbolSize: (val: number[]) => {
+                const rank = val[2] || 100;
+                return Math.max(7, Math.min(20, 22 - Math.sqrt(rank) * 1.4));
+              },
+              markLine: {
+                silent: true,
+                symbol: 'none',
+                lineStyle: { type: 'dashed', color: textColor, opacity: 0.45 },
+                data: [{ xAxis: 0 }, { yAxis: 50 }],
+              },
+            },
+          ],
         },
-      ],
-    }, true);
+        { isDark, showCrosshair: true },
+      ),
+      true,
+    );
 
     chart.off('click');
     chart.on('click', (params: unknown) => {
@@ -229,7 +232,19 @@ export default function HeatCrowdingQuadrantCard({
           <div className="grid grid-cols-1 2xl:grid-cols-12 gap-3">
             <div className="2xl:col-span-7 min-w-0">
               {validPoints.length > 0 ? (
-                <div ref={chartRef} className="w-full" style={{ height: 280 }} />
+                <ProChartFrame
+                  title="人气拥挤度四象限"
+                  exportFilename="heat_crowding_quadrant"
+                  getEChartsInstance={() => chartInstRef.current}
+                >
+                  {({ isFullscreen }) => (
+                    <div
+                      ref={chartRef}
+                      className="w-full"
+                      style={{ height: isFullscreen ? Math.max(500, window.innerHeight - 150) : 280 }}
+                    />
+                  )}
+                </ProChartFrame>
               ) : (
                 <div
                   className="w-full flex items-center justify-center rounded-lg border text-xs"

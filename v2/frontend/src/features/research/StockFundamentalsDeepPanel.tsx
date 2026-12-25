@@ -10,6 +10,7 @@ import {
 } from '../../api/stocks';
 import { useTheme } from '../theme/ThemeProvider';
 import { DataAuditBadge, FluidTabs, MagicCard } from '../../components/ui';
+import { ProChartFrame, createProEChartsOption } from '../../components/charts/pro';
 
 export interface StockFundamentalsDeepPanelProps {
   symbol: string;
@@ -170,49 +171,48 @@ export default function StockFundamentalsDeepPanel({
       });
     }
 
-    chart.setOption({
-      animation: false,
-      tooltip: {
-        trigger: 'axis',
-        backgroundColor: isDark ? 'rgba(15, 23, 36, 0.94)' : 'rgba(255, 255, 255, 0.96)',
-        borderColor: isDark ? 'rgba(148,163,184,0.25)' : 'rgba(15,23,42,0.12)',
-        textStyle: { color: isDark ? '#e2e8f0' : '#0f172a', fontSize: 11 },
-      },
-      grid: { left: 46, right: 64, top: 20, bottom: 26 },
-      xAxis: {
-        type: 'category',
-        data: dates,
-        axisLine: { lineStyle: { color: gridColor } },
-        axisLabel: { color: textColor, fontSize: 10 },
-      },
-      yAxis: {
-        type: 'value',
-        scale: true,
-        splitLine: { lineStyle: { color: gridColor } },
-        axisLabel: { color: textColor, fontSize: 10, formatter: '{value}x' },
-      },
-      series: [
+    chart.setOption(
+      createProEChartsOption(
         {
-          name: METRIC_LABELS[metric],
-          type: 'line',
-          data: values,
-          showSymbol: false,
-          connectNulls: false,
-          lineStyle: { color: lineColor, width: 2 },
-          areaStyle: {
-            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: areaTop },
-              { offset: 1, color: areaBottom },
-            ]),
+          grid: { left: 46, right: 64, top: 20, bottom: 42 },
+          xAxis: {
+            type: 'category',
+            data: dates,
+            axisLine: { lineStyle: { color: gridColor } },
+            axisLabel: { color: textColor, fontSize: 10 },
           },
-          markLine: {
-            silent: true,
-            symbol: ['none', 'none'],
-            data: markLineData,
+          yAxis: {
+            type: 'value',
+            scale: true,
+            splitLine: { lineStyle: { color: gridColor } },
+            axisLabel: { color: textColor, fontSize: 10, formatter: '{value}x' },
           },
+          series: [
+            {
+              name: METRIC_LABELS[metric],
+              type: 'line',
+              data: values,
+              showSymbol: false,
+              connectNulls: false,
+              lineStyle: { color: lineColor, width: 2 },
+              areaStyle: {
+                color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                  { offset: 0, color: areaTop },
+                  { offset: 1, color: areaBottom },
+                ]),
+              },
+              markLine: {
+                silent: true,
+                symbol: ['none', 'none'],
+                data: markLineData,
+              },
+            },
+          ],
         },
-      ],
-    });
+        { isDark, enableZoom: true, showCrosshair: true },
+      ),
+      true,
+    );
 
     const ro =
       typeof ResizeObserver === 'undefined'
@@ -502,12 +502,20 @@ export default function StockFundamentalsDeepPanel({
               {error}
             </div>
           ) : (
-            <div
-              ref={valChartHostRef}
-              className="w-full"
-              style={{ height: 240 }}
-              data-testid="valuation-band-svg-chart"
-            />
+            <ProChartFrame
+              title={`${METRIC_LABELS[metric]} 历史分位带 (${years}Y)`}
+              exportFilename={`${symbol}_valuation_${metric}`}
+              getEChartsInstance={() => valChartRef.current}
+            >
+              {({ isFullscreen }) => (
+                <div
+                  ref={valChartHostRef}
+                  className="w-full"
+                  style={{ height: isFullscreen ? Math.max(480, window.innerHeight - 150) : 255 }}
+                  data-testid="valuation-band-svg-chart"
+                />
+              )}
+            </ProChartFrame>
           )}
 
           {/* Percentile & Implied Price Band KPI Strip */}
@@ -609,12 +617,20 @@ export default function StockFundamentalsDeepPanel({
           )}
 
           {data?.financial_trends?.available ? (
-            <div
-              ref={finChartHostRef}
-              className="w-full"
-              style={{ height: 196 }}
-              data-testid="financial-trends-svg-chart"
-            />
+            <ProChartFrame
+              title={finMode === 'growth' ? '单季营收与净利增速' : '盈利质量与现金流'}
+              exportFilename={`${symbol}_financial_${finMode}`}
+              getEChartsInstance={() => finChartRef.current}
+            >
+              {({ isFullscreen }) => (
+                <div
+                  ref={finChartHostRef}
+                  className="w-full"
+                  style={{ height: isFullscreen ? Math.max(460, window.innerHeight - 150) : 210 }}
+                  data-testid="financial-trends-svg-chart"
+                />
+              )}
+            </ProChartFrame>
           ) : (
             <div className="h-[196px] flex items-center justify-center text-xs" style={{ color: 'var(--fg-muted)' }}>
               {loading ? '正在零拷贝读取多季财报指标…' : '暂无多季财务指标数据'}

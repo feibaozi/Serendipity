@@ -1,15 +1,16 @@
 import { useMemo } from 'react';
 import * as echarts from 'echarts/core';
 import { LineChart } from 'echarts/charts';
-import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components';
+import { DataZoomComponent, GridComponent, LegendComponent, TooltipComponent } from 'echarts/components';
 import { SVGRenderer } from 'echarts/renderers';
 import { AlertTriangle, CheckCircle2, LineChart as LineChartIcon, RefreshCw } from 'lucide-react';
 import type { EChartsCoreOption } from './charts/chartRuntimeTypes';
 import { useECharts } from './charts/useECharts';
+import { ProChartFrame } from './charts/pro';
 import type { BacktestIndustryCurve } from '../api/client';
 import { useTheme } from '../features/theme/ThemeProvider';
 
-echarts.use([LineChart, GridComponent, LegendComponent, TooltipComponent, SVGRenderer]);
+echarts.use([LineChart, DataZoomComponent, GridComponent, LegendComponent, TooltipComponent, SVGRenderer]);
 
 const INDUSTRY_LEVELS = ['l1', 'l2', 'l3'] as const;
 const INDUSTRY_COLORS_LIGHT = ['#0f766e', '#0284c7', '#d97706', '#7c3aed', '#e11d48', '#059669'];
@@ -58,14 +59,19 @@ function CurveChart({ curve }: { curve: BacktestIndustryCurve }) {
     return {
       animation: false,
       color: isDark ? INDUSTRY_COLORS_DARK : INDUSTRY_COLORS_LIGHT,
-      grid: { left: 46, right: 18, top: 28, bottom: 28 },
+      grid: { left: 46, right: 18, top: 28, bottom: 42 },
       tooltip: {
         trigger: 'axis',
+        axisPointer: { type: 'cross' },
         backgroundColor: isDark ? 'rgba(15, 23, 42, 0.94)' : 'rgba(255, 255, 255, 0.96)',
         borderColor: isDark ? 'rgba(148, 163, 184, 0.25)' : '#cbd5e1',
         textStyle: { color: isDark ? '#f1f5f9' : '#0f172a' },
         valueFormatter: (value: unknown) => numberValue(value, 4),
       },
+      dataZoom: [
+        { type: 'inside', xAxisIndex: [0], start: 0, end: 100 },
+        { type: 'slider', xAxisIndex: [0], height: 14, bottom: 2, start: 0, end: 100 },
+      ],
       legend: {
         type: 'scroll',
         top: 0,
@@ -100,7 +106,24 @@ function CurveChart({ curve }: { curve: BacktestIndustryCurve }) {
   const containerRef = useECharts(echarts, option, 'svg');
 
   if (!option) return <p className="muted">暂无可展示的行业曲线。</p>;
-  return <div ref={containerRef} className="backtest-echart backtest-industry-curve-chart" />;
+  return (
+    <ProChartFrame
+      title={`行业日度净值曲线 (${levelLabel(curve.level || 'l3')})`}
+      exportFilename={`backtest_industry_${curve.level || 'l3'}`}
+      getEChartsInstance={() => {
+        const el = containerRef.current;
+        return el ? (echarts.getInstanceByDom(el) as unknown as import('echarts').ECharts | null) : null;
+      }}
+    >
+      {({ isFullscreen }) => (
+        <div
+          ref={containerRef}
+          className="backtest-echart backtest-industry-curve-chart"
+          style={isFullscreen ? { height: Math.max(480, window.innerHeight - 150) } : undefined}
+        />
+      )}
+    </ProChartFrame>
+  );
 }
 
 export function BacktestIndustryCurvePanel({

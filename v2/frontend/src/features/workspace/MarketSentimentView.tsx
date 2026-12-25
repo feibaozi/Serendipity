@@ -32,6 +32,7 @@ import {
 import { FluidTabs, MagicCard, toast } from '../../components/ui';
 import { copyTextToClipboard } from '../../utils/obsidianCard';
 import { useTheme } from '../theme/ThemeProvider';
+import { ProChartFrame, createProEChartsOption } from '../../components/charts/pro';
 
 const HeatCrowdingQuadrantCard = lazy(() => import('./HeatCrowdingQuadrantCard'));
 
@@ -185,75 +186,71 @@ export default function MarketSentimentView({
     const tooltipText = isDark ? '#f8fafc' : '#0f172a';
     const days = series.map((d) => d.trade_day);
 
-    return {
-      animation: false,
-      tooltip: {
-        trigger: 'axis',
-        backgroundColor: tooltipBg,
-        borderColor: gridLine,
-        textStyle: { color: tooltipText, fontSize: 12 },
-      },
-      legend: { top: 0, textStyle: { color: textMuted, fontSize: 11 } },
-      grid: { left: 48, right: 50, top: 32, bottom: 26 },
-      xAxis: {
-        type: 'category',
-        data: days,
-        axisLabel: { color: textMuted, fontSize: 10 },
-        axisLine: { lineStyle: { color: gridLine } },
-      },
-      yAxis: [
-        {
-          type: 'value',
-          name: '家数',
-          nameTextStyle: { color: textMuted, fontSize: 10 },
-          splitLine: { lineStyle: { color: gridLine } },
+    return createProEChartsOption(
+      {
+        legend: { top: 0, textStyle: { color: textMuted, fontSize: 11 } },
+        grid: { left: 48, right: 50, top: 32, bottom: 42 },
+        xAxis: {
+          type: 'category',
+          data: days,
           axisLabel: { color: textMuted, fontSize: 10 },
+          axisLine: { lineStyle: { color: gridLine } },
         },
-        {
-          type: 'value',
-          name: '% / 板',
-          nameTextStyle: { color: textMuted, fontSize: 10 },
-          splitLine: { show: false },
-          axisLabel: { color: textMuted, fontSize: 10 },
-        },
-      ],
-      series: [
-        {
-          name: '涨停家数',
-          type: 'bar',
-          data: series.map((d) => d.limit_up_count),
-          itemStyle: { color: upColor, opacity: 0.78 },
-        },
-        {
-          name: '炸板家数',
-          type: 'bar',
-          data: series.map((d) => d.broken_board_count),
-          itemStyle: { color: '#f59e0b', opacity: 0.65 },
-        },
-        {
-          name: '跌停家数',
-          type: 'bar',
-          data: series.map((d) => d.limit_down_count),
-          itemStyle: { color: downColor, opacity: 0.75 },
-        },
-        {
-          name: '炸板率(%)',
-          type: 'line',
-          yAxisIndex: 1,
-          data: series.map((d) => d.broken_board_rate),
-          showSymbol: false,
-          lineStyle: { width: 1.6, color: '#a855f7' },
-        },
-        {
-          name: '最高连板',
-          type: 'line',
-          yAxisIndex: 1,
-          data: series.map((d) => d.max_streak),
-          showSymbol: false,
-          lineStyle: { width: 2, color: '#38bdf8' },
-        },
-      ],
-    };
+        yAxis: [
+          {
+            type: 'value',
+            name: '家数',
+            nameTextStyle: { color: textMuted, fontSize: 10 },
+            splitLine: { lineStyle: { color: gridLine } },
+            axisLabel: { color: textMuted, fontSize: 10 },
+          },
+          {
+            type: 'value',
+            name: '% / 板',
+            nameTextStyle: { color: textMuted, fontSize: 10 },
+            splitLine: { show: false },
+            axisLabel: { color: textMuted, fontSize: 10 },
+          },
+        ],
+        series: [
+          {
+            name: '涨停家数',
+            type: 'bar',
+            data: series.map((d) => d.limit_up_count),
+            itemStyle: { color: upColor, opacity: 0.78 },
+          },
+          {
+            name: '炸板家数',
+            type: 'bar',
+            data: series.map((d) => d.broken_board_count),
+            itemStyle: { color: '#f59e0b', opacity: 0.65 },
+          },
+          {
+            name: '跌停家数',
+            type: 'bar',
+            data: series.map((d) => d.limit_down_count),
+            itemStyle: { color: downColor, opacity: 0.75 },
+          },
+          {
+            name: '炸板率(%)',
+            type: 'line',
+            yAxisIndex: 1,
+            data: series.map((d) => d.broken_board_rate),
+            showSymbol: false,
+            lineStyle: { width: 1.6, color: '#a855f7' },
+          },
+          {
+            name: '最高连板',
+            type: 'line',
+            yAxisIndex: 1,
+            data: series.map((d) => d.max_streak),
+            showSymbol: false,
+            lineStyle: { width: 2, color: '#38bdf8' },
+          },
+        ],
+      },
+      { isDark, enableZoom: true, showCrosshair: true },
+    );
   }, [sentimentData, isDark]);
 
   useEffect(() => {
@@ -578,7 +575,19 @@ export default function MarketSentimentView({
               ) : null}
             </div>
 
-            <div ref={chartRef} className="w-full min-w-0" style={{ height: 245 }} />
+            <ProChartFrame
+              title="打板情绪周期时序"
+              exportFilename="market_sentiment_cycle"
+              getEChartsInstance={() => chartInstRef.current}
+            >
+              {({ isFullscreen }) => (
+                <div
+                  ref={chartRef}
+                  className="w-full min-w-0"
+                  style={{ height: isFullscreen ? Math.max(480, window.innerHeight - 150) : 255 }}
+                />
+              )}
+            </ProChartFrame>
           </MagicCard>
         </div>
       </section>
