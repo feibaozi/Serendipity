@@ -28,7 +28,7 @@ export default defineConfig({
             {
               name: 'pro-chart-kit',
               test: /[\\/]src[\\/]components[\\/]charts[\\/]pro[\\/]/,
-              priority: 26,
+              priority: 15,
             },
             {
               name: 'vendor-icons',
