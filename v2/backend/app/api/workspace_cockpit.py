@@ -209,8 +209,9 @@ def workspace_cockpit_instruments(
 def workspace_cockpit_bars(
     symbol: str = Query(default="000001.XSHG", max_length=24),
     period: str = Query(default="1d", max_length=4),
+    start_date: str | None = Query(default=None, max_length=10),
     end_date: str | None = Query(default=None, max_length=10),
-    limit: int = Query(default=240, ge=20, le=2000),
+    limit: int = Query(default=240, ge=20, le=4000),
     asset_type: str = Query(default="auto", max_length=12),
     overlay: str | None = Query(default=None, max_length=40),
     adjust: str = Query(default="qfq", max_length=8),
@@ -220,6 +221,7 @@ def workspace_cockpit_bars(
         data = get_instrument_bars(
             symbol=symbol,
             period=period,
+            start_date=start_date,
             end_date=end_date,
             limit=limit,
             asset_type=asset_type,

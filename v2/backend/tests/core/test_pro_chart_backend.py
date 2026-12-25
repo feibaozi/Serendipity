@@ -422,6 +422,61 @@ def test_get_instrument_bars_5m_candlesticks(tmp_path: Path) -> None:
 
 
 @pytest.mark.core
+def test_get_instrument_bars_custom_start_end_warmup_and_truncation(tmp_path: Path) -> None:
+    fx = _build_fixture(tmp_path)
+    qdc_root = fx["qdc_root"]
+    market_db = fx["market_db"]
+    days = fx["days"]
+    assert isinstance(qdc_root, Path) and isinstance(market_db, Path) and isinstance(days, list)
+
+    # Custom sub-range preserves MA5 warm-up from preceding days
+    res = get_instrument_bars(
+        symbol="600519",
+        period="1d",
+        start_date=days[10],
+        end_date=days[24],
+        limit=200,
+        adjust="qfq",
+        qdc_root=qdc_root,
+        market_db_path=market_db,
+    )
+    assert res["start_date"] == days[10]
+    assert res["end_date"] == days[24]
+    assert res["truncated"] is False
+    assert res["max_bars_cap"] == 4000
+    assert len(res["bars"]) == 15
+    assert res["bars"][0]["trade_day"] == days[10]
+    assert res["bars"][-1]["trade_day"] == days[24]
+    assert res["bars"][0]["ma5"] is not None
+
+    # Truncation flag triggers when range exceeds limit (clamped min 20)
+    res_trunc = get_instrument_bars(
+        symbol="600519",
+        period="1d",
+        start_date=days[0],
+        end_date=days[-1],
+        limit=20,
+        adjust="qfq",
+        qdc_root=qdc_root,
+        market_db_path=market_db,
+    )
+    assert res_trunc["truncated"] is True
+    assert len(res_trunc["bars"]) == 20
+    assert res_trunc["bars"][-1]["trade_day"] == days[-1]
+
+    # Invalid inverted date range raises ValueError
+    with pytest.raises(ValueError, match="start_date"):
+        get_instrument_bars(
+            symbol="600519",
+            period="1d",
+            start_date=days[20],
+            end_date=days[10],
+            qdc_root=qdc_root,
+            market_db_path=market_db,
+        )
+
+
+@pytest.mark.core
 def test_chart_overlays_anchors_pit_events_and_adr02(tmp_path: Path) -> None:
     fx = _build_fixture(tmp_path)
     days = fx["days"]

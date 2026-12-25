@@ -53,6 +53,11 @@ import ProKlineCanvas, {
   type ProSubPaneId,
   type RangeMeasureResult,
 } from './ProKlineCanvas';
+import {
+  getDefaultVisibleBars,
+  type ProChartRangeKey,
+  type ProCustomDateRange,
+} from './rangePresets';
 
 export interface ProMarketChartProps {
   symbol: string;
@@ -72,6 +77,16 @@ export interface ProMarketChartProps {
   onAdjustModeChange?: (mode: PriceAdjustMode) => void;
   /** Optional double-click drilldown from daily K-line into that trading day's 1m intraday */
   onDrillIntraday?: (tradeDate: string) => void;
+  /** Optional adaptive time range controls (presets + custom date picker) */
+  rangeKey?: ProChartRangeKey;
+  onRangeKeyChange?: (next: ProChartRangeKey) => void;
+  customRange?: ProCustomDateRange | null;
+  onCustomRangeChange?: (next: ProCustomDateRange | null) => void;
+  rangeTruncated?: boolean;
+  /** Initial visible bars count when fitContentOnLoad is false */
+  defaultVisibleBars?: number;
+  /** When true, fit the entire loaded bar span across the canvas */
+  fitContentOnLoad?: boolean;
   /** Intraday data when period is '1m' */
   intradayData?: CockpitIntradayData | null;
   intradayLoading?: boolean;
@@ -115,6 +130,13 @@ export default function ProMarketChart({
   periods = DEFAULT_PERIODS,
   onPeriodChange,
   onDrillIntraday,
+  rangeKey,
+  onRangeKeyChange,
+  customRange = null,
+  onCustomRangeChange,
+  rangeTruncated = false,
+  defaultVisibleBars,
+  fitContentOnLoad = false,
   bars,
   barsSourceAdjust = 'qfq',
   defaultAdjustMode = 'qfq',
@@ -482,6 +504,14 @@ export default function ProMarketChart({
               overlayToggles={overlayToggles}
               onOverlayTogglesChange={setOverlayToggles}
               precision={precision}
+              rangeKey={rangeKey}
+              onRangeKeyChange={onRangeKeyChange}
+              customRange={customRange}
+              onCustomRangeChange={onCustomRangeChange}
+              rangeTruncated={rangeTruncated}
+              barStartDate={adjustedBars.length ? adjustedBars[0].time : undefined}
+              barEndDate={adjustedBars.length ? adjustedBars[adjustedBars.length - 1].time : undefined}
+              barsCount={adjustedBars.length}
             />
 
             <div className="relative w-full" style={{ minHeight: effHeight }}>
@@ -539,6 +569,8 @@ export default function ProMarketChart({
                   overlays={overlays}
                   overlayToggles={overlayToggles}
                   macroOverlayLabel={macroOverlayLabel}
+                  defaultVisibleBars={defaultVisibleBars ?? getDefaultVisibleBars(period)}
+                  fitContentOnLoad={fitContentOnLoad}
                   onCreateDrawing={handleCreateDrawing}
                   onSelectEvent={(ev) => setSelectedEvent(ev)}
                   onRangeMeasureChange={setRangeMeasure}

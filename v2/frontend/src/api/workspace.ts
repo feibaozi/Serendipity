@@ -539,6 +539,10 @@ export interface CockpitBarsData {
   adjust?: 'qfq' | 'hfq' | 'raw';
   latest_bar: CockpitBarPoint | null;
   bars: CockpitBarPoint[];
+  start_date?: string | null;
+  end_date?: string | null;
+  truncated?: boolean;
+  max_bars_cap?: number;
   overlay?: CockpitOverlayOption | null;
   overlay_series: Array<{ trade_day: string; value: number | null }>;
   writes_performed: boolean;
@@ -694,6 +698,7 @@ export function fetchCockpitInstruments(
 export function fetchCockpitBars(params: {
   symbol: string;
   period?: '1d' | '1w' | '1M' | '5m' | '15m' | '30m' | '60m';
+  startDate?: string;
   endDate?: string;
   limit?: number;
   assetType?: 'auto' | 'index' | 'etf' | 'stock';
@@ -705,6 +710,7 @@ export function fetchCockpitBars(params: {
     `/api/v2/workspace/cockpit/bars${buildQuery({
       symbol: params.symbol,
       period: params.period || '1d',
+      start_date: params.startDate,
       end_date: params.endDate,
       limit: params.limit ? String(params.limit) : '240',
       asset_type: params.assetType || 'auto',

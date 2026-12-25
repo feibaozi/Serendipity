@@ -1,6 +1,7 @@
 export * from './chartFormatters';
 export * from './chartTheme';
 export * from './indicators';
+export * from './rangePresets';
 export { default as ProChartFrame, type ProChartFrameProps } from './ProChartFrame';
 export {
   default as ProKlineCanvas,

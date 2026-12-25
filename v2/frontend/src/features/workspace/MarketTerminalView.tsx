@@ -31,6 +31,11 @@ import {
   createProEChartsOption,
   fmtPrice,
   getAssetPricePrecision,
+  getDefaultRangeKey,
+  getDefaultVisibleBars,
+  resolveRangeQuery,
+  type ProChartRangeKey,
+  type ProCustomDateRange,
   type ProKlineBar,
 } from '../../components/charts/pro';
 import ChipProfileStrip from '../../components/charts/ChipProfileStrip';
@@ -120,6 +125,9 @@ export default function MarketTerminalView({
   const [symbol, setSymbol] = useState<string>(initialSymbol);
   const [assetType, setAssetType] = useState<'auto' | 'index' | 'etf' | 'stock'>('auto');
   const [mode, setMode] = useState<ChartMode>('1d');
+  const [rangeKey, setRangeKey] = useState<ProChartRangeKey>(() => getDefaultRangeKey('1d'));
+  const [customRange, setCustomRange] = useState<ProCustomDateRange | null>(null);
+  const [fitRangeOnLoad, setFitRangeOnLoad] = useState<boolean>(false);
   const [mainOverlay, setMainOverlay] = useState<MainOverlay>('ma');
   const [showChipPeak, setShowChipPeak] = useState<boolean>(true);
   const [hoveredBarIdx, setHoveredBarIdx] = useState<number | null>(null);
@@ -238,6 +246,16 @@ export default function MarketTerminalView({
     };
   }, [replayDate, intradayDate, mode]);
 
+  const handleModeChange = useCallback((next: ChartMode) => {
+    setMode(next);
+    if (next !== '1m') {
+      setDrilledFromDaily(false);
+      setRangeKey(getDefaultRangeKey(next));
+      setCustomRange(null);
+      setFitRangeOnLoad(false);
+    }
+  }, []);
+
   // Fetch K-line or Intraday data
   useEffect(() => {
     let active = true;
@@ -269,11 +287,13 @@ export default function MarketTerminalView({
           if (active) setLoading(false);
         });
     } else {
+      const rq = resolveRangeQuery(mode, rangeKey, customRange, replayDate || undefined);
       fetchCockpitBars({
         symbol,
         period: mode,
-        endDate: replayDate || undefined,
-        limit: mode === '1d' || mode === '5m' ? 240 : 180,
+        startDate: rq.startDate,
+        endDate: rq.endDate,
+        limit: rq.limit,
         assetType,
         overlay: macroOverlay || undefined,
         adjust: 'qfq',
@@ -297,7 +317,7 @@ export default function MarketTerminalView({
     return () => {
       active = false;
     };
-  }, [symbol, assetType, mode, replayDate, intradayDate, macroOverlay, intradaySubPane]);
+  }, [symbol, assetType, mode, rangeKey, customRange, replayDate, intradayDate, macroOverlay, intradaySubPane]);
 
   const isIntraday = mode === '1m';
   const compareFreq: CompareFreq =
@@ -1383,10 +1403,7 @@ export default function MarketTerminalView({
                   layoutId="terminal-chart-mode"
                   ariaLabel="行情周期切换"
                   value={mode}
-                  onChange={(next) => {
-                    setMode(next);
-                    if (next !== '1m') setDrilledFromDaily(false);
-                  }}
+                  onChange={handleModeChange}
                   options={[
                     { id: '1m', label: '分时 1m' },
                     { id: '5m', label: '5m' },
@@ -1497,11 +1514,30 @@ export default function MarketTerminalView({
                 assetType={resolvedAssetKind}
                 period={mode}
                 periods={['1m', '5m', '15m', '30m', '60m', '1d', '1w', '1M']}
-                onPeriodChange={(next) => {
-                  setMode(next);
-                  if (next !== '1m') setDrilledFromDaily(false);
-                }}
+                onPeriodChange={handleModeChange}
                 onDrillIntraday={handleDrillIntoIntraday}
+                rangeKey={rangeKey}
+                onRangeKeyChange={(next) => {
+                  setRangeKey(next);
+                  if (next !== 'CUSTOM') {
+                    setCustomRange(null);
+                    setFitRangeOnLoad(true);
+                  }
+                }}
+                customRange={customRange}
+                onCustomRangeChange={(next) => {
+                  setCustomRange(next);
+                  if (next) {
+                    setRangeKey('CUSTOM');
+                    setFitRangeOnLoad(true);
+                  } else {
+                    setRangeKey(getDefaultRangeKey(mode));
+                    setFitRangeOnLoad(false);
+                  }
+                }}
+                rangeTruncated={Boolean(barsData?.truncated)}
+                defaultVisibleBars={getDefaultVisibleBars(mode)}
+                fitContentOnLoad={fitRangeOnLoad}
                 bars={proSingleBars}
                 barsSourceAdjust={barsData?.adjust ?? 'qfq'}
                 defaultAdjustMode="qfq"

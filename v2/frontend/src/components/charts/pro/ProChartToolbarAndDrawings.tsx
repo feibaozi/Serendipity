@@ -4,6 +4,7 @@
  */
 import { useState } from 'react';
 import {
+  Calendar,
   Crosshair,
   Eye,
   EyeOff,
@@ -32,6 +33,13 @@ import {
 } from './chartFormatters';
 import { getProChartPalette, PRO_MONO_FONT } from './chartTheme';
 import type { IntradayOverlayMode, IntradaySubMode } from './ProIntradayCanvas';
+import {
+  getDefaultRangeKey,
+  getRangePresetsForPeriod,
+  PRO_MAX_BARS_HARD_CAP,
+  type ProChartRangeKey,
+  type ProCustomDateRange,
+} from './rangePresets';
 import type {
   ProActiveTool,
   ProMainOverlayMode,
@@ -107,6 +115,14 @@ export interface ProChartToolbarProps {
   overlayToggles: ProResearchOverlayToggles;
   onOverlayTogglesChange: (next: ProResearchOverlayToggles) => void;
   precision: 2 | 3;
+  rangeKey?: ProChartRangeKey;
+  onRangeKeyChange?: (next: ProChartRangeKey) => void;
+  customRange?: ProCustomDateRange | null;
+  onCustomRangeChange?: (next: ProCustomDateRange | null) => void;
+  rangeTruncated?: boolean;
+  barStartDate?: string;
+  barEndDate?: string;
+  barsCount?: number;
 }
 
 export default function ProChartToolbarAndDrawings({
@@ -152,9 +168,22 @@ export default function ProChartToolbarAndDrawings({
   overlayToggles,
   onOverlayTogglesChange,
   precision,
+  rangeKey,
+  onRangeKeyChange,
+  customRange = null,
+  onCustomRangeChange,
+  rangeTruncated = false,
+  barStartDate,
+  barEndDate,
+  barsCount = 0,
 }: ProChartToolbarProps) {
   const pal = getProChartPalette(isDark);
-  const [openMenu, setOpenMenu] = useState<'none' | 'ma' | 'drawings' | 'overlays'>('none');
+  const [openMenu, setOpenMenu] = useState<'none' | 'ma' | 'drawings' | 'overlays' | 'customRange'>('none');
+  const [draftStart, setDraftStart] = useState<string>(customRange?.startDate ?? '');
+  const [draftEnd, setDraftEnd] = useState<string>(customRange?.endDate ?? '');
+
+  const rangePresets = getRangePresetsForPeriod(period);
+  const effectiveRangeKey = rangeKey ?? getDefaultRangeKey(period);
 
   const isStock = assetType === 'stock';
 
@@ -522,6 +551,178 @@ export default function ProChartToolbarAndDrawings({
           </div>
         )}
       </div>
+
+      {/* Row 1.5: Adaptive Time Range Bar + Custom Date Picker */}
+      {!isIntraday && onRangeKeyChange && rangePresets.length > 0 && (
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t"
+          style={{ borderColor: pal.border }}
+          data-testid="pro-range-bar"
+        >
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="text-[10.5px] mr-0.5" style={{ color: pal.textMuted }}>
+              范围:
+            </span>
+            <div
+              className="inline-flex items-center rounded-md p-0.5 border"
+              style={{ borderColor: pal.border, background: pal.bg }}
+              data-testid="pro-range-group"
+            >
+              {rangePresets.map((opt) => (
+                <button
+                  key={opt.key}
+                  type="button"
+                  title={opt.title}
+                  onClick={() => {
+                    onRangeKeyChange(opt.key);
+                    setOpenMenu('none');
+                  }}
+                  className={pillCls}
+                  style={pillStyle(effectiveRangeKey === opt.key)}
+                  data-testid={`pro-range-${opt.key}`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            {onCustomRangeChange && (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (openMenu !== 'customRange') {
+                      setDraftStart(customRange?.startDate || (barStartDate ? barStartDate.slice(0, 10) : ''));
+                      setDraftEnd(customRange?.endDate || (barEndDate ? barEndDate.slice(0, 10) : ''));
+                      setOpenMenu('customRange');
+                    } else {
+                      setOpenMenu('none');
+                    }
+                  }}
+                  className={`${pillCls} inline-flex items-center gap-1`}
+                  style={pillStyle(effectiveRangeKey === 'CUSTOM')}
+                  title="自定义起止日期（自动保留 MA60 预热期，单次上限 4,000 根）"
+                  data-testid="pro-range-custom-btn"
+                >
+                  <Calendar className="w-3 h-3" />
+                  <span>
+                    {effectiveRangeKey === 'CUSTOM' && customRange
+                      ? `${customRange.startDate || '起'} ~ ${customRange.endDate || '今'}`
+                      : '自定义'}
+                  </span>
+                </button>
+
+                {openMenu === 'customRange' && (
+                  <div
+                    className="absolute left-0 top-full mt-1 p-3 rounded-lg border shadow-xl z-40 w-72 space-y-2.5 text-[11px]"
+                    style={{ background: pal.tooltipBg, borderColor: pal.tooltipBorder }}
+                    data-testid="pro-range-custom-popover"
+                  >
+                    <div className="flex items-center justify-between font-semibold" style={{ color: pal.textPrimary }}>
+                      <span>自定义时间范围（上限 {PRO_MAX_BARS_HARD_CAP.toLocaleString()} 根）</span>
+                      <button type="button" onClick={() => setOpenMenu('none')} className="cursor-pointer">
+                        <X className="w-3.5 h-3.5" style={{ color: pal.textMuted }} />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="space-y-1">
+                        <span className="block text-[10px]" style={{ color: pal.textMuted }}>
+                          开始日期
+                        </span>
+                        <input
+                          type="date"
+                          value={draftStart}
+                          onChange={(e) => setDraftStart(e.target.value)}
+                          className="w-full px-1.5 py-1 rounded border text-[11px] font-mono"
+                          style={{
+                            background: pal.bg,
+                            borderColor: pal.border,
+                            color: pal.textPrimary,
+                          }}
+                          data-testid="pro-range-start-input"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="block text-[10px]" style={{ color: pal.textMuted }}>
+                          结束日期
+                        </span>
+                        <input
+                          type="date"
+                          value={draftEnd}
+                          onChange={(e) => setDraftEnd(e.target.value)}
+                          className="w-full px-1.5 py-1 rounded border text-[11px] font-mono"
+                          style={{
+                            background: pal.bg,
+                            borderColor: pal.border,
+                            color: pal.textPrimary,
+                          }}
+                          data-testid="pro-range-end-input"
+                        />
+                      </label>
+                    </div>
+                    {draftStart && draftEnd && draftStart > draftEnd && (
+                      <div className="text-[10.5px]" style={{ color: pal.up }}>
+                        开始日期不能晚于结束日期
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onCustomRangeChange(null);
+                          setOpenMenu('none');
+                        }}
+                        className="px-2 py-1 rounded border text-[11px] cursor-pointer"
+                        style={{ borderColor: pal.border, color: pal.textMuted }}
+                      >
+                        恢复默认最大
+                      </button>
+                      <button
+                        type="button"
+                        disabled={Boolean((!draftStart && !draftEnd) || (draftStart && draftEnd && draftStart > draftEnd))}
+                        onClick={() => {
+                          onCustomRangeChange({
+                            startDate: draftStart.trim(),
+                            endDate: draftEnd.trim(),
+                          });
+                          setOpenMenu('none');
+                        }}
+                        className="px-2.5 py-1 rounded text-[11px] font-semibold cursor-pointer disabled:opacity-40"
+                        style={{ background: pal.accent, color: '#fff' }}
+                        data-testid="pro-range-custom-apply"
+                      >
+                        应用区间
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-[10.5px] font-mono" style={{ color: pal.textMuted }}>
+            {barsCount > 0 && barStartDate && barEndDate && (
+              <span data-testid="pro-range-span-readout">
+                已加载 {barStartDate.slice(0, 10)} ~ {barEndDate.slice(0, 10)} · {barsCount.toLocaleString()} 根
+              </span>
+            )}
+            {rangeTruncated && (
+              <span
+                className="px-1.5 py-0.5 rounded border text-[10px] font-sans"
+                style={{
+                  borderColor: 'rgba(245, 158, 11, 0.45)',
+                  background: 'rgba(245, 158, 11, 0.14)',
+                  color: pal.warning,
+                }}
+                title={`当前周期单次最多加载 ${PRO_MAX_BARS_HARD_CAP.toLocaleString()} 根，已保留区间内最近 ${PRO_MAX_BARS_HARD_CAP.toLocaleString()} 根；如需更长跨度可切换更高周期`}
+                data-testid="pro-range-truncated-badge"
+              >
+                已封顶 {PRO_MAX_BARS_HARD_CAP.toLocaleString()} 根（可切大周期）
+              </span>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Row 2: Sub-pane multi-selector + Measure & 3-Piece Drawing Toolbox */}
       <div className="flex flex-wrap items-center justify-between gap-2">

@@ -2,15 +2,17 @@
  * TradingViewKlineChart — Thin Backward-Compatible Wrapper over <ProMarketChart /> (SOP Wave 3 · Package V5).
  *
  * Preserves 100% of TradingViewKlineChartProps for StockPanel.tsx while unlocking:
+ * - Unified wide-history backend bars across 5m / 15m / 30m / 60m / 1d / 1w / 1M (up to 10Y daily/weekly/monthly)
+ * - Adaptive per-period time range presets + custom start/end date picker (hard-capped at 4,000 bars)
+ * - Double-click daily candle to drill directly into that trading day's 241-min 1m intraday chart
  * - Default QFQ (前复权) with instant HFQ / RAW switching
  * - Multi-pane Lightweight-Charts v5.4 (Volume+MA5/10, MACD, KDJ, RSI, Main Flow, ETF Flow)
- * - 241-min standard symmetric dual-axis 1m intraday
  * - Keyboard ←/→ crosshair stepping driving ChipProfileStrip evolution
  * - Shift+Drag range measurement with Main Flow + ETF Passive Flow + Chip evolution
  * - Persistent 3-piece drawings (/api/v2/workspace/chart-drawings)
  * - Serendipity proprietary research overlays (/api/v2/stocks/{symbol}/chart-overlays)
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { KlineEventAnchor } from '../../api/stocks';
 import {
   fetchCockpitBars,
@@ -19,8 +21,13 @@ import {
   type CockpitIntradayData,
 } from '../../api/workspace';
 import {
+  getDefaultRangeKey,
+  getDefaultVisibleBars,
   ProMarketChart,
+  resolveRangeQuery,
   type ProChartPeriod,
+  type ProChartRangeKey,
+  type ProCustomDateRange,
   type ProKlineBar,
 } from './pro';
 
@@ -45,50 +52,26 @@ export interface TradingViewKlineChartProps {
   eventAnchors?: KlineEventAnchor[];
 }
 
-function isoWeekKey(dateStr: string): string {
-  const parts = dateStr.split('-').map(Number);
-  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return dateStr;
-  const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
-  const dayNum = d.getUTCDay() || 7;
-  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
-  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-  const weekNo = Math.ceil(((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
-  return `${d.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
-}
+const ALL_STOCK_PERIODS: ProChartPeriod[] = ['1m', '5m', '15m', '30m', '60m', '1d', '1w', '1M'];
 
-function aggregateBars(daily: ProKlineBar[], bucketFn: (dateStr: string) => string): ProKlineBar[] {
-  if (!daily.length) return [];
-  const out: ProKlineBar[] = [];
-  let curKey = '';
-  let bucket: ProKlineBar | null = null;
-  for (const b of daily) {
-    const key = bucketFn(b.time);
-    if (key !== curKey || !bucket) {
-      if (bucket) out.push(bucket);
-      curKey = key;
-      bucket = { ...b };
-    } else {
-      bucket.time = b.time;
-      bucket.high = Math.max(bucket.high, b.high);
-      bucket.low = Math.min(bucket.low, b.low);
-      bucket.close = b.close;
-      bucket.raw_close = b.raw_close;
-      bucket.hfq_factor = b.hfq_factor;
-      bucket.volume += b.volume;
-      bucket.amount += b.amount;
-      if (b.main_net_amount != null) {
-        bucket.main_net_amount = (bucket.main_net_amount ?? 0) + b.main_net_amount;
-      }
-      if (b.mega_net_amount != null) {
-        bucket.mega_net_amount = (bucket.mega_net_amount ?? 0) + b.mega_net_amount;
-      }
-      if (b.turnover_rate_pct != null) {
-        bucket.turnover_rate_pct = (bucket.turnover_rate_pct ?? 0) + b.turnover_rate_pct;
-      }
-    }
-  }
-  if (bucket) out.push(bucket);
-  return out;
+function mapCockpitPoints(points: CockpitBarPoint[]): ProKlineBar[] {
+  return points
+    .filter((pt) => pt.open != null && pt.high != null && pt.low != null && pt.close != null)
+    .map((pt) => ({
+      time: pt.trade_day,
+      open: Number(pt.open),
+      high: Number(pt.high),
+      low: Number(pt.low),
+      close: Number(pt.close),
+      raw_close: pt.raw_close ?? Number(pt.close),
+      hfq_factor: pt.hfq_factor ?? 1.0,
+      volume: Math.max(0, Number(pt.volume ?? 0)),
+      amount: Math.max(0, Number(pt.amount ?? 0)),
+      main_net_amount: pt.main_net_amount ?? null,
+      mega_net_amount: pt.mega_net_amount ?? null,
+      main_net_ratio: pt.main_net_ratio ?? null,
+      turnover_rate_pct: pt.turnover_rate_pct ?? null,
+    }));
 }
 
 export default function TradingViewKlineChart({
@@ -99,50 +82,32 @@ export default function TradingViewKlineChart({
   stIntervals = [],
 }: TradingViewKlineChartProps) {
   const [period, setPeriod] = useState<ProChartPeriod>('1d');
+  const [rangeKey, setRangeKey] = useState<ProChartRangeKey>(() => getDefaultRangeKey('1d'));
+  const [customRange, setCustomRange] = useState<ProCustomDateRange | null>(null);
+  const [fitRangeOnLoad, setFitRangeOnLoad] = useState<boolean>(false);
+
   const [intradayDate, setIntradayDate] = useState<string | null>(null);
   const [drilledFromDaily, setDrilledFromDaily] = useState(false);
   const [intradayData, setIntradayData] = useState<CockpitIntradayData | null>(null);
   const [intradayLoading, setIntradayLoading] = useState(false);
   const [intradayError, setIntradayError] = useState<string | null>(null);
-  const [minute5Bars, setMinute5Bars] = useState<ProKlineBar[]>([]);
-  const [flowEnrichMap, setFlowEnrichMap] = useState<Map<string, CockpitBarPoint>>(new Map());
 
-  // Lazily enrich daily bars with main_net_amount / mega_net_amount / turnover_rate_pct (0 LLM, read-only)
+  const [fetchedBars, setFetchedBars] = useState<ProKlineBar[] | null>(null);
+  const [fetchedAdjust, setFetchedAdjust] = useState<'qfq' | 'hfq' | 'raw'>('qfq');
+  const [rangeTruncated, setRangeTruncated] = useState(false);
+
+  // Reset per-symbol transient state cleanly when switching stock
   useEffect(() => {
-    if (!symbol) return undefined;
-    let active = true;
     setIntradayData(null);
     setIntradayError(null);
     setIntradayDate(null);
     setDrilledFromDaily(false);
-    setMinute5Bars([]);
-
-    fetchCockpitBars({
-      symbol,
-      period: '1d',
-      limit: 360,
-      assetType: 'stock',
-      adjust: 'raw',
-      includeFlow: true,
-    })
-      .then((res) => {
-        if (!active || !res.ok || !res.data?.bars?.length) return;
-        const m = new Map<string, CockpitBarPoint>();
-        for (const pt of res.data.bars) {
-          m.set(pt.trade_day.slice(0, 10), pt);
-        }
-        setFlowEnrichMap(m);
-      })
-      .catch(() => {
-        // graceful: base OHLCV still renders cleanly
-      });
-
-    return () => {
-      active = false;
-    };
+    setFetchedBars(null);
+    setRangeTruncated(false);
   }, [symbol]);
 
-  const dailyBars = useMemo<ProKlineBar[]>(() => {
+  // Instant zero-flash fallback daily bars supplied by StockPanel before backend wide bars resolve
+  const fallbackDailyBars = useMemo<ProKlineBar[]>(() => {
     return [...bars]
       .filter(
         (b) =>
@@ -155,78 +120,66 @@ export default function TradingViewKlineChart({
           Number.isFinite(Number(b.close)),
       )
       .sort((a, b) => a.date.localeCompare(b.date))
-      .map((b) => {
-        const d = b.date.slice(0, 10);
-        const enrich = flowEnrichMap.get(d);
-        const factor =
+      .map((b) => ({
+        time: b.date.slice(0, 10),
+        open: Number(b.open),
+        high: Number(b.high),
+        low: Number(b.low),
+        close: Number(b.close),
+        raw_close: Number(b.close),
+        hfq_factor:
           b.hfq_factor != null && Number.isFinite(Number(b.hfq_factor)) && Number(b.hfq_factor) > 0
             ? Number(b.hfq_factor)
-            : enrich?.hfq_factor ?? 1.0;
-        return {
-          time: d,
-          open: Number(b.open),
-          high: Number(b.high),
-          low: Number(b.low),
-          close: Number(b.close),
-          raw_close: Number(b.close),
-          hfq_factor: factor,
-          volume: Math.max(0, Number(b.volume ?? 0)),
-          amount: Math.max(0, Number(b.amount ?? 0)),
-          main_net_amount: enrich?.main_net_amount ?? null,
-          mega_net_amount: enrich?.mega_net_amount ?? null,
-          main_net_ratio: enrich?.main_net_ratio ?? null,
-          turnover_rate_pct: enrich?.turnover_rate_pct ?? null,
-        };
-      });
-  }, [bars, flowEnrichMap]);
+            : 1.0,
+        volume: Math.max(0, Number(b.volume ?? 0)),
+        amount: Math.max(0, Number(b.amount ?? 0)),
+      }));
+  }, [bars]);
 
-  const displayBars = useMemo<ProKlineBar[]>(() => {
-    if (period === '5m') return minute5Bars;
-    if (period === '1w') return aggregateBars(dailyBars, isoWeekKey);
-    if (period === '1M') return aggregateBars(dailyBars, (d) => d.slice(0, 7));
-    return dailyBars;
-  }, [dailyBars, minute5Bars, period]);
-
-  // Lazy fetch 5m candlestick bars when user switches to '5m'
+  // Unified wide-history backend fetch for all candlestick periods (5m/15m/30m/60m/1d/1w/1M)
   useEffect(() => {
-    if (period !== '5m' || !symbol) return undefined;
+    if (period === '1m' || !symbol) return undefined;
     let active = true;
+    const rq = resolveRangeQuery(period, rangeKey, customRange);
     fetchCockpitBars({
       symbol,
-      period: '5m',
-      limit: 240,
+      period,
+      startDate: rq.startDate,
+      endDate: rq.endDate,
+      limit: rq.limit,
       assetType: 'stock',
       adjust: 'qfq',
+      includeFlow: period === '1d' || period === '1w' || period === '1M',
     })
       .then((res) => {
-        if (!active || !res.ok || !res.data?.bars?.length) return;
-        setMinute5Bars(
-          res.data.bars.map((pt) => ({
-            time: pt.trade_day,
-            open: Number(pt.open),
-            high: Number(pt.high),
-            low: Number(pt.low),
-            close: Number(pt.close),
-            raw_close: pt.raw_close ?? Number(pt.close),
-            hfq_factor: pt.hfq_factor ?? 1.0,
-            volume: Math.max(0, Number(pt.volume ?? 0)),
-            amount: Math.max(0, Number(pt.amount ?? 0)),
-          })),
-        );
+        if (!active) return;
+        if (res.ok && res.data?.bars) {
+          setFetchedBars(mapCockpitPoints(res.data.bars));
+          setFetchedAdjust(res.data.adjust ?? 'qfq');
+          setRangeTruncated(Boolean(res.data.truncated));
+        } else {
+          setFetchedBars(null);
+          setRangeTruncated(false);
+        }
       })
       .catch(() => {
-        if (active) setMinute5Bars([]);
+        if (active) {
+          setFetchedBars(null);
+          setRangeTruncated(false);
+        }
       });
     return () => {
       active = false;
     };
-  }, [period, symbol]);
+  }, [symbol, period, rangeKey, customRange]);
 
   // Lazy fetch 1m intraday when user switches to '1m' (supports double-clicked historical date)
   useEffect(() => {
     if (period !== '1m' || !symbol) return undefined;
     let active = true;
-    const latestDay = dailyBars.length ? dailyBars[dailyBars.length - 1].time : undefined;
+    const latestDay =
+      (fetchedBars && fetchedBars.length ? fetchedBars[fetchedBars.length - 1].time.slice(0, 10) : undefined) ||
+      (fallbackDailyBars.length ? fallbackDailyBars[fallbackDailyBars.length - 1].time : undefined);
     const targetDay = intradayDate || latestDay;
     setIntradayLoading(true);
     setIntradayError(null);
@@ -251,7 +204,32 @@ export default function TradingViewKlineChart({
     return () => {
       active = false;
     };
-  }, [period, symbol, dailyBars, intradayDate]);
+  }, [period, symbol, intradayDate, fallbackDailyBars, fetchedBars]);
+
+  const handlePeriodChange = useCallback(
+    (next: ProChartPeriod) => {
+      setPeriod(next);
+      if (next !== '1m') {
+        setDrilledFromDaily(false);
+        setRangeKey(getDefaultRangeKey(next));
+        setCustomRange(null);
+        setFitRangeOnLoad(false);
+        setFetchedBars(null);
+        setRangeTruncated(false);
+      } else if (!drilledFromDaily) {
+        setIntradayDate(null);
+      }
+    },
+    [drilledFromDaily],
+  );
+
+  const displayBars = useMemo<ProKlineBar[]>(() => {
+    if (fetchedBars !== null) return fetchedBars;
+    if (period === '1d') return fallbackDailyBars;
+    return [];
+  }, [fetchedBars, period, fallbackDailyBars]);
+
+  const displaySourceAdjust = fetchedBars !== null ? fetchedAdjust : 'raw';
 
   const auditNote = useMemo(() => {
     const flags: string[] = [];
@@ -266,22 +244,37 @@ export default function TradingViewKlineChart({
       name={stockName}
       assetType="stock"
       period={period}
-      periods={['1m', '5m', '1d', '1w', '1M']}
-      onPeriodChange={(next) => {
-        setPeriod(next);
-        if (next !== '1m') {
-          setDrilledFromDaily(false);
-        } else if (!drilledFromDaily) {
-          setIntradayDate(null);
-        }
-      }}
+      periods={ALL_STOCK_PERIODS}
+      onPeriodChange={handlePeriodChange}
       onDrillIntraday={(clickedDay) => {
         setIntradayDate(clickedDay);
         setDrilledFromDaily(true);
         setPeriod('1m');
       }}
+      rangeKey={rangeKey}
+      onRangeKeyChange={(next) => {
+        setRangeKey(next);
+        if (next !== 'CUSTOM') {
+          setCustomRange(null);
+          setFitRangeOnLoad(true);
+        }
+      }}
+      customRange={customRange}
+      onCustomRangeChange={(next) => {
+        setCustomRange(next);
+        if (next) {
+          setRangeKey('CUSTOM');
+          setFitRangeOnLoad(true);
+        } else {
+          setRangeKey(getDefaultRangeKey(period));
+          setFitRangeOnLoad(false);
+        }
+      }}
+      rangeTruncated={rangeTruncated}
+      defaultVisibleBars={getDefaultVisibleBars(period)}
+      fitContentOnLoad={fitRangeOnLoad}
       bars={displayBars}
-      barsSourceAdjust={period === '5m' ? 'qfq' : 'raw'}
+      barsSourceAdjust={displaySourceAdjust}
       defaultAdjustMode="qfq"
       intradayData={intradayData}
       intradayLoading={intradayLoading}

@@ -141,11 +141,48 @@ def _resolve_intraday_parquet_files(qdc_root: Path, dataset: str, trade_date: st
 BROAD_ETF_TICK_CODES: tuple[str, ...] = ("510300", "510050", "510500", "512100", "588000", "159915")
 
 
+MAX_BARS_HARD_CAP = 4000
+
+_WARMUP_CALENDAR_DAYS: dict[str, int] = {
+    "5m": 15,
+    "15m": 35,
+    "30m": 65,
+    "60m": 120,
+    "1d": 150,
+    "1w": 550,
+    "1M": 2400,
+}
+
+
+def _shift_iso_date(iso_day: str, delta_days: int) -> str:
+    dt = datetime.fromisoformat(f"{iso_day[:10]}T00:00:00+08:00") + timedelta(days=delta_days)
+    return dt.strftime("%Y-%m-%d")
+
+
+def _partition_overlaps_window(stem: str, min_day: str | None, max_day: str | None) -> bool:
+    if stem == "all":
+        return True
+    if len(stem) == 10 and stem[4] == "-" and stem[7] == "-":
+        p_start, p_end = stem, stem
+    elif len(stem) == 7 and stem[4] == "-":
+        p_start, p_end = f"{stem}-01", f"{stem}-31"
+    elif len(stem) == 4 and stem.isdigit():
+        p_start, p_end = f"{stem}-01-01", f"{stem}-12-31"
+    else:
+        return True
+    if max_day and p_start > max_day:
+        return False
+    if min_day and p_end < min_day:
+        return False
+    return True
+
+
 def _resolve_minute_kline_parquet_files(
     qdc_root: Path,
     dataset: str,
     end_date: str | None,
     max_files: int = 35,
+    start_date: str | None = None,
 ) -> list[str]:
     ds_dir = qdc_root / dataset
     if not ds_dir.exists():
@@ -153,28 +190,23 @@ def _resolve_minute_kline_parquet_files(
     files = sorted(ds_dir.rglob("*.parquet"))
     if not files:
         return []
-    if not end_date:
-        return [f.as_posix() for f in files[-max_files:]]
-    target = end_date[:10]
-    target_ym = target[:7]
-    target_y = target[:4]
-    eligible: list[Path] = []
-    for f in files:
-        stem = f.stem
-        if stem == "all":
-            eligible.append(f)
-        elif len(stem) == 10 and stem <= target:
-            eligible.append(f)
-        elif len(stem) == 7 and stem <= target_ym:
-            eligible.append(f)
-        elif len(stem) == 4 and stem.isdigit() and stem <= target_y:
-            eligible.append(f)
+    target_end = end_date[:10] if end_date else None
+    target_start = start_date[:10] if start_date else None
+    eligible = [
+        f for f in files if _partition_overlaps_window(f.stem, target_start, target_end)
+    ]
     if not eligible:
         return [f.as_posix() for f in files[-max_files:]]
     return [f.as_posix() for f in eligible[-max_files:]]
 
 
-def _resolve_series_parquet_files(qdc_root: Path, dataset: str, end_date: str | None, lookback_years: int = 4) -> list[str]:
+def _resolve_series_parquet_files(
+    qdc_root: Path,
+    dataset: str,
+    end_date: str | None,
+    lookback_years: int = 15,
+    start_date: str | None = None,
+) -> list[str]:
     ds_dir = qdc_root / dataset
     if not ds_dir.exists():
         return []
@@ -182,7 +214,10 @@ def _resolve_series_parquet_files(qdc_root: Path, dataset: str, end_date: str | 
     if not files:
         return []
     end_year = int(end_date[:4]) if end_date and len(end_date) >= 4 and end_date[:4].isdigit() else 9999
-    min_year = end_year - lookback_years if end_year < 9999 else 2017
+    if start_date and len(start_date) >= 4 and start_date[:4].isdigit():
+        min_year = max(1990, int(start_date[:4]) - 1)
+    else:
+        min_year = end_year - lookback_years if end_year < 9999 else 2005
     selected: list[str] = []
     for f in files:
         stem = f.stem
@@ -192,7 +227,7 @@ def _resolve_series_parquet_files(qdc_root: Path, dataset: str, end_date: str | 
         fy = int(stem[:4])
         if min_year <= fy <= end_year:
             selected.append(f.as_posix())
-    return selected or [f.as_posix() for f in files[-6:]]
+    return selected or [f.as_posix() for f in files[-12:]]
 
 
 def _clean_float(val: Any, digits: int = 4) -> float | None:
@@ -417,6 +452,7 @@ def get_instrument_bars(
     *,
     symbol: str,
     period: str = "1d",
+    start_date: str | None = None,
     end_date: str | None = None,
     limit: int = 240,
     asset_type: str = "auto",
@@ -432,6 +468,10 @@ def get_instrument_bars(
     adj = str(adjust or "qfq").strip().lower()
     if adj not in ("qfq", "hfq", "raw"):
         raise ValueError("adjust must be one of qfq, hfq, raw")
+    clean_start = start_date[:10] if start_date and len(start_date.strip()) >= 10 else None
+    clean_end = end_date[:10] if end_date and len(end_date.strip()) >= 10 else None
+    if clean_start and clean_end and clean_start > clean_end:
+        raise ValueError("start_date must be <= end_date")
     sym, resolved_type = normalize_qdc_symbol(symbol, asset_type=asset_type)
     root = (qdc_root or default_qdc_root()).resolve()
     is_minute_kline = period in ("5m", "15m", "30m", "60m")
@@ -459,18 +499,32 @@ def get_instrument_bars(
         ("stock", "60m"): "stocks_60m",
     }
     dataset = dataset_map[(resolved_type, period)]
+    warmup_start = (
+        _shift_iso_date(clean_start, -_WARMUP_CALENDAR_DAYS.get(period, 150))
+        if clean_start
+        else None
+    )
+    effective_limit = min(max(limit, 20), MAX_BARS_HARD_CAP)
     if is_minute_kline:
-        max_files = 45 if period == "60m" else 30 if period == "30m" else 22 if period == "15m" else 10
-        files = _resolve_minute_kline_parquet_files(root, dataset, end_date, max_files=max_files)
+        max_files = 39 if period == "60m" else 35 if period == "30m" else 31 if period == "15m" else 25
+        files = _resolve_minute_kline_parquet_files(
+            root, dataset, clean_end, max_files=max_files, start_date=warmup_start
+        )
     else:
-        lookback_years = 3 if period == "1d" and limit <= 360 else 10
-        files = _resolve_series_parquet_files(root, dataset, end_date, lookback_years=lookback_years)
+        lookback_years = 3 if (period == "1d" and not clean_start and effective_limit <= 360) else 15
+        files = _resolve_series_parquet_files(
+            root, dataset, clean_end, lookback_years=lookback_years, start_date=warmup_start
+        )
     if not files:
         return {
             "symbol": sym,
             "name": NAME_BY_SYMBOL.get(sym, sym),
             "asset_type": resolved_type,
             "period": period,
+            "start_date": clean_start,
+            "end_date": clean_end,
+            "truncated": False,
+            "max_bars_cap": MAX_BARS_HARD_CAP,
             "bars": [],
             "overlay_series": [],
             "writes_performed": False,
@@ -478,21 +532,26 @@ def get_instrument_bars(
         }
 
     # Fetch extra 65 bars for warm-up of MA60 / MACD / BOLL / RSI
-    fetch_limit = min(max(limit, 20), 2500) + 65
+    fetch_limit = effective_limit + 65
     con = duckdb.connect()
     try:
         if is_minute_kline:
             params: dict[str, Any] = {"files": files, "sym": sym, "lim": fetch_limit}
-            end_clause = ""
-            if end_date:
-                end_dt = datetime.fromisoformat(f"{end_date[:10]}T00:00:00+08:00") + timedelta(days=1)
-                end_clause = "AND ts < $ts_max"
+            clauses: list[str] = []
+            if clean_end:
+                end_dt = datetime.fromisoformat(f"{clean_end}T00:00:00+08:00") + timedelta(days=1)
+                clauses.append("AND ts < $ts_max")
                 params["ts_max"] = int(end_dt.timestamp() * 1000)
+            if warmup_start:
+                start_dt = datetime.fromisoformat(f"{warmup_start}T00:00:00+08:00")
+                clauses.append("AND ts >= $ts_min")
+                params["ts_min"] = int(start_dt.timestamp() * 1000)
+            extra_clause = " ".join(clauses)
             raw_rows = con.execute(
                 f"""
                 SELECT ts, open, high, low, close, volume, amount
                 FROM read_parquet($files, union_by_name=true)
-                WHERE symbol = $sym AND close IS NOT NULL {end_clause}
+                WHERE symbol = $sym AND close IS NOT NULL {extra_clause}
                 ORDER BY ts DESC
                 LIMIT $lim
                 """,
@@ -514,10 +573,18 @@ def get_instrument_bars(
             ]
         else:
             params = {"files": files, "sym": sym, "lim": fetch_limit}
-            end_clause = ""
-            if end_date:
-                end_clause = "AND strftime((to_timestamp(ts / 1000.0) AT TIME ZONE 'UTC') + INTERVAL 8 HOUR, '%Y-%m-%d') <= $end_date"
-                params["end_date"] = end_date[:10]
+            clauses = []
+            if clean_end:
+                clauses.append(
+                    "AND strftime((to_timestamp(ts / 1000.0) AT TIME ZONE 'UTC') + INTERVAL 8 HOUR, '%Y-%m-%d') <= $end_date"
+                )
+                params["end_date"] = clean_end
+            if warmup_start:
+                clauses.append(
+                    "AND strftime((to_timestamp(ts / 1000.0) AT TIME ZONE 'UTC') + INTERVAL 8 HOUR, '%Y-%m-%d') >= $warmup_start"
+                )
+                params["warmup_start"] = warmup_start
+            extra_clause = " ".join(clauses)
             rows = con.execute(
                 f"""
                 SELECT
@@ -529,7 +596,7 @@ def get_instrument_bars(
                     MAX(volume) AS volume,
                     MAX(amount) AS amount
                 FROM read_parquet($files, union_by_name=true)
-                WHERE symbol = $sym AND close IS NOT NULL {end_clause}
+                WHERE symbol = $sym AND close IS NOT NULL {extra_clause}
                 GROUP BY 1
                 ORDER BY 1 DESC
                 LIMIT $lim
@@ -683,7 +750,18 @@ def get_instrument_bars(
                     b["turnover_rate_pct"] = None
 
     _compute_technical_indicators(bars)
-    trimmed = bars[-limit:] if len(bars) > limit else bars
+    truncated = False
+    if clean_start:
+        in_range = [b for b in bars if b["trade_day"][:10] >= clean_start]
+        if len(in_range) > effective_limit:
+            truncated = True
+            trimmed = in_range[-effective_limit:]
+        else:
+            trimmed = in_range
+            if len(bars) >= fetch_limit and bars and bars[0]["trade_day"][:10] > clean_start:
+                truncated = True
+    else:
+        trimmed = bars[-effective_limit:] if len(bars) > effective_limit else bars
 
     # Optional market-wide overlay curve from market_cockpit.sqlite
     overlay_series: list[dict[str, Any]] = []
@@ -743,6 +821,10 @@ def get_instrument_bars(
         "name": display_name or sym,
         "asset_type": resolved_type,
         "period": period,
+        "start_date": clean_start,
+        "end_date": clean_end,
+        "truncated": truncated,
+        "max_bars_cap": MAX_BARS_HARD_CAP,
         "adjust": adj,
         "latest_bar": trimmed[-1] if trimmed else None,
         "bars": trimmed,

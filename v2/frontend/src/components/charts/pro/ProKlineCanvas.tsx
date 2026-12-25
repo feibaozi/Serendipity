@@ -138,6 +138,10 @@ export interface ProKlineCanvasProps {
   overlays: StockChartOverlaysData | null;
   overlayToggles: ProResearchOverlayToggles;
   macroOverlayLabel?: string;
+  /** Number of latest bars shown initially when fitContentOnLoad is false (default 240) */
+  defaultVisibleBars?: number;
+  /** When true, fit the entire loaded range across the canvas immediately */
+  fitContentOnLoad?: boolean;
   onCreateDrawing: (
     type: ChartDrawingType,
     points: Array<{ time?: string; price: number }>,
@@ -210,6 +214,8 @@ const ProKlineCanvas = forwardRef<ProKlineCanvasHandle, ProKlineCanvasProps>(fun
     overlays,
     overlayToggles,
     macroOverlayLabel = '宏观锚',
+    defaultVisibleBars = 240,
+    fitContentOnLoad = false,
     onCreateDrawing,
     onSelectEvent,
     onRangeMeasureChange,
@@ -622,10 +628,11 @@ const ProKlineCanvas = forwardRef<ProKlineCanvasHandle, ProKlineCanvasProps>(fun
       }
     }
 
-    // Default visible range: latest ~110 bars
-    if (bars.length > 110) {
+    // Default visible range: fit full requested range when explicitly selected,
+    // otherwise show wide readable default window while keeping full loaded history pan-able
+    if (!fitContentOnLoad && bars.length > defaultVisibleBars) {
       chart.timeScale().setVisibleLogicalRange({
-        from: bars.length - 110,
+        from: bars.length - defaultVisibleBars,
         to: bars.length + 4,
       });
     } else {
@@ -700,6 +707,8 @@ const ProKlineCanvas = forwardRef<ProKlineCanvasHandle, ProKlineCanvasProps>(fun
     indicators,
     overlays,
     overlayToggles.eventCategories,
+    defaultVisibleBars,
+    fitContentOnLoad,
     timeToIndex,
     recomputeOverlayGeometry,
     onSelectEvent,
