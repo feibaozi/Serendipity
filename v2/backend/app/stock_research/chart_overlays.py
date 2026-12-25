@@ -184,6 +184,8 @@ def get_stock_chart_overlays(
     cur_close: float | None = None
     cur_pe: float | None = None
     sqlite_pe_hist: list[float] = []
+    raw_close_map: dict[str, float] = {}
+    latest_circ_shares: float | None = None
 
     # ------------------------------------------------------------------
     # 1. qdc_market.sqlite (?mode=ro): ex-dividend jumps, earnings, latest PE
@@ -197,21 +199,25 @@ def get_stock_chart_overlays(
             val_3y_cut = (date.fromisoformat(clean_as_of) - timedelta(days=3 * 366)).isoformat()
             for r in mcon.execute(
                 """
-                SELECT trade_day, close, pe_ttm
+                SELECT trade_day, close, pe_ttm, circulating_shares
                 FROM stock_valuation_daily
                 WHERE instrument_id = ? AND trade_day >= ? AND trade_day <= ?
                 ORDER BY trade_day ASC, publication_id ASC
                 """,
                 (qdc_sym, val_3y_cut, clean_as_of),
             ).fetchall():
+                td_v = str(r[0])[:10]
                 c_v = _clean_float(r[1], 4)
                 p_v = _clean_float(r[2], 4)
                 if c_v is not None and c_v > 0:
                     cur_close = c_v
+                    raw_close_map[td_v] = c_v
                 if p_v is not None:
                     cur_pe = p_v
                     if 0 < p_v <= 500:
                         sqlite_pe_hist.append(p_v)
+                if r[3] is not None and float(r[3]) > 0:
+                    latest_circ_shares = float(r[3])
 
             # Ex-dividend events from stock_adj_factor jumps
             adj_rows = mcon.execute(
@@ -469,6 +475,8 @@ def get_stock_chart_overlays(
                 [],
                 eff_start,
                 pit_end,
+                raw_close_by_sym={qdc_sym: raw_close_map} if raw_close_map else None,
+                circ_shares_map={qdc_sym: latest_circ_shares} if latest_circ_shares else None,
             )
             if ep_src:
                 sources.extend(ep_src)
