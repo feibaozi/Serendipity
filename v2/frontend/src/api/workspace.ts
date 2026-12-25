@@ -557,9 +557,13 @@ export interface CockpitIntradayPoint {
   low: number | null;
   close: number | null;
   avg_price: number | null;
+  date?: string;
+  slot_label?: string;
+  cum_avg_price?: number | null;
   volume: number | null;
   amount: number | null;
   pct_chg: number | null;
+  intraday_pct_chg?: number | null;
   ma5?: number | null;
   ma10?: number | null;
   ma20?: number | null;
@@ -579,6 +583,7 @@ export interface CockpitIntradayPoint {
 }
 
 export interface CockpitIntradayFlowPoint {
+  date?: string;
   time: string;
   bar_main_net: number | null;
   cum_main_net: number | null;
@@ -604,12 +609,30 @@ export interface CockpitIntradayFlowSummary {
 
 export interface CockpitIntradayFlowData {
   ready: boolean;
-  scope: 'market_all_a' | 'etf_single';
+  disabled_reason?: string | null;
+  max_flow_days?: number;
+  scope: 'market_all_a' | 'etf_single' | 'stock_single' | string;
   scope_label: string;
   tick_count: number;
-  summary: CockpitIntradayFlowSummary;
+  summary: CockpitIntradayFlowSummary | null;
   points: CockpitIntradayFlowPoint[];
   methodology_note: string;
+}
+
+export interface CockpitIntradayOverlayPoint {
+  date: string;
+  time: string;
+  close: number | null;
+  pct_chg: number | null;
+  intraday_pct_chg: number | null;
+}
+
+export interface CockpitIntradayOverlaySeries {
+  symbol: string;
+  name: string;
+  asset_type: 'index' | 'etf' | 'stock';
+  base_pre_close: number | null;
+  points: CockpitIntradayOverlayPoint[];
 }
 
 export interface CockpitIntradayData {
@@ -618,11 +641,23 @@ export interface CockpitIntradayData {
   asset_type: 'index' | 'etf' | 'stock';
   trade_date: string | null;
   freq: '1m' | '5m';
+  effective_freq?: '1m' | '5m';
+  auto_downsampled?: boolean;
+  truncated?: boolean;
+  max_days_cap?: number;
+  days_count?: number;
+  trade_dates?: string[];
+  start_date?: string | null;
+  end_date?: string | null;
   pre_close: number | null;
+  base_pre_close?: number | null;
+  day_pre_closes?: Record<string, number>;
   prev_trade_date: string | null;
   next_trade_date: string | null;
+  day_boundaries?: number[];
   total_amount_yuan?: number | null;
   points: CockpitIntradayPoint[];
+  overlay_series?: CockpitIntradayOverlaySeries[];
   intraday_flow?: CockpitIntradayFlowData | null;
   writes_performed: boolean;
   llm_calls: number;
@@ -724,16 +759,28 @@ export function fetchCockpitBars(params: {
 export function fetchCockpitIntraday(params: {
   symbol: string;
   tradeDate?: string;
+  startDate?: string;
+  endDate?: string;
+  days?: number;
   freq?: '1m' | '5m';
   assetType?: 'auto' | 'index' | 'etf' | 'stock';
+  overlaySymbols?: string[];
   includeFlow?: boolean;
 }): Promise<ApiResponse<CockpitIntradayData>> {
+  const cleanOverlays = params.overlaySymbols
+    ?.map((s) => s.trim())
+    .filter(Boolean)
+    .join(',');
   return getJson<ApiResponse<CockpitIntradayData>>(
     `/api/v2/workspace/cockpit/intraday${buildQuery({
       symbol: params.symbol,
       trade_date: params.tradeDate,
+      start_date: params.startDate,
+      end_date: params.endDate,
+      days: params.days && params.days > 1 ? String(params.days) : undefined,
       freq: params.freq || '1m',
       asset_type: params.assetType || 'auto',
+      overlay_symbols: cleanOverlays || undefined,
       include_flow: params.includeFlow ? 'true' : undefined,
     })}`,
   );

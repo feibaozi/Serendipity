@@ -1,18 +1,24 @@
 /**
- * ProIntradayCanvas — Standard 241-Minute A-Share Intraday Engine (SOP Wave 2 · Package V4).
+ * ProIntradayCanvas — Single-Day & Multi-Day Continuous Intraday Engine (SOP M2 · ECharts SVG).
  *
  * - ECharts 6.1 SVGRenderer (`renderer: 'svg'`) + ResizeObserver zero-width guard.
- * - Locked 09:30–11:30 / 13:00–15:00 standard 241-minute timeline (48 slots for 5m) with
- *   midday vertical dashed divider and natural blank space for unelapsed minutes.
- * - Strictly symmetric Left Price / Right Red-Green Pct% dual axes anchored at `pre_close`.
- * - Asset-aware precision (ETF/CB 3 decimals, Stock/Index 2 decimals).
- * - Zero-occlusion dynamic top-left HUD strip + linked sub-chart (volume / intraday_flow /
- *   macd / kdj / rsi).
+ * - Single-day: locked 09:30–11:30 / 13:00–15:00 standard 241-minute timeline (48 slots for 5m)
+ *   with midday dashed divider and symmetric Left Price / Right Pct% dual axes.
+ * - Multi-day (`days_count > 1`): seamlessly stitches trading days (zero overnight gaps) with
+ *   vertical dashed day separators + `MM-DD` anchors, Left Real Price / Right `base_pre_close`
+ *   Cumulative Pct% locked dual axes, horizontal `0%` dashed anchor, and `dataZoom` (inside + slider).
+ * - Dual VWAP mode (`daily` reset vs `continuous` multi-day VWAP), MA/BOLL/None overlays,
+ *   unlimited multi-symbol overlay comparison curves bound to right Pct% axis, and zero-occlusion
+ *   dual-pct dynamic HUD.
  */
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import * as echarts from 'echarts';
 import type { ECharts, EChartsOption } from 'echarts';
-import type { CockpitIntradayData, CockpitIntradayPoint } from '../../../api/workspace';
+import type {
+  CockpitIntradayData,
+  CockpitIntradayOverlayPoint,
+  CockpitIntradayPoint,
+} from '../../../api/workspace';
 import {
   fmtAmountCompact,
   fmtPrice,
@@ -24,6 +30,20 @@ import { calcBoll, calcKdj, calcMacd, calcMaSet, calcRsi } from './indicators';
 
 export type IntradayOverlayMode = 'avg' | 'ma' | 'boll' | 'none';
 export type IntradaySubMode = 'volume' | 'intraday_flow' | 'macd' | 'kdj' | 'rsi';
+export type IntradayVwapMode = 'daily' | 'continuous';
+
+export const INTRADAY_OVERLAY_PALETTE: readonly string[] = [
+  '#f59e0b', // amber
+  '#a855f7', // purple
+  '#10b981', // emerald
+  '#ec4899', // pink
+  '#f97316', // orange
+  '#06b6d4', // cyan
+  '#84cc16', // lime
+  '#6366f1', // indigo
+  '#eab308', // yellow
+  '#14b8a6', // teal
+];
 
 export interface ProIntradayCanvasHandle {
   getEChartsInstance: () => ECharts | null;
@@ -36,7 +56,9 @@ export interface ProIntradayCanvasProps {
   isDark: boolean;
   height: number;
   overlayMode?: IntradayOverlayMode;
+  vwapMode?: IntradayVwapMode;
   subMode?: IntradaySubMode;
+  onAutoFallbackSubMode?: (next: IntradaySubMode, reason: string) => void;
 }
 
 function buildStandardSlots(freq: '1m' | '5m'): string[] {
@@ -69,15 +91,49 @@ function normalizeHhMm(raw: string): string {
   return s.slice(-5);
 }
 
+interface AlignedOverlayLine {
+  symbol: string;
+  name: string;
+  assetType: 'index' | 'etf' | 'stock';
+  color: string;
+  pctValues: Array<number | null>;
+}
+
 const ProIntradayCanvas = forwardRef<ProIntradayCanvasHandle, ProIntradayCanvasProps>(
   function ProIntradayCanvas(
-    { data, precision, isDark, height, overlayMode = 'avg', subMode = 'volume' },
+    {
+      data,
+      precision,
+      isDark,
+      height,
+      overlayMode = 'avg',
+      vwapMode = 'daily',
+      subMode = 'volume',
+      onAutoFallbackSubMode,
+    },
     ref,
   ) {
     const pal = useMemo(() => getProChartPalette(isDark), [isDark]);
     const hostRef = useRef<HTMLDivElement | null>(null);
     const chartRef = useRef<ECharts | null>(null);
     const [hoverIdx, setHoverIdx] = useState<number>(-1);
+
+    // Auto-fallback from intraday_flow -> volume when > 5 days guardrail triggers
+    const flowDisabledReason = data?.intraday_flow?.disabled_reason ?? null;
+    const flowDisabledNote = data?.intraday_flow?.methodology_note ?? '';
+    useEffect(() => {
+      if (subMode === 'intraday_flow' && flowDisabledReason === 'flow_days_limit_exceeded') {
+        onAutoFallbackSubMode?.(
+          'volume',
+          flowDisabledNote || '逐笔主动资金流仅支持 ≤5 个交易日，超过 5 日已自动切换为成交额副图。',
+        );
+      }
+    }, [subMode, flowDisabledReason, flowDisabledNote, onAutoFallbackSubMode]);
+
+    const effectiveSubMode: IntradaySubMode =
+      subMode === 'intraday_flow' && flowDisabledReason === 'flow_days_limit_exceeded'
+        ? 'volume'
+        : subMode;
 
     useImperativeHandle(
       ref,
@@ -94,25 +150,70 @@ const ProIntradayCanvas = forwardRef<ProIntradayCanvasHandle, ProIntradayCanvasP
     );
 
     const aligned = useMemo(() => {
-      const freq = data?.freq === '5m' ? '5m' : '1m';
-      const slots = buildStandardSlots(freq);
-      const ptMap = new Map<string, CockpitIntradayPoint>();
-      for (const p of data?.points ?? []) {
-        ptMap.set(normalizeHhMm(p.time), p);
+      const effectiveFreq: '1m' | '5m' =
+        (data?.effective_freq ?? data?.freq) === '5m' ? '5m' : '1m';
+      const rawPoints = data?.points ?? [];
+      const tradeDates =
+        data?.trade_dates && data.trade_dates.length > 0
+          ? data.trade_dates
+          : data?.trade_date
+            ? [data.trade_date]
+            : [];
+      const isMultiDay = (data?.days_count ?? tradeDates.length) > 1;
+      const singleDaySlots = buildStandardSlots(effectiveFreq);
+
+      const slots: string[] = [];
+      const slotKeys: string[] = [];
+      const slotDates: string[] = [];
+      const dayStartIndices: Array<{ index: number; date: string; label: string }> = [];
+
+      if (isMultiDay && tradeDates.length > 1) {
+        for (let dIdx = 0; dIdx < tradeDates.length; dIdx++) {
+          const td = tradeDates[dIdx];
+          dayStartIndices.push({ index: slots.length, date: td, label: td.slice(5) });
+          for (const hhmm of singleDaySlots) {
+            slots.push(`${td.slice(5)} ${hhmm}`);
+            slotKeys.push(`${td} ${hhmm}`);
+            slotDates.push(td);
+          }
+        }
+      } else {
+        const singleDate = tradeDates[0] ?? data?.trade_date ?? '';
+        for (const hhmm of singleDaySlots) {
+          slots.push(hhmm);
+          slotKeys.push(hhmm);
+          slotDates.push(singleDate);
+        }
       }
 
-      const flowMap = new Map<string, { barMain: number | null; cumMain: number | null; cumBroadEtf: number | null }>();
+      const ptMap = new Map<string, CockpitIntradayPoint>();
+      for (const p of rawPoints) {
+        const hhmm = normalizeHhMm(p.time);
+        const key = isMultiDay ? `${p.date ?? data?.trade_date ?? ''} ${hhmm}` : hhmm;
+        ptMap.set(key, p);
+      }
+
+      const flowMap = new Map<
+        string,
+        { barMain: number | null; cumMain: number | null; cumBroadEtf: number | null }
+      >();
       for (const fp of data?.intraday_flow?.points ?? []) {
-        flowMap.set(normalizeHhMm(fp.time), {
+        const hhmm = normalizeHhMm(fp.time);
+        const key = isMultiDay ? `${fp.date ?? data?.trade_date ?? ''} ${hhmm}` : hhmm;
+        flowMap.set(key, {
           barMain: fp.bar_main_net,
           cumMain: fp.cum_main_net,
           cumBroadEtf: fp.cum_broad_etf_net,
         });
       }
 
-      const points: Array<CockpitIntradayPoint | null> = slots.map((t) => ptMap.get(t) ?? null);
+      const points: Array<CockpitIntradayPoint | null> = slotKeys.map((k) => ptMap.get(k) ?? null);
       const closes: Array<number | null> = points.map((p) => p?.close ?? null);
-      const avgs: Array<number | null> = points.map((p) => p?.avg_price ?? null);
+      const dailyAvgs: Array<number | null> = points.map((p) => p?.avg_price ?? null);
+      const contAvgs: Array<number | null> = points.map(
+        (p) => p?.cum_avg_price ?? p?.avg_price ?? null,
+      );
+
       const cumAmounts: Array<number | null> = [];
       let runningAmt = 0;
       let lastValidIdx = -1;
@@ -128,29 +229,78 @@ const ProIntradayCanvas = forwardRef<ProIntradayCanvasHandle, ProIntradayCanvasP
       }
 
       const validCloses = closes.filter((v): v is number => v != null && Number.isFinite(v));
-      const preClose =
-        data?.pre_close != null && Number.isFinite(data.pre_close) && data.pre_close > 0
-          ? data.pre_close
+      const rawBase = data?.base_pre_close ?? data?.pre_close;
+      const basePreClose =
+        rawBase != null && Number.isFinite(rawBase) && rawBase > 0
+          ? rawBase
           : validCloses[0] ?? 1;
 
-      let maxDev = preClose * 0.006;
-      for (const c of validCloses) {
-        const dev = Math.abs(c - preClose);
-        if (dev > maxDev) maxDev = dev;
+      const primaryPcts: Array<number | null> = closes.map((c) =>
+        c != null && basePreClose > 0 ? ((c - basePreClose) / basePreClose) * 100 : null,
+      );
+
+      // Align multi-symbol overlay curves onto the exact same slots
+      const overlayLines: AlignedOverlayLine[] = (data?.overlay_series ?? []).map((ov, idx) => {
+        const oMap = new Map<string, CockpitIntradayOverlayPoint>();
+        for (const op of ov.points ?? []) {
+          const hhmm = normalizeHhMm(op.time);
+          const key = isMultiDay ? `${op.date} ${hhmm}` : hhmm;
+          oMap.set(key, op);
+        }
+        return {
+          symbol: ov.symbol,
+          name: ov.name || ov.symbol,
+          assetType: ov.asset_type,
+          color: INTRADAY_OVERLAY_PALETTE[idx % INTRADAY_OVERLAY_PALETTE.length],
+          pctValues: slotKeys.map((k) => {
+            const hit = oMap.get(k);
+            return hit && hit.pct_chg != null && Number.isFinite(hit.pct_chg) ? hit.pct_chg : null;
+          }),
+        };
+      });
+
+      // Compute linearly-locked Left Price / Right Pct% bounds covering primary + all overlays
+      let minPct = 0;
+      let maxPct = 0;
+      for (const v of primaryPcts) {
+        if (v != null && Number.isFinite(v)) {
+          if (v < minPct) minPct = v;
+          if (v > maxPct) maxPct = v;
+        }
       }
-      maxDev *= 1.08;
-      const yMin = preClose - maxDev;
-      const yMax = preClose + maxDev;
-      const maxPct = (maxDev / preClose) * 100;
+      for (const ov of overlayLines) {
+        for (const v of ov.pctValues) {
+          if (v != null && Number.isFinite(v)) {
+            if (v < minPct) minPct = v;
+            if (v > maxPct) maxPct = v;
+          }
+        }
+      }
+
+      let pctMinBound: number;
+      let pctMaxBound: number;
+      if (!isMultiDay) {
+        const symMax = Math.max(0.6, Math.abs(minPct), Math.abs(maxPct)) * 1.08;
+        pctMinBound = -symMax;
+        pctMaxBound = symMax;
+      } else {
+        const span = Math.max(1.2, maxPct - minPct);
+        const pad = span * 0.1;
+        pctMinBound = minPct - pad;
+        pctMaxBound = maxPct + pad;
+      }
+
+      const yMin = basePreClose * (1 + pctMinBound / 100);
+      const yMax = basePreClose * (1 + pctMaxBound / 100);
 
       // Dense indicator arrays on valid prefix
       const denseCloses = validCloses;
       const denseHighs = points
         .filter((p): p is CockpitIntradayPoint => p != null && p.close != null)
-        .map((p) => p.high ?? p.close ?? preClose);
+        .map((p) => p.high ?? p.close ?? basePreClose);
       const denseLows = points
         .filter((p): p is CockpitIntradayPoint => p != null && p.close != null)
-        .map((p) => p.low ?? p.close ?? preClose);
+        .map((p) => p.low ?? p.close ?? basePreClose);
 
       const maSet = calcMaSet(denseCloses, [5, 10, 20]);
       const boll = calcBoll(denseCloses, 20, 2);
@@ -170,17 +320,29 @@ const ProIntradayCanvas = forwardRef<ProIntradayCanvasHandle, ProIntradayCanvasP
         return out;
       };
 
+      const dayStartSet = new Set<number>(dayStartIndices.map((d) => d.index));
+
       return {
+        isMultiDay,
+        effectiveFreq,
         slots,
+        slotKeys,
+        slotDates,
+        dayStartIndices,
+        dayStartSet,
         points,
         closes,
-        avgs,
+        primaryPcts,
+        dailyAvgs,
+        contAvgs,
+        overlayLines,
         cumAmounts,
         flowMap,
-        preClose,
+        basePreClose,
         yMin,
         yMax,
-        maxPct,
+        pctMinBound,
+        pctMaxBound,
         lastValidIdx,
         ma5: remap(maSet[5] ?? []),
         ma10: remap(maSet[10] ?? []),
@@ -200,17 +362,32 @@ const ProIntradayCanvas = forwardRef<ProIntradayCanvasHandle, ProIntradayCanvasP
       };
     }, [data]);
 
+    // Reset hover when dataset size changes
+    useEffect(() => {
+      setHoverIdx(-1);
+    }, [data?.symbol, data?.start_date, data?.end_date, data?.days_count]);
+
     const activeIdx =
       hoverIdx >= 0 && hoverIdx < aligned.slots.length && aligned.points[hoverIdx]
         ? hoverIdx
         : aligned.lastValidIdx;
     const activePt = activeIdx >= 0 ? aligned.points[activeIdx] : null;
-    const activeTime = activeIdx >= 0 ? aligned.slots[activeIdx] : '--:--';
-    const activePct =
-      activePt?.close != null && aligned.preClose > 0
-        ? ((activePt.close - aligned.preClose) / aligned.preClose) * 100
+    const activeSlotLabel = activeIdx >= 0 ? aligned.slots[activeIdx] : '--:--';
+    const activeSlotKey = activeIdx >= 0 ? aligned.slotKeys[activeIdx] : '';
+    const activeSlotDate = activeIdx >= 0 ? aligned.slotDates[activeIdx] : data?.trade_date ?? '';
+    const activeCumPct =
+      activePt?.close != null && aligned.basePreClose > 0
+        ? ((activePt.close - aligned.basePreClose) / aligned.basePreClose) * 100
         : null;
-    const activeFlow = activeIdx >= 0 ? aligned.flowMap.get(activeTime) ?? null : null;
+    const activeIntradayPct =
+      activePt?.intraday_pct_chg != null
+        ? activePt.intraday_pct_chg
+        : activeCumPct;
+    const activeVwap =
+      vwapMode === 'continuous'
+        ? activePt?.cum_avg_price ?? activePt?.avg_price ?? null
+        : activePt?.avg_price ?? null;
+    const activeFlow = activeSlotKey ? aligned.flowMap.get(activeSlotKey) ?? null : null;
 
     useEffect(() => {
       const host = hostRef.current;
@@ -219,10 +396,60 @@ const ProIntradayCanvas = forwardRef<ProIntradayCanvasHandle, ProIntradayCanvasP
       const chart = echarts.init(host, undefined, { renderer: 'svg' });
       chartRef.current = chart;
 
-      const middaySlot = '11:30';
+      const hasOverlays = aligned.overlayLines.length > 0;
+      const useLttb = aligned.slots.length > 1500 ? 'lttb' : undefined;
+
+      // Build vertical divider markLines (midday for 1d, day boundaries for multi-day)
+      const markLineData: Array<Record<string, unknown>> = [
+        {
+          yAxis: aligned.basePreClose,
+          lineStyle: { color: pal.zeroLine, type: 'dashed', width: 1 },
+          label: {
+            show: true,
+            position: 'insideStartTop',
+            formatter: aligned.isMultiDay
+              ? `基期昨收 ${fmtPrice(aligned.basePreClose, precision)} (0.00%)`
+              : `昨收 ${fmtPrice(aligned.basePreClose, precision)}`,
+            color: pal.textMuted,
+            fontSize: 10,
+            fontFamily: PRO_MONO_FONT,
+          },
+        },
+      ];
+
+      if (!aligned.isMultiDay) {
+        markLineData.push({
+          xAxis: '11:30',
+          lineStyle: { color: pal.border, type: 'dashed', width: 1 },
+          label: { show: false },
+        });
+      } else {
+        const totalDays = aligned.dayStartIndices.length;
+        const labelStep = totalDays > 24 ? 4 : totalDays > 12 ? 2 : 1;
+        for (let i = 1; i < aligned.dayStartIndices.length; i++) {
+          const dInfo = aligned.dayStartIndices[i];
+          markLineData.push({
+            xAxis: dInfo.index,
+            lineStyle: {
+              color: isDark ? 'rgba(148,163,184,0.22)' : 'rgba(100,116,139,0.24)',
+              type: 'dashed',
+              width: 1,
+            },
+            label: {
+              show: i % labelStep === 0,
+              position: 'insideEndTop',
+              formatter: dInfo.label,
+              color: pal.textMuted,
+              fontSize: 9.5,
+              fontFamily: PRO_MONO_FONT,
+            },
+          });
+        }
+      }
+
       const mainSeries: NonNullable<EChartsOption['series']> = [
         {
-          name: '分时价',
+          name: data.name || data.symbol,
           type: 'line',
           xAxisIndex: 0,
           yAxisIndex: 0,
@@ -230,45 +457,27 @@ const ProIntradayCanvas = forwardRef<ProIntradayCanvasHandle, ProIntradayCanvasP
           showSymbol: false,
           connectNulls: false,
           lineStyle: { color: pal.accent, width: 1.8 },
-          areaStyle: {
-            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: isDark ? 'rgba(56,189,248,0.22)' : 'rgba(2,132,199,0.18)' },
-              { offset: 1, color: 'rgba(56,189,248,0.01)' },
-            ]),
-          },
+          areaStyle: hasOverlays
+            ? undefined
+            : {
+                color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                  { offset: 0, color: isDark ? 'rgba(56,189,248,0.20)' : 'rgba(2,132,199,0.16)' },
+                  { offset: 1, color: 'rgba(56,189,248,0.01)' },
+                ]),
+              },
           markLine: {
             silent: true,
             symbol: ['none', 'none'],
-            data: [
-              {
-                yAxis: aligned.preClose,
-                lineStyle: { color: pal.zeroLine, type: 'dashed', width: 1 },
-                label: {
-                  show: true,
-                  position: 'insideStartTop',
-                  formatter: `昨收 ${fmtPrice(aligned.preClose, precision)}`,
-                  color: pal.textMuted,
-                  fontSize: 10,
-                  fontFamily: PRO_MONO_FONT,
-                },
-              },
-              {
-                xAxis: middaySlot,
-                lineStyle: { color: pal.border, type: 'dashed', width: 1 },
-                label: { show: false },
-              },
-            ],
+            data: markLineData as never,
           },
         },
-        // Invisible series bound to right symmetric pct axis so ECharts renders both axes cleanly
+        // Invisible series bound to right pct axis so ECharts always renders right axis cleanly
         {
-          name: '涨跌幅%',
+          name: '区间涨跌%',
           type: 'line',
           xAxisIndex: 0,
           yAxisIndex: 1,
-          data: aligned.closes.map((c) =>
-            c != null && aligned.preClose > 0 ? ((c - aligned.preClose) / aligned.preClose) * 100 : null,
-          ),
+          data: aligned.primaryPcts,
           showSymbol: false,
           lineStyle: { opacity: 0 },
           tooltip: { show: false },
@@ -277,38 +486,64 @@ const ProIntradayCanvas = forwardRef<ProIntradayCanvasHandle, ProIntradayCanvasP
 
       if (overlayMode === 'avg') {
         mainSeries.push({
-          name: '均价',
+          name: aligned.isMultiDay
+            ? vwapMode === 'continuous'
+              ? '连续均价'
+              : '当日均价'
+            : '均价',
           type: 'line',
           xAxisIndex: 0,
           yAxisIndex: 0,
-          data: aligned.avgs,
+          data: vwapMode === 'continuous' ? aligned.contAvgs : aligned.dailyAvgs,
           showSymbol: false,
-          lineStyle: { color: pal.warning, width: 1.3 },
+          sampling: useLttb,
+          lineStyle: {
+            color: pal.warning,
+            width: 1.3,
+            type: vwapMode === 'continuous' && aligned.isMultiDay ? 'solid' : 'solid',
+          },
         });
       } else if (overlayMode === 'ma') {
         mainSeries.push(
-          { name: 'MA5', type: 'line', xAxisIndex: 0, yAxisIndex: 0, data: aligned.ma5, showSymbol: false, lineStyle: { color: pal.maColors[0], width: 1 } },
-          { name: 'MA10', type: 'line', xAxisIndex: 0, yAxisIndex: 0, data: aligned.ma10, showSymbol: false, lineStyle: { color: pal.maColors[1], width: 1 } },
-          { name: 'MA20', type: 'line', xAxisIndex: 0, yAxisIndex: 0, data: aligned.ma20, showSymbol: false, lineStyle: { color: pal.maColors[2], width: 1 } },
+          { name: 'MA5', type: 'line', xAxisIndex: 0, yAxisIndex: 0, data: aligned.ma5, showSymbol: false, sampling: useLttb, lineStyle: { color: pal.maColors[0], width: 1 } },
+          { name: 'MA10', type: 'line', xAxisIndex: 0, yAxisIndex: 0, data: aligned.ma10, showSymbol: false, sampling: useLttb, lineStyle: { color: pal.maColors[1], width: 1 } },
+          { name: 'MA20', type: 'line', xAxisIndex: 0, yAxisIndex: 0, data: aligned.ma20, showSymbol: false, sampling: useLttb, lineStyle: { color: pal.maColors[2], width: 1 } },
         );
       } else if (overlayMode === 'boll') {
         mainSeries.push(
-          { name: 'MID', type: 'line', xAxisIndex: 0, yAxisIndex: 0, data: aligned.bollMid, showSymbol: false, lineStyle: { color: pal.maColors[0], width: 1 } },
-          { name: 'UP', type: 'line', xAxisIndex: 0, yAxisIndex: 0, data: aligned.bollUp, showSymbol: false, lineStyle: { color: pal.maColors[1], width: 1, type: 'dashed' } },
-          { name: 'DN', type: 'line', xAxisIndex: 0, yAxisIndex: 0, data: aligned.bollDn, showSymbol: false, lineStyle: { color: pal.maColors[2], width: 1, type: 'dashed' } },
+          { name: 'MID', type: 'line', xAxisIndex: 0, yAxisIndex: 0, data: aligned.bollMid, showSymbol: false, sampling: useLttb, lineStyle: { color: pal.maColors[0], width: 1 } },
+          { name: 'UP', type: 'line', xAxisIndex: 0, yAxisIndex: 0, data: aligned.bollUp, showSymbol: false, sampling: useLttb, lineStyle: { color: pal.maColors[1], width: 1, type: 'dashed' } },
+          { name: 'DN', type: 'line', xAxisIndex: 0, yAxisIndex: 0, data: aligned.bollDn, showSymbol: false, sampling: useLttb, lineStyle: { color: pal.maColors[2], width: 1, type: 'dashed' } },
         );
       }
 
+      // Multi-symbol overlay comparison curves bound to right cumulative % axis
+      for (const ov of aligned.overlayLines) {
+        mainSeries.push({
+          name: ov.name,
+          type: 'line',
+          xAxisIndex: 0,
+          yAxisIndex: 1,
+          data: ov.pctValues,
+          showSymbol: false,
+          connectNulls: false,
+          sampling: useLttb,
+          lineStyle: { color: ov.color, width: 1.45 },
+        });
+      }
+
       // Sub-chart series (gridIndex 1)
-      if (subMode === 'volume') {
+      if (effectiveSubMode === 'volume') {
         mainSeries.push({
           name: '成交额',
           type: 'bar',
           xAxisIndex: 1,
           yAxisIndex: 2,
+          large: aligned.slots.length > 1000,
           data: aligned.points.map((p, i) => {
             if (!p) return null;
-            const prev = i > 0 ? aligned.points[i - 1]?.close ?? aligned.preClose : aligned.preClose;
+            const prev =
+              i > 0 ? aligned.points[i - 1]?.close ?? aligned.basePreClose : aligned.basePreClose;
             const up = (p.close ?? prev) >= prev;
             return {
               value: p.amount ?? p.volume ?? 0,
@@ -316,7 +551,7 @@ const ProIntradayCanvas = forwardRef<ProIntradayCanvasHandle, ProIntradayCanvasP
             };
           }),
         });
-      } else if (subMode === 'intraday_flow') {
+      } else if (effectiveSubMode === 'intraday_flow') {
         mainSeries.push(
           {
             name: '累计主力净流',
@@ -324,7 +559,7 @@ const ProIntradayCanvas = forwardRef<ProIntradayCanvasHandle, ProIntradayCanvasP
             xAxisIndex: 1,
             yAxisIndex: 2,
             showSymbol: false,
-            data: aligned.slots.map((t) => aligned.flowMap.get(t)?.cumMain ?? null),
+            data: aligned.slotKeys.map((k) => aligned.flowMap.get(k)?.cumMain ?? null),
             lineStyle: { color: pal.up, width: 1.5 },
           },
           {
@@ -333,11 +568,11 @@ const ProIntradayCanvas = forwardRef<ProIntradayCanvasHandle, ProIntradayCanvasP
             xAxisIndex: 1,
             yAxisIndex: 2,
             showSymbol: false,
-            data: aligned.slots.map((t) => aligned.flowMap.get(t)?.cumBroadEtf ?? null),
+            data: aligned.slotKeys.map((k) => aligned.flowMap.get(k)?.cumBroadEtf ?? null),
             lineStyle: { color: pal.warning, width: 1.3, type: 'dashed' },
           },
         );
-      } else if (subMode === 'macd') {
+      } else if (effectiveSubMode === 'macd') {
         mainSeries.push(
           {
             name: 'MACD',
@@ -345,28 +580,46 @@ const ProIntradayCanvas = forwardRef<ProIntradayCanvasHandle, ProIntradayCanvasP
             xAxisIndex: 1,
             yAxisIndex: 2,
             data: aligned.macdHist.map((v) =>
-              v == null ? null : { value: v, itemStyle: { color: v >= 0 ? pal.upSoft : pal.downSoft } },
+              v == null
+                ? null
+                : { value: v, itemStyle: { color: v >= 0 ? pal.upSoft : pal.downSoft } },
             ),
           },
-          { name: 'DIF', type: 'line', xAxisIndex: 1, yAxisIndex: 2, showSymbol: false, data: aligned.macdDif, lineStyle: { color: pal.warning, width: 1 } },
-          { name: 'DEA', type: 'line', xAxisIndex: 1, yAxisIndex: 2, showSymbol: false, data: aligned.macdDea, lineStyle: { color: pal.accent, width: 1 } },
+          { name: 'DIF', type: 'line', xAxisIndex: 1, yAxisIndex: 2, showSymbol: false, sampling: useLttb, data: aligned.macdDif, lineStyle: { color: pal.warning, width: 1 } },
+          { name: 'DEA', type: 'line', xAxisIndex: 1, yAxisIndex: 2, showSymbol: false, sampling: useLttb, data: aligned.macdDea, lineStyle: { color: pal.accent, width: 1 } },
         );
-      } else if (subMode === 'kdj') {
+      } else if (effectiveSubMode === 'kdj') {
         mainSeries.push(
-          { name: 'K', type: 'line', xAxisIndex: 1, yAxisIndex: 2, showSymbol: false, data: aligned.kdjK, lineStyle: { color: pal.warning, width: 1 } },
-          { name: 'D', type: 'line', xAxisIndex: 1, yAxisIndex: 2, showSymbol: false, data: aligned.kdjD, lineStyle: { color: pal.accent, width: 1 } },
-          { name: 'J', type: 'line', xAxisIndex: 1, yAxisIndex: 2, showSymbol: false, data: aligned.kdjJ, lineStyle: { color: pal.purple, width: 1 } },
+          { name: 'K', type: 'line', xAxisIndex: 1, yAxisIndex: 2, showSymbol: false, sampling: useLttb, data: aligned.kdjK, lineStyle: { color: pal.warning, width: 1 } },
+          { name: 'D', type: 'line', xAxisIndex: 1, yAxisIndex: 2, showSymbol: false, sampling: useLttb, data: aligned.kdjD, lineStyle: { color: pal.accent, width: 1 } },
+          { name: 'J', type: 'line', xAxisIndex: 1, yAxisIndex: 2, showSymbol: false, sampling: useLttb, data: aligned.kdjJ, lineStyle: { color: pal.purple, width: 1 } },
         );
-      } else if (subMode === 'rsi') {
+      } else if (effectiveSubMode === 'rsi') {
         mainSeries.push(
-          { name: 'RSI6', type: 'line', xAxisIndex: 1, yAxisIndex: 2, showSymbol: false, data: aligned.rsi6, lineStyle: { color: pal.maColors[0], width: 1 } },
-          { name: 'RSI12', type: 'line', xAxisIndex: 1, yAxisIndex: 2, showSymbol: false, data: aligned.rsi12, lineStyle: { color: pal.maColors[1], width: 1 } },
-          { name: 'RSI24', type: 'line', xAxisIndex: 1, yAxisIndex: 2, showSymbol: false, data: aligned.rsi24, lineStyle: { color: pal.maColors[2], width: 1 } },
+          { name: 'RSI6', type: 'line', xAxisIndex: 1, yAxisIndex: 2, showSymbol: false, sampling: useLttb, data: aligned.rsi6, lineStyle: { color: pal.maColors[0], width: 1 } },
+          { name: 'RSI12', type: 'line', xAxisIndex: 1, yAxisIndex: 2, showSymbol: false, sampling: useLttb, data: aligned.rsi12, lineStyle: { color: pal.maColors[1], width: 1 } },
+          { name: 'RSI24', type: 'line', xAxisIndex: 1, yAxisIndex: 2, showSymbol: false, sampling: useLttb, data: aligned.rsi24, lineStyle: { color: pal.maColors[2], width: 1 } },
         );
       }
 
+      const topPad = hasOverlays ? 48 : 30;
+      const showSlider = aligned.isMultiDay;
+
+      const xAxisLabelInterval = aligned.isMultiDay
+        ? (idx: number) => {
+            if (!aligned.dayStartSet.has(idx)) return false;
+            const totalDays = aligned.dayStartIndices.length;
+            if (totalDays <= 10) return true;
+            const dayOrder = aligned.dayStartIndices.findIndex((d) => d.index === idx);
+            const step = totalDays > 30 ? 5 : totalDays > 16 ? 3 : 2;
+            return dayOrder === 0 || dayOrder === totalDays - 1 || dayOrder % step === 0;
+          }
+        : (_idx: number, val: string) =>
+            val === '09:30' || val === '10:30' || val === '11:30' || val === '14:00' || val === '15:00';
+
       const option = createProEChartsOption(
         {
+          animation: aligned.slots.length <= 500,
           tooltip: {
             trigger: 'axis',
             formatter: () => '', // Zero-occlusion: HUD displays live values
@@ -377,9 +630,30 @@ const ProIntradayCanvas = forwardRef<ProIntradayCanvasHandle, ProIntradayCanvasP
           },
           axisPointer: { link: [{ xAxisIndex: 'all' }] },
           grid: [
-            { left: 62, right: 56, top: 30, height: '60%' },
-            { left: 62, right: 56, top: '74%', height: '19%' },
+            { left: 64, right: 60, top: topPad, height: showSlider ? '54%' : '58%' },
+            { left: 64, right: 60, top: showSlider ? '68%' : '73%', height: showSlider ? '17%' : '19%' },
           ],
+          dataZoom: aligned.isMultiDay
+            ? [
+                {
+                  type: 'inside',
+                  xAxisIndex: [0, 1],
+                  start: 0,
+                  end: 100,
+                },
+                {
+                  type: 'slider',
+                  xAxisIndex: [0, 1],
+                  bottom: 4,
+                  height: 16,
+                  borderColor: pal.border,
+                  backgroundColor: isDark ? 'rgba(15,23,42,0.55)' : 'rgba(241,245,249,0.75)',
+                  fillerColor: isDark ? 'rgba(56,189,248,0.18)' : 'rgba(2,132,199,0.16)',
+                  handleStyle: { color: pal.accent, borderColor: pal.accent },
+                  textStyle: { color: pal.textMuted, fontSize: 9.5, fontFamily: PRO_MONO_FONT },
+                },
+              ]
+            : undefined,
           xAxis: [
             {
               type: 'category',
@@ -400,8 +674,8 @@ const ProIntradayCanvas = forwardRef<ProIntradayCanvasHandle, ProIntradayCanvasP
                 color: pal.textMuted,
                 fontSize: 10,
                 fontFamily: PRO_MONO_FONT,
-                interval: (_idx: number, val: string) =>
-                  val === '09:30' || val === '10:30' || val === '11:30' || val === '14:00' || val === '15:00',
+                interval: xAxisLabelInterval,
+                formatter: (val: string) => (aligned.isMultiDay ? val.slice(0, 5) : val),
               },
             },
           ],
@@ -418,8 +692,10 @@ const ProIntradayCanvas = forwardRef<ProIntradayCanvasHandle, ProIntradayCanvasP
                 fontFamily: PRO_MONO_FONT,
                 color: (val?: string | number) => {
                   const n = Number(val);
-                  if (!Number.isFinite(n) || Math.abs(n - aligned.preClose) < 1e-6) return pal.textMuted;
-                  return n > aligned.preClose ? pal.up : pal.down;
+                  if (!Number.isFinite(n) || Math.abs(n - aligned.basePreClose) < 1e-6) {
+                    return pal.textMuted;
+                  }
+                  return n > aligned.basePreClose ? pal.up : pal.down;
                 },
                 formatter: (v: number) => fmtPrice(v, precision),
               },
@@ -428,8 +704,8 @@ const ProIntradayCanvas = forwardRef<ProIntradayCanvasHandle, ProIntradayCanvasP
               type: 'value',
               gridIndex: 0,
               position: 'right',
-              min: -aligned.maxPct,
-              max: aligned.maxPct,
+              min: aligned.pctMinBound,
+              max: aligned.pctMaxBound,
               splitNumber: 4,
               splitLine: { show: false },
               axisLabel: {
@@ -453,7 +729,7 @@ const ProIntradayCanvas = forwardRef<ProIntradayCanvasHandle, ProIntradayCanvasP
                 fontSize: 9.5,
                 fontFamily: PRO_MONO_FONT,
                 formatter: (v: number) =>
-                  subMode === 'volume' || subMode === 'intraday_flow'
+                  effectiveSubMode === 'volume' || effectiveSubMode === 'intraday_flow'
                     ? fmtAmountCompact(v)
                     : v.toFixed(1),
               },
@@ -490,7 +766,7 @@ const ProIntradayCanvas = forwardRef<ProIntradayCanvasHandle, ProIntradayCanvasP
         chart.dispose();
         chartRef.current = null;
       };
-    }, [data, aligned, precision, isDark, pal, overlayMode, subMode]);
+    }, [data, aligned, precision, isDark, pal, overlayMode, vwapMode, effectiveSubMode]);
 
     if (!data || !data.points?.length) {
       return (
@@ -499,49 +775,106 @@ const ProIntradayCanvas = forwardRef<ProIntradayCanvasHandle, ProIntradayCanvasP
           style={{ height, color: pal.textMuted }}
           data-testid="pro-intraday-empty"
         >
-          当日分时数据暂不可用
+          分时数据暂不可用
         </div>
       );
     }
 
-    const isUp = (activePct ?? 0) >= 0;
+    const isCumUp = (activeCumPct ?? 0) >= 0;
+    const isDayUp = (activeIntradayPct ?? 0) >= 0;
 
     return (
       <div className="w-full relative select-none" style={{ height }}>
         {/* Zero-occlusion top-left intraday HUD */}
         <div
-          className="absolute top-1.5 left-2 right-2 pointer-events-none z-20 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px]"
+          className="absolute top-1 left-2 right-2 pointer-events-none z-20 flex flex-col gap-0.5 text-[11px]"
           style={{ fontFamily: PRO_MONO_FONT, fontVariantNumeric: 'tabular-nums' }}
           data-testid="pro-intraday-hud"
         >
-          <span style={{ color: pal.textMuted }}>{data.trade_date} {activeTime}</span>
-          <span>
-            <span style={{ color: pal.textMuted }}>价</span>{' '}
-            <strong style={{ color: isUp ? pal.up : pal.down }}>
-              {fmtPrice(activePt?.close, precision)}
-            </strong>
-          </span>
-          <strong style={{ color: isUp ? pal.up : pal.down }}>{fmtSignedPct(activePct)}</strong>
-          <span style={{ color: pal.warning }}>
-            均 {fmtPrice(activePt?.avg_price, precision)}
-          </span>
-          <span style={{ color: pal.textMuted }}>
-            分额 {fmtAmountCompact(activePt?.amount)}
-          </span>
-          <span style={{ color: pal.textMuted }}>
-            累额 {fmtAmountCompact(activeIdx >= 0 ? aligned.cumAmounts[activeIdx] : null)}
-          </span>
-          {subMode === 'intraday_flow' && activeFlow && (
-            <>
-              <span style={{ color: (activeFlow.cumMain ?? 0) >= 0 ? pal.up : pal.down }}>
-                累主力 {fmtSignedFlow(activeFlow.cumMain)}
-              </span>
-              {activeFlow.cumBroadEtf != null && (
-                <span style={{ color: pal.warning }}>
-                  宽基ETF {fmtSignedFlow(activeFlow.cumBroadEtf)}
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+            <span style={{ color: pal.textMuted }}>
+              {aligned.isMultiDay ? activeSlotLabel : `${activeSlotDate} ${activeSlotLabel}`}
+            </span>
+            <span>
+              <span style={{ color: pal.textMuted }}>价</span>{' '}
+              <strong style={{ color: isCumUp ? pal.up : pal.down }}>
+                {fmtPrice(activePt?.close, precision)}
+              </strong>
+            </span>
+            {aligned.isMultiDay ? (
+              <>
+                <span data-testid="pro-intraday-hud-cum-pct">
+                  <span style={{ color: pal.textMuted }}>区间</span>{' '}
+                  <strong style={{ color: isCumUp ? pal.up : pal.down }}>
+                    {fmtSignedPct(activeCumPct)}
+                  </strong>
                 </span>
-              )}
-            </>
+                <span data-testid="pro-intraday-hud-day-pct">
+                  <span style={{ color: pal.textMuted }}>当日</span>{' '}
+                  <strong style={{ color: isDayUp ? pal.up : pal.down }}>
+                    {fmtSignedPct(activeIntradayPct)}
+                  </strong>
+                </span>
+              </>
+            ) : (
+              <strong style={{ color: isCumUp ? pal.up : pal.down }}>
+                {fmtSignedPct(activeCumPct)}
+              </strong>
+            )}
+            <span style={{ color: pal.warning }} data-testid="pro-intraday-hud-vwap">
+              {aligned.isMultiDay ? (vwapMode === 'continuous' ? '连均' : '日均') : '均'}{' '}
+              {fmtPrice(activeVwap, precision)}
+            </span>
+            <span style={{ color: pal.textMuted }}>
+              分额 {fmtAmountCompact(activePt?.amount)}
+            </span>
+            <span style={{ color: pal.textMuted }}>
+              累额 {fmtAmountCompact(activeIdx >= 0 ? aligned.cumAmounts[activeIdx] : null)}
+            </span>
+            {effectiveSubMode === 'intraday_flow' && activeFlow && (
+              <>
+                <span style={{ color: (activeFlow.cumMain ?? 0) >= 0 ? pal.up : pal.down }}>
+                  累主力 {fmtSignedFlow(activeFlow.cumMain)}
+                </span>
+                {activeFlow.cumBroadEtf != null && (
+                  <span style={{ color: pal.warning }}>
+                    宽基ETF {fmtSignedFlow(activeFlow.cumBroadEtf)}
+                  </span>
+                )}
+              </>
+            )}
+          </div>
+
+          {aligned.overlayLines.length > 0 && (
+            <div
+              className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10.5px]"
+              data-testid="pro-intraday-hud-overlays"
+            >
+              {aligned.overlayLines.map((ov) => {
+                const ovPct = activeIdx >= 0 ? ov.pctValues[activeIdx] : null;
+                return (
+                  <span key={ov.symbol} className="inline-flex items-center gap-1">
+                    <span
+                      className="inline-block w-2 h-2 rounded-full shrink-0"
+                      style={{ background: ov.color }}
+                    />
+                    <span style={{ color: pal.textPrimary }}>{ov.name}</span>
+                    <strong
+                      style={{
+                        color:
+                          ovPct == null
+                            ? pal.textMuted
+                            : ovPct >= 0
+                              ? pal.up
+                              : pal.down,
+                      }}
+                    >
+                      {ovPct == null ? '--' : fmtSignedPct(ovPct)}
+                    </strong>
+                  </span>
+                );
+              })}
+            </div>
           )}
         </div>
 
