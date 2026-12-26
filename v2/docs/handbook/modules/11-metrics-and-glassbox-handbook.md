@@ -302,6 +302,13 @@
 - **A 股高保真撮合红线**：强制 T+1、100 股整手、真实涨跌停与一字板拦截、停牌顺延、除权分红送转、参与率上限、平方根市场冲击、最低 5 元佣金 + 印花税；有效交易日 `< 250` 时强制挂 ADR-19 `short_sample_prototype` 阻断短样本 ML/DL/DFL 直上模拟盘。
 - **源码位置**：[factor_auditor.py](../../../backend/app/quant_studio/factor_auditor.py) · [factor_evaluator.py](../../../backend/app/quant_studio/factor_evaluator.py) · [execution_astock.py](../../../backend/app/quant_studio/execution_astock.py) · [overfit_cpcv.py](../../../backend/app/quant_studio/overfit_cpcv.py)
 
+### 5.5 0-LLM 确定性双层体检结论卡与传统基础因子换皮豁免（`QU1–QU4`）
+- **① 定位与口径**：纯前端确定性规则引擎（`llm_calls = 0`、零后端写库、不篡改任何正式评分），覆盖 Tab 2（单因子 + 183 维正交）、Tab 4（回测 + 容量/受阻/试参 DSR）、Tab 5（CPCV/PBO + 参数高原 + Barra/Brinson 归因）与 Tab 6（模拟盘 Shortfall 执行偏差），每页均提供顶部红/黄/绿/灰综合结论卡（可展开完整玻璃箱阈值对照表）与 KPI 内联参考区间标尺 `<MetricBenchmarkBadge />`。
+- **② 关键阈值与两项硬护栏**：
+  - **传统基础/风格因子换皮豁免**：对于本身即为传统风格或基准的因子（`style_*`、`category = 'style_barra'`、`compute_mode = 'qdc_native'` 或 `source_kind = 'paid_vendor'`），与 183 维传统库高 $R^2$ 属天然归属关系，自动**豁免「疑似换皮」红牌拦截**（正交指标标示 `⚪ 参考`，仅供多因子组合排共线性），综合体检直接按预测力、稳定性、单调性与费后收益评估；换皮红牌仅作用于自研/另类增量因子；
+  - **ADR-02 与 ADR-19 刚性守卫**：缺失/`null` 指标一律标灰 `缺失` 绝不填 `0` 参与判分；有效样本 `< 250` 交易日时，即使全部指标达标也强制封顶为黄色 `谨慎观察`（ADR-19 短样本原型）；模拟盘 `< 5` 个跟踪交易日默认提示温和观察。
+- **⑤ 源码位置**：[quantVerdictEngine.ts](../../../frontend/src/features/quant/quantVerdictEngine.ts) · [QuantVerdictBanner.tsx](../../../frontend/src/features/quant/QuantVerdictBanner.tsx) · [QuantMetricHint.tsx](../../../frontend/src/features/quant/QuantMetricHint.tsx) · [quantPresets.ts](../../../frontend/src/features/quant/quantPresets.ts)
+
 ---
 
 ## 六、06 外部参考与 4 类主体人工备注气泡

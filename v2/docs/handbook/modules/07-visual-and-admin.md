@@ -1,7 +1,7 @@
 # 模块 07 · 可视化工作台与系统管理 / 调度编排
 
 > **前端入口**：顶栏「工具与运维」下拉菜单统一收口（100% 保留全部独立 URL 直达）：`图谱工作台`（`/?tool=visual-workbench`）、`单 Agent 研究实验室`（`/?tool=research-lab`）、`系统管理`（`/?view=admin&admin_page=...`：QDC 9 域与 `quant_lake` 5 年 PIT 水位 + 盘后 5 步总控 + 个人数字资产一键冷备 `PersonalBackupCard` + **DPAPI 加密统一 LLM 凭证池 & 4-Tab 图谱式节点路由** + 简化 2-Tab 脱敏槽位体检 + 真·双库只读数据浏览器）；全站应用壳另配备顶栏 **`←/→/历史下拉` 导航栈（`Alt+←/→`）、9 大主视图 + 4 处二级子 Tab `<KeepAlivePane>` 两级保活与 `<BackgroundTaskTray />` 后台任务中心（`N0–N4`）**  
-> **核对日期**：2026-12-26（同步全站导航历史/Keep-Alive/后台任务中心 `N0–N4`、空间排版 `L0–L6`、`<DataAuditBadge />` / `TearSheetModal`、通用多标的对比 `C1–C6`、全站专业金融图表体系重构 `V1–V8`、多日连续分时与分时多标的叠加 `M1–M4`、全站 `382` 活跃路由及 `EG1`/`R4`/`C1` 正式库幂等补表闭环）  
+> **核对日期**：2026-12-27（同步全站导航历史/Keep-Alive/后台任务中心 `N0–N4`、空间排版 `L0–L6`、`<DataAuditBadge />` / `TearSheetModal`、通用多标的对比 `C1–C6`、全站专业金融图表体系重构 `V1–V8`、多日连续分时与分时多标的叠加 `M1–M4`、量化工作坊 0-LLM 体检与任务中心接入 `QU1–QU4`、全站 `382` 活跃路由及 `EG1`/`R4`/`C1` 正式库幂等补表闭环）  
 > **动态进度参考**：[../05-status-and-gaps.md](../05-status-and-gaps.md)
 
 ---
@@ -47,7 +47,7 @@
 | 图谱工作台（`rev=4` 边角色着色/筛选、M2 纯度、3D/2D/子图、可拖拽三栏、模块化拆解） | `代码已实现` + `隔离双库双主题真浏览器已验` + `离线单测全绿` | `VisualWorkbench.tsx` 由 `1,067L` 瘦身至 `430L`；隔离浏览器验通 `rev=4`（90 对象 / 196 边）、着色切换、`demand_pull` 过滤（118 边）、`寒武纪` 纯度 `核心 Core · 100%` 与 `rev=4` 边角色/时滞徽章 |
 | 系统管理盘后 5 步总控 + `quant_lake` 水位 + 脱敏槽位/任务门禁总览 | `代码已实现` + `隔离双库双主题真浏览器已验` + `离线单测全绿` | 进入管理页严格 `non-GET=0`；9/9 域（`6,806,471` 行）+ `quant_lake` `2026 年 (222.09 MB)` 正常渲染；`include_quant_pit_refresh` 默认未勾选；8 项核心任务门禁一览零密钥泄露 |
 | 真·双库只读数据浏览器（`qdc_market` ↔ `serendipity_app`） | `代码已实现` + `隔离双库双主题真浏览器已验` + `离线单测全绿` | `qdc_market` `14/14` 表（`stock_daily` `1,298,445` 行含 `amount_yuan`）与 `serendipity_app` `55/55` 表（`matching_network_snapshot_v2` `4` 行含 `rev=4`）切换预览全通，SQLi 白名单拒收，暗夜/浅色双主题样式已对齐 |
-| 前端单体守线、空间排版原语与懒加载 | `已完成（D2–E7+ / L0–L6 / R1–R6 / C1–C6 / V1–V8 / M1–M4）` | `VisualWorkbench.tsx` **`430L < 450L`**、`client.ts`/`styles.css` 薄出口；完成全站 6 战区与系统管理 `L0–L6` 空间排版重构、`R1–R6`/`C1–C6` 重面板懒拆及 **`V3–V7` & `M2–M4` 共享专业图表内核 `pro-chart-kit`（`116.21 kB` 独立分块，覆盖 `<ProMarketChart />` 全周期宽历史 K 线、1–60 日连续分时与内置多标的叠加 + 全站 23 个高频/量化 `<ProChartFrame />` 升级，`05 量化工作坊` 100% ECharts SVG）**，主包 `index-*.js = 482.38 KiB (493.95 kB) < 500 KB`，`0 ': any'` |
+| 前端单体守线、空间排版原语与懒加载 | `已完成（D2–E7+ / L0–L6 / R1–R6 / C1–C6 / V1–V8 / M1–M4 / QU1–QU4）` | `VisualWorkbench.tsx` **`430L < 450L`**、`client.ts`/`styles.css` 薄出口；完成全站 6 战区与系统管理 `L0–L6` 空间排版重构、`R1–R6`/`C1–C6` 重面板懒拆、**`V3–V7` & `M2–M4` 共享专业图表内核 `pro-chart-kit`（`116.21 kB` 独立分块，覆盖 `<ProMarketChart />` 全周期宽历史 K 线、1–60 日连续分时与内置多标的叠加 + 全站 23 个高频/量化 `<ProChartFrame />` 升级，`05 量化工作坊` 100% ECharts SVG）**及 **`QU1–QU4` 量化体检/候选篮懒加载归入 `QuantStudioView` 分块（`268.26 kB`）**，主包 `index-*.js = 494.12 kB < 500 KB`，`0 ': any'` |
 | 实时光点并发活动与大规模图谱 GPU 压测 | `空闲与隔离已验` · **真实高并发未实测** | 空闲状态确认通过，真实高并发排队与上千对象图谱性能待按需实测 |
 
 ---

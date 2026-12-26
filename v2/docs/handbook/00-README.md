@@ -1,7 +1,7 @@
 # Serendipity V2 系统设计与接手手册（Handbook）
 
 > **状态**：当前权威基线（静动分离版）  
-> **建立与核对日期**：2026-12-09 建立 · **2026-12-26 同步至 `v3.0-serendipity-os` 及盘面总控 M1-P1~P4 / 全站导航历史与保活 `N0–N4` / QDC 深度玻璃箱与外部参考 `E0–E7` + `EG1` / 前端空间排版 `L0–L6` / 研究所级终端 `R1–R6` / 通用多标的对比 `C1–C6` / 专业金融图表体系 `V1–V8` / 多日连续分时与分时多标的叠加 `M1–M4` 基线**  
+> **建立与核对日期**：2026-12-09 建立 · **2026-12-27 同步至 `v3.0-serendipity-os` 及盘面总控 M1-P1~P4 / 全站导航历史与保活 `N0–N4` / QDC 深度玻璃箱与外部参考 `E0–E7` + `EG1` / 前端空间排版 `L0–L6` / 研究所级终端 `R1–R6` / 通用多标的对比 `C1–C6` / 专业金融图表体系 `V1–V8` / 多日连续分时与分时多标的叠加 `M1–M4` / 量化工作坊 0-LLM 体检结论卡与交互闭环 `QU1–QU4` 基线**  
 > **核对方式**：全仓源码静态审计（`v2/backend/`、`v2/frontend/`、`v2/db/schema_app_core.sql`、`scripts/obsidian_market/`、`config/`）+ 既有权威设计/SOP/合同/进度页交叉核验；**未读取 `.env` 密钥、未修改业务代码/数据库、未发起外部请求或模型调用**。  
 > **适用边界**：本套文档是面向后续接手开发与架构演进的**单一事实清晰视图**；不替代用户的具体授权审批，也不改写 `v2/docs/audits/` 与 `v2/docs/evidence/` 中的原始审计证据。
 
@@ -61,7 +61,7 @@
 | M6 | [modules/06-obsidian-knowledge.md](modules/06-obsidian-knowledge.md) | Obsidian 个人知识主库、动态/固定图表、手动剪藏与前端纯剪贴板卡片（含 4 类主体个人备注与气泡富集） | 模块设计/缺口变动时 |
 | M7 | [modules/07-visual-and-admin.md](modules/07-visual-and-admin.md) | 可视化工作台（3D/2D 图谱与实时流水线）、全站导航历史/Keep-Alive/后台任务中心与系统管理/DPAPI 统一 LLM 凭证 | 模块设计/缺口变动时 |
 | M8 | [modules/08-cloud-and-runtime.md](modules/08-cloud-and-runtime.md) | 本地多运行环境、脚本工具链与个人云端部署规划（C0–C8） | 环境/部署推进时 |
-| M9 | [modules/09-quant-studio.md](modules/09-quant-studio.md) | 独立量化工作坊（`/?view=quant`）：PIT 数据湖、6 独门开箱 PIT 因子、微观结构 6 特征蒸馏、183 维防换皮正交照妖镜、极值跳 `1m` 分时、双引擎/多资产回测、AI 副驾与盘后模拟盘 | 模块设计/缺口变动时 |
+| M9 | [modules/09-quant-studio.md](modules/09-quant-studio.md) | 独立量化工作坊（`/?view=quant`）：PIT 数据湖、6 独门开箱 PIT 因子、微观结构 6 特征蒸馏、183 维防换皮正交照妖镜（传统基准风格因子豁免换皮红牌）、极值跳 `1m` 分时、纯前端 0-LLM 四页双层体检结论卡与参考区间、因子候选篮与跨 Tab 流水线直通、`04` 个股/多标的对比双联动、双引擎/多资产回测、AI 副驾与盘后模拟盘 | 模块设计/缺口变动时 |
 | M10 | [modules/10-data-layer-schema-dictionary.md](modules/10-data-layer-schema-dictionary.md) | **数据层架构与全库表字段字典**：四层存储全景、三库 116 张活跃表逐表全字段/主键/索引字典（含 `R4` `user_research_note_v1.thesis_json`、`user_catalyst_event_v1`、`C1` `user_compare_preset_v1` 与 `V1` `user_chart_drawing_v1`）、`quant_lake/` 100 列 PIT 与 69 活跃 QDCData SKU 血缘、74 张兼容表精简索引 | Schema/存储变更时 |
 | M11 | [modules/11-metrics-and-glassbox-handbook.md](modules/11-metrics-and-glassbox-handbook.md) | **全模块数据类型、投研解读与玻璃箱计算方法手册**：6 大主战区核心指标统一五段式卡片（数据源、精确数学公式、高低/背离解读、局限红线、源码路径与真实代入算例） | 指标/算法变更时 |
 

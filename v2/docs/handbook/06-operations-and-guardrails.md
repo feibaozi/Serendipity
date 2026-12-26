@@ -1,7 +1,7 @@
 # 06 · 运行环境、红线清单与人工授权关口手册
 
 > **文档角色**：接手开工前的**必读防踩坑手册**（环境拓扑、端口分工、环境变量清单、LLM 路由配置、运维脚本、安全红线与人工授权边界）  
-> **核对日期**：2026-12-26（同步 `v3.0-serendipity-os` 及 QDC 深度拓展 `E0–E7` / ADR-22 安全门禁、`R1–R6` / `C1–C6` / `V1–V8` / `M1–M4`、`.env.example`、`config/llm_routing.yaml`、`v2/backend/scripts/` 核验；**未读取 `.env` 与 `.secrets` 密钥明文**）
+> **核对日期**：2026-12-27（同步 `v3.0-serendipity-os` 及 QDC 深度拓展 `E0–E7` / ADR-22 安全门禁、`R1–R6` / `C1–C6` / `V1–V8` / `M1–M4` / `QU1–QU4`、`.env.example`、`config/llm_routing.yaml`、`v2/backend/scripts/` 核验；**未读取 `.env` 与 `.secrets` 密钥明文**）
 
 ---
 

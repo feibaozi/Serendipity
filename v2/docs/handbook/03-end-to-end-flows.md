@@ -1,7 +1,7 @@
 # 03 · 跨模块核心端到端链路与当前边界图集
 
 > **文档角色**：串联 Serendipity V2 七条核心跨模块业务闭环，并在图上直接标明**当前已贯通环节与受控/待验边界**  
-> **核对日期**：2026-12-26（核实 `v3.0-serendipity-os`、盘面总控 M1-P1~P4、全站导航历史/保活 `N0–N4`、QDC 深度玻璃箱与外部参考 `E0–E7` + `EG1` 正式库补表、前端空间排版重构 `L0–L6`、券商研究所级投研终端升级 `R1–R6`、通用多标的自由对比引擎与大盘指数叠加 `C1–C6`、全站专业金融图表体系重构 `V1–V8` 及**多日连续分时与分时多标的叠加 `M1–M4`**；模块详规见 [modules/01-market-tracking.md](modules/01-market-tracking.md)、[modules/02-domain-and-graph.md](modules/02-domain-and-graph.md)、[modules/04-stock-research-backtest.md](modules/04-stock-research-backtest.md)、[modules/07-visual-and-admin.md](modules/07-visual-and-admin.md) 与 [modules/09-quant-studio.md](modules/09-quant-studio.md)）
+> **核对日期**：2026-12-27（核实 `v3.0-serendipity-os`、盘面总控 M1-P1~P4、全站导航历史/保活 `N0–N4`、QDC 深度玻璃箱与外部参考 `E0–E7` + `EG1` 正式库补表、前端空间排版重构 `L0–L6`、券商研究所级投研终端升级 `R1–R6`、通用多标的自由对比引擎与大盘指数叠加 `C1–C6`、全站专业金融图表体系重构 `V1–V8`、多日连续分时与分时多标的叠加 `M1–M4` 及**量化工作坊 0-LLM 双层体检结论卡与交互闭环 `QU1–QU4`**；模块详规见 [modules/01-market-tracking.md](modules/01-market-tracking.md)、[modules/02-domain-and-graph.md](modules/02-domain-and-graph.md)、[modules/04-stock-research-backtest.md](modules/04-stock-research-backtest.md)、[modules/07-visual-and-admin.md](modules/07-visual-and-admin.md) 与 [modules/09-quant-studio.md](modules/09-quant-studio.md)）
 
 ---
 
@@ -23,7 +23,7 @@ flowchart LR
 ```
 
 **已通与边界核实**：
-- **已通**：9 域统一建库 + `market_cockpit.sqlite` 6 派生表（`EG1` 已同步 `market_macro_erp_panel` `2,797` 行 2016–2026）、盘面总控 4 子视图（驾驶舱宏观 ERP 锚、30 秒主线/板块轮动摘要卡、未来 30 天催化日历与每日复盘一页纸；行情深度与 `04` 共用 `<ProMarketChart />`：默认前复权 `qfq`、多副图自由叠加、241 分钟对称双轴分时与 **`1–60` 日多日连续分时**（`五日` 快捷入口 + `1/3/5/10/20日/自定义` 范围条、`当日/连续` 双口径 VWAP、不限数量 `+ 叠加标的` 右轴累计%同屏对比、超 20 日自动 `5m` 降采样与超 5 日分笔流自动回退提示）、`←/→` 驱动筹码峰逐日演化、`Shift` 测距含资金穿透、3 件套画线持久化、`C5` 原地多指数/ETF 双模式叠加与一键带入 `04`；情绪页与板块发现 4 子 Tab）、产业图谱交互式 SVG 思维导图与同行对比、个股深度尽调台（`<ProMarketChart />` + `GET /stocks/{symbol}/chart-overlays` 3Y PE 中枢价与 PIT 多源事件旗标 + 估值分位带与 8–12Q 财务 + `C1–C5` 通用多标的自由对比联动缩放副图栈 + 结构化逻辑证伪红线）、`05 量化工作坊` 全 9 子图统一 `<ProChartFrame />`（100% ECharts SVG）、清爽研究假设账本、题材快检与 `qdc_eod_update` 盘后一键闭环（0 LLM）全部打通。
+- **已通**：9 域统一建库 + `market_cockpit.sqlite` 6 派生表（`EG1` 已同步 `market_macro_erp_panel` `2,797` 行 2016–2026）、盘面总控 4 子视图（驾驶舱宏观 ERP 锚、30 秒主线/板块轮动摘要卡、未来 30 天催化日历与每日复盘一页纸；行情深度与 `04` 共用 `<ProMarketChart />`：默认前复权 `qfq`、多副图自由叠加、241 分钟对称双轴分时与 **`1–60` 日多日连续分时**（`五日` 快捷入口 + `1/3/5/10/20日/自定义` 范围条、`当日/连续` 双口径 VWAP、不限数量 `+ 叠加标的` 右轴累计%同屏对比、超 20 日自动 `5m` 降采样与超 5 日分笔流自动回退提示）、`←/→` 驱动筹码峰逐日演化、`Shift` 测距含资金穿透、3 件套画线持久化、`C5` 原地多指数/ETF 双模式叠加与一键带入 `04`；情绪页与板块发现 4 子 Tab）、产业图谱交互式 SVG 思维导图与同行对比、个股深度尽调台（`<ProMarketChart />` + `GET /stocks/{symbol}/chart-overlays` 3Y PE 中枢价与 PIT 多源事件旗标 + 估值分位带与 8–12Q 财务 + `C1–C5` 通用多标的自由对比联动缩放副图栈 + 结构化逻辑证伪红线）、`05 量化工作坊` 全 9 子图统一 `<ProChartFrame />`（100% ECharts SVG）并配备 Tab 2/4/5/6 纯前端 0-LLM 双层体检结论卡（传统基准风格因子豁免换皮红牌）、因子候选篮、跨 Tab 全链路直通与 Tab 4/6 持仓/明日调仓单双向直达 `04 个股验证 / 多标的对比`、清爽研究假设账本、题材快检与 `qdc_eod_update` 盘后一键闭环（0 LLM）全部打通。
 - **边界**：自动调度保持关闭（`enabled=False`）；东财历史完整分母未知按 ADR-02 固定 `expected_member_count=NULL, member_ranking_ready=False`；2026-12-09 之后新交易日到货待连续多日 `qdc_eod_update` 观察。
 
 ---
