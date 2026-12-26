@@ -618,6 +618,13 @@ export interface QuantTimingOverlayConfig {
   max_exposure?: number;
 }
 
+export interface QuantTwoStageIndustryConfig {
+  enabled: boolean;
+  top_industries: number;
+  stocks_per_industry: number;
+  industry_metric: 'sharpe_60d' | 'breadth_ma20' | 'composite_trend_crowd';
+}
+
 export interface QuantDeclarativeStrategyConfig {
   universe_id: string;
   combine_config: QuantFactorCombineConfig;
@@ -639,6 +646,7 @@ export interface QuantDeclarativeStrategyConfig {
   max_industry_weight?: number | null;
   max_stocks_per_industry?: number | null;
   hard_filters?: QuantHardFilterConfig;
+  two_stage_industry?: QuantTwoStageIndustryConfig;
   empty_months?: number[];
   timing_overlay?: QuantTimingOverlayConfig | null;
   exclude_st?: boolean;
@@ -1263,6 +1271,10 @@ export interface QuantPaperOrderItem {
   status: string;
   block_reason: string | null;
   detail: string;
+  adv_20d_yuan?: number | null;
+  order_adv_ratio?: number | null;
+  suggested_exec_algo?: string;
+  estimated_impact_bps?: number | null;
 }
 
 export interface QuantPaperPortfolioDetail extends QuantPaperPortfolioItem {
@@ -1275,6 +1287,10 @@ export interface QuantPaperPortfolioDetail extends QuantPaperPortfolioItem {
     last_price: number;
     market_value: number;
     weight: number;
+    peak_price?: number | null;
+    stop_loss_price?: number | null;
+    trailing_stop_price?: number | null;
+    alert_status?: 'normal' | 'near_stop_loss' | 'stop_loss_triggered' | 'trailing_stop_triggered' | string;
   }>;
   pending_orders: QuantPaperOrderItem[];
   recent_orders: QuantPaperOrderItem[];
@@ -1708,6 +1724,8 @@ export interface QuantEventStudyResponse {
 
 export interface QuantMultiAssetBacktestResponse {
   asset_class: 'cn_etf' | 'cn_cb';
+  pod_run_id?: string | null;
+  engine_type?: string;
   stamp_duty_paid: number;
   lot_size: number;
   t_plus_0: boolean;
@@ -1724,6 +1742,8 @@ export interface QuantMultiAssetBacktestResponse {
 
 export interface QuantFuturesHedgeResponse {
   run_id: string;
+  pod_run_id?: string | null;
+  engine_type?: string;
   variety: 'IF' | 'IH' | 'IC' | 'IM';
   multiplier: number;
   hedge_ratio: number;
@@ -1802,6 +1822,8 @@ export function runQuantMultiAssetBacktest(payload: {
   lookback_days?: number;
   rebalance_interval?: number;
   initial_capital?: number;
+  symbols?: string[];
+  persist_as_pod?: boolean;
 }) {
   return postJson<QuantMultiAssetBacktestResponse>('/api/v2/quant/multi-asset/backtest', payload);
 }
@@ -1812,6 +1834,7 @@ export function runQuantFuturesHedge(payload: {
   hedge_ratio: number;
   dynamic_beta?: boolean;
   margin_ratio?: number;
+  persist_as_pod?: boolean;
 }) {
   return postJson<QuantFuturesHedgeResponse>('/api/v2/quant/multi-asset/futures-hedge', payload);
 }

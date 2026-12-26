@@ -356,6 +356,9 @@ export function PaperTradingTab({
                           <th>标的</th>
                           <th>方向</th>
                           <th>目标权重</th>
+                          <th>20日均额 / 占ADV</th>
+                          <th>建议拆单算法（纯提示）</th>
+                          <th>预估冲击</th>
                           <th>说明</th>
                         </tr>
                       </thead>
@@ -381,6 +384,27 @@ export function PaperTradingTab({
                             </td>
                             <td>{o.side}</td>
                             <td className="font-mono">{fmtPct(o.target_weight)}</td>
+                            <td className="font-mono" style={{ fontSize: 11.5 }}>
+                              {o.adv_20d_yuan != null
+                                ? `${(o.adv_20d_yuan / 1e8).toFixed(2)}亿 · ${fmtPct(o.order_adv_ratio)}`
+                                : '—'}
+                            </td>
+                            <td>
+                              <span
+                                className={`quant-badge ${
+                                  o.suggested_exec_algo?.includes('VWAP')
+                                    ? 'quant-badge-danger'
+                                    : o.suggested_exec_algo?.includes('TWAP')
+                                      ? 'quant-badge-warn'
+                                      : 'quant-badge-ok'
+                                }`}
+                              >
+                                {o.suggested_exec_algo || '开盘限价单'}
+                              </span>
+                            </td>
+                            <td className="font-mono" style={{ fontSize: 11.5 }}>
+                              {o.estimated_impact_bps != null ? `${o.estimated_impact_bps.toFixed(1)} bps` : '—'}
+                            </td>
                             <td style={{ fontSize: 11.5 }}>{o.detail}</td>
                           </tr>
                         ))}
@@ -400,36 +424,62 @@ export function PaperTradingTab({
                         <tr>
                           <th>标的</th>
                           <th>总持股 / T+1可卖</th>
-                          <th>最新价</th>
+                          <th>成本 / 最新价</th>
+                          <th>止损线 / 跟踪止盈线</th>
+                          <th>预警状态（零自动下单）</th>
                           <th>市值</th>
                           <th>权重</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {detail.positions.map((p) => (
-                          <tr key={p.instrument_id}>
-                            <td>
-                              {onOpenStock ? (
-                                <button
-                                  type="button"
-                                  className="inline-flex items-center gap-0.5 font-mono font-semibold text-left border-0 bg-transparent p-0 cursor-pointer hover:underline"
-                                  style={{ color: 'var(--accent)' }}
-                                  onClick={() => onOpenStock(p.instrument_id)}
-                                  data-testid={`quant-paper-pos-stock-${p.instrument_id}`}
-                                >
-                                  <span>{p.instrument_id}</span>
-                                  <ArrowUpRight size={11} />
-                                </button>
-                              ) : (
-                                <strong>{p.instrument_id}</strong>
-                              )}
-                            </td>
-                            <td className="font-mono">{p.total_shares} / {p.sellable_shares}</td>
-                            <td className="font-mono">{p.last_price.toFixed(2)}</td>
-                            <td className="font-mono">¥{p.market_value.toLocaleString('zh-CN')}</td>
-                            <td className="font-mono">{fmtPct(p.weight)}</td>
-                          </tr>
-                        ))}
+                        {detail.positions.map((p) => {
+                          const st = p.alert_status || 'normal';
+                          const badgeCls =
+                            st === 'stop_loss_triggered' || st === 'trailing_stop_triggered'
+                              ? 'quant-badge-danger'
+                              : st === 'near_stop_loss'
+                                ? 'quant-badge-warn'
+                                : 'quant-badge-ok';
+                          const badgeText =
+                            st === 'stop_loss_triggered'
+                              ? '触及止损预警'
+                              : st === 'trailing_stop_triggered'
+                                ? '触及跟踪止盈'
+                                : st === 'near_stop_loss'
+                                  ? '逼近止损线'
+                                  : '正常持仓';
+                          return (
+                            <tr key={p.instrument_id}>
+                              <td>
+                                {onOpenStock ? (
+                                  <button
+                                    type="button"
+                                    className="inline-flex items-center gap-0.5 font-mono font-semibold text-left border-0 bg-transparent p-0 cursor-pointer hover:underline"
+                                    style={{ color: 'var(--accent)' }}
+                                    onClick={() => onOpenStock(p.instrument_id)}
+                                    data-testid={`quant-paper-pos-stock-${p.instrument_id}`}
+                                  >
+                                    <span>{p.instrument_id}</span>
+                                    <ArrowUpRight size={11} />
+                                  </button>
+                                ) : (
+                                  <strong>{p.instrument_id}</strong>
+                                )}
+                              </td>
+                              <td className="font-mono">{p.total_shares} / {p.sellable_shares}</td>
+                              <td className="font-mono">{p.avg_cost.toFixed(2)} / {p.last_price.toFixed(2)}</td>
+                              <td className="font-mono" style={{ fontSize: 11.5 }}>
+                                {p.stop_loss_price != null ? p.stop_loss_price.toFixed(2) : '—'} /{' '}
+                                {p.trailing_stop_price != null ? p.trailing_stop_price.toFixed(2) : '未激活'}
+                              </td>
+                              <td>
+                                <span className={`quant-badge ${badgeCls}`}>{badgeText}</span>
+                              </td>
+                              <td className="font-mono">¥{p.market_value.toLocaleString('zh-CN')}</td>
+                              <td className="font-mono">{fmtPct(p.weight)}</td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   )}

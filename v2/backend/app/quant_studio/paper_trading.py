@@ -133,6 +133,116 @@ def list_paper_portfolios(*, status: str | None = None) -> list[dict[str, Any]]:
         conn.close()
 
 
+def enrich_pending_orders_exec_advice(
+    pending_orders: list[dict[str, Any]],
+    *,
+    latest_equity: float,
+    latest_trade_day: str | None = None,
+    adv_lookup_override: Mapping[str, float] | None = None,
+    quant_config: QuantStudioConfig | None = None,
+) -> list[dict[str, Any]]:
+    """Attach read-only 20D ADV, order/ADV ratio, TWAP/VWAP algo suggestion & impact bps (pure advisory)."""
+    if not pending_orders:
+        return pending_orders
+
+    adv_map: dict[str, float] = {}
+    if adv_lookup_override is not None:
+        adv_map = {str(k): float(v) for k, v in adv_lookup_override.items() if v is not None and float(v) > 0}
+    else:
+        insts = sorted({str(o["instrument_id"]) for o in pending_orders if o.get("instrument_id")})
+        if insts:
+            try:
+                qcfg = quant_config or get_quant_config()
+                prov = QdcDuckDbPanelProvider(qcfg)
+                all_days = prov.get_trade_days()
+                if all_days:
+                    end_d = latest_trade_day or all_days[-1]
+                    recent = [d for d in all_days if d <= end_d][-20:]
+                    if recent:
+                        p = prov.get_panel(
+                            start_date=recent[0],
+                            end_date=recent[-1],
+                            instruments=insts,
+                            columns=["trade_day", "instrument_id", "amount_yuan"],
+                        )
+                        if not p.is_empty():
+                            agg = p.group_by("instrument_id").agg(pl.col("amount_yuan").mean().alias("adv"))
+                            for rec in agg.to_dicts():
+                                if rec["adv"] is not None and float(rec["adv"]) > 0:
+                                    adv_map[str(rec["instrument_id"])] = float(rec["adv"])
+            except Exception:
+                pass
+
+    eq = max(float(latest_equity or 0.0), 1.0)
+    out: list[dict[str, Any]] = []
+    for o in pending_orders:
+        item = dict(o)
+        inst = str(item.get("instrument_id") or "")
+        tw = float(item.get("target_weight") or 0.0)
+        est_notional = abs(tw) * eq
+        adv = adv_map.get(inst)
+        if adv is not None and adv > 1e-6:
+            ratio = est_notional / adv
+            if ratio > 0.03:
+                algo = "VWAP 分4段执行"
+            elif ratio >= 0.01:
+                algo = "TWAP 分2-3段执行"
+            else:
+                algo = "开盘限价单"
+            impact_bps = round(10000.0 * 0.1 * 0.02 * math.sqrt(max(ratio, 0.0)), 1)
+            item["adv_20d_yuan"] = round(adv, 2)
+            item["order_adv_ratio"] = round(ratio, 6)
+            item["suggested_exec_algo"] = algo
+            item["estimated_impact_bps"] = impact_bps
+        else:
+            item["adv_20d_yuan"] = None
+            item["order_adv_ratio"] = None
+            item["suggested_exec_algo"] = "开盘限价单"
+            item["estimated_impact_bps"] = None
+        out.append(item)
+    return out
+
+
+def enrich_positions_stop_alerts(
+    pos_rows: list[dict[str, Any]],
+    *,
+    peak_price_map: Mapping[str, float] | None = None,
+    stop_loss_pct: float = 0.10,
+    trailing_activate_pct: float = 0.15,
+    trailing_drawdown_pct: float = 0.08,
+) -> list[dict[str, Any]]:
+    """Attach read-only advisory stop-loss & trailing-stop alert lines (zero auto-order)."""
+    peaks = peak_price_map or {}
+    out: list[dict[str, Any]] = []
+    for r in pos_rows:
+        item = dict(r)
+        inst = str(item.get("instrument_id") or "")
+        avg_cost = float(item.get("avg_cost") or 0.0)
+        last_px = float(item.get("last_price") or 0.0)
+        peak_px = max(float(peaks.get(inst, 0.0)), last_px, avg_cost)
+
+        stop_px = round(avg_cost * (1.0 - stop_loss_pct), 2) if avg_cost > 1e-6 else None
+        trail_px: float | None = None
+        if avg_cost > 1e-6 and peak_px > 1e-6:
+            if (peak_px / avg_cost - 1.0) >= trailing_activate_pct:
+                trail_px = round(peak_px * (1.0 - trailing_drawdown_pct), 2)
+
+        alert = "normal"
+        if stop_px is not None and last_px > 0 and last_px <= stop_px:
+            alert = "stop_loss_triggered"
+        elif trail_px is not None and last_px > 0 and last_px <= trail_px:
+            alert = "trailing_stop_triggered"
+        elif stop_px is not None and last_px > 0 and last_px <= stop_px * 1.03:
+            alert = "near_stop_loss"
+
+        item["peak_price"] = round(peak_px, 2) if peak_px > 0 else None
+        item["stop_loss_price"] = stop_px
+        item["trailing_stop_price"] = trail_px
+        item["alert_status"] = alert
+        out.append(item)
+    return out
+
+
 def get_paper_portfolio_detail(portfolio_id: str) -> dict[str, Any] | None:
     conn = get_conn()
     try:
@@ -163,6 +273,11 @@ def get_paper_portfolio_detail(portfolio_id: str) -> dict[str, Any] | None:
             if latest_day
             else []
         )
+        peak_rows = conn.execute(
+            "SELECT instrument_id, MAX(last_price) AS max_px FROM quant_paper_position_v1 WHERE portfolio_id = ? GROUP BY instrument_id",
+            (portfolio_id,),
+        ).fetchall()
+        peak_map = {str(r["instrument_id"]): float(r["max_px"] or 0.0) for r in peak_rows}
         pending_orders = [
             dict(r)
             for r in conn.execute(
@@ -177,9 +292,20 @@ def get_paper_portfolio_detail(portfolio_id: str) -> dict[str, Any] | None:
                 (portfolio_id,),
             ).fetchall()
         ]
+        cfg_d = port.get("config") or {}
         port["nav_curve"] = nav_rows
-        port["positions"] = pos_rows
-        port["pending_orders"] = pending_orders
+        port["positions"] = enrich_positions_stop_alerts(
+            pos_rows,
+            peak_price_map=peak_map,
+            stop_loss_pct=float(cfg_d.get("stock_stop_loss_pct") or 0.10),
+            trailing_activate_pct=float(cfg_d.get("trailing_stop_activate_pct") or 0.15),
+            trailing_drawdown_pct=float(cfg_d.get("trailing_stop_drawdown_pct") or 0.08),
+        )
+        port["pending_orders"] = enrich_pending_orders_exec_advice(
+            pending_orders,
+            latest_equity=float(port.get("latest_equity") or port.get("initial_capital") or 1_000_000.0),
+            latest_trade_day=latest_day,
+        )
         port["recent_orders"] = recent_orders
         return port
     finally:

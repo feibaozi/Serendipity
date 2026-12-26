@@ -417,6 +417,8 @@ class MultiAssetBacktestRequest(BaseModel):
     initial_capital: float = Field(default=1_000_000.0, gt=10_000.0)
     start_date: str | None = None
     end_date: str | None = None
+    symbols: list[str] | None = Field(default=None, max_length=40)
+    persist_as_pod: bool = Field(default=True)
 
 
 class FuturesHedgeRequest(BaseModel):
@@ -429,6 +431,83 @@ class FuturesHedgeRequest(BaseModel):
     beta_window: int = Field(default=20, ge=5, le=120)
     margin_ratio: float = Field(default=0.12, ge=0.05, le=0.5)
     initial_capital: float = Field(default=10_000_000.0, gt=500_000.0)
+    persist_as_pod: bool = Field(default=True)
+
+
+def _persist_hetero_pod_run(
+    *,
+    pod_run_id: str,
+    strategy_id: str,
+    strategy_name: str,
+    pod_track_type: str,
+    asset_scope: str,
+    universe_id: str,
+    benchmark_code: str,
+    curve_rows: list[dict[str, Any]],
+    kpis: dict[str, Any],
+    qcfg: QuantStudioConfig,
+) -> str | None:
+    """Persist standardized equity.parquet & quant_backtest_run_v1 metadata for Multi-Pod composition."""
+    if not curve_rows:
+        return None
+    import json
+    from app.db.connection import get_conn
+    from app.quant_studio.config import utc_now_iso
+    from app.quant_studio.contracts import classify_sample_adequacy
+
+    run_dir = qcfg.runs_dir / pod_run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+    eq_df = pl.DataFrame(curve_rows)
+    eq_df.write_parquet(run_dir / "equity.parquet")
+
+    days = [str(r["trade_day"]) for r in curve_rows]
+    adequacy = classify_sample_adequacy(len(days))
+    now = utc_now_iso()
+    kpis_payload = dict(kpis)
+    kpis_payload["pod_track_type"] = pod_track_type
+    kpis_payload.setdefault("sample_adequacy", adequacy)
+
+    try:
+        conn = get_conn()
+        try:
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO quant_strategy_v1 (
+                    strategy_id, name, strategy_kind, asset_scope, source_kind,
+                    description, status, active_version, created_at, updated_at
+                ) VALUES (?, ?, 'declarative', ?, 'in_house', ?, 'validated', 'v1', ?, ?)
+                """,
+                (strategy_id, strategy_name, asset_scope, f"Auto-registered {pod_track_type} pod track", now, now),
+            )
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO quant_backtest_run_v1 (
+                    run_id, strategy_id, strategy_version, engine_type, universe_id,
+                    benchmark_code, start_date, end_date, trading_days, sample_adequacy,
+                    status, kpi_json, lake_run_rel_dir, created_at, finished_at
+                ) VALUES (?, ?, 'v1', 'event_astock', ?, ?, ?, ?, ?, ?, 'succeeded', ?, ?, ?, ?)
+                """,
+                (
+                    pod_run_id,
+                    strategy_id,
+                    universe_id,
+                    benchmark_code,
+                    days[0],
+                    days[-1],
+                    len(days),
+                    str(adequacy.get("level") or "short_sample_prototype"),
+                    json.dumps(kpis_payload, ensure_ascii=False),
+                    f"runs/{pod_run_id}",
+                    now,
+                    now,
+                ),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+    except Exception:
+        pass
+    return pod_run_id
 
 
 def _load_multi_asset_panel(asset_class: str, qcfg: QuantStudioConfig, start_date: str | None, end_date: str | None) -> pl.DataFrame:
@@ -473,6 +552,15 @@ def run_multi_asset_rotation_backtest(
         if panel_override is not None
         else _load_multi_asset_panel(req.asset_class, qcfg, req.start_date, req.end_date)
     )
+    if req.symbols:
+        want = {s.strip().upper() for s in req.symbols if s.strip()}
+        want_6 = {s.split(".")[0] for s in want}
+        filtered = df.filter(
+            pl.col("instrument_id").cast(pl.Utf8).str.to_uppercase().is_in(list(want))
+            | pl.col("instrument_id").cast(pl.Utf8).str.slice(0, 6).is_in(list(want_6))
+        )
+        if not filtered.is_empty():
+            df = filtered
     if df.is_empty():
         raise ValueError(f"Empty panel for {req.asset_class}")
 
@@ -538,19 +626,46 @@ def run_multi_asset_rotation_backtest(
     vol = float(np.std(rets, ddof=1) * math.sqrt(252.0)) if len(rets) >= 2 else 0.0
     max_dd = float(np.min(navs / np.maximum.accumulate(navs) - 1.0)) if len(navs) else 0.0
 
+    ma_sharpe = round((ann_ret / vol) if vol > 1e-12 else 0.0, 4)
+    ma_kpis = {
+        "total_return": round(total_ret, 6),
+        "annual_return": round(ann_ret, 6),
+        "sharpe": ma_sharpe,
+        "sharpe_annual": ma_sharpe,
+        "max_drawdown": round(max_dd, 6),
+        "total_trades": total_trades,
+        "trading_days": len(days),
+    }
+    pod_run_id: str | None = None
+    if req.persist_as_pod and curve:
+        import uuid
+        pod_id = f"bt_ma_{req.asset_class}_{uuid.uuid4().hex[:8]}"
+        pod_track = "multi_asset_etf" if req.asset_class == "cn_etf" else "multi_asset_cb"
+        eq_rows = [
+            {"trade_day": c["trade_day"], "nav": float(c["nav"]), "benchmark_nav": 1.0}
+            for c in curve
+        ]
+        pod_run_id = _persist_hetero_pod_run(
+            pod_run_id=pod_id,
+            strategy_id=f"sys_{pod_track}",
+            strategy_name="ETF 动量轮动子策略" if req.asset_class == "cn_etf" else "可转债双低轮动子策略",
+            pod_track_type=pod_track,
+            asset_scope=req.asset_class,
+            universe_id="ETF_POOL" if req.asset_class == "cn_etf" else "CB_POOL",
+            benchmark_code="000300.XSHG",
+            curve_rows=eq_rows,
+            kpis=ma_kpis,
+            qcfg=qcfg,
+        )
+
     return {
         "asset_class": req.asset_class,
+        "pod_run_id": pod_run_id,
+        "engine_type": "multi_asset_etf" if req.asset_class == "cn_etf" else "multi_asset_cb",
         "stamp_duty_paid": round(total_stamp_duty, 6),
         "lot_size": 100 if req.asset_class == "cn_etf" else 10,
         "t_plus_0": req.asset_class == "cn_cb",
-        "kpis": {
-            "total_return": round(total_ret, 6),
-            "annual_return": round(ann_ret, 6),
-            "sharpe": round((ann_ret / vol) if vol > 1e-12 else 0.0, 4),
-            "max_drawdown": round(max_dd, 6),
-            "total_trades": total_trades,
-            "trading_days": len(days),
-        },
+        "kpis": ma_kpis,
         "curve": curve,
     }
 
@@ -765,8 +880,46 @@ def apply_futures_hedge_to_equity_run(
     h_dd = float(np.min(h_navs / np.maximum.accumulate(h_navs) - 1.0))
     u_tot = float(curve_out[-1]["unhedged_nav"] - 1.0)
 
+    pod_run_id: str | None = None
+    if req.persist_as_pod and curve_out:
+        import uuid
+        pod_id = f"bt_fh_{req.variety.lower()}_{uuid.uuid4().hex[:8]}"
+        eq_rows = [
+            {
+                "trade_day": c["trade_day"],
+                "nav": float(c["hedged_nav"]),
+                "benchmark_nav": float(c["unhedged_nav"]),
+            }
+            for c in curve_out
+        ]
+        ann_h = float((h_navs[-1] ** (252.0 / max(1, len(h_navs)))) - 1.0) if h_navs[-1] > 0 else -1.0
+        h_std = float(np.std(hr_all, ddof=1) * math.sqrt(252.0)) if len(hr_all) >= 2 else 0.0
+        h_sh = (ann_h / h_std) if h_std > 1e-12 else 0.0
+        pod_run_id = _persist_hetero_pod_run(
+            pod_run_id=pod_id,
+            strategy_id=f"sys_futures_hedge_{req.variety.lower()}",
+            strategy_name=f"{req.variety} 期货中性对冲子策略",
+            pod_track_type="futures_hedge",
+            asset_scope="cn_future",
+            universe_id=f"HEDGE_{req.variety}",
+            benchmark_code="000300.XSHG",
+            curve_rows=eq_rows,
+            kpis={
+                "total_return": round(h_tot, 6),
+                "annual_return": round(ann_h, 6),
+                "sharpe_annual": round(h_sh, 4),
+                "max_drawdown": round(h_dd, 6),
+                "trading_days": len(curve_out),
+                "source_run_id": req.run_id,
+                "variety": req.variety,
+            },
+            qcfg=qcfg,
+        )
+
     return {
         "run_id": req.run_id,
+        "pod_run_id": pod_run_id,
+        "engine_type": "futures_hedge",
         "variety": req.variety,
         "multiplier": f_model.multiplier,
         "hedge_ratio": req.hedge_ratio,

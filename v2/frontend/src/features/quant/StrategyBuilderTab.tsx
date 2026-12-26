@@ -106,6 +106,11 @@ export function StrategyBuilderTab({
   const [timingMode, setTimingMode] = useState<'none' | 'thermometer' | 'causal_hmm' | 'vol_rsrs' | 'market_breadth' | 'macro_erp'>('thermometer');
   const [timingMinExpPct, setTimingMinExpPct] = useState(20);
   const [emptyMonths, setEmptyMonths] = useState<number[]>([]);
+  // Package QR5: Two-stage industry rotation -> leader stock selection
+  const [twoStageEnabled, setTwoStageEnabled] = useState(false);
+  const [twoStageTopInds, setTwoStageTopInds] = useState(5);
+  const [twoStageStocksPerInd, setTwoStageStocksPerInd] = useState(4);
+  const [twoStageMetric, setTwoStageMetric] = useState<'sharpe_60d' | 'breadth_ma20' | 'composite_trend_crowd'>('sharpe_60d');
 
   const toggleEmptyMonth = (m: number) => {
     setEmptyMonths((prev) => (prev.includes(m) ? prev.filter((x) => x !== m) : [...prev, m].sort((a, b) => a - b)));
@@ -236,6 +241,12 @@ export function StrategyBuilderTab({
           max_pe_ttm: maxPeTtm.trim() ? Number(maxPeTtm) : null,
         },
         empty_months: emptyMonths,
+        two_stage_industry: {
+          enabled: twoStageEnabled,
+          top_industries: Math.max(1, Math.min(31, twoStageTopInds)),
+          stocks_per_industry: Math.max(1, Math.min(50, twoStageStocksPerInd)),
+          industry_metric: twoStageMetric,
+        },
         timing_overlay: {
           mode: useRegimeScaler ? timingMode : 'none',
           min_exposure: Math.max(0, Math.min(1, timingMinExpPct / 100)),
@@ -729,6 +740,64 @@ export function StrategyBuilderTab({
                   data-testid="quant-strat-max-ind-stocks"
                 />
               </label>
+            </div>
+          </details>
+
+          {/* Collapsible QR5: Two-Stage Industry -> Leader Selection */}
+          <details className="quant-field" style={{ border: '1px solid var(--border-subtle)', borderRadius: 8, padding: '6px 8px' }}>
+            <summary style={{ cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>
+              🏭 两阶段行业轮动 → 龙头选股
+            </summary>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+              <label className="flex items-center gap-2 text-xs" style={{ cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={twoStageEnabled}
+                  onChange={(e) => setTwoStageEnabled(e.target.checked)}
+                  data-testid="quant-strat-twostage-chk"
+                />
+                <span>先选强势申万一级行业，再在行业内按因子选龙头</span>
+              </label>
+              {twoStageEnabled && (
+                <>
+                  <label className="quant-field">
+                    <span>行业截面排序指标（严格因果 ≤ t）</span>
+                    <select
+                      className="quant-select"
+                      value={twoStageMetric}
+                      onChange={(e) => setTwoStageMetric(e.target.value as typeof twoStageMetric)}
+                    >
+                      <option value="sharpe_60d">行业 60 日夏普动量</option>
+                      <option value="breadth_ma20">行业站上 MA20 宽度</option>
+                      <option value="composite_trend_crowd">趋势+宽度综合得分</option>
+                    </select>
+                  </label>
+                  <div className="quant-rail-row-2">
+                    <label className="quant-field">
+                      <span>精选行业数 (M)</span>
+                      <input
+                        type="number"
+                        className="quant-input"
+                        min={1}
+                        max={20}
+                        value={twoStageTopInds}
+                        onChange={(e) => setTwoStageTopInds(Number(e.target.value) || 5)}
+                      />
+                    </label>
+                    <label className="quant-field">
+                      <span>每行业龙头数 (K)</span>
+                      <input
+                        type="number"
+                        className="quant-input"
+                        min={1}
+                        max={20}
+                        value={twoStageStocksPerInd}
+                        onChange={(e) => setTwoStageStocksPerInd(Number(e.target.value) || 4)}
+                      />
+                    </label>
+                  </div>
+                </>
+              )}
             </div>
           </details>
 

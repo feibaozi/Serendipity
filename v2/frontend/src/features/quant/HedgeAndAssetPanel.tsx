@@ -30,10 +30,21 @@ interface HedgeAndAssetPanelProps {
   selectedRunId: string;
 }
 
+const OBJECTIVE_ETF_STANDARD_POOL = [
+  '510300.XSHG', // 沪深300
+  '510500.XSHG', // 中证500
+  '159915.XSHE', // 创业板
+  '513100.XSHG', // 纳指100
+  '518880.XSHG', // 黄金ETF
+  '511010.XSHG', // 国债ETF
+  '510880.XSHG', // 红利ETF
+];
+
 export function HedgeAndAssetPanel({ runs, selectedRunId }: HedgeAndAssetPanelProps) {
   // Multi-asset ETF / CB state
   const [assetClass, setAssetClass] = useState<'cn_etf' | 'cn_cb'>('cn_etf');
   const [topK, setTopK] = useState(5);
+  const [useStandardPool, setUseStandardPool] = useState(false);
   const [maRunning, setMaRunning] = useState(false);
   const [maResult, setMaResult] = useState<QuantMultiAssetBacktestResponse | null>(null);
 
@@ -77,6 +88,8 @@ export function HedgeAndAssetPanel({ runs, selectedRunId }: HedgeAndAssetPanelPr
         top_k: topK,
         lookback_days: 15,
         rebalance_interval: 5,
+        symbols: assetClass === 'cn_etf' && useStandardPool ? OBJECTIVE_ETF_STANDARD_POOL : undefined,
+        persist_as_pod: true,
       });
       setMaResult(res);
       toast.success(
@@ -101,6 +114,7 @@ export function HedgeAndAssetPanel({ runs, selectedRunId }: HedgeAndAssetPanelPr
         variety,
         hedge_ratio: hedgeRatio,
         dynamic_beta: dynamicBeta,
+        persist_as_pod: true,
       });
       setHedgeResult(res);
       toast.success(
@@ -221,6 +235,38 @@ export function HedgeAndAssetPanel({ runs, selectedRunId }: HedgeAndAssetPanelPr
               </div>
             </label>
           </div>
+          <div
+            style={{
+              fontSize: 11.5,
+              padding: '6px 8px',
+              borderRadius: 6,
+              marginBottom: 8,
+              background: 'rgba(245, 158, 11, 0.10)',
+              border: '1px solid rgba(245, 158, 11, 0.28)',
+              color: 'var(--fg-secondary)',
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 6,
+            }}
+          >
+            <span>⚠️ 后视镜选池偏差提示：请勿用事后涨幅最高的主题 ETF 凑池回测。</span>
+            {assetClass === 'cn_etf' && (
+              <button
+                type="button"
+                className={`quant-chip-btn ${useStandardPool ? 'quant-chip-active' : ''}`}
+                style={{ fontSize: 11, padding: '2px 8px' }}
+                onClick={() => {
+                  setUseStandardPool((v) => !v);
+                  setTopK(3);
+                }}
+                data-testid="quant-etf-standard-pool-btn"
+              >
+                {useStandardPool ? '✓ 已启用客观全宽基+股债商品标准池 (7只)' : '一键套用客观全宽基+股债商品标准池'}
+              </button>
+            )}
+          </div>
           <div className="quant-toolbar" style={{ marginBottom: 8 }}>
             <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
               <input
@@ -254,6 +300,11 @@ export function HedgeAndAssetPanel({ runs, selectedRunId }: HedgeAndAssetPanelPr
                 <span className="quant-chip">
                   移仓次数: {hedgeResult.summary.roll_count} · 基差损益: {hedgeResult.summary.total_basis_roll_drag_yuan.toFixed(0)}元
                 </span>
+                {hedgeResult.pod_run_id && (
+                  <span className="quant-badge quant-badge-ok">
+                    已落盘 Multi-Pod 轨道：{hedgeResult.pod_run_id.slice(-10)}
+                  </span>
+                )}
               </div>
               <MultiAssetSvgChart option={hedgeChartOption} height={220} testId="quant-hedge-nav-chart" />
             </div>
@@ -291,6 +342,38 @@ export function HedgeAndAssetPanel({ runs, selectedRunId }: HedgeAndAssetPanelPr
               />
             </label>
           </div>
+          <div
+            style={{
+              fontSize: 11.5,
+              padding: '6px 8px',
+              borderRadius: 6,
+              marginBottom: 8,
+              background: 'rgba(245, 158, 11, 0.10)',
+              border: '1px solid rgba(245, 158, 11, 0.28)',
+              color: 'var(--fg-secondary)',
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 6,
+            }}
+          >
+            <span>⚠️ 后视镜选池偏差提示：请勿用事后涨幅最高的主题 ETF 凑池回测。</span>
+            {assetClass === 'cn_etf' && (
+              <button
+                type="button"
+                className={`quant-chip-btn ${useStandardPool ? 'quant-chip-active' : ''}`}
+                style={{ fontSize: 11, padding: '2px 8px' }}
+                onClick={() => {
+                  setUseStandardPool((v) => !v);
+                  setTopK(3);
+                }}
+                data-testid="quant-etf-standard-pool-btn"
+              >
+                {useStandardPool ? '✓ 已启用客观全宽基+股债商品标准池 (7只)' : '一键套用客观全宽基+股债商品标准池'}
+              </button>
+            )}
+          </div>
           <div className="quant-toolbar" style={{ marginBottom: 8 }}>
             <button
               type="button"
@@ -314,6 +397,11 @@ export function HedgeAndAssetPanel({ runs, selectedRunId }: HedgeAndAssetPanelPr
                 <span className="quant-chip">
                   印花税: {maResult.stamp_duty_paid}元 · {maResult.t_plus_0 ? 'T+0' : 'T+1'} · {maResult.lot_size}/手
                 </span>
+                {maResult.pod_run_id && (
+                  <span className="quant-badge quant-badge-ok">
+                    已落盘 Multi-Pod 轨道：{maResult.pod_run_id.slice(-10)}
+                  </span>
+                )}
               </div>
               <MultiAssetSvgChart option={maChartOption} height={220} testId="quant-multi-asset-nav-chart" />
             </div>

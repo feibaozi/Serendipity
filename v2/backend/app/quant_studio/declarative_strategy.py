@@ -39,6 +39,19 @@ class HardFilterConfig(BaseModel):
     exclude_chinext: bool = Field(default=False)
 
 
+class TwoStageIndustryConfig(BaseModel):
+    """Two-stage causal industry rotation -> leader stock selection (Package QR5)."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    enabled: bool = Field(default=False)
+    top_industries: int = Field(default=5, ge=1, le=31)
+    stocks_per_industry: int = Field(default=4, ge=1, le=50)
+    industry_metric: Literal["sharpe_60d", "breadth_ma20", "composite_trend_crowd"] = Field(
+        default="sharpe_60d"
+    )
+
+
 DEFAULT_REGIME_EXPOSURE_MAP: dict[str, float] = {
     "主升环境": 1.0,
     "可交易环境": 0.9,
@@ -76,6 +89,7 @@ class DeclarativeStrategyConfig(BaseModel):
     max_industry_weight: float | None = Field(default=None, gt=0.0, le=1.0)
     max_stocks_per_industry: int | None = Field(default=None, ge=1, le=200)
     hard_filters: HardFilterConfig = Field(default_factory=HardFilterConfig)
+    two_stage_industry: TwoStageIndustryConfig = Field(default_factory=TwoStageIndustryConfig)
     empty_months: list[int] = Field(default_factory=list)
     timing_overlay: TimingOverlayConfig | None = None
     exclude_st: bool = Field(default=True)
@@ -357,6 +371,84 @@ def _compute_rule_weights(
     )
 
 
+def compute_causal_industry_rankings(
+    panel: pl.DataFrame,
+    metric: Literal["sharpe_60d", "breadth_ma20", "composite_trend_crowd"] = "sharpe_60d",
+) -> dict[str, list[str]]:
+    """Strictly causal (<= t) SW L1 industry ranking per trade_day for two-stage selection."""
+    if panel.is_empty() or "sw_l1_code" not in panel.columns:
+        return {}
+    has_ret = "ret_1d" in panel.columns
+    px_col = "hfq_close" if "hfq_close" in panel.columns else ("close" if "close" in panel.columns else None)
+
+    work = panel.filter(pl.col("sw_l1_code").is_not_null())
+    if work.is_empty():
+        return {}
+
+    if px_col is not None:
+        work = (
+            work.sort(["instrument_id", "trade_day"])
+            .with_columns(
+                pl.col(px_col)
+                .rolling_mean(window_size=20, min_samples=5)
+                .over("instrument_id")
+                .alias("_ma20")
+            )
+            .with_columns(
+                pl.when(pl.col("_ma20").is_not_null() & (pl.col(px_col) > pl.col("_ma20")))
+                .then(1.0)
+                .otherwise(0.0)
+                .alias("_above_ma20")
+            )
+        )
+    else:
+        work = work.with_columns(pl.lit(0.5).alias("_above_ma20"))
+
+    if not has_ret:
+        work = work.with_columns(pl.lit(0.0).alias("ret_1d"))
+
+    ind_daily = (
+        work.group_by(["trade_day", "sw_l1_code"])
+        .agg(
+            pl.col("ret_1d").mean().alias("ind_ret"),
+            pl.col("_above_ma20").mean().alias("ind_breadth"),
+        )
+        .sort(["sw_l1_code", "trade_day"])
+        .with_columns(
+            pl.col("ind_ret")
+            .rolling_mean(window_size=60, min_samples=3)
+            .over("sw_l1_code")
+            .alias("_m60"),
+            pl.col("ind_ret")
+            .rolling_std(window_size=60, min_samples=3)
+            .over("sw_l1_code")
+            .alias("_s60"),
+        )
+        .with_columns(
+            pl.when(pl.col("_s60").is_not_null() & (pl.col("_s60") > 1e-8))
+            .then((pl.col("_m60") / pl.col("_s60")) * math.sqrt(252.0))
+            .otherwise(pl.col("_m60").fill_null(0.0) * 252.0)
+            .alias("sharpe_60d")
+        )
+    )
+
+    if metric == "breadth_ma20":
+        ind_daily = ind_daily.with_columns(pl.col("ind_breadth").fill_null(0.0).alias("ind_score"))
+    elif metric == "composite_trend_crowd":
+        ind_daily = ind_daily.with_columns(
+            (0.6 * pl.col("sharpe_60d").fill_null(0.0) + 0.4 * (pl.col("ind_breadth").fill_null(0.5) * 4.0 - 2.0)).alias("ind_score")
+        )
+    else:
+        ind_daily = ind_daily.with_columns(pl.col("sharpe_60d").fill_null(0.0).alias("ind_score"))
+
+    out: dict[str, list[str]] = {}
+    for rec in ind_daily.sort(["trade_day", "ind_score", "sw_l1_code"], descending=[False, True, False]).to_dicts():
+        td = str(rec["trade_day"])
+        ind = str(rec["sw_l1_code"])
+        out.setdefault(td, []).append(ind)
+    return out
+
+
 class DeclarativeStrategy:
     """Contract #3 implementation: No-Code Declarative Multi-Factor Strategy."""
 
@@ -457,6 +549,27 @@ class DeclarativeStrategy:
         if day_df.is_empty():
             return []
 
+        # Package QR5: Optional Two-Stage Industry Rotation -> Leader Stock Selection
+        ts_cfg = cfg.two_stage_industry
+        eff_max_per_ind = cfg.max_stocks_per_industry
+        if ts_cfg.enabled and "sw_l1_code" in day_df.columns:
+            ranked_inds: list[str] | None = ctx.get("ranked_industries")
+            if ranked_inds is None:
+                hist_ranks = compute_causal_industry_rankings(
+                    panel.filter(pl.col("trade_day") <= trade_day),
+                    metric=ts_cfg.industry_metric,
+                )
+                ranked_inds = hist_ranks.get(trade_day, [])
+            top_inds = ranked_inds[: int(ts_cfg.top_industries)]
+            if top_inds:
+                day_df = day_df.filter(pl.col("sw_l1_code").cast(pl.Utf8).is_in(top_inds))
+            if day_df.is_empty():
+                return []
+            if eff_max_per_ind is None:
+                eff_max_per_ind = int(ts_cfg.stocks_per_industry)
+            else:
+                eff_max_per_ind = min(eff_max_per_ind, int(ts_cfg.stocks_per_industry))
+
         ranked = day_df.sort(["composite_score", "instrument_id"], descending=[True, False])
         rows = ranked.to_dicts()
         rank_by_inst = {str(r["instrument_id"]): idx + 1 for idx, r in enumerate(rows)}
@@ -465,7 +578,7 @@ class DeclarativeStrategy:
         # Buy/Sell Rank Buffer logic + optional max_stocks_per_industry quota
         hold_limit = max(cfg.hold_rank_limit, cfg.buy_rank_limit, cfg.top_n)
         buy_limit = max(1, cfg.buy_rank_limit)
-        max_per_ind = cfg.max_stocks_per_industry
+        max_per_ind = eff_max_per_ind
         ind_counts: dict[str, int] = {}
 
         def _can_add_ind(inst_id: str) -> bool:
@@ -625,6 +738,12 @@ class DeclarativeStrategy:
             provider=prov if prov is not None else (QdcDuckDbPanelProvider() if eff_timing.mode == "thermometer" else None),
         )
 
+        industry_rankings: dict[str, list[str]] = (
+            compute_causal_industry_rankings(scored_panel, metric=cfg.two_stage_industry.industry_metric)
+            if cfg.two_stage_industry.enabled
+            else {}
+        )
+
         all_intents: list[TargetIntent] = []
         prev_weights: dict[str, float] = {}
         turnovers: list[float] = []
@@ -641,6 +760,7 @@ class DeclarativeStrategy:
                     "current_holdings": set(prev_weights.keys()),
                     "regime_label": t_info.get("label"),
                     "exposure_scale": t_info.get("exposure"),
+                    "ranked_industries": industry_rankings.get(td) if cfg.two_stage_industry.enabled else None,
                 },
             )
             cur_weights = {it.instrument_id: float(it.target_weight or 0.0) for it in day_intents}
