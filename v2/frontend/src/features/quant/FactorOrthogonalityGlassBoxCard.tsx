@@ -20,6 +20,8 @@ export interface FactorOrthogonalityGlassBoxCardProps {
   onResultChange?: (res: QuantFactorOrthogonalityResponse | null) => void;
   retentionMetric?: MetricBenchmarkEval | null;
   r2Metric?: MetricBenchmarkEval | null;
+  /** Optional precomputed result from one-click diagnostic to skip duplicate network fetch */
+  precomputedResult?: QuantFactorOrthogonalityResponse | null;
 }
 
 function fmtNum(v: number | null | undefined, digits = 4): string {
@@ -41,8 +43,9 @@ export default function FactorOrthogonalityGlassBoxCard({
   onResultChange,
   retentionMetric,
   r2Metric,
+  precomputedResult,
 }: FactorOrthogonalityGlassBoxCardProps) {
-  const [data, setData] = useState<QuantFactorOrthogonalityResponse | null>(null);
+  const [data, setData] = useState<QuantFactorOrthogonalityResponse | null>(precomputedResult ?? null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -74,9 +77,16 @@ export default function FactorOrthogonalityGlassBoxCard({
   }, [factorId, startDate, endDate, primaryHorizon, onResultChange]);
 
   useEffect(() => {
+    if (precomputedResult !== undefined) {
+      setData(precomputedResult);
+      setError(null);
+      setLoading(false);
+      onResultChange?.(precomputedResult);
+      return;
+    }
     if (!factorId || !evalRunId) return;
     void runCheck();
-  }, [factorId, evalRunId, runCheck]);
+  }, [factorId, evalRunId, precomputedResult, runCheck, onResultChange]);
 
   const topSamples = extremeSamples.filter((s) => s.side === 'top');
   const botSamples = extremeSamples.filter((s) => s.side === 'bottom');

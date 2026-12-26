@@ -2162,3 +2162,161 @@ export function runQuantFactorOrthogonalityCheck(payload: {
 }) {
   return postJson<QuantFactorOrthogonalityResponse>('/api/v2/quant/factors/orthogonality-check', payload);
 }
+
+// ---------------------------------------------------------------------------
+// Package QD1–QD4: One-Click 6-Group Factor Diagnostic & Multi-Factor Tournament (0 LLM)
+// ---------------------------------------------------------------------------
+
+export interface QuantDiagnosticFactorMeta {
+  factor_id: string;
+  name: string;
+  category: string;
+  compute_mode: string;
+  source_kind: string;
+  status: string;
+  active_version: string;
+  is_traditional_baseline: boolean;
+}
+
+export interface QuantDiagnosticGroupRow {
+  group_key:
+    | 'all_a_neutral'
+    | 'all_a_raw'
+    | 'hs300_neutral'
+    | 'zz500_neutral'
+    | 'zz1000_neutral'
+    | 'all_a_rank'
+    | string;
+  label: string;
+  universe_id: string;
+  neutralized: boolean;
+  standardize_method: string;
+  valid_days: number;
+  avg_stocks: number | null;
+  rank_ic_mean: number | null;
+  rank_icir: number | null;
+  rank_ic_nw_t: number | null;
+  rank_ic_win_rate: number | null;
+  monotonicity_score: number | null;
+  is_strictly_monotonic: boolean;
+  top_turnover_mean: number | null;
+  ew_ls_annualized_return: number | null;
+  vw_ls_annualized_return: number | null;
+  cost_20bps_ls_annualized_return: number | null;
+  cost_20bps_top_annualized_return: number | null;
+}
+
+export interface QuantSingleFactorDiagnosticRequest {
+  factor_id: string;
+  factor_version?: string;
+  start_date?: string;
+  end_date?: string;
+  auto_peak_horizon?: boolean;
+  primary_horizon?: number;
+  horizons?: number[];
+  include_orthogonality?: boolean;
+  ortho_max_sample_days?: number;
+}
+
+export interface QuantSingleFactorDiagnosticResponse {
+  factor_id: string;
+  factor_version: string;
+  factor_meta: QuantDiagnosticFactorMeta;
+  hygiene_defaults: {
+    winsorize: string;
+    winsorize_method: string;
+    winsorize_n: number;
+    nan_policy: string;
+    standardize: string;
+    n_quantiles: number;
+    min_listed_days: number;
+    exclude_st: boolean;
+    exclude_suspended: boolean;
+    exclude_one_word_limit: boolean;
+  };
+  start_date: string;
+  end_date: string;
+  trading_days: number;
+  sample_adequacy: string;
+  sample_adequacy_detail: SampleAdequacyDetail;
+  auto_peak_horizon: boolean;
+  best_horizon: number;
+  suggested_direction: 1 | -1;
+  best_universe_key: string | null;
+  neutralization_retention: number | null;
+  horizon_decay: QuantSingleFactorEvalResponse['horizon_decay'];
+  groups: QuantDiagnosticGroupRow[];
+  primary_detail: QuantSingleFactorEvalResponse;
+  orthogonality: QuantFactorOrthogonalityResponse | null;
+  writes_performed: boolean;
+  llm_calls: number;
+  elapsed_seconds: number;
+  created_at: string;
+}
+
+export interface QuantTournamentRow {
+  factor_id: string;
+  name: string;
+  category: string;
+  compute_mode: string;
+  source_kind: string;
+  is_traditional_baseline: boolean;
+  best_horizon: number;
+  suggested_direction: 1 | -1;
+  valid_days: number;
+  rank_ic_mean: number | null;
+  abs_rank_ic_mean: number | null;
+  rank_icir: number | null;
+  abs_rank_icir: number | null;
+  rank_ic_nw_t: number | null;
+  rank_ic_win_rate: number | null;
+  monotonicity_score: number | null;
+  is_strictly_monotonic: boolean;
+  top_turnover_mean: number | null;
+  ew_ls_annualized_return: number | null;
+  vw_ls_annualized_return: number | null;
+  cost_20bps_ls_annualized_return: number | null;
+  sample_adequacy: string;
+}
+
+export interface QuantTournamentRequest {
+  factor_ids?: string[];
+  universe_id?: string;
+  neutralize?: boolean;
+  auto_peak_horizon?: boolean;
+  primary_horizon?: number;
+  horizons?: number[];
+  start_date?: string;
+  end_date?: string;
+  corr_max_sample_days?: number;
+}
+
+export interface QuantTournamentResponse {
+  universe_id: string;
+  neutralized: boolean;
+  auto_peak_horizon: boolean;
+  evaluated_count: number;
+  skipped_factors: Array<{ factor_id: string; reason: string }>;
+  trading_days: number;
+  sample_adequacy: string;
+  sample_adequacy_detail: SampleAdequacyDetail;
+  rows: QuantTournamentRow[];
+  correlation: QuantCorrelationMatrixResponse;
+  recommended_low_corr_ids: string[];
+  recommendation_rationale: string;
+  writes_performed: boolean;
+  llm_calls: number;
+  elapsed_seconds: number;
+  created_at: string;
+}
+
+export function runQuantSingleFactorDiagnostic(payload: QuantSingleFactorDiagnosticRequest) {
+  return postJson<QuantSingleFactorDiagnosticResponse>(
+    '/api/v2/quant/evaluations/single-factor-diagnostic',
+    payload,
+  );
+}
+
+export function runQuantFactorTournament(payload: QuantTournamentRequest = {}) {
+  return postJson<QuantTournamentResponse>('/api/v2/quant/evaluations/tournament', payload);
+}

@@ -8,7 +8,9 @@ import type {
   QuantFactorOrthogonalityResponse,
   QuantPaperPortfolioDetail,
   QuantParamSweepResponse,
+  QuantSingleFactorDiagnosticResponse,
   QuantSingleFactorEvalResponse,
+  QuantTournamentRow,
   QuantTrialLedgerResponse,
   SampleAdequacyDetail,
 } from '../../api/quant';
@@ -105,7 +107,11 @@ function badgeForLevel(level: OverallVerdictLevel): string {
 export function evaluateSingleFactorVerdict(
   evalData: QuantSingleFactorEvalResponse,
   orthoData?: QuantFactorOrthogonalityResponse | null,
-  factorMeta?: Pick<QuantFactorListItem, 'category' | 'compute_mode' | 'source_kind'> | null,
+  factorMeta?: {
+    category?: string | null;
+    compute_mode?: string | null;
+    source_kind?: string | null;
+  } | null,
 ): QuantVerdictReport {
   const fidLower = (evalData.factor_id || '').toLowerCase();
   const isTraditionalBaseline =
@@ -1233,5 +1239,162 @@ export function evaluatePaperTradingVerdict(detail: QuantPaperPortfolioDetail): 
     highlights,
     warnings,
     metrics,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Package QD2: One-Click 6-Group Diagnostic & Tournament Row Verdict Rules
+// ---------------------------------------------------------------------------
+
+export function evaluateDiagnosticVerdict(
+  diag: QuantSingleFactorDiagnosticResponse,
+): QuantVerdictReport {
+  const base = evaluateSingleFactorVerdict(
+    diag.primary_detail,
+    diag.orthogonality,
+    diag.factor_meta,
+  );
+
+  const metrics: Record<string, MetricBenchmarkEval> = { ...base.metrics };
+  const highlights = [...base.highlights];
+  const warnings = [...base.warnings];
+  let level: OverallVerdictLevel = base.level;
+  let actionAdvice = base.actionAdvice;
+
+  // 1. Neutralization Retention (all_a_neutral vs all_a_raw)
+  const ret = diag.neutralization_retention;
+  metrics.neutralization_retention = {
+    key: 'neutralization_retention',
+    label: '中性化留存率',
+    formattedValue: fmtPct(ret, 1),
+    level: !isNum(ret)
+      ? 'neutral'
+      : ret >= 0.6
+        ? 'good'
+        : ret >= 0.35
+          ? 'warn'
+          : 'bad',
+    referenceRange: '≥ 60% 稳健 · 35%~60% 观察 · < 35% 警报',
+    plainHint: '剔除申万一级行业与市值暴露后，RankIC 仍留存的比例（越高说明越纯净）',
+    reason: !isNum(ret)
+      ? undefined
+      : ret >= 0.6
+        ? '剥离行业与市值后仍保留核心 Alpha'
+        : ret < 0.35
+          ? '中性化后信号大幅衰减，原始收益高度依赖行业或市值风格暴露'
+          : '存在一定行业/市值暴露，建策略时建议保留双中性约束',
+  };
+
+  if (isNum(ret)) {
+    if (ret >= 0.6) {
+      highlights.push(`行业+市值双中性留存率 ${fmtPct(ret, 1)}（≥ 60%），Alpha 来源较纯净`);
+    } else if (ret < 0.35) {
+      warnings.push(`中性化留存仅 ${fmtPct(ret, 1)}（< 35%），原始收益高度依赖行业或市值暴露`);
+      if (level === 'usable') {
+        level = 'caution';
+      }
+    }
+  }
+
+  // 2. Universe Capacity Profile (HS300 vs ZZ500 vs ZZ1000)
+  const grpMap = new Map(diag.groups.map((g) => [g.group_key, g]));
+  const hs300 = grpMap.get('hs300_neutral');
+  const zz1000 = grpMap.get('zz1000_neutral');
+  const neutralGrp = grpMap.get('all_a_neutral');
+  const rankGrp = grpMap.get('all_a_rank');
+
+  const absHs300 = isNum(hs300?.rank_ic_mean) ? Math.abs(hs300!.rank_ic_mean!) : null;
+  const absZz1000 = isNum(zz1000?.rank_ic_mean) ? Math.abs(zz1000!.rank_ic_mean!) : null;
+
+  if (absHs300 != null && absHs300 >= 0.025) {
+    highlights.push(`沪深 300 成分内 |RankIC| = ${absHs300.toFixed(4)}，大盘核心资产同样有效，资金容量良好`);
+  } else if (absZz1000 != null && absZz1000 >= 0.025 && (absHs300 == null || absHs300 < 0.015)) {
+    actionAdvice = `${actionAdvice} 跨池对照显示该因子偏中小盘容量型 Alpha（中证1000强于沪深300），建策略时建议限定中证500/1000并严控冲击成本。`;
+  }
+
+  // 3. Rank Robustness (5%-95% quantile winsor + rank vs baseline)
+  const absNeu = isNum(neutralGrp?.rank_ic_mean) ? Math.abs(neutralGrp!.rank_ic_mean!) : null;
+  const absRank = isNum(rankGrp?.rank_ic_mean) ? Math.abs(rankGrp!.rank_ic_mean!) : null;
+  if (absNeu != null && absNeu >= 0.015 && absRank != null && absRank < absNeu * 0.5) {
+    warnings.push(
+      `5%–95% 截尾 Rank 稳健组 |RankIC| 降至 ${absRank.toFixed(4)}（相对基准衰减超 50%），信号可能受少数极端值拉动`,
+    );
+    if (level === 'usable') {
+      level = 'caution';
+    }
+  }
+
+  return {
+    ...base,
+    level,
+    badgeText: badgeForLevel(level),
+    actionAdvice,
+    highlights,
+    warnings,
+    metrics,
+  };
+}
+
+export interface TournamentRowVerdict {
+  level: OverallVerdictLevel;
+  badgeText: string;
+  reason: string;
+}
+
+export function evaluateTournamentRowVerdict(
+  row: QuantTournamentRow,
+  isShortSample = false,
+): TournamentRowVerdict {
+  const absIc = isNum(row.abs_rank_ic_mean) ? row.abs_rank_ic_mean : null;
+  const absIcir = isNum(row.abs_rank_icir) ? row.abs_rank_icir : null;
+  const absT = isNum(row.rank_ic_nw_t) ? Math.abs(row.rank_ic_nw_t) : null;
+  const mono = isNum(row.monotonicity_score) ? Math.abs(row.monotonicity_score) : null;
+  const c20 = isNum(row.cost_20bps_ls_annualized_return) ? row.cost_20bps_ls_annualized_return : null;
+  const shortCap = isShortSample || row.sample_adequacy === 'short_sample_prototype' || row.valid_days < 250;
+
+  if (absIc == null || absIcir == null || row.valid_days < 5) {
+    return { level: 'insufficient', badgeText: '数据不足', reason: '有效交易日或 IC 统计缺失' };
+  }
+
+  const rejectHit =
+    absIc < 0.015 ||
+    absIcir < 0.25 ||
+    (absT != null && absT < 1.96) ||
+    (row.suggested_direction > 0 && c20 != null && c20 <= 0);
+
+  if (rejectHit) {
+    const reasons: string[] = [];
+    if (absIc < 0.015) reasons.push(`|RankIC|=${absIc.toFixed(4)}<0.015`);
+    if (absIcir < 0.25) reasons.push(`|ICIR|=${absIcir.toFixed(2)}<0.25`);
+    if (absT != null && absT < 1.96) reasons.push(`|t|=${absT.toFixed(2)}<1.96`);
+    if (row.suggested_direction > 0 && c20 != null && c20 <= 0) reasons.push('20bps费后多空≤0%');
+    return { level: 'reject', badgeText: '暂不建议', reason: reasons.join(' · ') };
+  }
+
+  const usableHit =
+    absIc >= 0.03 &&
+    absIcir >= 0.5 &&
+    (absT == null || absT >= 2.5) &&
+    (mono == null || mono >= 0.6);
+
+  if (usableHit) {
+    if (shortCap) {
+      return {
+        level: 'caution',
+        badgeText: '短样本观察',
+        reason: `核心指标达标但仅 ${row.valid_days} 日（ADR-19 < 250 日封顶）`,
+      };
+    }
+    return {
+      level: 'usable',
+      badgeText: '建议可用',
+      reason: `|RankIC|=${absIc.toFixed(4)} · |ICIR|=${absIcir.toFixed(2)}${row.suggested_direction < 0 ? '（反向因子，建策略设 -1）' : ''}`,
+    };
+  }
+
+  return {
+    level: 'caution',
+    badgeText: '谨慎观察',
+    reason: `临界区间（|RankIC|=${absIc.toFixed(4)} · |ICIR|=${absIcir.toFixed(2)}）`,
   };
 }
