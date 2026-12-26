@@ -30,6 +30,7 @@ import {
   type QuantCapacityResponse,
   type QuantPositionRecord,
   type QuantStrategyListItem,
+  type QuantStrategyProfile,
   type QuantTradeRecord,
   type QuantTrialLedgerResponse,
 } from '../../api/quant';
@@ -41,6 +42,7 @@ import { CopilotPostmortemCard } from './CopilotPostmortemCard';
 import { MetricBenchmarkBadge } from './QuantMetricHint';
 import QuantVerdictBanner from './QuantVerdictBanner';
 import { evaluateBacktestVerdict } from './quantVerdictEngine';
+import { BacktestRigorPanels } from './BacktestRigorPanels';
 
 interface BacktestLabTabProps {
   initialStrategyId?: string;
@@ -104,6 +106,9 @@ export function BacktestLabTab({
   const [initialCapital, setInitialCapital] = useState(1_000_000);
   const [priceMode, setPriceMode] = useState<'next_open' | 'vwap' | 'close'>('next_open');
   const [excludeUnlockGt, setExcludeUnlockGt] = useState<string>('');
+  const [strategyProfile, setStrategyProfile] = useState<QuantStrategyProfile>('auto');
+  const [oosSplitDate, setOosSplitDate] = useState<string>('');
+  const [riskFreeRatePct, setRiskFreeRatePct] = useState<number>(2.0);
 
   // Multi-run overlay selection (up to 5 runs)
   const [checkedRunIds, setCheckedRunIds] = useState<string[]>([]);
@@ -137,9 +142,10 @@ export function BacktestLabTab({
             trialLedger,
             capacity,
             blockedTotal: blockedData.total,
+            strategyProfile,
           })
         : null,
-    [primaryRun, trialLedger, capacity, blockedData.total],
+    [primaryRun, trialLedger, capacity, blockedData.total, strategyProfile],
   );
 
   useEffect(() => {
@@ -241,6 +247,9 @@ export function BacktestLabTab({
         initial_capital: initialCapital,
         execution_price_mode: priceMode,
         exclude_unlock_30d_ratio_gt: excludeUnlockGt ? Number(excludeUnlockGt) : null,
+        strategy_profile: strategyProfile,
+        oos_split_date: oosSplitDate.trim() || null,
+        risk_free_rate: Math.max(0, Math.min(0.15, riskFreeRatePct / 100)),
       });
       bgTasks.completeTask(taskId, {
         stageText: `回测完成 · 总收益 ${fmtPct(res.kpis.total_return)} · 夏普 ${fmtNum(res.kpis.sharpe_annual)}`,
@@ -313,6 +322,9 @@ export function BacktestLabTab({
     if (selectedDetails.length === 0) return {};
 
     const dates = selectedDetails[0].equity_curve!.map((p) => p.trade_day);
+    const splitDateStr = selectedDetails[0].kpis?.is_oos_split?.split_date || (oosSplitDate.trim() || null);
+    const splitAxisDay = splitDateStr ? dates.find((d) => d >= splitDateStr) : undefined;
+
     const series: echarts.SeriesOption[] = selectedDetails.map((run, idx) => ({
       name: `${run.strategy_id} (${run.engine_type === 'event_astock' ? '高保真' : '向量化'} · ${run.run_id.slice(-6)})`,
       type: 'line',
@@ -320,6 +332,22 @@ export function BacktestLabTab({
       smooth: false,
       lineStyle: { width: 2, color: CURVE_PALETTE[idx % CURVE_PALETTE.length] },
       itemStyle: { color: CURVE_PALETTE[idx % CURVE_PALETTE.length] },
+      ...(idx === 0 && splitAxisDay
+        ? {
+            markLine: {
+              symbol: ['none', 'none'],
+              silent: true,
+              lineStyle: { type: 'dashed', color: '#f59e0b', width: 1.5 },
+              label: {
+                formatter: `IS | OOS (${splitDateStr})`,
+                color: '#f59e0b',
+                fontSize: 10,
+                position: 'insideEndTop',
+              },
+              data: [{ xAxis: splitAxisDay }],
+            },
+          }
+        : {}),
       data: run.equity_curve!.map((p) =>
         curveMetric === 'nav'
           ? Number(p.nav.toFixed(4))
@@ -358,7 +386,7 @@ export function BacktestLabTab({
       },
       series,
     };
-  }, [checkedRunIds, runDetailsMap, curveMetric, textColor, gridLineColor]);
+  }, [checkedRunIds, runDetailsMap, curveMetric, textColor, gridLineColor, oosSplitDate]);
 
   // Chart 2: Brinson-Fachler Attribution (SVG)
   const brinsonOption = useMemo<echarts.EChartsOption>(() => {
@@ -560,6 +588,47 @@ export function BacktestLabTab({
               <option value="10">剔除未来30日解禁 &gt; 10%</option>
             </select>
           </label>
+
+          <label className="quant-field">
+            <span>策略定位标尺</span>
+            <select
+              className="quant-select"
+              value={strategyProfile}
+              onChange={(e) => setStrategyProfile(e.target.value as QuantStrategyProfile)}
+              data-testid="quant-bt-profile-select"
+            >
+              <option value="auto">自动匹配（推荐）</option>
+              <option value="index_enhancement">指数增强（重超额/IR/超额回撤）</option>
+              <option value="absolute_return">绝对收益（重夏普/最大回撤）</option>
+              <option value="multi_asset">多资产宏观轮动（重回撤与波动）</option>
+            </select>
+          </label>
+
+          <div className="quant-rail-row-2">
+            <label className="quant-field">
+              <span>IS | OOS 切割日</span>
+              <input
+                type="date"
+                className="quant-input"
+                value={oosSplitDate}
+                onChange={(e) => setOosSplitDate(e.target.value)}
+                data-testid="quant-bt-oos-split-input"
+              />
+            </label>
+            <label className="quant-field">
+              <span>无风险利率 (%)</span>
+              <input
+                type="number"
+                className="quant-input"
+                step={0.5}
+                min={0}
+                max={10}
+                value={riskFreeRatePct}
+                onChange={(e) => setRiskFreeRatePct(Number(e.target.value) || 0)}
+                data-testid="quant-bt-rf-input"
+              />
+            </label>
+          </div>
         </div>
 
         <div className="quant-rail-actions">
@@ -705,6 +774,9 @@ export function BacktestLabTab({
             <QuantSvgChart option={brinsonOption} height={320} testId="quant-bt-brinson-chart" />
           </div>
         )}
+
+        {/* Row 2.5 (Institutional Rigor Panels: Audit, IS/OOS Decay, Regime Slicing, Yearly Breakdown) */}
+        {primaryRun && kpis && <BacktestRigorPanels kpis={kpis} />}
 
         {/* Row 3 (6:6): 6-Tier Capacity Decay + Multi-Run History Table */}
         {primaryRun && kpis && (

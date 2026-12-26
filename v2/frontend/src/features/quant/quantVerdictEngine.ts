@@ -506,28 +506,53 @@ export function evaluateBacktestVerdict(
     trialLedger?: QuantTrialLedgerResponse | null;
     capacity?: QuantCapacityResponse | null;
     blockedTotal?: number | null;
+    strategyProfile?: 'auto' | 'index_enhancement' | 'absolute_return' | 'multi_asset';
   },
 ): QuantVerdictReport {
   const kpis = run.kpis;
+  const rawProfile = opts?.strategyProfile ?? kpis?.strategy_profile ?? 'auto';
   const annExcess = isNum(kpis?.annual_excess_return) ? kpis.annual_excess_return : null;
   const sharpe = isNum(kpis?.sharpe_annual) ? kpis.sharpe_annual : null;
   const ir = isNum(kpis?.information_ratio) ? kpis.information_ratio : null;
   const maxDdAbs = isNum(kpis?.max_drawdown) ? Math.abs(kpis.max_drawdown) : null;
+  const excMaxDdAbs = isNum(kpis?.excess_max_drawdown) ? Math.abs(kpis.excess_max_drawdown) : null;
   const calmar = isNum(kpis?.calmar_ratio) ? kpis.calmar_ratio : null;
   const annTurn = isNum(kpis?.annual_turnover) ? kpis.annual_turnover : null;
 
-  const blockedCount = isNum(opts?.blockedTotal)
-    ? opts!.blockedTotal!
-    : isNum(kpis?.blocked_order_count)
-      ? kpis.blocked_order_count
-      : null;
-  const totalTrades = isNum(kpis?.total_trades) ? kpis.total_trades : null;
-  const blockedRate =
-    blockedCount != null && totalTrades != null && totalTrades + blockedCount > 0
-      ? blockedCount / (totalTrades + blockedCount)
-      : blockedCount != null && totalTrades != null && totalTrades > 0
-        ? blockedCount / totalTrades
+  // Dual-track blocked rate: prefer market_blocked_rate (excludes cash-tail / lot-size rounding)
+  const bb = kpis?.blocked_breakdown;
+  const sizingBlockedCount = bb && isNum(bb.sizing_blocked_count) ? bb.sizing_blocked_count : 0;
+  let blockedRate: number | null = null;
+  if (bb && isNum(bb.market_blocked_rate)) {
+    blockedRate = bb.market_blocked_rate;
+  } else {
+    const blockedCount = isNum(opts?.blockedTotal)
+      ? opts!.blockedTotal!
+      : isNum(kpis?.blocked_order_count)
+        ? kpis.blocked_order_count
         : null;
+    const totalTrades = isNum(kpis?.total_trades) ? kpis.total_trades : null;
+    blockedRate =
+      blockedCount != null && totalTrades != null && totalTrades + blockedCount > 0
+        ? blockedCount / (totalTrades + blockedCount)
+        : blockedCount != null && totalTrades != null && totalTrades > 0
+          ? blockedCount / totalTrades
+          : null;
+  }
+
+  const effectiveProfile: 'index_enhancement' | 'absolute_return' | 'multi_asset' =
+    rawProfile === 'auto'
+      ? annExcess != null && ir != null && annExcess >= 0.04 && ir >= 0.5
+        ? 'index_enhancement'
+        : 'absolute_return'
+      : rawProfile;
+
+  const profileLabel =
+    effectiveProfile === 'index_enhancement'
+      ? '指数增强标尺'
+      : effectiveProfile === 'multi_asset'
+        ? '多资产轮动标尺'
+        : '绝对收益标尺';
 
   const dsrProb = isNum(kpis?.trial_audit?.dsr_probability)
     ? kpis.trial_audit!.dsr_probability
@@ -537,6 +562,13 @@ export function evaluateBacktestVerdict(
   const breakevenCap = isNum(opts?.capacity?.breakeven_capacity_yuan)
     ? opts!.capacity!.breakeven_capacity_yuan
     : null;
+  const topYearShare = isNum(kpis?.top_year_profit_share) ? kpis.top_year_profit_share : null;
+  const oosDecay = isNum(kpis?.is_oos_split?.oos_sharpe_decay_ratio)
+    ? kpis.is_oos_split!.oos_sharpe_decay_ratio!
+    : null;
+  const corruptDivBlocked = isNum(kpis?.data_sanity_audit?.corrupt_dividends_blocked)
+    ? kpis.data_sanity_audit!.corrupt_dividends_blocked
+    : 0;
 
   const metrics: Record<string, MetricBenchmarkEval> = {};
 
@@ -550,32 +582,61 @@ export function evaluateBacktestVerdict(
     plainHint: '跑赢所选基准指数（如沪深300/中证500）的年化超额幅度',
   };
 
+  const sharpeGood = effectiveProfile === 'multi_asset' ? 1.0 : 1.2;
+  const sharpeWarn = effectiveProfile === 'multi_asset' ? 0.5 : 0.6;
   metrics.sharpe_annual = {
     key: 'sharpe_annual',
-    label: '年化夏普比率',
+    label: '年化夏普比率（扣 r_f）',
     formattedValue: fmtNum(sharpe, 2),
-    level: sharpe == null ? 'neutral' : sharpe >= 1.2 ? 'good' : sharpe >= 0.6 ? 'warn' : 'bad',
-    referenceRange: '≥ 1.20 达标 · 0.60~1.20 观察 · < 0.60 偏低',
-    plainHint: '承担每单位总波动换取的超额回报，衡量风险收益性价比',
+    level:
+      sharpe == null
+        ? 'neutral'
+        : effectiveProfile === 'index_enhancement'
+          ? sharpe >= 0.8
+            ? 'good'
+            : 'warn'
+          : sharpe >= sharpeGood
+            ? 'good'
+            : sharpe >= sharpeWarn
+              ? 'warn'
+              : 'bad',
+    referenceRange:
+      effectiveProfile === 'index_enhancement'
+        ? '指增参考：受大盘贝塔影响，核心看超额与 IR'
+        : `≥ ${sharpeGood.toFixed(2)} 达标 · ${sharpeWarn.toFixed(2)}~${sharpeGood.toFixed(2)} 观察 · < ${sharpeWarn.toFixed(2)} 偏低`,
+    plainHint: '扣除无风险利率后的风险调整收益，衡量每单位总波动换取的回报',
   };
 
   metrics.information_ratio = {
     key: 'information_ratio',
     label: '信息比率（IR）',
     formattedValue: fmtNum(ir, 2),
-    level: ir == null ? 'neutral' : ir >= 0.8 ? 'good' : ir >= 0.3 ? 'warn' : 'bad',
-    referenceRange: '≥ 0.80 达标 · 0.30~0.80 观察 · < 0.30 偏弱',
+    level: ir == null ? 'neutral' : ir >= 0.8 ? 'good' : ir >= 0.4 ? 'warn' : 'bad',
+    referenceRange: '≥ 0.80 达标 · 0.40~0.80 观察 · < 0.40 偏弱',
     plainHint: '超额收益 ÷ 跟踪误差，衡量稳定持续跑赢基准的能力',
   };
 
+  const ddGood = effectiveProfile === 'multi_asset' ? 0.12 : effectiveProfile === 'absolute_return' ? 0.15 : 0.22;
+  const ddWarn = effectiveProfile === 'multi_asset' ? 0.20 : effectiveProfile === 'absolute_return' ? 0.25 : 0.35;
   metrics.max_drawdown = {
     key: 'max_drawdown',
     label: '最大回撤',
     formattedValue: maxDdAbs != null ? `-${(maxDdAbs * 100).toFixed(2)}%` : '缺失/待计算',
-    level: maxDdAbs == null ? 'neutral' : maxDdAbs <= 0.18 ? 'good' : maxDdAbs <= 0.3 ? 'warn' : 'bad',
-    referenceRange: '≤ 18% 优良 · 18%~30% 观察 · > 30% 高风险',
-    plainHint: '历史上从最高点到最低点的最痛跌幅，超过 30% 实盘极难拿住',
+    level: maxDdAbs == null ? 'neutral' : maxDdAbs <= ddGood ? 'good' : maxDdAbs <= ddWarn ? 'warn' : 'bad',
+    referenceRange: `≤ ${(ddGood * 100).toFixed(0)}% 优良 · ${(ddGood * 100).toFixed(0)}%~${(ddWarn * 100).toFixed(0)}% 观察 · > ${(ddWarn * 100).toFixed(0)}% 高风险`,
+    plainHint: '历史上从最高点到最低点的最痛跌幅',
   };
+
+  if (excMaxDdAbs != null) {
+    metrics.excess_max_drawdown = {
+      key: 'excess_max_drawdown',
+      label: '超额最大回撤',
+      formattedValue: `-${(excMaxDdAbs * 100).toFixed(2)}%`,
+      level: excMaxDdAbs <= 0.08 ? 'good' : excMaxDdAbs <= 0.15 ? 'warn' : 'bad',
+      referenceRange: '≤ 8% 优良 · 8%~15% 观察 · > 15% 超额回撤偏深',
+      plainHint: '相对基准净值的最大回撤幅度，指数增强核心风控指标',
+    };
+  }
 
   metrics.calmar_ratio = {
     key: 'calmar_ratio',
@@ -597,7 +658,7 @@ export function evaluateBacktestVerdict(
 
   metrics.blocked_rate = {
     key: 'blocked_rate',
-    label: '涨跌停/停牌受阻率',
+    label: '真实流动性受阻率',
     formattedValue: fmtPct(blockedRate, 1),
     level:
       blockedRate == null
@@ -608,7 +669,10 @@ export function evaluateBacktestVerdict(
             ? 'warn'
             : 'bad',
     referenceRange: '≤ 5% 顺畅 · 5%~15% 观察 · > 15% 执行受阻偏高',
-    plainHint: 'A 股一字板买不进/跌停停牌卖不出的调仓损耗占比',
+    plainHint:
+      sizingBlockedCount > 0
+        ? `仅计涨跌停/停牌/T+1 真实受阻（已自动剔除 ${sizingBlockedCount} 笔碎股尾款/不足1手）`
+        : 'A 股一字板买不进/跌停停牌卖不出的真实流动性损耗占比',
   };
 
   metrics.dsr_probability = {
@@ -639,14 +703,18 @@ export function evaluateBacktestVerdict(
   const highlights: string[] = [];
   const warnings: string[] = [];
 
+  highlights.push(`当前评测口径：${profileLabel}${rawProfile === 'auto' ? '（自动匹配）' : ''}`);
   if (annExcess != null && annExcess >= 0.08) {
     highlights.push(`年化超额收益 ${fmtSignedPct(annExcess, 2)}（≥ +8%），相对基准优势明显`);
   }
-  if (sharpe != null && sharpe >= 1.2) {
-    highlights.push(`年化夏普 ${sharpe.toFixed(2)}（≥ 1.20），风险调整收益优秀`);
+  if (ir != null && ir >= 0.8) {
+    highlights.push(`信息比率 IR = ${ir.toFixed(2)}（≥ 0.80），超额稳定性优良`);
   }
-  if (maxDdAbs != null && maxDdAbs <= 0.18) {
-    highlights.push(`最大回撤 -${(maxDdAbs * 100).toFixed(2)}%（≤ 18%），回撤控制稳健`);
+  if (sharpe != null && sharpe >= sharpeGood) {
+    highlights.push(`年化夏普 ${sharpe.toFixed(2)}（≥ ${sharpeGood.toFixed(2)}），风险调整收益优秀`);
+  }
+  if (maxDdAbs != null && maxDdAbs <= ddGood) {
+    highlights.push(`最大回撤 -${(maxDdAbs * 100).toFixed(2)}%（≤ ${(ddGood * 100).toFixed(0)}%），回撤控制稳健`);
   }
   if (dsrProb != null && dsrProb >= 0.8) {
     highlights.push(`试参折扣夏普 DSR = ${fmtPct(dsrProb, 1)}（≥ 80%），抗多重检验能力较强`);
@@ -661,15 +729,18 @@ export function evaluateBacktestVerdict(
       '当前为向量化快速粗测（vectorized）：请切换「A 股高保真事件撮合 (event_astock)」复验涨跌停、T+1 与冲击成本后再下结论',
     );
   }
-  if (annExcess != null && annExcess <= 0) {
+  if (annExcess != null && annExcess <= 0 && effectiveProfile !== 'absolute_return') {
     warnings.push(`年化超额收益 ${fmtSignedPct(annExcess, 2)} ≤ 0%，未能跑赢基准`);
   }
-  if (sharpe != null && sharpe < 0.5) {
+  if (sharpe != null && sharpe < 0.5 && effectiveProfile !== 'index_enhancement') {
     warnings.push(`年化夏普 ${sharpe.toFixed(2)} < 0.50，风险收益比偏低`);
   }
-  if (maxDdAbs != null && maxDdAbs > 0.35) {
-    warnings.push(`最大回撤 -${(maxDdAbs * 100).toFixed(2)}% 超过 35% 红线，实盘承受压力极大`);
-  } else if (maxDdAbs != null && maxDdAbs > 0.2) {
+  if (effectiveProfile === 'index_enhancement' && excMaxDdAbs != null && excMaxDdAbs > 0.15) {
+    warnings.push(`超额最大回撤 -${(excMaxDdAbs * 100).toFixed(2)}% > 15%，相对基准阶段性跑输较深`);
+  }
+  if (maxDdAbs != null && maxDdAbs > ddWarn && effectiveProfile !== 'index_enhancement') {
+    warnings.push(`最大回撤 -${(maxDdAbs * 100).toFixed(2)}% 超过 ${(ddWarn * 100).toFixed(0)}% 红线，实盘承受压力极大`);
+  } else if (maxDdAbs != null && maxDdAbs > ddGood) {
     warnings.push(`最大回撤 -${(maxDdAbs * 100).toFixed(2)}% 偏高，建议启用市场温度计仓位缩放或收紧单票上限`);
   }
   if (dsrProb != null && dsrProb < 0.5) {
@@ -679,7 +750,22 @@ export function evaluateBacktestVerdict(
     warnings.push(`年化双边换手 ${fmtPct(annTurn, 0)} 过高，建议增大持仓缓冲 Rank Buffer 或拉长调仓周期`);
   }
   if (blockedRate != null && blockedRate > 0.15) {
-    warnings.push(`涨跌停/停牌受阻率达 ${fmtPct(blockedRate, 1)}，实盘存在明显成交损耗`);
+    warnings.push(`真实流动性受阻率达 ${fmtPct(blockedRate, 1)}，实盘存在明显涨跌停/停牌成交损耗`);
+  }
+  if (topYearShare != null && topYearShare > 0.6) {
+    warnings.push(
+      `单年盈利集中度偏高（最高年份贡献 ${(topYearShare * 100).toFixed(1)}% > 60%），警惕单一行情年份掩盖常态平庸`,
+    );
+  }
+  if (oosDecay != null && oosDecay < 0.5) {
+    warnings.push(
+      `样本外夏普衰减显著（OOS/IS = ${oosDecay.toFixed(2)} < 0.50），存在过拟合衰减风险`,
+    );
+  }
+  if (corruptDivBlocked > 0) {
+    warnings.push(
+      `数据健康护栏已自动拦截 ${corruptDivBlocked} 条上游异常分红脏数据，净值未受污染`,
+    );
   }
 
   const tradingDays = kpis?.trading_days ?? run.trading_days;
@@ -690,21 +776,47 @@ export function evaluateBacktestVerdict(
   if (annExcess == null && sharpe == null && maxDdAbs == null) {
     level = 'insufficient';
   } else {
-    const rejectHit =
-      (annExcess != null && annExcess <= 0) ||
-      (sharpe != null && sharpe < 0.5) ||
-      (maxDdAbs != null && maxDdAbs > 0.35) ||
-      (dsrProb != null && dsrProb < 0.5);
+    const dsrReject = dsrProb != null && dsrProb < 0.5;
+    let rejectHit: boolean;
+    let usableHit: boolean;
 
-    const usableHit =
-      !isVectorized &&
-      annExcess != null &&
-      annExcess >= 0.08 &&
-      sharpe != null &&
-      sharpe >= 1.2 &&
-      maxDdAbs != null &&
-      maxDdAbs <= 0.2 &&
-      (dsrProb == null || dsrProb >= 0.8);
+    if (effectiveProfile === 'index_enhancement') {
+      rejectHit =
+        (annExcess != null && annExcess <= 0) ||
+        (excMaxDdAbs != null && excMaxDdAbs > 0.20) ||
+        dsrReject;
+      usableHit =
+        !isVectorized &&
+        annExcess != null &&
+        annExcess >= 0.08 &&
+        (ir == null || ir >= 0.8) &&
+        (excMaxDdAbs == null || excMaxDdAbs <= 0.12) &&
+        (dsrProb == null || dsrProb >= 0.8);
+    } else if (effectiveProfile === 'multi_asset') {
+      rejectHit =
+        (sharpe != null && sharpe < 0.3) ||
+        (maxDdAbs != null && maxDdAbs > 0.25) ||
+        dsrReject;
+      usableHit =
+        !isVectorized &&
+        sharpe != null &&
+        sharpe >= 1.0 &&
+        maxDdAbs != null &&
+        maxDdAbs <= 0.15 &&
+        (dsrProb == null || dsrProb >= 0.8);
+    } else {
+      rejectHit =
+        (sharpe != null && sharpe < 0.5) ||
+        (maxDdAbs != null && maxDdAbs > 0.30) ||
+        dsrReject;
+      usableHit =
+        !isVectorized &&
+        sharpe != null &&
+        sharpe >= 1.2 &&
+        maxDdAbs != null &&
+        maxDdAbs <= 0.18 &&
+        (dsrProb == null || dsrProb >= 0.8);
+    }
 
     if (rejectHit) {
       level = 'reject';

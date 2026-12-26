@@ -671,11 +671,95 @@ export interface QuantTrialAudit {
   sample_adequacy: SampleAdequacyDetail;
 }
 
+export type QuantStrategyProfile = 'auto' | 'index_enhancement' | 'absolute_return' | 'multi_asset';
+
+export interface QuantBacktestSliceMetrics {
+  trading_days: number;
+  strategy_return: number;
+  annual_return: number;
+  benchmark_return: number;
+  excess_return: number;
+  annual_excess_return: number;
+  sharpe: number;
+  sharpe_raw_rf0: number;
+  max_drawdown: number;
+  excess_max_drawdown: number;
+  information_ratio: number;
+}
+
+export interface QuantBacktestYearlyRow {
+  year: string;
+  trading_days: number;
+  strategy_return: number;
+  benchmark_return: number;
+  excess_return: number;
+  sharpe: number;
+  max_drawdown: number;
+  excess_max_drawdown?: number;
+}
+
+export interface QuantBacktestTradeStats {
+  closed_trades: number;
+  win_trades: number;
+  loss_trades: number;
+  trade_win_rate: number | null;
+  profit_loss_ratio: number | null;
+  avg_win_pct: number | null;
+  avg_loss_pct: number | null;
+  avg_holding_days: number | null;
+}
+
+export interface QuantBacktestBlockedBreakdown {
+  market_blocked_count: number;
+  market_blocked_rate: number;
+  sizing_blocked_count: number;
+  total_blocked_count: number;
+  total_blocked_rate: number;
+  by_reason: Record<string, number>;
+}
+
+export interface QuantBacktestCostDrag {
+  total_cost_yuan: number;
+  total_cost_pct_of_capital: number;
+  commission_pct: number;
+  stamp_duty_pct: number;
+  slippage_pct: number;
+  avg_cash_ratio: number | null;
+}
+
+export interface QuantBacktestIsOosSplit {
+  split_date: string;
+  is_days: number;
+  oos_days: number;
+  is_kpis: QuantBacktestSliceMetrics;
+  oos_kpis: QuantBacktestSliceMetrics;
+  oos_sharpe_decay_ratio: number | null;
+}
+
+export interface QuantBacktestRegimeRow {
+  regime_label: string;
+  trading_days: number;
+  share_pct: number;
+  strategy_annual_return: number;
+  benchmark_annual_return: number;
+  excess_annual_return: number;
+  daily_win_rate: number;
+  excess_win_rate: number;
+}
+
+export interface QuantBacktestDataSanityAudit {
+  corrupt_dividends_blocked: number;
+  extreme_ret_days_flagged: number;
+  universe_exit_bars_backfilled: number;
+}
+
 export interface QuantBacktestKpis {
   trading_days: number;
   initial_capital: number;
   final_equity: number;
   sample_adequacy: SampleAdequacyDetail;
+  strategy_profile?: QuantStrategyProfile;
+  risk_free_rate?: number;
   total_return: number;
   annual_return: number;
   benchmark_return: number;
@@ -683,10 +767,13 @@ export interface QuantBacktestKpis {
   annual_excess_return: number;
   volatility_annual: number;
   sharpe_annual: number;
+  sharpe_raw_rf0?: number;
   sortino_annual: number;
   calmar_ratio: number;
   max_drawdown: number;
   max_drawdown_days: number;
+  max_underwater_days?: number;
+  excess_max_drawdown?: number;
   information_ratio: number;
   tracking_error: number;
   win_rate_daily: number;
@@ -700,6 +787,20 @@ export interface QuantBacktestKpis {
   returns_skew: number;
   returns_kurtosis: number;
   trial_audit?: QuantTrialAudit;
+  yearly_breakdown?: QuantBacktestYearlyRow[];
+  yearly_excess_win_rate?: number | null;
+  top_year_profit_share?: number | null;
+  trade_stats?: QuantBacktestTradeStats;
+  period_decay?: {
+    recent_1y: QuantBacktestSliceMetrics | null;
+    recent_3y: QuantBacktestSliceMetrics | null;
+    full: QuantBacktestSliceMetrics | null;
+  };
+  blocked_breakdown?: QuantBacktestBlockedBreakdown;
+  cost_drag?: QuantBacktestCostDrag;
+  is_oos_split?: QuantBacktestIsOosSplit | null;
+  regime_breakdown?: QuantBacktestRegimeRow[];
+  data_sanity_audit?: QuantBacktestDataSanityAudit;
 }
 
 export interface QuantEquityPoint {
@@ -894,6 +995,9 @@ export function runQuantBacktest(payload: {
   max_participation_rate?: number;
   impact_coeff?: number;
   exclude_unlock_30d_ratio_gt?: number | null;
+  risk_free_rate?: number;
+  strategy_profile?: QuantStrategyProfile;
+  oos_split_date?: string | null;
 }) {
   return postJson<QuantBacktestRunItem>('/api/v2/quant/backtests/run', payload);
 }
@@ -1377,15 +1481,23 @@ export interface QuantGpJobItem {
 export interface QuantMultiPodItem {
   multipod_id: string;
   name: string;
-  allocation_method: 'fixed' | 'inv_volatility' | 'risk_parity' | 'max_diversification';
+  allocation_method: 'fixed' | 'inv_volatility' | 'risk_parity' | 'max_diversification' | 'bandit_dynamic';
+  rebalance_mode?: 'causal_monthly' | 'static_full_sample';
+  lookahead_free?: boolean;
   run_ids: string[];
   weights: Record<string, number>;
+  weight_history?: Array<{ trade_day: string; weights: Record<string, number> }>;
   correlation: { pod_ids: string[]; matrix: number[][] };
   dd_control: {
     dd_step1_threshold: number;
     dd_step1_scale: number;
     dd_step2_threshold: number;
     dd_step2_scale: number;
+    rebalance_mode?: 'causal_monthly' | 'static_full_sample';
+    cov_lookback_days?: number;
+    rebalance_cost_bps?: number;
+    cash_parking_rate_annual?: number;
+    lookahead_free?: boolean;
   };
   kpis: {
     total_return: number;
@@ -1397,7 +1509,23 @@ export interface QuantMultiPodItem {
     trading_days: number;
     dd_scaling_days: number;
     avg_exposure: number;
+    lookahead_free?: boolean;
+    rebalance_mode?: 'causal_monthly' | 'static_full_sample';
+    yearly_breakdown?: Array<{
+      year: string;
+      trading_days: number;
+      strategy_return: number;
+      sharpe: number;
+      max_drawdown: number;
+    }>;
   };
+  yearly_breakdown?: Array<{
+    year: string;
+    trading_days: number;
+    strategy_return: number;
+    sharpe: number;
+    max_drawdown: number;
+  }>;
   curve: Array<{
     trade_day: string;
     nav: number;
@@ -1488,6 +1616,10 @@ export function composeQuantMultiPod(payload: {
   dd_step1_scale?: number;
   dd_step2_threshold?: number;
   dd_step2_scale?: number;
+  rebalance_mode?: 'causal_monthly' | 'static_full_sample';
+  cov_lookback_days?: number;
+  rebalance_cost_bps?: number;
+  cash_parking_rate_annual?: number;
 }) {
   return postJson<QuantMultiPodItem>('/api/v2/quant/multipod/compose', payload);
 }
