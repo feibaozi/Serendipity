@@ -447,4 +447,4 @@ def test_route_count_conservation_382() -> None:
     v2_routes = [
         r for r in app.routes if getattr(r, "path", "").startswith("/api/v2")
     ]
-    assert len(v2_routes) == 382
+    assert len(v2_routes) == 384

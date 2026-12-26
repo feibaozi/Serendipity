@@ -31,6 +31,10 @@ from app.quant_studio.factor_evaluator import (
     compute_factor_correlation_matrix,
     evaluate_single_factor,
 )
+from app.quant_studio.factor_diagnostic import (
+    run_factor_tournament,
+    run_single_factor_diagnostic,
+)
 from app.quant_studio.factor_registry import (
     dry_run_factor,
     get_factor_detail,
@@ -272,6 +276,32 @@ class CorrelationMatrixRequest(BaseModel):
     start_date: str | None = None
     end_date: str | None = None
     max_sample_days: int = Field(default=60, ge=5, le=500)
+
+
+class SingleFactorDiagnosticRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    factor_id: str = Field(..., min_length=1)
+    factor_version: str | None = None
+    start_date: str | None = None
+    end_date: str | None = None
+    auto_peak_horizon: bool = True
+    primary_horizon: int = Field(default=5, ge=1, le=120)
+    horizons: list[int] = Field(default_factory=lambda: list(DEFAULT_HORIZONS))
+    include_orthogonality: bool = True
+    ortho_max_sample_days: int = Field(default=40, ge=5, le=250)
+
+
+class FactorTournamentRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    factor_ids: list[str] | None = Field(default=None, max_length=30)
+    universe_id: str = Field(default="ALL_A", min_length=1, max_length=60)
+    neutralize: bool = True
+    auto_peak_horizon: bool = True
+    primary_horizon: int = Field(default=5, ge=1, le=120)
+    horizons: list[int] = Field(default_factory=lambda: list(DEFAULT_HORIZONS))
+    start_date: str | None = None
+    end_date: str | None = None
+    corr_max_sample_days: int = Field(default=60, ge=5, le=250)
 
 
 # ---------------------------------------------------------------------------
@@ -832,6 +862,46 @@ def api_factor_correlation_matrix(payload: CorrelationMatrixRequest) -> dict[str
             start_date=payload.start_date,
             end_date=payload.end_date,
             max_sample_days=payload.max_sample_days,
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/evaluations/single-factor-diagnostic")
+def api_single_factor_diagnostic(payload: SingleFactorDiagnosticRequest) -> dict[str, Any]:
+    try:
+        return run_single_factor_diagnostic(
+            factor_id=payload.factor_id,
+            factor_version=payload.factor_version,
+            start_date=payload.start_date,
+            end_date=payload.end_date,
+            auto_peak_horizon=payload.auto_peak_horizon,
+            primary_horizon=payload.primary_horizon,
+            horizons=payload.horizons,
+            include_orthogonality=payload.include_orthogonality,
+            ortho_max_sample_days=payload.ortho_max_sample_days,
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/evaluations/tournament")
+def api_factor_tournament(payload: FactorTournamentRequest) -> dict[str, Any]:
+    try:
+        return run_factor_tournament(
+            factor_ids=payload.factor_ids,
+            universe_id=payload.universe_id,
+            neutralize=payload.neutralize,
+            auto_peak_horizon=payload.auto_peak_horizon,
+            primary_horizon=payload.primary_horizon,
+            horizons=payload.horizons,
+            start_date=payload.start_date,
+            end_date=payload.end_date,
+            corr_max_sample_days=payload.corr_max_sample_days,
         )
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc

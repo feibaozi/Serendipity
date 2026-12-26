@@ -537,7 +537,7 @@ def test_v1_v2_active_routes_382_and_sealed_zero(monkeypatch: pytest.MonkeyPatch
     v2_routes = [r for r in app.routes if getattr(r, "path", "").startswith("/api/v2")]
     paths = {getattr(r, "path", "") for r in v2_routes}
     sealed = [p for p in paths if "/research-lab/" in p or "/research-team/" in p]
-    assert len(v2_routes) == 382
+    assert len(v2_routes) == 384
     assert len(sealed) == 0
     assert len(api_workspace.router.routes) == 30
     assert len(api_stocks.router.routes) == 18
