@@ -78,7 +78,9 @@ function normalizeQuantSymbol(code: string): string {
   const s = code.trim().toUpperCase();
   if (s.endsWith('.XSHE')) return `${s.slice(0, -5)}.SZ`;
   if (s.endsWith('.XSHG')) return `${s.slice(0, -5)}.SH`;
-  if (s.endsWith('.XBEI') || s.endsWith('.BSE')) return `${s.slice(0, s.lastIndexOf('.'))}.BJ`;
+  if (s.endsWith('.XBSE') || s.endsWith('.XBEI') || s.endsWith('.BSE')) {
+    return `${s.slice(0, s.lastIndexOf('.'))}.BJ`;
+  }
   return s;
 }
 

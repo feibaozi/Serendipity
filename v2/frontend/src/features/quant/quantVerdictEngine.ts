@@ -42,9 +42,12 @@ const STYLE_LABELS: Record<string, string> = {
   beta: '贝塔(Beta)',
   momentum: '动量(Momentum)',
   volatility: '波动(Volatility)',
+  resvol: '残差波动(ResVol)',
   value: '估值(Value)',
+  value_bp: '估值(BP)',
   liquidity: '流动性(Liquidity)',
   quality: '质量(Quality)',
+  earnings_yield: '盈利收益(EY)',
   growth: '成长(Growth)',
 };
 
