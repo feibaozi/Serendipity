@@ -6,6 +6,8 @@ import {
   type QuantFactorOrthogonalityResponse,
 } from '../../api/quant';
 import { GlassBoxExplainCard, toast } from '../../components/ui';
+import { MetricBenchmarkBadge } from './QuantMetricHint';
+import type { MetricBenchmarkEval } from './quantVerdictEngine';
 
 export interface FactorOrthogonalityGlassBoxCardProps {
   factorId: string;
@@ -15,6 +17,9 @@ export interface FactorOrthogonalityGlassBoxCardProps {
   endDate?: string;
   extremeSamples?: QuantFactorExtremeSample[];
   onOpenTerminal1m?: (symbol: string, tradeDate: string) => void;
+  onResultChange?: (res: QuantFactorOrthogonalityResponse | null) => void;
+  retentionMetric?: MetricBenchmarkEval | null;
+  r2Metric?: MetricBenchmarkEval | null;
 }
 
 function fmtNum(v: number | null | undefined, digits = 4): string {
@@ -33,6 +38,9 @@ export default function FactorOrthogonalityGlassBoxCard({
   endDate,
   extremeSamples = [],
   onOpenTerminal1m,
+  onResultChange,
+  retentionMetric,
+  r2Metric,
 }: FactorOrthogonalityGlassBoxCardProps) {
   const [data, setData] = useState<QuantFactorOrthogonalityResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -42,6 +50,7 @@ export default function FactorOrthogonalityGlassBoxCard({
     if (!factorId) return;
     setLoading(true);
     setError(null);
+    onResultChange?.(null);
     try {
       const res = await runQuantFactorOrthogonalityCheck({
         factor_id: factorId,
@@ -53,14 +62,16 @@ export default function FactorOrthogonalityGlassBoxCard({
         orthogonalize_top_n: 3,
       });
       setData(res);
+      onResultChange?.(res);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : '183 维正交照妖镜计算失败';
       setError(msg);
+      onResultChange?.(null);
       toast.error(msg);
     } finally {
       setLoading(false);
     }
-  }, [factorId, startDate, endDate, primaryHorizon]);
+  }, [factorId, startDate, endDate, primaryHorizon, onResultChange]);
 
   useEffect(() => {
     if (!factorId || !evalRunId) return;
@@ -166,6 +177,7 @@ export default function FactorOrthogonalityGlassBoxCard({
                     <div className="text-[10px] tabular-nums" style={{ color: 'var(--glassbox-fg-muted)' }}>
                       ICIR 留存 {fmtPct(data.ic_comparison?.icir_retention_ratio, 1)}
                     </div>
+                    <MetricBenchmarkBadge metric={retentionMetric} compact />
                   </div>
 
                   <div
@@ -181,6 +193,7 @@ export default function FactorOrthogonalityGlassBoxCard({
                     <div className="text-[10px] tabular-nums" style={{ color: 'var(--glassbox-fg-muted)' }}>
                       扫描 {data.candidate_dim_count}/{data.total_qdc_columns} 维 · {data.elapsed_seconds}s
                     </div>
+                    <MetricBenchmarkBadge metric={r2Metric} compact />
                   </div>
                 </div>
 

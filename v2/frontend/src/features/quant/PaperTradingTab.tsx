@@ -25,6 +25,9 @@ import {
   copyMarkdownToClipboard,
 } from '../../utils/quantObsidianCard';
 import { CopilotPostmortemCard } from './CopilotPostmortemCard';
+import { MetricBenchmarkBadge } from './QuantMetricHint';
+import QuantVerdictBanner from './QuantVerdictBanner';
+import { evaluatePaperTradingVerdict } from './quantVerdictEngine';
 
 interface PaperTradingTabProps {
   refreshTick: number;
@@ -197,6 +200,7 @@ export function PaperTradingTab({ refreshTick }: PaperTradingTabProps) {
   }, [detail, textColor, gridLineColor]);
 
   const lastNav = detail && detail.nav_curve.length > 0 ? detail.nav_curve[detail.nav_curve.length - 1] : null;
+  const verdict = useMemo(() => (detail ? evaluatePaperTradingVerdict(detail) : null), [detail]);
 
   return (
     <div
@@ -208,23 +212,31 @@ export function PaperTradingTab({ refreshTick }: PaperTradingTabProps) {
       <div className="quant-canvas-stack" data-testid="quant-paper-main-canvas">
         {detail ? (
           <>
+            {verdict && (
+              <QuantVerdictBanner report={verdict} testId="quant-paper-verdict-banner" />
+            )}
+
             {/* Account KPI Strip */}
             <div className="quant-kpi-grid" data-testid="quant-paper-kpi-strip">
               <div className="quant-kpi-card">
                 <span className="quant-kpi-label">模拟盘净值 / 总权益</span>
                 <strong>{detail.latest_nav.toFixed(4)} / ¥{detail.latest_equity.toLocaleString('zh-CN')}</strong>
+                <MetricBenchmarkBadge metric={verdict?.metrics.excess_vs_benchmark} />
               </div>
               <div className="quant-kpi-card">
-                <span className="quant-kpi-label">理论无摩擦净值</span>
+                <span className="quant-kpi-label">理论无摩擦净值 / 偏离</span>
                 <strong>{lastNav ? lastNav.theoretical_nav.toFixed(4) : '1.0000'}</strong>
+                <MetricBenchmarkBadge metric={verdict?.metrics.nav_gap} />
               </div>
               <div className="quant-kpi-card">
                 <span className="quant-kpi-label">执行偏差 (Shortfall)</span>
                 <strong>{lastNav ? `${lastNav.implementation_shortfall_bps.toFixed(1)} bps` : '0.0 bps'}</strong>
+                <MetricBenchmarkBadge metric={verdict?.metrics.implementation_shortfall_bps} />
               </div>
               <div className="quant-kpi-card">
-                <span className="quant-kpi-label">明日调仓 / 当前持仓</span>
+                <span className="quant-kpi-label">明日调仓 / 当前持仓 / 受阻占比</span>
                 <strong>{detail.pending_orders.length} 笔 / {detail.positions.length} 只</strong>
+                <MetricBenchmarkBadge metric={verdict?.metrics.recent_blocked_ratio} />
               </div>
             </div>
 

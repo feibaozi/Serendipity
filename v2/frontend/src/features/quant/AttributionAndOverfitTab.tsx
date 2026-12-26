@@ -25,6 +25,9 @@ import {
 import { QuantProSvgChart } from './QuantProSvgChart';
 import { toast } from '../../components/ui';
 import { CopilotPostmortemCard } from './CopilotPostmortemCard';
+import { MetricBenchmarkBadge } from './QuantMetricHint';
+import QuantVerdictBanner from './QuantVerdictBanner';
+import { evaluateAttributionOverfitVerdict } from './quantVerdictEngine';
 
 interface AttributionAndOverfitTabProps {
   refreshTick: number;
@@ -75,6 +78,21 @@ export function AttributionAndOverfitTab({ refreshTick }: AttributionAndOverfitT
   }, [loadRuns, refreshTick]);
 
   const activeRun = runs.find((r) => r.run_id === selectedRunId);
+
+  const verdict = useMemo(
+    () =>
+      barra || cpcv || brinson || sweep
+        ? evaluateAttributionOverfitVerdict({
+            cpcv,
+            barra,
+            brinson,
+            sweep,
+            tradingDays: activeRun?.trading_days ?? null,
+            sampleAdequacy: cpcv?.sample_adequacy ?? stress?.sample_adequacy ?? activeRun?.sample_adequacy ?? null,
+          })
+        : null,
+    [barra, cpcv, brinson, sweep, activeRun, stress],
+  );
 
   const handleAnalyzeRun = useCallback(async (rid: string, allRuns: QuantBacktestRunItem[]) => {
     if (!rid) return;
@@ -337,6 +355,13 @@ export function AttributionAndOverfitTab({ refreshTick }: AttributionAndOverfitT
         </div>
       </div>
 
+      {/* Deterministic 0-LLM Overfit & Attribution Verdict Banner */}
+      {verdict && (
+        <div className="sp-col-12">
+          <QuantVerdictBanner report={verdict} testId="quant-attr-verdict-banner" />
+        </div>
+      )}
+
       {/* KPI Strip (12-col) */}
       {(barra || cpcv || brinson) && (
         <div className="quant-kpi-grid sp-col-12" data-testid="quant-q3-kpi-strip">
@@ -346,17 +371,22 @@ export function AttributionAndOverfitTab({ refreshTick }: AttributionAndOverfitT
             <span style={{ fontSize: 11, color: 'var(--fg-muted)' }}>
               CPCV {cpcv ? `${cpcv.path_count} 条路径 (0 重叠)` : ''}
             </span>
+            <MetricBenchmarkBadge metric={verdict?.metrics.pbo_probability} />
           </div>
           <div className="quant-kpi-card">
-            <span className="quant-kpi-label">Block Bootstrap 夏普 90% CI</span>
+            <span className="quant-kpi-label">CPCV 样本外夏普 / 正夏普概率</span>
             <strong>
               {cpcv
-                ? `[${cpcv.block_bootstrap.sharpe_ci.p05.toFixed(2)}, ${cpcv.block_bootstrap.sharpe_ci.p95.toFixed(2)}]`
+                ? `${cpcv.median_oos_sharpe.toFixed(2)} / ${fmtPct(cpcv.block_bootstrap.prob_positive_sharpe, 1)}`
                 : '—'}
             </strong>
             <span style={{ fontSize: 11, color: 'var(--fg-muted)' }}>
-              中位夏普 {cpcv ? cpcv.block_bootstrap.sharpe_ci.p50.toFixed(2) : '—'}
+              90% CI {cpcv ? `[${cpcv.block_bootstrap.sharpe_ci.p05.toFixed(2)}, ${cpcv.block_bootstrap.sharpe_ci.p95.toFixed(2)}]` : '—'}
             </span>
+            <div className="flex flex-wrap gap-1">
+              <MetricBenchmarkBadge metric={verdict?.metrics.median_oos_sharpe} />
+              <MetricBenchmarkBadge metric={verdict?.metrics.prob_positive_sharpe} compact />
+            </div>
           </div>
           <div className="quant-kpi-card">
             <span className="quant-kpi-label">Lite-Barra 总超额 / 特质 Alpha</span>
@@ -366,12 +396,17 @@ export function AttributionAndOverfitTab({ refreshTick }: AttributionAndOverfitT
             <span style={{ fontSize: 11, color: 'var(--fg-muted)' }}>
               恒等误差 {barra ? barra.identity_error.toExponential(1) : '—'}
             </span>
+            <div className="flex flex-wrap gap-1">
+              <MetricBenchmarkBadge metric={verdict?.metrics.specific_alpha_ratio} />
+              <MetricBenchmarkBadge metric={verdict?.metrics.max_style_dependence} compact />
+            </div>
           </div>
           <div className="quant-kpi-card">
             <span className="quant-kpi-label">Brinson 配置 / 选股效应</span>
             <strong>
               {brinson ? `${fmtPct(brinson.allocation_effect)} / ${fmtPct(brinson.selection_effect)}` : '—'}
             </strong>
+            <MetricBenchmarkBadge metric={verdict?.metrics.brinson_selection} />
             <span className="quant-badge quant-badge-warn" style={{ marginTop: 4 }}>
               {cpcv?.sample_adequacy.badge || stress?.sample_adequacy.badge || '短样本原型验证'}
             </span>
@@ -492,9 +527,12 @@ export function AttributionAndOverfitTab({ refreshTick }: AttributionAndOverfitT
               <Grid3X3 size={15} />
               <span>二维参数敏感性热力图（{sweep.param_x_name} × {sweep.param_y_name} → {sweep.metric}）</span>
             </div>
-            <span className="quant-badge quant-badge-ok">
-              参数高原稳健度：{sweep.plateau.plateau_score.toFixed(2)} · 已记账 +{sweep.trials_recorded} 次
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="quant-badge quant-badge-ok">
+                参数高原稳健度：{sweep.plateau.plateau_score.toFixed(2)} · 已记账 +{sweep.trials_recorded} 次
+              </span>
+              <MetricBenchmarkBadge metric={verdict?.metrics.plateau_score} />
+            </div>
           </div>
           <QuantSvgChart option={sweepOption} height={290} testId="quant-q3-heatmap-chart" />
         </div>

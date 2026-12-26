@@ -19,6 +19,7 @@ import {
   saveQuantPreprocessTemplate,
   type QuantCorrelationMatrixResponse,
   type QuantFactorListItem,
+  type QuantFactorOrthogonalityResponse,
   type QuantPreprocessConfig,
   type QuantPreprocessTemplate,
   type QuantSingleFactorEvalResponse,
@@ -30,6 +31,9 @@ import { ProChartFrame } from '../../components/charts/pro';
 import { FluidTabs, toast } from '../../components/ui';
 import { useTheme } from '../theme/ThemeProvider';
 import { EventStudyPanel } from './EventStudyPanel';
+import { MetricBenchmarkBadge } from './QuantMetricHint';
+import QuantVerdictBanner from './QuantVerdictBanner';
+import { evaluateSingleFactorVerdict } from './quantVerdictEngine';
 
 const FactorOrthogonalityGlassBoxCard = lazy(() => import('./FactorOrthogonalityGlassBoxCard'));
 
@@ -206,7 +210,13 @@ export function SingleFactorLabTab({
 
   const [running, setRunning] = useState(false);
   const [evalResult, setEvalResult] = useState<QuantSingleFactorEvalResponse | null>(null);
+  const [orthoResult, setOrthoResult] = useState<QuantFactorOrthogonalityResponse | null>(null);
   const [evalError, setEvalError] = useState<string | null>(null);
+
+  const verdict = useMemo(
+    () => (evalResult ? evaluateSingleFactorVerdict(evalResult, orthoResult) : null),
+    [evalResult, orthoResult],
+  );
 
   // Correlation matrix state
   const [corrSelected, setCorrSelected] = useState<string[]>([]);
@@ -247,6 +257,7 @@ export function SingleFactorLabTab({
       if (!fid) return;
       setRunning(true);
       setEvalError(null);
+      setOrthoResult(null);
       try {
         const res = await runQuantSingleFactorEval({
           factor_id: fid,
@@ -858,31 +869,48 @@ export function SingleFactorLabTab({
             {/* Row 1 (12-col): Compact KPI Strip */}
             {evalResult ? (
               <>
+                {verdict && (
+                  <div className="sp-col-12">
+                    <QuantVerdictBanner report={verdict} testId="quant-single-verdict-banner" />
+                  </div>
+                )}
+
                 <section className="quant-kpi-grid sp-col-12" data-testid="quant-eval-kpi-grid">
                   <div className="quant-kpi-card">
                     <span>Rank IC 均值（T+{evalResult.primary_horizon}）</span>
                     <strong>{fmt(evalResult.ic_summary.rank_ic_mean, 4)}</strong>
                     <small>Normal IC {fmt(evalResult.ic_summary.ic_mean, 4)} · 胜率 {fmtPct(evalResult.ic_summary.rank_ic_win_rate, 1)}</small>
+                    <div className="flex flex-wrap gap-1">
+                      <MetricBenchmarkBadge metric={verdict?.metrics.rank_ic_mean} />
+                      <MetricBenchmarkBadge metric={verdict?.metrics.rank_ic_win_rate} compact />
+                    </div>
                   </div>
                   <div className="quant-kpi-card">
                     <span>Rank ICIR</span>
                     <strong>{fmt(evalResult.ic_summary.rank_icir, 3)}</strong>
                     <small>Newey-West t = {fmt(evalResult.ic_summary.rank_ic_nw_t, 2)} (p={fmt(evalResult.ic_summary.rank_ic_nw_p, 4)})</small>
+                    <div className="flex flex-wrap gap-1">
+                      <MetricBenchmarkBadge metric={verdict?.metrics.rank_icir} />
+                      <MetricBenchmarkBadge metric={verdict?.metrics.rank_ic_nw_t} compact />
+                    </div>
                   </div>
                   <div className="quant-kpi-card">
                     <span>分层单调性 MR</span>
                     <strong>{fmt(evalResult.quantiles.monotonicity.score, 2)}</strong>
                     <small>{evalResult.quantiles.monotonicity.is_strictly_monotonic ? '严格单调' : '非严格单调'}</small>
+                    <MetricBenchmarkBadge metric={verdict?.metrics.monotonicity} />
                   </div>
                   <div className="quant-kpi-card">
                     <span>Top 组日均双边换手</span>
                     <strong>{fmtPct(evalResult.quantiles.turnover.top_mean, 2)}</strong>
                     <small>半衰期 {evalResult.autocorrelation.half_life_days != null ? `${evalResult.autocorrelation.half_life_days} 日` : '—'}</small>
+                    <MetricBenchmarkBadge metric={verdict?.metrics.top_turnover} />
                   </div>
                   <div className="quant-kpi-card">
-                    <span>预处理与 ADR-02 披露</span>
-                    <strong>{evalResult.preprocessing.valid_output_rows.toLocaleString('zh-CN')}</strong>
-                    <small>NaN 填充率 {fmtPct(evalResult.preprocessing.nan_fill_rate, 2)} · 耗时 {evalResult.elapsed_seconds}s</small>
+                    <span>扣 20bps 费后多空年化</span>
+                    <strong>{verdict?.metrics.ls_20bps_ann?.formattedValue ?? '—'}</strong>
+                    <small>有效行 {evalResult.preprocessing.valid_output_rows.toLocaleString('zh-CN')} · NaN {fmtPct(evalResult.preprocessing.nan_fill_rate, 2)}</small>
+                    <MetricBenchmarkBadge metric={verdict?.metrics.ls_20bps_ann} />
                   </div>
                   <div className="quant-kpi-card">
                     <span>ADR-19 样本门禁</span>
@@ -931,6 +959,9 @@ export function SingleFactorLabTab({
                       endDate={evalResult.end_date}
                       extremeSamples={evalResult.extreme_samples}
                       onOpenTerminal1m={onOpenTerminal1m}
+                      onResultChange={setOrthoResult}
+                      retentionMetric={verdict?.metrics.ortho_retention}
+                      r2Metric={verdict?.metrics.ortho_ols_r2}
                     />
                   </Suspense>
                 </div>

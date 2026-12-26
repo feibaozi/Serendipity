@@ -33,6 +33,9 @@ import { QuantProSvgChart } from './QuantProSvgChart';
 import { toast } from '../../components/ui';
 import { HedgeAndAssetPanel } from './HedgeAndAssetPanel';
 import { CopilotPostmortemCard } from './CopilotPostmortemCard';
+import { MetricBenchmarkBadge } from './QuantMetricHint';
+import QuantVerdictBanner from './QuantVerdictBanner';
+import { evaluateBacktestVerdict } from './quantVerdictEngine';
 
 interface BacktestLabTabProps {
   initialStrategyId?: string;
@@ -111,6 +114,18 @@ export function BacktestLabTab({ initialStrategyId, refreshTick }: BacktestLabTa
     total: 0,
     items: [],
   });
+
+  const verdict = useMemo(
+    () =>
+      primaryRun && primaryRun.kpis
+        ? evaluateBacktestVerdict(primaryRun, {
+            trialLedger,
+            capacity,
+            blockedTotal: blockedData.total,
+          })
+        : null,
+    [primaryRun, trialLedger, capacity, blockedData.total],
+  );
 
   useEffect(() => {
     if (initialStrategyId) setStrategyId(initialStrategyId);
@@ -514,20 +529,45 @@ export function BacktestLabTab({ initialStrategyId, refreshTick }: BacktestLabTa
 
       {/* Right Bento Results Canvas */}
       <div className="sp-bento-12" data-testid="quant-backtest-canvas">
+        {/* Row 0 (12-col): Deterministic 0-LLM Backtest Verdict Banner */}
+        {verdict && (
+          <div className="sp-col-12">
+            <QuantVerdictBanner report={verdict} testId="quant-bt-verdict-banner" />
+          </div>
+        )}
+
         {/* Row 1 (12-col): Primary Run KPI Strip */}
         {primaryRun && kpis && (
           <div className="quant-kpi-grid sp-col-12" data-testid="quant-bt-kpi-strip">
             <div className="quant-kpi-card">
-              <span className="quant-kpi-label">总收益 / 年化</span>
+              <span className="quant-kpi-label">总收益 / 年化 / 超额</span>
               <strong>{fmtPct(kpis.total_return)} / {fmtPct(kpis.annual_return)}</strong>
+              <small style={{ color: 'var(--fg-muted)' }}>年化超额 {fmtPct(kpis.annual_excess_return)}</small>
+              <MetricBenchmarkBadge metric={verdict?.metrics.annual_excess_return} />
             </div>
             <div className="quant-kpi-card">
-              <span className="quant-kpi-label">相对超额 / IR</span>
-              <strong>{fmtPct(kpis.excess_return)} / {fmtNum(kpis.information_ratio)}</strong>
+              <span className="quant-kpi-label">年化夏普 / 信息比率 IR</span>
+              <strong>{fmtNum(kpis.sharpe_annual)} / {fmtNum(kpis.information_ratio)}</strong>
+              <div className="flex flex-wrap gap-1">
+                <MetricBenchmarkBadge metric={verdict?.metrics.sharpe_annual} />
+                <MetricBenchmarkBadge metric={verdict?.metrics.information_ratio} compact />
+              </div>
             </div>
             <div className="quant-kpi-card">
-              <span className="quant-kpi-label">年化夏普 / 最大回撤</span>
-              <strong>{fmtNum(kpis.sharpe_annual)} / {fmtPct(kpis.max_drawdown)}</strong>
+              <span className="quant-kpi-label">最大回撤 / 卡尔玛比率</span>
+              <strong>{fmtPct(kpis.max_drawdown)} / {fmtNum(kpis.calmar_ratio)}</strong>
+              <div className="flex flex-wrap gap-1">
+                <MetricBenchmarkBadge metric={verdict?.metrics.max_drawdown} />
+                <MetricBenchmarkBadge metric={verdict?.metrics.calmar_ratio} compact />
+              </div>
+            </div>
+            <div className="quant-kpi-card">
+              <span className="quant-kpi-label">年化换手 / 受阻订单率</span>
+              <strong>{fmtPct(kpis.annual_turnover, 0)} / {verdict?.metrics.blocked_rate?.formattedValue ?? '—'}</strong>
+              <div className="flex flex-wrap gap-1">
+                <MetricBenchmarkBadge metric={verdict?.metrics.annual_turnover} />
+                <MetricBenchmarkBadge metric={verdict?.metrics.blocked_rate} compact />
+              </div>
             </div>
             <div className="quant-kpi-card">
               <span className="quant-kpi-label">
@@ -538,6 +578,7 @@ export function BacktestLabTab({ initialStrategyId, refreshTick }: BacktestLabTa
                 N={trialLedger?.n_trials ?? trialAudit?.n_trials ?? 1} · DSR{' '}
                 {fmtPct(trialLedger?.latest_dsr_probability ?? trialAudit?.dsr_probability, 1)}
               </strong>
+              <MetricBenchmarkBadge metric={verdict?.metrics.dsr_probability} />
               <span className="quant-badge quant-badge-warn" style={{ marginTop: 3 }}>
                 {kpis.sample_adequacy?.badge || '短样本原型验证'}
               </span>
@@ -602,11 +643,14 @@ export function BacktestLabTab({ initialStrategyId, refreshTick }: BacktestLabTa
                 <span>6 档资金容量衰减（50万 → 5亿）</span>
               </div>
               {capacity && (
-                <span style={{ fontSize: 11, color: 'var(--fg-muted)' }}>
-                  {capacity.breakeven_capacity_yuan
-                    ? `临界规模：${(capacity.breakeven_capacity_yuan / 1e4).toFixed(0)}万`
-                    : '5亿内未归零'}
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span style={{ fontSize: 11, color: 'var(--fg-muted)' }}>
+                    {capacity.breakeven_capacity_yuan
+                      ? `临界规模：${(capacity.breakeven_capacity_yuan / 1e4).toFixed(0)}万`
+                      : '5亿内未归零'}
+                  </span>
+                  <MetricBenchmarkBadge metric={verdict?.metrics.breakeven_capacity} compact />
+                </div>
               )}
             </div>
             <QuantSvgChart option={capacityOption} height={270} testId="quant-bt-capacity-chart" />
