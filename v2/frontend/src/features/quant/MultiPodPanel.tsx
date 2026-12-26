@@ -30,6 +30,41 @@ function MultiPodSvgChart({
   );
 }
 
+function MultiPodWeightHistoryChart({
+  weightHistory,
+  runIds,
+}: {
+  weightHistory: Array<{ trade_day: string; weights: Record<string, number> }>;
+  runIds: string[];
+}) {
+  const option = useMemo<echarts.EChartsOption | null>(() => {
+    if (!weightHistory.length || !runIds.length) return null;
+    const days = weightHistory.map((h) => h.trade_day);
+    return {
+      tooltip: { trigger: 'axis' },
+      legend: { top: 0, textStyle: { fontSize: 11 } },
+      grid: { left: 48, right: 20, top: 32, bottom: 26 },
+      xAxis: { type: 'category', data: days, axisLabel: { fontSize: 10 } },
+      yAxis: {
+        type: 'value',
+        min: 0,
+        max: 100,
+        axisLabel: { fontSize: 10, formatter: '{value}%' },
+      },
+      series: runIds.map((rid) => ({
+        name: rid.slice(-8),
+        type: 'line',
+        stack: 'pod_weights',
+        areaStyle: { opacity: 0.45 },
+        showSymbol: false,
+        data: weightHistory.map((h) => Number((((h.weights[rid] ?? 0) * 100)).toFixed(2))),
+      })),
+    };
+  }, [weightHistory, runIds]);
+
+  return <MultiPodSvgChart option={option} height={220} testId="quant-multipod-weight-history-chart" />;
+}
+
 export function MultiPodPanel({ refreshTick }: { refreshTick: number }) {
   const [runs, setRuns] = useState<QuantBacktestRunItem[]>([]);
   const [pods, setPods] = useState<QuantMultiPodItem[]>([]);
@@ -39,6 +74,9 @@ export function MultiPodPanel({ refreshTick }: { refreshTick: number }) {
     'inv_volatility' | 'risk_parity' | 'max_diversification' | 'fixed' | 'bandit_dynamic'
   >('inv_volatility');
   const [banditAlgo, setBanditAlgo] = useState<'exp3_ix' | 'decay_linucb'>('exp3_ix');
+  const [rebalanceMode, setRebalanceMode] = useState<'causal_monthly' | 'static_full_sample'>('causal_monthly');
+  const [covLookbackDays, setCovLookbackDays] = useState<number>(120);
+  const [cashParkingRatePct, setCashParkingRatePct] = useState<number>(1.8);
   const [composing, setComposing] = useState(false);
   const [activePod, setActivePod] = useState<QuantMultiPodItem | null>(null);
 
@@ -78,6 +116,10 @@ export function MultiPodPanel({ refreshTick }: { refreshTick: number }) {
         run_ids: selectedRunIds,
         allocation_method: method,
         bandit_algorithm: method === 'bandit_dynamic' ? banditAlgo : undefined,
+        rebalance_mode: rebalanceMode,
+        cov_lookback_days: Math.max(20, Math.min(504, covLookbackDays)),
+        rebalance_cost_bps: 5.0,
+        cash_parking_rate_annual: Math.max(0, Math.min(0.1, cashParkingRatePct / 100)),
         dd_step1_threshold: -0.05,
         dd_step1_scale: 0.7,
         dd_step2_threshold: -0.1,
@@ -206,6 +248,41 @@ export function MultiPodPanel({ refreshTick }: { refreshTick: number }) {
             </select>
           </label>
         )}
+        <label className="quant-field">
+          <span>协方差重平衡模式（防前视）</span>
+          <select
+            className="quant-select"
+            value={rebalanceMode}
+            onChange={(e) => setRebalanceMode(e.target.value as typeof rebalanceMode)}
+            data-testid="quant-multipod-rebal-mode"
+          >
+            <option value="causal_monthly">因果月末滚动（默认 · 零前视）</option>
+            <option value="static_full_sample">全样本静态权重（仅参考）</option>
+          </select>
+        </label>
+        <label className="quant-field">
+          <span>协方差窗口（日）</span>
+          <input
+            type="number"
+            className="quant-input"
+            min={20}
+            max={504}
+            value={covLookbackDays}
+            onChange={(e) => setCovLookbackDays(Number(e.target.value) || 120)}
+          />
+        </label>
+        <label className="quant-field">
+          <span>降仓闲置避险年化 (%)</span>
+          <input
+            type="number"
+            className="quant-input"
+            step={0.2}
+            min={0}
+            max={10}
+            value={cashParkingRatePct}
+            onChange={(e) => setCashParkingRatePct(Number(e.target.value) || 0)}
+          />
+        </label>
       </div>
 
       <div className="quant-field" style={{ marginBottom: 10 }}>
@@ -281,10 +358,24 @@ export function MultiPodPanel({ refreshTick }: { refreshTick: number }) {
               <MultiPodSvgChart option={corrHeatmapOption} height={240} testId="quant-multipod-corr-heatmap" />
             </div>
             <div>
-              <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>组合净值与回撤控仓暴露（SVG）</div>
+              <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
+                组合净值与回撤控仓暴露（SVG · {activePod.lookahead_free ? '因果零前视 ✓' : '静态参考'}）
+              </div>
               <MultiPodSvgChart option={navOption} height={240} testId="quant-multipod-nav-chart" />
             </div>
           </div>
+
+          {activePod.weight_history && activePod.weight_history.length >= 2 && (
+            <div style={{ marginTop: 10 }}>
+              <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
+                Pod 动态权重月末因果演化（SVG 堆叠面积图）
+              </div>
+              <MultiPodWeightHistoryChart
+                weightHistory={activePod.weight_history}
+                runIds={activePod.run_ids}
+              />
+            </div>
+          )}
         </div>
       )}
     </section>

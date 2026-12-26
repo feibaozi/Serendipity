@@ -109,6 +109,12 @@ export function BacktestLabTab({
   const [strategyProfile, setStrategyProfile] = useState<QuantStrategyProfile>('auto');
   const [oosSplitDate, setOosSplitDate] = useState<string>('');
   const [riskFreeRatePct, setRiskFreeRatePct] = useState<number>(2.0);
+  const [stopLossPct, setStopLossPct] = useState<string>('');
+  const [trailingActivatePct, setTrailingActivatePct] = useState<string>('');
+  const [trailingDrawdownPct, setTrailingDrawdownPct] = useState<string>('');
+  const [holdPrevLimitUp, setHoldPrevLimitUp] = useState<boolean>(false);
+  const [cashParkingMode, setCashParkingMode] = useState<'none' | 'rf_rate' | 'etf'>('none');
+  const [cashParkingSymbol, setCashParkingSymbol] = useState<string>('511880.XSHG');
 
   // Multi-run overlay selection (up to 5 runs)
   const [checkedRunIds, setCheckedRunIds] = useState<string[]>([]);
@@ -250,6 +256,12 @@ export function BacktestLabTab({
         strategy_profile: strategyProfile,
         oos_split_date: oosSplitDate.trim() || null,
         risk_free_rate: Math.max(0, Math.min(0.15, riskFreeRatePct / 100)),
+        stock_stop_loss_pct: stopLossPct.trim() ? Math.max(0.01, Math.min(0.9, Number(stopLossPct) / 100)) : null,
+        trailing_stop_activate_pct: trailingActivatePct.trim() ? Math.max(0.01, Number(trailingActivatePct) / 100) : null,
+        trailing_stop_drawdown_pct: trailingDrawdownPct.trim() ? Math.max(0.01, Math.min(0.9, Number(trailingDrawdownPct) / 100)) : null,
+        hold_prev_limit_up: holdPrevLimitUp,
+        cash_parking_mode: cashParkingMode,
+        cash_parking_symbol: cashParkingMode === 'etf' ? cashParkingSymbol.trim() || '511880.XSHG' : null,
       });
       bgTasks.completeTask(taskId, {
         stageText: `回测完成 · 总收益 ${fmtPct(res.kpis.total_return)} · 夏普 ${fmtNum(res.kpis.sharpe_annual)}`,
@@ -629,6 +641,86 @@ export function BacktestLabTab({
               />
             </label>
           </div>
+
+          <details className="quant-field" style={{ border: '1px solid var(--border-subtle)', borderRadius: 8, padding: '6px 8px' }}>
+            <summary style={{ cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>
+              🛡️ 执行风控与闲置现金停泊（高保真）
+            </summary>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+              <label className="quant-field">
+                <span>个股固定止损 (%)</span>
+                <input
+                  type="number"
+                  className="quant-input"
+                  placeholder="关闭（如 10）"
+                  min={1}
+                  max={50}
+                  value={stopLossPct}
+                  onChange={(e) => setStopLossPct(e.target.value)}
+                  data-testid="quant-bt-stoploss-input"
+                />
+              </label>
+              <div className="quant-rail-row-2">
+                <label className="quant-field">
+                  <span>跟踪止盈激活 (%)</span>
+                  <input
+                    type="number"
+                    className="quant-input"
+                    placeholder="如 15"
+                    min={1}
+                    max={200}
+                    value={trailingActivatePct}
+                    onChange={(e) => setTrailingActivatePct(e.target.value)}
+                  />
+                </label>
+                <label className="quant-field">
+                  <span>高点回落卖出 (%)</span>
+                  <input
+                    type="number"
+                    className="quant-input"
+                    placeholder="如 8"
+                    min={1}
+                    max={50}
+                    value={trailingDrawdownPct}
+                    onChange={(e) => setTrailingDrawdownPct(e.target.value)}
+                  />
+                </label>
+              </div>
+              <label className="flex items-center gap-2 text-xs" style={{ cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={holdPrevLimitUp}
+                  onChange={(e) => setHoldPrevLimitUp(e.target.checked)}
+                  data-testid="quant-bt-hold-limitup-chk"
+                />
+                <span>昨日涨停股调仓日顺延续持</span>
+              </label>
+              <label className="quant-field">
+                <span>闲置现金停泊</span>
+                <select
+                  className="quant-select"
+                  value={cashParkingMode}
+                  onChange={(e) => setCashParkingMode(e.target.value as typeof cashParkingMode)}
+                  data-testid="quant-bt-cash-parking-select"
+                >
+                  <option value="none">不停泊（0% 收益）</option>
+                  <option value="rf_rate">按无风险利率日计息</option>
+                  <option value="etf">停泊至货币/国债 ETF</option>
+                </select>
+              </label>
+              {cashParkingMode === 'etf' && (
+                <label className="quant-field">
+                  <span>停泊 ETF 代码</span>
+                  <input
+                    className="quant-input"
+                    value={cashParkingSymbol}
+                    onChange={(e) => setCashParkingSymbol(e.target.value)}
+                    placeholder="511880.XSHG"
+                  />
+                </label>
+              )}
+            </div>
+          </details>
         </div>
 
         <div className="quant-rail-actions">

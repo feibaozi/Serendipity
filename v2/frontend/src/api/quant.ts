@@ -594,6 +594,30 @@ export interface QuantFactorCombineConfig {
   drop_invalid_ic_threshold?: number | null;
 }
 
+export interface QuantHardFilterConfig {
+  enable_guojiutiao_basic?: boolean;
+  min_pe_ttm?: number | null;
+  max_pe_ttm?: number | null;
+  min_market_cap?: number | null;
+  max_market_cap?: number | null;
+  min_listed_days?: number;
+  exclude_star_market?: boolean;
+  exclude_bj_market?: boolean;
+  exclude_chinext?: boolean;
+}
+
+export interface QuantTimingOverlayConfig {
+  mode: 'none' | 'thermometer' | 'causal_hmm' | 'vol_rsrs' | 'market_breadth' | 'macro_erp';
+  benchmark_code?: string;
+  rsrs_window?: number;
+  rsrs_zscore_window?: number;
+  rsrs_buy_threshold?: number;
+  rsrs_sell_threshold?: number;
+  breadth_ma_window?: number;
+  min_exposure?: number;
+  max_exposure?: number;
+}
+
 export interface QuantDeclarativeStrategyConfig {
   universe_id: string;
   combine_config: QuantFactorCombineConfig;
@@ -612,6 +636,11 @@ export interface QuantDeclarativeStrategyConfig {
     | 'risk_parity'
     | 'black_litterman';
   max_single_weight: number;
+  max_industry_weight?: number | null;
+  max_stocks_per_industry?: number | null;
+  hard_filters?: QuantHardFilterConfig;
+  empty_months?: number[];
+  timing_overlay?: QuantTimingOverlayConfig | null;
   exclude_st?: boolean;
   exclude_suspended?: boolean;
   exclude_one_word_limit?: boolean;
@@ -725,6 +754,8 @@ export interface QuantBacktestCostDrag {
   stamp_duty_pct: number;
   slippage_pct: number;
   avg_cash_ratio: number | null;
+  cash_parking_yuan?: number;
+  cash_parking_return_contrib?: number;
 }
 
 export interface QuantBacktestIsOosSplit {
@@ -998,6 +1029,12 @@ export function runQuantBacktest(payload: {
   risk_free_rate?: number;
   strategy_profile?: QuantStrategyProfile;
   oos_split_date?: string | null;
+  stock_stop_loss_pct?: number | null;
+  trailing_stop_activate_pct?: number | null;
+  trailing_stop_drawdown_pct?: number | null;
+  hold_prev_limit_up?: boolean;
+  cash_parking_mode?: 'none' | 'rf_rate' | 'etf';
+  cash_parking_symbol?: string | null;
 }) {
   return postJson<QuantBacktestRunItem>('/api/v2/quant/backtests/run', payload);
 }

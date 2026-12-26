@@ -155,6 +155,11 @@ export const BacktestRigorPanels: React.FC<BacktestRigorPanelsProps> = ({ kpis }
               佣金 {fmtPct(costDrag?.commission_pct, 2)} · 印花税 {fmtPct(costDrag?.stamp_duty_pct, 2)} · 滑点{' '}
               {fmtPct(costDrag?.slippage_pct, 2)}
             </small>
+            {costDrag?.cash_parking_return_contrib !== undefined && costDrag.cash_parking_return_contrib > 0 && (
+              <small style={{ color: '#10b981' }}>
+                闲置现金停泊贡献：+{fmtPct(costDrag.cash_parking_return_contrib, 2)}
+              </small>
+            )}
           </div>
 
           {/* Data Sanity Audit */}

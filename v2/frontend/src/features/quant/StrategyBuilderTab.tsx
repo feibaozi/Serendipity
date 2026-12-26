@@ -93,6 +93,24 @@ export function StrategyBuilderTab({
   const [blBullSymbol, setBlBullSymbol] = useState('600519.XSHG');
   const [blConfidence, setBlConfidence] = useState(0.6);
 
+  // Package QR3/QR4: PIT hard filters, industry caps, pluggable 5-in-1 timing & empty months
+  const [enableGuojiutiao, setEnableGuojiutiao] = useState(false);
+  const [excludeStar, setExcludeStar] = useState(false);
+  const [excludeChinext, setExcludeChinext] = useState(false);
+  const [excludeBj, setExcludeBj] = useState(true);
+  const [minListedDays, setMinListedDays] = useState(60);
+  const [minPeTtm, setMinPeTtm] = useState<string>('');
+  const [maxPeTtm, setMaxPeTtm] = useState<string>('');
+  const [maxIndustryWeightPct, setMaxIndustryWeightPct] = useState<string>('');
+  const [maxStocksPerInd, setMaxStocksPerInd] = useState<string>('');
+  const [timingMode, setTimingMode] = useState<'none' | 'thermometer' | 'causal_hmm' | 'vol_rsrs' | 'market_breadth' | 'macro_erp'>('thermometer');
+  const [timingMinExpPct, setTimingMinExpPct] = useState(20);
+  const [emptyMonths, setEmptyMonths] = useState<number[]>([]);
+
+  const toggleEmptyMonth = (m: number) => {
+    setEmptyMonths((prev) => (prev.includes(m) ? prev.filter((x) => x !== m) : [...prev, m].sort((a, b) => a - b)));
+  };
+
   const handleImportFactorCart = useCallback(() => {
     if (factorCart.length === 0) return;
     setSelectedFactorIds(factorCart);
@@ -206,7 +224,24 @@ export function StrategyBuilderTab({
         hold_rank_limit: Math.max(holdRankLimit, buyRankLimit),
         weighting_method: weightingMethod,
         max_single_weight: Math.max(0.01, Math.min(0.5, maxSingleWeightPct / 100)),
-        use_regime_scaler: useRegimeScaler,
+        max_industry_weight: maxIndustryWeightPct ? Math.max(0.05, Math.min(1.0, Number(maxIndustryWeightPct) / 100)) : null,
+        max_stocks_per_industry: maxStocksPerInd ? Math.max(1, Math.round(Number(maxStocksPerInd))) : null,
+        hard_filters: {
+          enable_guojiutiao_basic: enableGuojiutiao,
+          exclude_star_market: excludeStar,
+          exclude_chinext: excludeChinext,
+          exclude_bj_market: excludeBj,
+          min_listed_days: Math.max(0, minListedDays),
+          min_pe_ttm: minPeTtm.trim() ? Number(minPeTtm) : null,
+          max_pe_ttm: maxPeTtm.trim() ? Number(maxPeTtm) : null,
+        },
+        empty_months: emptyMonths,
+        timing_overlay: {
+          mode: useRegimeScaler ? timingMode : 'none',
+          min_exposure: Math.max(0, Math.min(1, timingMinExpPct / 100)),
+          max_exposure: 1.0,
+        },
+        use_regime_scaler: useRegimeScaler && timingMode !== 'none',
         optimizer_config:
           weightingMethod === 'mvo_cvxpy'
             ? {
@@ -617,14 +652,138 @@ export function StrategyBuilderTab({
               onChange={(e) => setUseRegimeScaler(e.target.checked)}
             />
             <span>
-              启用 Serendipity 市场温度计仓位缩放
-              <ParamHelpTip
-                label="市场温度计仓位缩放"
-                hint="根据 Serendipity 市场环境温度计（冰点/过热/下行趋势）动态缩放总权益仓位，在熊市下跌段主动降仓防深回撤。"
-                recommended="稳健型策略建议开启"
-              />
+              启用因果择时仓位外挂（5 选 1）
             </span>
           </label>
+
+          {/* Collapsible QR4: PIT Hard Filters & New Nine Articles */}
+          <details className="quant-field" style={{ border: '1px solid var(--border-subtle)', borderRadius: 8, padding: '6px 8px' }}>
+            <summary style={{ cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>
+              🛡️ PIT 硬过滤与新国九条排雷
+            </summary>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+              <label className="flex items-center gap-2 text-xs" style={{ cursor: 'pointer' }}>
+                <input type="checkbox" checked={enableGuojiutiao} onChange={(e) => setEnableGuojiutiao(e.target.checked)} data-testid="quant-strat-guojiutiao-chk" />
+                <span>新国九条基础排雷（营收&gt;1亿 &amp; 净利&gt;0 &amp; 扣非ROE&gt;0）</span>
+              </label>
+              <div className="flex flex-wrap gap-3 text-xs">
+                <label className="flex items-center gap-1" style={{ cursor: 'pointer' }}>
+                  <input type="checkbox" checked={excludeStar} onChange={(e) => setExcludeStar(e.target.checked)} />
+                  <span>剔科创688</span>
+                </label>
+                <label className="flex items-center gap-1" style={{ cursor: 'pointer' }}>
+                  <input type="checkbox" checked={excludeChinext} onChange={(e) => setExcludeChinext(e.target.checked)} />
+                  <span>剔创业300</span>
+                </label>
+                <label className="flex items-center gap-1" style={{ cursor: 'pointer' }}>
+                  <input type="checkbox" checked={excludeBj} onChange={(e) => setExcludeBj(e.target.checked)} />
+                  <span>剔北交所</span>
+                </label>
+              </div>
+              <div className="quant-rail-row-2">
+                <label className="quant-field">
+                  <span>PE-TTM 下限</span>
+                  <input type="number" className="quant-input" placeholder="如 0" value={minPeTtm} onChange={(e) => setMinPeTtm(e.target.value)} />
+                </label>
+                <label className="quant-field">
+                  <span>PE-TTM 上限</span>
+                  <input type="number" className="quant-input" placeholder="如 50" value={maxPeTtm} onChange={(e) => setMaxPeTtm(e.target.value)} />
+                </label>
+              </div>
+              <label className="quant-field">
+                <span>最少上市天数</span>
+                <input type="number" className="quant-input" min={0} max={1000} value={minListedDays} onChange={(e) => setMinListedDays(Number(e.target.value) || 0)} />
+              </label>
+            </div>
+          </details>
+
+          {/* Collapsible QR4: SW L1 Industry Risk Caps */}
+          <details className="quant-field" style={{ border: '1px solid var(--border-subtle)', borderRadius: 8, padding: '6px 8px' }}>
+            <summary style={{ cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>
+              ⚖️ 申万行业风控（通用配权生效）
+            </summary>
+            <div className="quant-rail-row-2" style={{ marginTop: 8 }}>
+              <label className="quant-field">
+                <span>单行业权重上限 (%)</span>
+                <input
+                  type="number"
+                  className="quant-input"
+                  min={5}
+                  max={100}
+                  placeholder="不限"
+                  value={maxIndustryWeightPct}
+                  onChange={(e) => setMaxIndustryWeightPct(e.target.value)}
+                  data-testid="quant-strat-max-ind-weight"
+                />
+              </label>
+              <label className="quant-field">
+                <span>单行业最多只数</span>
+                <input
+                  type="number"
+                  className="quant-input"
+                  min={1}
+                  max={50}
+                  placeholder="不限"
+                  value={maxStocksPerInd}
+                  onChange={(e) => setMaxStocksPerInd(e.target.value)}
+                  data-testid="quant-strat-max-ind-stocks"
+                />
+              </label>
+            </div>
+          </details>
+
+          {/* Collapsible QR4: 5-in-1 Pluggable Timing Overlay & Empty Months */}
+          <details className="quant-field" style={{ border: '1px solid var(--border-subtle)', borderRadius: 8, padding: '6px 8px' }}>
+            <summary style={{ cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>
+              🧭 可插拔择时外挂槽（5 选 1）与空仓月
+            </summary>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+              <label className="quant-field">
+                <span>因果择时外挂</span>
+                <select
+                  className="quant-select"
+                  value={timingMode}
+                  onChange={(e) => setTimingMode(e.target.value as typeof timingMode)}
+                  data-testid="quant-strat-timing-select"
+                >
+                  <option value="thermometer">市场环境温度计（默认 5 档）</option>
+                  <option value="causal_hmm">因果前向滤波 HMM (3 态)</option>
+                  <option value="vol_rsrs">成交量加权右偏 RSRS (N=18, M=200)</option>
+                  <option value="market_breadth">全市场宽度（站上 MA20 占比）</option>
+                  <option value="macro_erp">宏观 ERP 10Y 因果分位</option>
+                  <option value="none">关闭择时（满仓 100%）</option>
+                </select>
+              </label>
+              <label className="quant-field">
+                <span>防守底仓下限 (%)</span>
+                <input
+                  type="number"
+                  className="quant-input"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={timingMinExpPct}
+                  onChange={(e) => setTimingMinExpPct(Math.max(0, Math.min(100, Number(e.target.value) || 0)))}
+                />
+              </label>
+              <div className="quant-field">
+                <span>空仓月（如 1月/4月 财报季避险）</span>
+                <div className="flex flex-wrap gap-1">
+                  {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      className={`quant-chip-btn ${emptyMonths.includes(m) ? 'quant-chip-active' : ''}`}
+                      style={{ padding: '2px 6px', fontSize: 11 }}
+                      onClick={() => toggleEmptyMonth(m)}
+                    >
+                      {m}月
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </details>
         </div>
 
         <div className="quant-rail-actions">
