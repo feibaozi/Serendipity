@@ -2,13 +2,17 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import * as echarts from 'echarts';
 import {
   AlertOctagon,
+  ArrowRight,
+  ArrowUpRight,
   BarChart3,
+  GitCompareArrows,
   LineChart,
   Play,
   RefreshCw,
   ShieldAlert,
   TrendingUp,
 } from 'lucide-react';
+import type { CompareCarryContext } from '../../api/stocks';
 import {
   fetchQuantBacktestBlockedOrders,
   fetchQuantBacktestBrinson,
@@ -31,6 +35,7 @@ import {
 } from '../../api/quant';
 import { QuantProSvgChart } from './QuantProSvgChart';
 import { toast } from '../../components/ui';
+import { useBackgroundTasks } from '../shell/backgroundTasks';
 import { HedgeAndAssetPanel } from './HedgeAndAssetPanel';
 import { CopilotPostmortemCard } from './CopilotPostmortemCard';
 import { MetricBenchmarkBadge } from './QuantMetricHint';
@@ -40,6 +45,9 @@ import { evaluateBacktestVerdict } from './quantVerdictEngine';
 interface BacktestLabTabProps {
   initialStrategyId?: string;
   refreshTick: number;
+  onSendRunToAttribution?: (runId: string) => void;
+  onOpenStock?: (symbol: string) => void;
+  onCarryToCompare?: (ctx: CompareCarryContext) => void;
 }
 
 const CURVE_PALETTE = ['#3b82f6', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6'];
@@ -76,7 +84,14 @@ function QuantSvgChart({
   );
 }
 
-export function BacktestLabTab({ initialStrategyId, refreshTick }: BacktestLabTabProps) {
+export function BacktestLabTab({
+  initialStrategyId,
+  refreshTick,
+  onSendRunToAttribution,
+  onOpenStock,
+  onCarryToCompare,
+}: BacktestLabTabProps) {
+  const bgTasks = useBackgroundTasks();
   const [strategies, setStrategies] = useState<QuantStrategyListItem[]>([]);
   const [runs, setRuns] = useState<QuantBacktestRunItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -211,6 +226,13 @@ export function BacktestLabTab({ initialStrategyId, refreshTick }: BacktestLabTa
       return;
     }
     setRunning(true);
+    const taskId = bgTasks.registerTask({
+      id: `quant_bt:${strategyId}:${Date.now()}`,
+      kind: 'quant_job',
+      title: `回测：${strategyId} (${engineType === 'event_astock' ? '高保真' : '向量化'})`,
+      stageText: '正在执行回测撮合与归因统计…',
+      targetView: 'quant',
+    });
     try {
       const res = await runQuantBacktest({
         strategy_id: strategyId,
@@ -220,6 +242,9 @@ export function BacktestLabTab({ initialStrategyId, refreshTick }: BacktestLabTa
         execution_price_mode: priceMode,
         exclude_unlock_30d_ratio_gt: excludeUnlockGt ? Number(excludeUnlockGt) : null,
       });
+      bgTasks.completeTask(taskId, {
+        stageText: `回测完成 · 总收益 ${fmtPct(res.kpis.total_return)} · 夏普 ${fmtNum(res.kpis.sharpe_annual)}`,
+      });
       toast.success(
         `回测完成 (${res.engine_type === 'event_astock' ? 'A股高保真' : '极速向量化'}): 总收益 ${fmtPct(res.kpis.total_return)} · 夏普 ${fmtNum(res.kpis.sharpe_annual)}`,
       );
@@ -227,10 +252,41 @@ export function BacktestLabTab({ initialStrategyId, refreshTick }: BacktestLabTa
       setCheckedRunIds((prev) => [res.run_id, ...prev.filter((id) => id !== res.run_id)].slice(0, 5));
       await loadBase();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '回测执行失败');
+      const msg = err instanceof Error ? err.message : '回测执行失败';
+      bgTasks.failTask(taskId, msg);
+      toast.error(msg);
     } finally {
       setRunning(false);
     }
+  };
+
+  const handleCarryPositionsOrTradesToCompare = () => {
+    if (!onCarryToCompare || !primaryRun) return;
+    const rawSyms =
+      detailTab === 'trades'
+        ? tradesData.items.map((t) => t.instrument_id)
+        : detailTab === 'blocked'
+          ? blockedData.items.map((b) => b.instrument_id)
+          : positionsData.items.map((p) => p.instrument_id);
+    const unique = Array.from(new Set(rawSyms.filter(Boolean)));
+    if (unique.length === 0) {
+      toast.info('当前明细表暂无可带入对比的标的');
+      return;
+    }
+    const endD = primaryRun.end_date || undefined;
+    let startD: string | undefined;
+    if (endD && /^\d{4}-\d{2}-\d{2}$/.test(endD)) {
+      const dt = new Date(`${endD}T00:00:00Z`);
+      dt.setUTCDate(dt.getUTCDate() - 90);
+      startD = dt.toISOString().slice(0, 10);
+    }
+    onCarryToCompare({
+      symbols: unique,
+      freq: '1d',
+      startDate: startD,
+      endDate: endD,
+      benchmark: primaryRun.benchmark_code || undefined,
+    });
   };
 
   const toggleRunChecked = (runId: string) => {
@@ -530,9 +586,25 @@ export function BacktestLabTab({ initialStrategyId, refreshTick }: BacktestLabTa
       {/* Right Bento Results Canvas */}
       <div className="sp-bento-12" data-testid="quant-backtest-canvas">
         {/* Row 0 (12-col): Deterministic 0-LLM Backtest Verdict Banner */}
-        {verdict && (
+        {verdict && primaryRun && (
           <div className="sp-col-12">
-            <QuantVerdictBanner report={verdict} testId="quant-bt-verdict-banner" />
+            <QuantVerdictBanner
+              report={verdict}
+              testId="quant-bt-verdict-banner"
+              actions={
+                onSendRunToAttribution ? (
+                  <button
+                    type="button"
+                    className="quant-btn quant-btn-primary"
+                    onClick={() => onSendRunToAttribution(primaryRun.run_id)}
+                    data-testid="quant-bt-send-attribution-btn"
+                  >
+                    <span>送入防过拟合与归因体检</span>
+                    <ArrowRight size={13} />
+                  </button>
+                ) : undefined
+              }
+            />
           </div>
         )}
 
@@ -761,6 +833,18 @@ export function BacktestLabTab({ initialStrategyId, refreshTick }: BacktestLabTa
                 >
                   最新持仓 ({positionsData.total})
                 </button>
+                {onCarryToCompare && (
+                  <button
+                    type="button"
+                    className="quant-btn"
+                    onClick={handleCarryPositionsOrTradesToCompare}
+                    data-testid="quant-bt-carry-compare-btn"
+                    title="将当前表格标的批量送入 04 通用多标的自由对比工作台（支持 ← 返回保活）"
+                  >
+                    <GitCompareArrows size={12} />
+                    <span>批量带入 04 多标的对比 →</span>
+                  </button>
+                )}
               </div>
             </div>
 
@@ -826,7 +910,21 @@ export function BacktestLabTab({ initialStrategyId, refreshTick }: BacktestLabTa
                     {tradesData.items.map((t, i) => (
                       <tr key={`${t.trade_day}-${t.instrument_id}-${i}`}>
                         <td>{t.trade_day}</td>
-                        <td>{t.instrument_id}</td>
+                        <td>
+                          {onOpenStock ? (
+                            <button
+                              type="button"
+                              className="inline-flex items-center gap-0.5 font-mono text-left border-0 bg-transparent p-0 cursor-pointer hover:underline"
+                              style={{ color: 'var(--accent)' }}
+                              onClick={() => onOpenStock(t.instrument_id)}
+                            >
+                              <span>{t.instrument_id}</span>
+                              <ArrowUpRight size={11} />
+                            </button>
+                          ) : (
+                            t.instrument_id
+                          )}
+                        </td>
                         <td>{t.side}</td>
                         <td>{t.filled_qty}</td>
                         <td>{fmtNum(t.fill_price, 3)}</td>
@@ -857,7 +955,22 @@ export function BacktestLabTab({ initialStrategyId, refreshTick }: BacktestLabTa
                     {positionsData.items.map((p, i) => (
                       <tr key={`${p.trade_day}-${p.instrument_id}-${i}`}>
                         <td>{p.trade_day}</td>
-                        <td>{p.instrument_id}</td>
+                        <td>
+                          {onOpenStock ? (
+                            <button
+                              type="button"
+                              className="inline-flex items-center gap-0.5 font-mono text-left border-0 bg-transparent p-0 cursor-pointer hover:underline"
+                              style={{ color: 'var(--accent)' }}
+                              onClick={() => onOpenStock(p.instrument_id)}
+                              data-testid={`quant-bt-pos-stock-${p.instrument_id}`}
+                            >
+                              <span>{p.instrument_id}</span>
+                              <ArrowUpRight size={11} />
+                            </button>
+                          ) : (
+                            p.instrument_id
+                          )}
+                        </td>
                         <td>{p.shares}</td>
                         <td>{p.market_value.toLocaleString('zh-CN', { maximumFractionDigits: 2 })}</td>
                         <td>{fmtPct(p.weight)}</td>

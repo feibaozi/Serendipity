@@ -33,17 +33,27 @@ import {
 import { MlModelDrawer } from './MlModelDrawer';
 import { MultiPodPanel } from './MultiPodPanel';
 import { FrontierNumericalAndBlPanel } from './FrontierNumericalAndBlPanel';
+import { ParamHelpTip } from './QuantMetricHint';
+import {
+  buildAutoStrategyId,
+  QUANT_STRATEGY_PRESETS,
+  type QuantStrategyPreset,
+} from './quantPresets';
 
 interface StrategyBuilderTabProps {
   universes: { builtins: QuantUniverseItem[]; customs: QuantUniverseItem[] };
   refreshTick: number;
   onSendToBacktest: (strategyId: string) => void;
+  factorCart?: string[];
+  importCartSignal?: number;
 }
 
 export function StrategyBuilderTab({
   universes,
   refreshTick,
   onSendToBacktest,
+  factorCart = [],
+  importCartSignal = 0,
 }: StrategyBuilderTabProps) {
   const [strategies, setStrategies] = useState<QuantStrategyListItem[]>([]);
   const [factors, setFactors] = useState<QuantFactorListItem[]>([]);
@@ -63,8 +73,8 @@ export function StrategyBuilderTab({
     `class MomentumSdkStrategy(BaseEventStrategy):\n    def initialize(self, ctx):\n        ctx.user_data["rebal"] = 0\n\n    def handle_bar(self, ctx, bar_slice):\n        if ctx.user_data["rebal"] % 5 == 0:\n            top = sorted(bar_slice.keys())[:10]\n            w = 0.9 / max(1, len(top))\n            for inst in top:\n                ctx.order_target_percent(inst, w, reason="sdk_rebal")\n        ctx.user_data["rebal"] += 1\n`,
   );
 
-  // Builder form state
-  const [strategyId, setStrategyId] = useState('strat_val_mom_q2');
+  // Builder form state (maxSingleWeightPct & maxIndustryDevPct stored as intuitive % numbers)
+  const [strategyId, setStrategyId] = useState(() => buildAutoStrategyId('strat_val_mom'));
   const [strategyName, setStrategyName] = useState('价值动量多因子策略');
   const [description, setDescription] = useState('双因子对称正交 + 买卖 Rank Buffer 降换手 + 市场温度计仓位缩放');
   const [sourceKind, setSourceKind] = useState<'in_house' | 'academic_paper' | 'broker_report' | 'paid_vendor'>('in_house');
@@ -77,11 +87,54 @@ export function StrategyBuilderTab({
   const [buyRankLimit, setBuyRankLimit] = useState(25);
   const [holdRankLimit, setHoldRankLimit] = useState(40);
   const [weightingMethod, setWeightingMethod] = useState<QuantDeclarativeStrategyConfig['weighting_method']>('inv_volatility');
-  const [maxSingleWeight, setMaxSingleWeight] = useState(0.08);
+  const [maxSingleWeightPct, setMaxSingleWeightPct] = useState(8);
   const [useRegimeScaler, setUseRegimeScaler] = useState(true);
-  const [maxIndustryDev, setMaxIndustryDev] = useState(0.05);
+  const [maxIndustryDevPct, setMaxIndustryDevPct] = useState(5);
   const [blBullSymbol, setBlBullSymbol] = useState('600519.XSHG');
   const [blConfidence, setBlConfidence] = useState(0.6);
+
+  const handleImportFactorCart = useCallback(() => {
+    if (factorCart.length === 0) return;
+    setSelectedFactorIds(factorCart);
+    setStrategyId(buildAutoStrategyId('strat_cart'));
+    setStrategyName(`候选篮 ${factorCart.length} 因子组合策略`);
+    toast.success(`已从候选篮导入 ${factorCart.length} 个因子并生成防重名策略 ID`);
+  }, [factorCart]);
+
+  useEffect(() => {
+    if (importCartSignal > 0 && factorCart.length > 0) {
+      setSelectedFactorIds(factorCart);
+      setStrategyId(buildAutoStrategyId('strat_cart'));
+      setStrategyName(`候选篮 ${factorCart.length} 因子组合策略`);
+    }
+  }, [importCartSignal, factorCart]);
+
+  const handleApplyPreset = (preset: QuantStrategyPreset) => {
+    const registeredIds = new Set(factors.map((f) => f.factor_id));
+    const matched = preset.preferredFactorIds.filter((id) => registeredIds.has(id));
+    const finalFactors =
+      matched.length > 0
+        ? matched
+        : factors.length > 0
+          ? factors.slice(0, Math.min(2, factors.length)).map((f) => f.factor_id)
+          : preset.preferredFactorIds;
+    setStrategyId(buildAutoStrategyId(preset.idPrefix));
+    setStrategyName(preset.defaultName);
+    setDescription(preset.description);
+    setUniverseId(preset.universeId);
+    setSelectedFactorIds(finalFactors);
+    setCombineMethod(preset.combineMethod === 'manual' || preset.combineMethod === 'half_life_ic' ? 'equal' : preset.combineMethod);
+    setOrthogonalize(preset.orthogonalize);
+    setRebalanceFreq(preset.rebalanceFreq);
+    setTopN(preset.topN);
+    setBuyRankLimit(preset.buyRankLimit);
+    setHoldRankLimit(preset.holdRankLimit);
+    setWeightingMethod(preset.weightingMethod);
+    setMaxSingleWeightPct(preset.maxSingleWeightPct);
+    setMaxIndustryDevPct(preset.maxIndustryDevPct);
+    setUseRegimeScaler(preset.useRegimeScaler);
+    toast.success(`已套用预设「${preset.title}」并生成防重名策略 ID`);
+  };
 
   const loadList = useCallback(async () => {
     setLoading(true);
@@ -152,11 +205,15 @@ export function StrategyBuilderTab({
         buy_rank_limit: buyRankLimit,
         hold_rank_limit: Math.max(holdRankLimit, buyRankLimit),
         weighting_method: weightingMethod,
-        max_single_weight: maxSingleWeight,
+        max_single_weight: Math.max(0.01, Math.min(0.5, maxSingleWeightPct / 100)),
         use_regime_scaler: useRegimeScaler,
         optimizer_config:
           weightingMethod === 'mvo_cvxpy'
-            ? { risk_aversion: 2.0, max_industry_dev: maxIndustryDev, allow_relaxation: true }
+            ? {
+                risk_aversion: 2.0,
+                max_industry_dev: Math.max(0.01, Math.min(0.5, maxIndustryDevPct / 100)),
+                allow_relaxation: true,
+              }
             : {},
         bl_views:
           weightingMethod === 'black_litterman' && blBullSymbol.trim()
@@ -211,6 +268,37 @@ export function StrategyBuilderTab({
           <div className="quant-card-title" style={{ fontSize: 14 }}>
             <Plus size={15} />
             <span>声明式策略配比 / 风控编辑器</span>
+          </div>
+        </div>
+
+        {/* 3 Zero-LLM Scenario Presets */}
+        <div className="space-y-1.5" data-testid="quant-strategy-presets">
+          <div className="text-[11px] font-semibold" style={{ color: 'var(--fg-muted)' }}>
+            一键套用场景预设（0-LLM · 自动防重名）
+          </div>
+          <div className="grid grid-cols-1 gap-1.5">
+            {QUANT_STRATEGY_PRESETS.map((preset) => (
+              <button
+                key={preset.presetId}
+                type="button"
+                className="text-left rounded-lg border px-2.5 py-1.5 transition-colors cursor-pointer"
+                style={{
+                  borderColor: 'var(--border-subtle)',
+                  background: 'var(--bg-elevated, rgba(148, 163, 184, 0.06))',
+                  color: 'var(--fg-primary)',
+                }}
+                onClick={() => handleApplyPreset(preset)}
+                data-testid={`quant-preset-${preset.presetId}`}
+              >
+                <div className="flex items-center justify-between gap-2 text-[11.5px] font-semibold">
+                  <span>{preset.title}</span>
+                  <span className="quant-badge">{preset.tag}</span>
+                </div>
+                <div className="text-[10.5px] mt-0.5" style={{ color: 'var(--fg-muted)' }}>
+                  {preset.subtitle}
+                </div>
+              </button>
+            ))}
           </div>
         </div>
 
@@ -285,10 +373,23 @@ export function StrategyBuilderTab({
 
           {/* Factor Multi-Select */}
           <div className="quant-field">
-            <span>
-              <Layers size={12} style={{ display: 'inline', marginRight: 4 }} />
-              选择合成因子（已选 {selectedFactorIds.length} 个）
-            </span>
+            <div className="flex items-center justify-between gap-2">
+              <span>
+                <Layers size={12} style={{ display: 'inline', marginRight: 4 }} />
+                选择合成因子（已选 {selectedFactorIds.length} 个）
+              </span>
+              {factorCart.length > 0 && (
+                <button
+                  type="button"
+                  className="quant-btn quant-btn-primary"
+                  style={{ padding: '2px 8px', fontSize: 11 }}
+                  onClick={handleImportFactorCart}
+                  data-testid="quant-import-cart-btn"
+                >
+                  导入候选篮 ({factorCart.length})
+                </button>
+              )}
+            </div>
             <div className="quant-factor-picker" style={{ maxHeight: 112 }}>
               {factors.map((f) => {
                 const active = selectedFactorIds.includes(f.factor_id);
@@ -308,7 +409,14 @@ export function StrategyBuilderTab({
 
           <div className="quant-rail-row-2">
             <label className="quant-field">
-              <span>多因子加权 (≤T)</span>
+              <span>
+                多因子加权 (≤T)
+                <ParamHelpTip
+                  label="多因子合成加权"
+                  hint="决定多个因子合成为总分时的权重分配方式；滚动 ICIR 会自动给近期更稳的因子更高权重（严格仅用 ≤T 历史）。"
+                  recommended="等权合成 / 滚动 ICIR"
+                />
+              </span>
               <select
                 className="quant-select"
                 value={combineMethod}
@@ -322,7 +430,14 @@ export function StrategyBuilderTab({
             </label>
 
             <label className="quant-field">
-              <span>横截面正交化</span>
+              <span>
+                横截面正交化
+                <ParamHelpTip
+                  label="横截面正交化"
+                  hint="去除多因子之间的共线性重叠，避免两个相似因子被重复加倍计分；对称正交（Löwdin）对因子顺序不敏感。"
+                  recommended="对称正交 Löwdin"
+                />
+              </span>
               <select
                 className="quant-select"
                 value={orthogonalize}
@@ -351,7 +466,14 @@ export function StrategyBuilderTab({
             </label>
 
             <label className="quant-field">
-              <span>组合配权规则</span>
+              <span>
+                组合配权规则
+                <ParamHelpTip
+                  label="组合配权规则"
+                  hint="选出目标股票池后如何分配资金权重：波动率倒数与 HRP 可自动压低高波标的权重以控回撤，MVO 支持行业偏离硬约束。"
+                  recommended="波动率倒数 1/σ 或 HRP"
+                />
+              </span>
               <select
                 className="quant-select"
                 value={weightingMethod}
@@ -372,16 +494,27 @@ export function StrategyBuilderTab({
 
           {weightingMethod === 'mvo_cvxpy' && (
             <label className="quant-field">
-              <span>申万一级行业偏离上限 (±δ_ind)</span>
-              <input
-                type="number"
-                step={0.01}
-                min={0.01}
-                max={0.5}
-                className="quant-input"
-                value={maxIndustryDev}
-                onChange={(e) => setMaxIndustryDev(Number(e.target.value) || 0.05)}
-              />
+              <span>
+                申万一级行业偏离上限 (%)
+                <ParamHelpTip
+                  label="最大行业偏离 (%)"
+                  hint="组合相对基准指数在单个申万一级行业上的最大超配/低配比例，越小越接近行业中性。"
+                  recommended="5% ~ 8%"
+                />
+              </span>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="number"
+                  step={1}
+                  min={1}
+                  max={50}
+                  className="quant-input"
+                  value={maxIndustryDevPct}
+                  onChange={(e) => setMaxIndustryDevPct(Math.max(1, Math.min(50, Number(e.target.value) || 5)))}
+                  data-testid="quant-strat-max-ind-pct"
+                />
+                <span className="text-xs font-mono" style={{ color: 'var(--fg-muted)' }}>%</span>
+              </div>
             </label>
           )}
 
@@ -412,7 +545,14 @@ export function StrategyBuilderTab({
 
           <div className="quant-rail-row-2">
             <label className="quant-field">
-              <span>目标持股 / 买入上限</span>
+              <span>
+                目标持股 / 买入上限
+                <ParamHelpTip
+                  label="目标持股数 (Top N)"
+                  hint="每次调仓目标持有的股票只数，新开仓仅买入综合排名前 N 名；数量太少易受单票黑天鹅冲击。"
+                  recommended="20 ~ 35 只"
+                />
+              </span>
               <input
                 type="number"
                 className="quant-input"
@@ -427,7 +567,14 @@ export function StrategyBuilderTab({
               />
             </label>
             <label className="quant-field">
-              <span>持有缓冲 (Buffer)</span>
+              <span>
+                持有缓冲 (Buffer)
+                <ParamHelpTip
+                  label="持仓排名缓冲 (Rank Buffer)"
+                  hint="已持仓股票只要排名未跌出此上限就继续持有，避免排名在边界小幅抖动导致反复无效换手。"
+                  recommended="目标持股数的 1.5 ~ 2 倍"
+                />
+              </span>
               <input
                 type="number"
                 className="quant-input"
@@ -440,16 +587,27 @@ export function StrategyBuilderTab({
           </div>
 
           <label className="quant-field">
-            <span>单股权重硬上限</span>
-            <input
-              type="number"
-              step={0.01}
-              min={0.01}
-              max={0.5}
-              className="quant-input"
-              value={maxSingleWeight}
-              onChange={(e) => setMaxSingleWeight(Number(e.target.value) || 0.1)}
-            />
+            <span>
+              单股权重硬上限 (%)
+              <ParamHelpTip
+                label="单票权重上限 (%)"
+                hint="任意单只股票的最高仓位占比，用来控制个股暴雷或连续跌停对组合净值的最大拖累。"
+                recommended="5% ~ 10%"
+              />
+            </span>
+            <div className="flex items-center gap-1.5">
+              <input
+                type="number"
+                step={1}
+                min={1}
+                max={50}
+                className="quant-input"
+                value={maxSingleWeightPct}
+                onChange={(e) => setMaxSingleWeightPct(Math.max(1, Math.min(50, Number(e.target.value) || 8)))}
+                data-testid="quant-strat-max-single-pct"
+              />
+              <span className="text-xs font-mono" style={{ color: 'var(--fg-muted)' }}>%</span>
+            </div>
           </label>
 
           <label className="flex items-center gap-2 text-xs" style={{ cursor: 'pointer', padding: '2px 0' }}>
@@ -458,7 +616,14 @@ export function StrategyBuilderTab({
               checked={useRegimeScaler}
               onChange={(e) => setUseRegimeScaler(e.target.checked)}
             />
-            <span>启用 Serendipity 市场温度计仓位缩放</span>
+            <span>
+              启用 Serendipity 市场温度计仓位缩放
+              <ParamHelpTip
+                label="市场温度计仓位缩放"
+                hint="根据 Serendipity 市场环境温度计（冰点/过热/下行趋势）动态缩放总权益仓位，在熊市下跌段主动降仓防深回撤。"
+                recommended="稳健型策略建议开启"
+              />
+            </span>
           </label>
         </div>
 
@@ -515,8 +680,8 @@ export function StrategyBuilderTab({
                 type="button"
                 className="quant-btn"
                 onClick={() => {
-                  setStrategyId(`strat_custom_${Date.now().toString(36).slice(-4)}`);
-                  toast.info('已生成新策略 ID，可在左侧编辑器直接冻结注册');
+                  setStrategyId(buildAutoStrategyId('strat_custom'));
+                  toast.info('已生成防重名新策略 ID，可在左侧编辑器直接冻结注册');
                 }}
                 data-testid="quant-open-strategy-drawer"
               >

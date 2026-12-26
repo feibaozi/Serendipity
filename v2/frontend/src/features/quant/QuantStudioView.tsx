@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowRight,
   BarChart3,
   CheckCircle2,
   Cpu,
@@ -9,9 +10,12 @@ import {
   LineChart,
   RefreshCw,
   ShieldAlert,
+  ShoppingBasket,
   Sparkles,
   Wallet,
+  X,
 } from 'lucide-react';
+import type { CompareCarryContext } from '../../api/stocks';
 import {
   fetchQuantPitStatus,
   fetchQuantUniverses,
@@ -50,6 +54,32 @@ export interface QuantStudioViewProps {
   externalTab?: string;
   onTabChange?: (tab: QuantTabKey) => void;
   onOpenTerminal1m?: (symbol: string, tradeDate: string) => void;
+  onOpenStock?: (symbol: string) => void;
+  onCarryToCompare?: (ctx: CompareCarryContext) => void;
+}
+
+const FACTOR_CART_STORAGE_KEY = 'serendipity.quant.factorCart.v1';
+
+function loadInitialFactorCart(): string[] {
+  try {
+    const raw = window.localStorage.getItem(FACTOR_CART_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      return parsed.filter((x): x is string => typeof x === 'string' && x.trim().length > 0);
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return [];
+}
+
+function normalizeQuantSymbol(code: string): string {
+  const s = code.trim().toUpperCase();
+  if (s.endsWith('.XSHE')) return `${s.slice(0, -5)}.SZ`;
+  if (s.endsWith('.XSHG')) return `${s.slice(0, -5)}.SH`;
+  if (s.endsWith('.XBEI') || s.endsWith('.BSE')) return `${s.slice(0, s.lastIndexOf('.'))}.BJ`;
+  return s;
 }
 
 const VALID_QUANT_TABS: ReadonlySet<string> = new Set([
@@ -65,6 +95,8 @@ export default function QuantStudioView({
   externalTab,
   onTabChange,
   onOpenTerminal1m,
+  onOpenStock,
+  onCarryToCompare,
 }: QuantStudioViewProps = {}) {
   const bgTasks = useBackgroundTasks();
   const [activeTab, setActiveTab] = useState<QuantTabKey>(() => {
@@ -86,6 +118,24 @@ export default function QuantStudioView({
     },
     [onTabChange],
   );
+
+  const handleOpenStockNormalized = useCallback(
+    (symbol: string) => {
+      onOpenStock?.(normalizeQuantSymbol(symbol));
+    },
+    [onOpenStock],
+  );
+
+  const handleCarryToCompareNormalized = useCallback(
+    (ctx: CompareCarryContext) => {
+      onCarryToCompare?.({
+        ...ctx,
+        symbols: ctx.symbols.map(normalizeQuantSymbol),
+        benchmark: ctx.benchmark ? normalizeQuantSymbol(ctx.benchmark) : ctx.benchmark,
+      });
+    },
+    [onCarryToCompare],
+  );
   const [pitStatus, setPitStatus] = useState<QuantPitStatus | null>(null);
   const [pitLoading, setPitLoading] = useState(true);
   const [pitRefreshing, setPitRefreshing] = useState(false);
@@ -96,7 +146,70 @@ export default function QuantStudioView({
   });
   const [selectedFactorForEval, setSelectedFactorForEval] = useState<string>('style_value_bp');
   const [selectedStrategyForBacktest, setSelectedStrategyForBacktest] = useState<string>('');
+  const [selectedRunForAttribution, setSelectedRunForAttribution] = useState<string>('');
+  const [selectedStrategyForPaper, setSelectedStrategyForPaper] = useState<string>('');
+  const [factorCart, setFactorCart] = useState<string[]>(() => loadInitialFactorCart());
+  const [importCartSignal, setImportCartSignal] = useState(0);
   const [refreshTick, setRefreshTick] = useState(0);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(FACTOR_CART_STORAGE_KEY, JSON.stringify(factorCart));
+    } catch {
+      // ignore storage errors
+    }
+  }, [factorCart]);
+
+  const handleAddToFactorCart = useCallback((factorId: string) => {
+    const clean = factorId.trim();
+    if (!clean) return;
+    setFactorCart((prev) => {
+      if (prev.includes(clean)) {
+        toast.info(`因子 ${clean} 已在候选篮中`);
+        return prev;
+      }
+      toast.success(`已将 ${clean} 加入策略候选篮（当前 ${prev.length + 1} 个）`);
+      return [...prev, clean];
+    });
+  }, []);
+
+  const handleRemoveFromFactorCart = useCallback((factorId: string) => {
+    setFactorCart((prev) => prev.filter((x) => x !== factorId));
+  }, []);
+
+  const handleClearFactorCart = useCallback(() => {
+    setFactorCart([]);
+  }, []);
+
+  const handleBuildStrategyFromCart = useCallback(
+    (ensureFactorId?: string) => {
+      if (ensureFactorId && ensureFactorId.trim()) {
+        const clean = ensureFactorId.trim();
+        setFactorCart((prev) => (prev.includes(clean) ? prev : [...prev, clean]));
+      }
+      setImportCartSignal((s) => s + 1);
+      handleSelectTab('strategies');
+    },
+    [handleSelectTab],
+  );
+
+  const handleSendRunToAttribution = useCallback(
+    (runId: string) => {
+      if (!runId) return;
+      setSelectedRunForAttribution(runId);
+      handleSelectTab('attribution');
+    },
+    [handleSelectTab],
+  );
+
+  const handleDeployStrategyToPaper = useCallback(
+    (strategyId: string) => {
+      if (!strategyId) return;
+      setSelectedStrategyForPaper(strategyId);
+      handleSelectTab('paper');
+    },
+    [handleSelectTab],
+  );
 
   const loadHeaderData = useCallback(async () => {
     setPitLoading(true);
@@ -269,6 +382,66 @@ export default function QuantStudioView({
         </span>
       </div>
 
+      {/* Factor Cart Compact Strip (shown whenever >= 1 factor is queued) */}
+      {factorCart.length > 0 && (
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs"
+          style={{
+            borderColor: 'var(--accent)',
+            background: 'var(--accent-soft, rgba(56, 189, 248, 0.08))',
+            color: 'var(--fg-primary)',
+          }}
+          data-testid="quant-factor-cart-bar"
+        >
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+            <span className="inline-flex items-center gap-1 font-semibold" style={{ color: 'var(--accent)' }}>
+              <ShoppingBasket size={13} />
+              <span>因子候选篮 ({factorCart.length})</span>
+            </span>
+            {factorCart.map((fid) => (
+              <span
+                key={fid}
+                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-mono border"
+                style={{
+                  borderColor: 'var(--border-subtle)',
+                  background: 'var(--bg-surface, var(--surface-1))',
+                }}
+              >
+                <span>{fid}</span>
+                <button
+                  type="button"
+                  aria-label={`移出 ${fid}`}
+                  onClick={() => handleRemoveFromFactorCart(fid)}
+                  className="border-0 bg-transparent p-0 cursor-pointer inline-flex items-center"
+                  style={{ color: 'var(--fg-muted)' }}
+                >
+                  <X size={11} />
+                </button>
+              </span>
+            ))}
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              className="quant-btn"
+              onClick={handleClearFactorCart}
+              data-testid="quant-factor-cart-clear"
+            >
+              清空
+            </button>
+            <button
+              type="button"
+              className="quant-btn quant-btn-primary"
+              onClick={() => handleBuildStrategyFromCart()}
+              data-testid="quant-factor-cart-build-btn"
+            >
+              <span>带入策略构建器</span>
+              <ArrowRight size={12} />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Tab Content (Lazy-Mount + Keep-Alive) */}
       <KeepAlivePane active={activeTab === 'factors'} paneId="quant-factors">
         <FactorRegistryTab
@@ -286,6 +459,9 @@ export default function QuantStudioView({
           refreshTick={refreshTick}
           onUniversesChanged={loadHeaderData}
           onOpenTerminal1m={onOpenTerminal1m}
+          factorCart={factorCart}
+          onAddToFactorCart={handleAddToFactorCart}
+          onBuildStrategyFromCart={handleBuildStrategyFromCart}
         />
       </KeepAlivePane>
 
@@ -294,6 +470,8 @@ export default function QuantStudioView({
           universes={universes}
           refreshTick={refreshTick}
           onSendToBacktest={handleSendStrategyToBacktest}
+          factorCart={factorCart}
+          importCartSignal={importCartSignal}
         />
       </KeepAlivePane>
 
@@ -301,15 +479,27 @@ export default function QuantStudioView({
         <BacktestLabTab
           initialStrategyId={selectedStrategyForBacktest}
           refreshTick={refreshTick}
+          onSendRunToAttribution={handleSendRunToAttribution}
+          onOpenStock={onOpenStock ? handleOpenStockNormalized : undefined}
+          onCarryToCompare={onCarryToCompare ? handleCarryToCompareNormalized : undefined}
         />
       </KeepAlivePane>
 
       <KeepAlivePane active={activeTab === 'attribution'} paneId="quant-attribution">
-        <AttributionAndOverfitTab refreshTick={refreshTick} />
+        <AttributionAndOverfitTab
+          refreshTick={refreshTick}
+          initialRunId={selectedRunForAttribution}
+          onDeployStrategyToPaper={handleDeployStrategyToPaper}
+        />
       </KeepAlivePane>
 
       <KeepAlivePane active={activeTab === 'paper'} paneId="quant-paper">
-        <PaperTradingTab refreshTick={refreshTick} />
+        <PaperTradingTab
+          refreshTick={refreshTick}
+          initialStrategyId={selectedStrategyForPaper}
+          onOpenStock={onOpenStock ? handleOpenStockNormalized : undefined}
+          onCarryToCompare={onCarryToCompare ? handleCarryToCompareNormalized : undefined}
+        />
       </KeepAlivePane>
     </div>
   );

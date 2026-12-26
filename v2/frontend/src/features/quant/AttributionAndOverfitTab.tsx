@@ -3,6 +3,7 @@ import * as echarts from 'echarts';
 import {
   Activity,
   AlertTriangle,
+  ArrowRight,
   BarChart3,
   Grid3X3,
   RefreshCw,
@@ -24,13 +25,17 @@ import {
 } from '../../api/quant';
 import { QuantProSvgChart } from './QuantProSvgChart';
 import { toast } from '../../components/ui';
+import { useBackgroundTasks } from '../shell/backgroundTasks';
 import { CopilotPostmortemCard } from './CopilotPostmortemCard';
 import { MetricBenchmarkBadge } from './QuantMetricHint';
 import QuantVerdictBanner from './QuantVerdictBanner';
 import { evaluateAttributionOverfitVerdict } from './quantVerdictEngine';
+import { QUANT_SWEEP_AXIS_OPTIONS, QUANT_SWEEP_METRIC_OPTIONS } from './quantPresets';
 
 interface AttributionAndOverfitTabProps {
   refreshTick: number;
+  initialRunId?: string;
+  onDeployStrategyToPaper?: (strategyId: string) => void;
 }
 
 function fmtPct(v: number | null | undefined, digits = 2): string {
@@ -50,9 +55,14 @@ function QuantSvgChart({
   return <QuantProSvgChart option={option} height={height} testId={testId} enableZoom={false} />;
 }
 
-export function AttributionAndOverfitTab({ refreshTick }: AttributionAndOverfitTabProps) {
+export function AttributionAndOverfitTab({
+  refreshTick,
+  initialRunId,
+  onDeployStrategyToPaper,
+}: AttributionAndOverfitTabProps) {
+  const bgTasks = useBackgroundTasks();
   const [runs, setRuns] = useState<QuantBacktestRunItem[]>([]);
-  const [selectedRunId, setSelectedRunId] = useState('');
+  const [selectedRunId, setSelectedRunId] = useState(initialRunId || '');
   const [loading, setLoading] = useState(false);
   const [barra, setBarra] = useState<QuantBarraAttributionResponse | null>(null);
   const [brinson, setBrinson] = useState<QuantBrinsonResponse | null>(null);
@@ -60,6 +70,15 @@ export function AttributionAndOverfitTab({ refreshTick }: AttributionAndOverfitT
   const [stress, setStress] = useState<QuantStressTestResponse | null>(null);
   const [sweep, setSweep] = useState<QuantParamSweepResponse | null>(null);
   const [sweeping, setSweeping] = useState(false);
+  const [sweepParamX, setSweepParamX] = useState<string>('top_n');
+  const [sweepParamY, setSweepParamY] = useState<string>('hold_rank_limit');
+  const [sweepMetric, setSweepMetric] = useState<string>('sharpe_annual');
+
+  useEffect(() => {
+    if (initialRunId) {
+      setSelectedRunId(initialRunId);
+    }
+  }, [initialRunId]);
 
   const loadRuns = useCallback(async () => {
     try {
@@ -94,35 +113,50 @@ export function AttributionAndOverfitTab({ refreshTick }: AttributionAndOverfitT
     [barra, cpcv, brinson, sweep, activeRun, stress],
   );
 
-  const handleAnalyzeRun = useCallback(async (rid: string, allRuns: QuantBacktestRunItem[]) => {
-    if (!rid) return;
-    setLoading(true);
-    try {
-      const target = allRuns.find((r) => r.run_id === rid);
-      const siblingIds = target
-        ? allRuns
-            .filter((r) => r.strategy_id === target.strategy_id)
-            .slice(0, 6)
-            .map((r) => r.run_id)
-        : [rid];
-      const [bRes, brRes, cRes, sRes] = await Promise.allSettled([
-        fetchQuantBacktestBarra(rid),
-        fetchQuantBacktestBrinson(rid),
-        runQuantCpcv({ run_ids: siblingIds.length > 0 ? siblingIds : [rid], n_groups: 6, k_test_groups: 2 }),
-        fetchQuantBacktestStressTest(rid),
-      ]);
-      if (bRes.status === 'fulfilled') setBarra(bRes.value);
-      if (brRes.status === 'fulfilled') setBrinson(brRes.value);
-      if (cRes.status === 'fulfilled') setCpcv(cRes.value);
-      if (sRes.status === 'fulfilled') setStress(sRes.value);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const handleAnalyzeRun = useCallback(
+    async (rid: string, allRuns: QuantBacktestRunItem[], trackInTray = false) => {
+      if (!rid) return;
+      setLoading(true);
+      const taskId = trackInTray
+        ? bgTasks.registerTask({
+            id: `quant_cpcv:${rid}:${Date.now()}`,
+            kind: 'quant_job',
+            title: `归因与 CPCV 体检 (${rid.slice(-6)})`,
+            stageText: '正在计算 Barra / Brinson / CPCV 样本外路径…',
+            targetView: 'quant',
+          })
+        : null;
+      try {
+        const target = allRuns.find((r) => r.run_id === rid);
+        const siblingIds = target
+          ? allRuns
+              .filter((r) => r.strategy_id === target.strategy_id)
+              .slice(0, 6)
+              .map((r) => r.run_id)
+          : [rid];
+        const [bRes, brRes, cRes, sRes] = await Promise.allSettled([
+          fetchQuantBacktestBarra(rid),
+          fetchQuantBacktestBrinson(rid),
+          runQuantCpcv({ run_ids: siblingIds.length > 0 ? siblingIds : [rid], n_groups: 6, k_test_groups: 2 }),
+          fetchQuantBacktestStressTest(rid),
+        ]);
+        if (bRes.status === 'fulfilled') setBarra(bRes.value);
+        if (brRes.status === 'fulfilled') setBrinson(brRes.value);
+        if (cRes.status === 'fulfilled') setCpcv(cRes.value);
+        if (sRes.status === 'fulfilled') setStress(sRes.value);
+        if (taskId) bgTasks.completeTask(taskId, { stageText: '归因与 CPCV 体检完成' });
+      } catch (err) {
+        if (taskId) bgTasks.failTask(taskId, err instanceof Error ? err.message : '归因计算失败');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [bgTasks],
+  );
 
   useEffect(() => {
     if (selectedRunId) {
-      void handleAnalyzeRun(selectedRunId, runs);
+      void handleAnalyzeRun(selectedRunId, runs, false);
     }
   }, [selectedRunId, runs, handleAnalyzeRun]);
 
@@ -131,20 +165,38 @@ export function AttributionAndOverfitTab({ refreshTick }: AttributionAndOverfitT
       toast.error('请先选择一条已完成的回测运行');
       return;
     }
+    if (sweepParamX === sweepParamY) {
+      toast.error('X 轴与 Y 轴参数不能相同');
+      return;
+    }
+    const xOpt = QUANT_SWEEP_AXIS_OPTIONS.find((a) => a.paramName === sweepParamX) ?? QUANT_SWEEP_AXIS_OPTIONS[0];
+    const yOpt = QUANT_SWEEP_AXIS_OPTIONS.find((a) => a.paramName === sweepParamY) ?? QUANT_SWEEP_AXIS_OPTIONS[1];
     setSweeping(true);
+    const taskId = bgTasks.registerTask({
+      id: `quant_sweep:${activeRun.strategy_id}:${Date.now()}`,
+      kind: 'quant_job',
+      title: `2D 参数扫描：${xOpt.paramName} × ${yOpt.paramName}`,
+      stageText: `正在扫描 ${xOpt.defaultValues.length}×${yOpt.defaultValues.length} 参数网格…`,
+      targetView: 'quant',
+    });
     try {
       const res = await runQuantParamSweep({
         strategy_id: activeRun.strategy_id,
-        param_x_name: 'top_n',
-        param_x_values: [15, 25, 35],
-        param_y_name: 'hold_rank_limit',
-        param_y_values: [25, 40, 55],
-        metric: 'sharpe_annual',
+        param_x_name: xOpt.paramName,
+        param_x_values: xOpt.defaultValues,
+        param_y_name: yOpt.paramName,
+        param_y_values: yOpt.defaultValues,
+        metric: sweepMetric,
       });
       setSweep(res);
+      bgTasks.completeTask(taskId, {
+        stageText: `扫描完成 · 参数高原得分 ${res.plateau.plateau_score.toFixed(2)}`,
+      });
       toast.success(`二维参数扫描完成（已记入不可删账本 +${res.trials_recorded} 次试参）`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '参数扫描失败');
+      const msg = err instanceof Error ? err.message : '参数扫描失败';
+      bgTasks.failTask(taskId, msg);
+      toast.error(msg);
     } finally {
       setSweeping(false);
     }
@@ -335,30 +387,123 @@ export function AttributionAndOverfitTab({ refreshTick }: AttributionAndOverfitT
             <button
               type="button"
               className="quant-btn"
-              onClick={() => void handleAnalyzeRun(selectedRunId, runs)}
+              onClick={() => void handleAnalyzeRun(selectedRunId, runs, true)}
               disabled={loading || !selectedRunId}
             >
               <RefreshCw size={13} />
               <span>{loading ? '计算中…' : '重算归因/CPCV'}</span>
             </button>
-            <button
-              type="button"
-              className="quant-btn quant-btn-primary"
-              onClick={handleRunSweep}
-              disabled={sweeping || !activeRun}
-              data-testid="quant-q3-sweep-btn"
-            >
-              <Grid3X3 size={13} />
-              <span>{sweeping ? '扫描中…' : '运行 3×3 参数热力图'}</span>
-            </button>
           </div>
+        </div>
+
+        {/* 2D Parameter Sweep Self-Selectable Axes & Target Metric Bar */}
+        <div
+          className="flex flex-wrap items-center gap-2 pt-2.5 mt-2 border-t text-xs"
+          style={{ borderColor: 'var(--border-subtle)' }}
+          data-testid="quant-q3-sweep-controls"
+        >
+          <span className="font-semibold" style={{ color: 'var(--fg-muted)' }}>
+            2D 参数热力图轴配置：
+          </span>
+          <label className="inline-flex items-center gap-1">
+            <span style={{ color: 'var(--fg-muted)' }}>X 轴</span>
+            <select
+              className="quant-select"
+              value={sweepParamX}
+              onChange={(e) => {
+                const nextX = e.target.value;
+                setSweepParamX(nextX);
+                if (nextX === sweepParamY) {
+                  const alt = QUANT_SWEEP_AXIS_OPTIONS.find((a) => a.paramName !== nextX);
+                  if (alt) setSweepParamY(alt.paramName);
+                }
+              }}
+              data-testid="quant-q3-sweep-x-select"
+            >
+              {QUANT_SWEEP_AXIS_OPTIONS.map((opt) => (
+                <option key={opt.paramName} value={opt.paramName}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="inline-flex items-center gap-1">
+            <span style={{ color: 'var(--fg-muted)' }}>Y 轴</span>
+            <select
+              className="quant-select"
+              value={sweepParamY}
+              onChange={(e) => {
+                const nextY = e.target.value;
+                setSweepParamY(nextY);
+                if (nextY === sweepParamX) {
+                  const alt = QUANT_SWEEP_AXIS_OPTIONS.find((a) => a.paramName !== nextY);
+                  if (alt) setSweepParamX(alt.paramName);
+                }
+              }}
+              data-testid="quant-q3-sweep-y-select"
+            >
+              {QUANT_SWEEP_AXIS_OPTIONS.map((opt) => (
+                <option key={opt.paramName} value={opt.paramName} disabled={opt.paramName === sweepParamX}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="inline-flex items-center gap-1">
+            <span style={{ color: 'var(--fg-muted)' }}>指标</span>
+            <select
+              className="quant-select"
+              value={sweepMetric}
+              onChange={(e) => setSweepMetric(e.target.value)}
+              data-testid="quant-q3-sweep-metric-select"
+            >
+              {QUANT_SWEEP_METRIC_OPTIONS.map((m) => (
+                <option key={m.value} value={m.value}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            className="quant-btn quant-btn-primary"
+            onClick={handleRunSweep}
+            disabled={sweeping || !activeRun}
+            data-testid="quant-q3-sweep-btn"
+          >
+            <Grid3X3 size={13} />
+            <span>{sweeping ? '扫描中…' : '运行 2D 参数热力图'}</span>
+          </button>
         </div>
       </div>
 
       {/* Deterministic 0-LLM Overfit & Attribution Verdict Banner */}
       {verdict && (
         <div className="sp-col-12">
-          <QuantVerdictBanner report={verdict} testId="quant-attr-verdict-banner" />
+          <QuantVerdictBanner
+            report={verdict}
+            testId="quant-attr-verdict-banner"
+            actions={
+              onDeployStrategyToPaper && activeRun ? (
+                <button
+                  type="button"
+                  className="quant-btn quant-btn-primary"
+                  onClick={() => onDeployStrategyToPaper(activeRun.strategy_id)}
+                  title={
+                    verdict.sampleCappedByAdr19
+                      ? 'ADR-19 提示：当前有效样本 < 250 日，建议仅作原型观察模拟盘'
+                      : '携带当前策略一键进入盘后模拟盘部署'
+                  }
+                  data-testid="quant-attr-deploy-paper-btn"
+                >
+                  <span>
+                    {verdict.sampleCappedByAdr19 ? '部署观察模拟盘（短样本）' : '部署该策略至盘后模拟盘'}
+                  </span>
+                  <ArrowRight size={13} />
+                </button>
+              ) : undefined
+            }
+          />
         </div>
       )}
 

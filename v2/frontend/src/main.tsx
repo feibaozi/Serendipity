@@ -1087,6 +1087,13 @@ function App() {
                     setQuantTabExternal(tab);
                     navHistory.commitNavigation({ view: 'quant', section: 'overview', filters: researchFilters, quantTab: tab }, 'push');
                   }}
+                  onOpenStock={(code) => {
+                    recordFootprint({ id: code, kind: 'stock', label: code, target: code });
+                    pickStock(code);
+                  }}
+                  onCarryToCompare={(ctx) => {
+                    navigateTo('stock', 'compare', { compareContext: ctx });
+                  }}
                   onOpenTerminal1m={(symbol, tradeDate) => {
                     setView('workspace');
                     setSection('terminal');

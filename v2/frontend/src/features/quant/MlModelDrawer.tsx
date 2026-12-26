@@ -15,6 +15,7 @@ import {
 } from '../../api/quant';
 import { QuantProSvgChart } from './QuantProSvgChart';
 import { SlideOverDrawer, toast } from '../../components/ui';
+import { useBackgroundTasks } from '../shell/backgroundTasks';
 
 function MlSvgChart({
   option,
@@ -36,6 +37,7 @@ interface MlModelDrawerProps {
 }
 
 export function MlModelDrawer({ open, onClose, factors, universes }: MlModelDrawerProps) {
+  const bgTasks = useBackgroundTasks();
   const [gpu, setGpu] = useState<QuantGpuStatus | null>(null);
   const [models, setModels] = useState<QuantMlModelItem[]>([]);
   const [track, setTrack] = useState<'tabular' | 'dl'>('tabular');
@@ -87,6 +89,13 @@ export function MlModelDrawer({ open, onClose, factors, universes }: MlModelDraw
       return;
     }
     setTraining(true);
+    const taskId = bgTasks.registerTask({
+      id: `quant_ml:${track}:${Date.now()}`,
+      kind: 'quant_job',
+      title: track === 'tabular' ? `表格 ML 训练 (${tabularFamily})` : `深度学习训练 (${dlArch})`,
+      stageText: `正在训练 ${selectedFeatures.length} 特征防泄露滚动模型…`,
+      targetView: 'quant',
+    });
     try {
       if (track === 'tabular') {
         const res = await trainQuantTabularMl({
@@ -103,6 +112,7 @@ export function MlModelDrawer({ open, onClose, factors, universes }: MlModelDraw
         });
         setTabularResult(res);
         setDlResult(null);
+        bgTasks.completeTask(taskId, { stageText: `表格 ML 完成 · OOS RankIC=${res.oos_rank_ic.toFixed(4)}` });
         toast.success(`表格 ML 训练完成：OOS RankIC=${res.oos_rank_ic.toFixed(4)}`);
       } else {
         const res = await trainQuantDlModel({
@@ -121,13 +131,18 @@ export function MlModelDrawer({ open, onClose, factors, universes }: MlModelDraw
         });
         setDlResult(res);
         setTabularResult(null);
+        bgTasks.completeTask(taskId, {
+          stageText: `深度学习完成 · OOS RankIC=${res.metrics.oos_rank_ic_mean.toFixed(4)}`,
+        });
         toast.success(
           `深度学习 (${dlArch}) 训练完成：OOS RankIC=${res.metrics.oos_rank_ic_mean.toFixed(4)} (${res.metrics.device_used})`,
         );
       }
       void loadStatus();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'AI 模型训练失败');
+      const msg = err instanceof Error ? err.message : 'AI 模型训练失败';
+      bgTasks.failTask(taskId, msg);
+      toast.error(msg);
     } finally {
       setTraining(false);
     }

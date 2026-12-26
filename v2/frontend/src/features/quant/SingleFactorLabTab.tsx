@@ -10,7 +10,7 @@ import {
   VisualMapComponent,
 } from 'echarts/components';
 import { SVGRenderer } from 'echarts/renderers';
-import { BarChart3, Grid3X3, Play, Save } from 'lucide-react';
+import { ArrowRight, BarChart3, Check, Grid3X3, Play, Plus, Save } from 'lucide-react';
 import {
   fetchQuantFactors,
   fetchQuantPreprocessTemplates,
@@ -56,6 +56,9 @@ interface SingleFactorLabTabProps {
   refreshTick: number;
   onUniversesChanged: () => void;
   onOpenTerminal1m?: (symbol: string, tradeDate: string) => void;
+  factorCart?: string[];
+  onAddToFactorCart?: (factorId: string) => void;
+  onBuildStrategyFromCart?: (ensureFactorId?: string) => void;
 }
 
 interface Palette {
@@ -194,6 +197,9 @@ export function SingleFactorLabTab({
   universes,
   refreshTick,
   onOpenTerminal1m,
+  factorCart = [],
+  onAddToFactorCart,
+  onBuildStrategyFromCart,
 }: SingleFactorLabTabProps) {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
@@ -871,7 +877,47 @@ export function SingleFactorLabTab({
               <>
                 {verdict && (
                   <div className="sp-col-12">
-                    <QuantVerdictBanner report={verdict} testId="quant-single-verdict-banner" />
+                    <QuantVerdictBanner
+                      report={verdict}
+                      testId="quant-single-verdict-banner"
+                      actions={
+                        <>
+                          {onAddToFactorCart && (
+                            <button
+                              type="button"
+                              className="quant-btn"
+                              onClick={() => onAddToFactorCart(evalResult.factor_id)}
+                              data-testid="quant-single-add-cart-btn"
+                            >
+                              {factorCart.includes(evalResult.factor_id) ? (
+                                <>
+                                  <Check size={13} />
+                                  <span>已在候选篮</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Plus size={13} />
+                                  <span>加入策略候选篮</span>
+                                </>
+                              )}
+                            </button>
+                          )}
+                          {onBuildStrategyFromCart && (
+                            <button
+                              type="button"
+                              className="quant-btn quant-btn-primary"
+                              onClick={() => onBuildStrategyFromCart(evalResult.factor_id)}
+                              data-testid="quant-single-build-strategy-btn"
+                            >
+                              <span>
+                                {factorCart.length > 0 ? `用候选篮建策略 (${factorCart.length})` : '用此因子建策略'}
+                              </span>
+                              <ArrowRight size={13} />
+                            </button>
+                          )}
+                        </>
+                      }
+                    />
                   </div>
                 )}
 

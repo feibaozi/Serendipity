@@ -7,8 +7,10 @@ import {
   type QuantNlpAlphaCatalogResponse,
 } from '../../api/quant';
 import { toast } from '../../components/ui';
+import { useBackgroundTasks } from '../shell/backgroundTasks';
 
 export function NlpAlphaPanel({ onBuilt }: { onBuilt: () => void }) {
+  const bgTasks = useBackgroundTasks();
   const [catalog, setCatalog] = useState<QuantNlpAlphaCatalogResponse | null>(null);
   const [startDate, setStartDate] = useState('2026-01-01');
   const [endDate, setEndDate] = useState('2026-01-31');
@@ -32,6 +34,13 @@ export function NlpAlphaPanel({ onBuilt }: { onBuilt: () => void }) {
 
   const handleBuild = async () => {
     setBuilding(true);
+    const taskId = bgTasks.registerTask({
+      id: `quant_nlp:${Date.now()}`,
+      kind: 'quant_job',
+      title: `本地 GPU NLP 因子构建 (${startDate} ~ ${endDate})`,
+      stageText: '正在通过离线 Qwen3-Embedding 编码研报与新闻…',
+      targetView: 'quant',
+    });
     try {
       const res = await buildQuantNlpAlphaFactors({
         start_date: startDate,
@@ -42,13 +51,18 @@ export function NlpAlphaPanel({ onBuilt }: { onBuilt: () => void }) {
         max_news: maxNews,
       });
       setLastBuild(res);
+      bgTasks.completeTask(taskId, {
+        stageText: `NLP 构建完成 · 编码 ${res.unique_texts_encoded} 条 (${res.worker_profile.elapsed_seconds}s)`,
+      });
       toast.success(
         `本地 GPU NLP 因子构建完成（${res.worker_profile.elapsed_seconds}s · 峰值显存 ${res.worker_profile.peak_vram_mb} MB）`,
       );
       await loadCatalog();
       onBuilt();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '本地 NLP 因子构建失败');
+      const msg = err instanceof Error ? err.message : '本地 NLP 因子构建失败';
+      bgTasks.failTask(taskId, msg);
+      toast.error(msg);
     } finally {
       setBuilding(false);
     }

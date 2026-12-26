@@ -1,13 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import * as echarts from 'echarts';
 import {
+  ArrowUpRight,
   Copy,
+  GitCompareArrows,
   Play,
   Plus,
   RefreshCw,
   ShieldCheck,
   Wallet,
 } from 'lucide-react';
+import type { CompareCarryContext } from '../../api/stocks';
 import {
   advanceQuantPaperPortfolio,
   deployQuantPaperPortfolio,
@@ -31,6 +34,9 @@ import { evaluatePaperTradingVerdict } from './quantVerdictEngine';
 
 interface PaperTradingTabProps {
   refreshTick: number;
+  initialStrategyId?: string;
+  onOpenStock?: (symbol: string) => void;
+  onCarryToCompare?: (ctx: CompareCarryContext) => void;
 }
 
 function fmtPct(v: number | null | undefined, digits = 2): string {
@@ -50,7 +56,12 @@ function QuantSvgChart({
   return <QuantProSvgChart option={option} height={height} testId={testId} enableZoom={true} />;
 }
 
-export function PaperTradingTab({ refreshTick }: PaperTradingTabProps) {
+export function PaperTradingTab({
+  refreshTick,
+  initialStrategyId,
+  onOpenStock,
+  onCarryToCompare,
+}: PaperTradingTabProps) {
   const [strategies, setStrategies] = useState<QuantStrategyListItem[]>([]);
   const [portfolios, setPortfolios] = useState<QuantPaperPortfolioItem[]>([]);
   const [selectedId, setSelectedId] = useState('');
@@ -61,9 +72,45 @@ export function PaperTradingTab({ refreshTick }: PaperTradingTabProps) {
 
   // Deploy form
   const [name, setName] = useState('多因子盘后模拟组合 #1');
-  const [strategyId, setStrategyId] = useState('');
+  const [strategyId, setStrategyId] = useState(initialStrategyId || '');
   const [initialCapital, setInitialCapital] = useState(1_000_000);
   const [priceMode, setPriceMode] = useState<'next_open' | 'vwap' | 'close'>('next_open');
+
+  useEffect(() => {
+    if (initialStrategyId) {
+      setStrategyId(initialStrategyId);
+      setName(`模拟盘 · ${initialStrategyId}`);
+    }
+  }, [initialStrategyId]);
+
+  const handleCarryPaperToCompare = () => {
+    if (!onCarryToCompare || !detail) return;
+    const rawSyms =
+      subTab === 'pending'
+        ? detail.pending_orders.map((o) => o.instrument_id)
+        : subTab === 'positions'
+          ? detail.positions.map((p) => p.instrument_id)
+          : detail.recent_orders.map((o) => o.instrument_id);
+    const unique = Array.from(new Set(rawSyms.filter(Boolean)));
+    if (unique.length === 0) {
+      toast.info('当前清单暂无可带入对比的标的');
+      return;
+    }
+    const endD = detail.latest_trade_day || undefined;
+    let startD: string | undefined;
+    if (endD && /^\d{4}-\d{2}-\d{2}$/.test(endD)) {
+      const dt = new Date(`${endD}T00:00:00Z`);
+      dt.setUTCDate(dt.getUTCDate() - 90);
+      startD = dt.toISOString().slice(0, 10);
+    }
+    onCarryToCompare({
+      symbols: unique,
+      freq: '1d',
+      startDate: startD,
+      endDate: endD,
+      benchmark: detail.benchmark_code || undefined,
+    });
+  };
 
   const loadBase = useCallback(async () => {
     try {
@@ -282,6 +329,18 @@ export function PaperTradingTab({ refreshTick }: PaperTradingTabProps) {
                   >
                     历史成交与受阻审计 ({detail.recent_orders.length})
                   </button>
+                  {onCarryToCompare && (
+                    <button
+                      type="button"
+                      className="quant-btn"
+                      onClick={handleCarryPaperToCompare}
+                      data-testid="quant-paper-carry-compare-btn"
+                      title="将当前清单标的批量送入 04 通用多标的自由对比工作台做主观排雷"
+                    >
+                      <GitCompareArrows size={12} />
+                      <span>批量带入 04 多标的对比 →</span>
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -304,7 +363,22 @@ export function PaperTradingTab({ refreshTick }: PaperTradingTabProps) {
                         {detail.pending_orders.map((o) => (
                           <tr key={o.order_id}>
                             <td>{o.signal_day}</td>
-                            <td><strong>{o.instrument_id}</strong></td>
+                            <td>
+                              {onOpenStock ? (
+                                <button
+                                  type="button"
+                                  className="inline-flex items-center gap-0.5 font-mono font-semibold text-left border-0 bg-transparent p-0 cursor-pointer hover:underline"
+                                  style={{ color: 'var(--accent)' }}
+                                  onClick={() => onOpenStock(o.instrument_id)}
+                                  data-testid={`quant-paper-pending-stock-${o.instrument_id}`}
+                                >
+                                  <span>{o.instrument_id}</span>
+                                  <ArrowUpRight size={11} />
+                                </button>
+                              ) : (
+                                <strong>{o.instrument_id}</strong>
+                              )}
+                            </td>
                             <td>{o.side}</td>
                             <td className="font-mono">{fmtPct(o.target_weight)}</td>
                             <td style={{ fontSize: 11.5 }}>{o.detail}</td>
@@ -334,7 +408,22 @@ export function PaperTradingTab({ refreshTick }: PaperTradingTabProps) {
                       <tbody>
                         {detail.positions.map((p) => (
                           <tr key={p.instrument_id}>
-                            <td><strong>{p.instrument_id}</strong></td>
+                            <td>
+                              {onOpenStock ? (
+                                <button
+                                  type="button"
+                                  className="inline-flex items-center gap-0.5 font-mono font-semibold text-left border-0 bg-transparent p-0 cursor-pointer hover:underline"
+                                  style={{ color: 'var(--accent)' }}
+                                  onClick={() => onOpenStock(p.instrument_id)}
+                                  data-testid={`quant-paper-pos-stock-${p.instrument_id}`}
+                                >
+                                  <span>{p.instrument_id}</span>
+                                  <ArrowUpRight size={11} />
+                                </button>
+                              ) : (
+                                <strong>{p.instrument_id}</strong>
+                              )}
+                            </td>
                             <td className="font-mono">{p.total_shares} / {p.sellable_shares}</td>
                             <td className="font-mono">{p.last_price.toFixed(2)}</td>
                             <td className="font-mono">¥{p.market_value.toLocaleString('zh-CN')}</td>
