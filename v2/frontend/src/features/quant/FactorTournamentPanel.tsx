@@ -89,6 +89,33 @@ function classifyCategory(row: QuantTournamentRow): 'serendipity' | 'style_barra
   return 'other';
 }
 
+function TournamentCorrHeatmap({
+  title,
+  option,
+}: {
+  title: string;
+  option: EChartsCoreOption;
+}) {
+  const ref = useECharts(echarts, option, 'svg');
+  return (
+    <ProChartFrame
+      title={title}
+      exportFilename="quant_tournament_correlation"
+      getEChartsInstance={() => {
+        const el = ref.current;
+        return el ? (echarts.getInstanceByDom(el) as unknown as import('echarts').ECharts | null) : null;
+      }}
+    >
+      {({ isFullscreen }) => (
+        <div
+          ref={ref}
+          style={{ height: isFullscreen ? Math.max(540, window.innerHeight - 150) : 380, width: '100%' }}
+        />
+      )}
+    </ProChartFrame>
+  );
+}
+
 export default function FactorTournamentPanel({
   factorCart,
   onAddToFactorCart,
@@ -277,8 +304,6 @@ export default function FactorTournamentPanel({
       ],
     };
   }, [result, isDark]);
-
-  const heatmapRef = useECharts(echarts, heatmapOption, 'svg');
 
   const highCorrPairs = useMemo(() => {
     if (!result) return [];
@@ -625,21 +650,10 @@ export default function FactorTournamentPanel({
           {/* Correlation Matrix Heatmap (SVG) */}
           {heatmapOption && (
             <div className="quant-card sp-col-12" data-testid="quant-tournament-corr-heatmap">
-              <ProChartFrame
+              <TournamentCorrHeatmap
                 title={`全库因子横截面 Spearman 相关性矩阵（${result.correlation.sample_days} 抽样日 · SVG）`}
-                exportFilename="quant_tournament_correlation"
-                getEChartsInstance={() => {
-                  const el = heatmapRef.current;
-                  return el ? (echarts.getInstanceByDom(el) as unknown as import('echarts').ECharts | null) : null;
-                }}
-              >
-                {({ isFullscreen }) => (
-                  <div
-                    ref={heatmapRef}
-                    style={{ height: isFullscreen ? Math.max(540, window.innerHeight - 150) : 380, width: '100%' }}
-                  />
-                )}
-              </ProChartFrame>
+                option={heatmapOption}
+              />
               {highCorrPairs.length > 0 && (
                 <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]" style={{ color: 'var(--fg-muted)' }}>
                   <strong>高相关冗余对（|corr| ≥ 0.45）：</strong>

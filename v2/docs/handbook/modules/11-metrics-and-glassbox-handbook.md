@@ -309,6 +309,14 @@
   - **ADR-02 与 ADR-19 刚性守卫**：缺失/`null` 指标一律标灰 `缺失` 绝不填 `0` 参与判分；有效样本 `< 250` 交易日时，即使全部指标达标也强制封顶为黄色 `谨慎观察`（ADR-19 短样本原型）；模拟盘 `< 5` 个跟踪交易日默认提示温和观察。
 - **⑤ 源码位置**：[quantVerdictEngine.ts](../../../frontend/src/features/quant/quantVerdictEngine.ts) · [QuantVerdictBanner.tsx](../../../frontend/src/features/quant/QuantVerdictBanner.tsx) · [QuantMetricHint.tsx](../../../frontend/src/features/quant/QuantMetricHint.tsx) · [quantPresets.ts](../../../frontend/src/features/quant/quantPresets.ts)
 
+### 5.6 一键 6 组黄金对照、FWL 向量化中性化留存率与低相关赛马推荐（`QD1–QD4`）
+- **① 定位与只读护栏**：面向 Tab 2 减少重复手动调参的只读批计算体系（`writes_performed = False`、`llm_calls = 0`、`0` 新增表），共享单次 PIT 面板读取与 6 期前向收益计算，锁定标准卫生基线（`MAD 3×` / 保留 NaN / `Z-Score` / `5 组` / 剔 ST·停牌·一字板·上市 `< 60` 日），仍完整保留手工 8 旋钮微调模式。
+- **② 核心数学口径**：
+  - **Frisch-Waugh-Lovell（FWL）向量化行业+市值 OLS 中性化**：按申万一级行业去均值后再对去均值后的 $\ln(\text{market\_cap})$ 做单变量截面回归取残差，与逐日 `[行业哑变量, log_mc]` 全矩阵 OLS 数学严格等价；
+  - **6 组黄金对照与中性化留存率**：同步输出 `all_a_neutral`（基准）、`all_a_raw`（未中性）、`hs300_neutral`、`zz500_neutral`、`zz1000_neutral`、`all_a_rank`（5%–95% 截尾 + Rank 排序稳健组），并定义 $\text{NeutralizationRetention} = \frac{|\text{RankIC}_{\text{neutral}}|}{|\text{RankIC}_{\text{raw}}|}$（$\ge 60\%$ 稳健、$< 35\%$ 提示高风格暴露）；
+  - **6 周期自动寻峰与低相关贪心推荐**：基准组在 `T+1/3/5/10/20/60` 中自动取 $\arg\max |\text{RankICIR}|$ 作为 `best_horizon`；全库赛马在满足 $|\text{RankIC}| \ge 0.015$、$|\text{NW-}t| \ge 1.96$ 与 20bps 费后多空为正的候选中，按 $|\text{RankICIR}|$ 降序贪心挑选最多 3 个满足任意两两横截面 $|\rho_{\text{Spearman}}| < 0.45$ 的低相关优胜组合，并附白话推荐理由。
+- **⑤ 源码位置**：[factor_diagnostic.py](../../../backend/app/quant_studio/factor_diagnostic.py) · [SingleFactorDiagnosticPanel.tsx](../../../frontend/src/features/quant/SingleFactorDiagnosticPanel.tsx) · [FactorTournamentPanel.tsx](../../../frontend/src/features/quant/FactorTournamentPanel.tsx)
+
 ---
 
 ## 六、06 外部参考与 4 类主体人工备注气泡
