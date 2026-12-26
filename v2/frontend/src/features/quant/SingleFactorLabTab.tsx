@@ -10,11 +10,26 @@ import {
   VisualMapComponent,
 } from 'echarts/components';
 import { SVGRenderer } from 'echarts/renderers';
-import { ArrowRight, BarChart3, Check, Grid3X3, Play, Plus, Save } from 'lucide-react';
+import {
+  ArrowRight,
+  BarChart3,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Grid3X3,
+  Lock,
+  Play,
+  Plus,
+  Save,
+  SlidersHorizontal,
+  Trophy,
+  Zap,
+} from 'lucide-react';
 import {
   fetchQuantFactors,
   fetchQuantPreprocessTemplates,
   runQuantCorrelationMatrix,
+  runQuantSingleFactorDiagnostic,
   runQuantSingleFactorEval,
   saveQuantPreprocessTemplate,
   type QuantCorrelationMatrixResponse,
@@ -22,6 +37,7 @@ import {
   type QuantFactorOrthogonalityResponse,
   type QuantPreprocessConfig,
   type QuantPreprocessTemplate,
+  type QuantSingleFactorDiagnosticResponse,
   type QuantSingleFactorEvalResponse,
   type QuantUniverseItem,
 } from '../../api/quant';
@@ -29,10 +45,13 @@ import { useECharts } from '../../components/charts/useECharts';
 import type { EChartsCoreOption } from '../../components/charts/chartRuntimeTypes';
 import { ProChartFrame } from '../../components/charts/pro';
 import { FluidTabs, toast } from '../../components/ui';
+import { useBackgroundTasks } from '../shell/backgroundTasks';
 import { useTheme } from '../theme/ThemeProvider';
 import { EventStudyPanel } from './EventStudyPanel';
+import FactorTournamentPanel from './FactorTournamentPanel';
 import { MetricBenchmarkBadge } from './QuantMetricHint';
 import QuantVerdictBanner from './QuantVerdictBanner';
+import SingleFactorDiagnosticPanel from './SingleFactorDiagnosticPanel';
 import { evaluateSingleFactorVerdict } from './quantVerdictEngine';
 
 const FactorOrthogonalityGlassBoxCard = lazy(() => import('./FactorOrthogonalityGlassBoxCard'));
@@ -204,8 +223,9 @@ export function SingleFactorLabTab({
   const { theme } = useTheme();
   const isDark = theme === 'dark';
   const palette = useMemo(() => getPalette(isDark), [isDark]);
+  const bgTasks = useBackgroundTasks();
 
-  const [labMode, setLabMode] = useState<'factor' | 'corr' | 'event_study'>('factor');
+  const [labMode, setLabMode] = useState<'diagnostic' | 'tournament' | 'factor' | 'corr_event'>('diagnostic');
   const [factors, setFactors] = useState<QuantFactorListItem[]>([]);
   const [templates, setTemplates] = useState<QuantPreprocessTemplate[]>([]);
   const [factorId, setFactorId] = useState(initialFactorId || 'style_value_bp');
@@ -213,6 +233,14 @@ export function SingleFactorLabTab({
   const [primaryHorizon, setPrimaryHorizon] = useState(5);
   const [nQuantiles, setNQuantiles] = useState(5);
   const [navMode, setNavMode] = useState<'equal_weight' | 'cap_weight'>('equal_weight');
+
+  // One-click full-dimension diagnostic state
+  const [diagIncludeOrtho, setDiagIncludeOrtho] = useState(true);
+  const [diagWindowMode, setDiagWindowMode] = useState<'5y' | 'all'>('5y');
+  const [hygieneExpanded, setHygieneExpanded] = useState(false);
+  const [diagRunning, setDiagRunning] = useState(false);
+  const [diagResult, setDiagResult] = useState<QuantSingleFactorDiagnosticResponse | null>(null);
+  const [diagError, setDiagError] = useState<string | null>(null);
 
   const [running, setRunning] = useState(false);
   const [evalResult, setEvalResult] = useState<QuantSingleFactorEvalResponse | null>(null);
@@ -235,7 +263,10 @@ export function SingleFactorLabTab({
   const [corrLoading, setCorrLoading] = useState(false);
 
   useEffect(() => {
-    if (initialFactorId) setFactorId(initialFactorId);
+    if (initialFactorId) {
+      setFactorId(initialFactorId);
+      setLabMode('diagnostic');
+    }
   }, [initialFactorId]);
 
   const loadMeta = useCallback(async () => {
@@ -292,12 +323,81 @@ export function SingleFactorLabTab({
     [factorId, pp, primaryHorizon, nQuantiles],
   );
 
-  // Auto-run once when factors are loaded and no result yet
+  const handleRunDiagnostic = useCallback(
+    async (targetFid?: string) => {
+      const fid = targetFid || factorId;
+      if (!fid) return;
+      setDiagRunning(true);
+      setDiagError(null);
+      const taskId = bgTasks.registerTask({
+        id: `quant_diag:${fid}:${Date.now()}`,
+        kind: 'quant_job',
+        title: `一键全维度体检（${fid}）`,
+        stageText: '正在计算 6 组黄金对照、6 周期寻峰与 183 维正交…',
+        targetView: 'quant',
+      });
+      try {
+        const res = await runQuantSingleFactorDiagnostic({
+          factor_id: fid,
+          auto_peak_horizon: true,
+          include_orthogonality: diagIncludeOrtho,
+          start_date: diagWindowMode === '5y' ? '2022-01-01' : undefined,
+        });
+        setDiagResult(res);
+        bgTasks.completeTask(taskId, {
+          stageText: `体检完成（T+${res.best_horizon} · ${res.elapsed_seconds}s）`,
+        });
+        toast.success(
+          `全维度体检完成（${res.elapsed_seconds}s · 峰值 T+${res.best_horizon} · RankIC=${fmt(res.primary_detail.ic_summary.rank_ic_mean, 4)}）`,
+        );
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        setDiagError(msg);
+        bgTasks.failTask(taskId, msg);
+        toast.error(msg);
+      } finally {
+        setDiagRunning(false);
+      }
+    },
+    [factorId, diagIncludeOrtho, diagWindowMode, bgTasks],
+  );
+
+  const handleDrillDownDiagnostic = useCallback(
+    (targetFid: string) => {
+      setFactorId(targetFid);
+      setLabMode('diagnostic');
+      void handleRunDiagnostic(targetFid);
+    },
+    [handleRunDiagnostic],
+  );
+
+  // Auto-run diagnostic once on first entry when factors load
   useEffect(() => {
-    if (!evalResult && !running && factors.length > 0 && factors.some((f) => f.factor_id === factorId)) {
+    if (
+      labMode === 'diagnostic' &&
+      !diagResult &&
+      !diagRunning &&
+      !diagError &&
+      factors.length > 0 &&
+      factors.some((f) => f.factor_id === factorId)
+    ) {
+      void handleRunDiagnostic(factorId);
+    }
+  }, [labMode, factors, factorId, diagResult, diagRunning, diagError, handleRunDiagnostic]);
+
+  // Auto-run manual single-factor eval only when user enters manual mode without a result
+  useEffect(() => {
+    if (
+      labMode === 'factor' &&
+      !evalResult &&
+      !running &&
+      !evalError &&
+      factors.length > 0 &&
+      factors.some((f) => f.factor_id === factorId)
+    ) {
       void handleRunEval(factorId);
     }
-  }, [factors, factorId, evalResult, running, handleRunEval]);
+  }, [labMode, factors, factorId, evalResult, running, evalError, handleRunEval]);
 
   const handleSaveTemplate = async () => {
     const name = `${pp.universe_id}_${pp.neutralize_industry}_${pp.winsorize_method}`;
@@ -619,26 +719,143 @@ export function SingleFactorLabTab({
     </section>
   );
 
+  const showLeftRail = labMode === 'diagnostic' || labMode === 'factor';
+
   return (
     <div
-      className="sp-workbench-split"
-      style={{ '--sp-rail-w': '332px' } as React.CSSProperties}
+      className={showLeftRail ? 'sp-workbench-split' : 'quant-canvas-stack'}
+      style={showLeftRail ? ({ '--sp-rail-w': '320px' } as React.CSSProperties) : undefined}
       data-testid="quant-single-factor-lab-tab"
     >
-      {/* Left 332px Sticky Control Rail */}
-      <aside
-        className="quant-card quant-rail-card sp-sticky-rail"
-        data-testid="quant-single-control-rail"
-      >
-        <div className="quant-card-header" style={{ marginBottom: 2 }}>
-          <div className="quant-card-title" style={{ fontSize: 14 }}>
-            <BarChart3 size={15} />
-            <span>单因子参数控台</span>
-          </div>
-          <span className="quant-badge quant-badge-neutral">0 LLM</span>
-        </div>
+      {/* Left Sticky Control Rail (Compact in One-Click Diagnostic mode; Full 8-Knob Rail in Manual mode) */}
+      {showLeftRail && (
+        <aside
+          className="quant-card quant-rail-card sp-sticky-rail"
+          data-testid="quant-single-control-rail"
+        >
+          {labMode === 'diagnostic' ? (
+            <>
+              <div className="quant-card-header" style={{ marginBottom: 2 }}>
+                <div className="quant-card-title" style={{ fontSize: 14 }}>
+                  <Zap size={15} />
+                  <span>一键全维度体检</span>
+                </div>
+                <span className="quant-badge quant-badge-neutral">0 LLM</span>
+              </div>
 
-        <div className="quant-rail-form">
+              <div className="quant-rail-form">
+                <div className="quant-field">
+                  <label>待检因子</label>
+                  <select
+                    className="quant-select font-mono"
+                    value={factorId}
+                    onChange={(e) => setFactorId(e.target.value)}
+                    data-testid="quant-eval-factor-select"
+                  >
+                    {factors.map((f) => (
+                      <option key={f.factor_id} value={f.factor_id}>
+                        {f.factor_id} · {f.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="quant-field">
+                  <label>样本区间</label>
+                  <select
+                    className="quant-select"
+                    value={diagWindowMode}
+                    onChange={(e) => setDiagWindowMode(e.target.value as '5y' | 'all')}
+                    data-testid="quant-diag-window-select"
+                  >
+                    <option value="5y">近 5 年跨周期 (2022+ · 推荐)</option>
+                    <option value="all">全历史 PIT 面板</option>
+                  </select>
+                </div>
+
+                <div className="quant-field">
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={diagIncludeOrtho}
+                      onChange={(e) => setDiagIncludeOrtho(e.target.checked)}
+                      data-testid="quant-diag-ortho-checkbox"
+                    />
+                    <span>同步执行 183 维传统因子防换皮扫描</span>
+                  </label>
+                </div>
+
+                {diagError && (
+                  <div className="quant-badge quant-badge-err" style={{ padding: '6px 10px', borderRadius: 8, whiteSpace: 'normal' }}>
+                    {diagError}
+                  </div>
+                )}
+
+                <div className="quant-rail-actions">
+                  <button
+                    type="button"
+                    className="quant-btn quant-btn-primary quant-btn-block"
+                    onClick={() => void handleRunDiagnostic()}
+                    disabled={diagRunning || !factorId}
+                    data-testid="quant-run-diagnostic-btn"
+                  >
+                    <Zap size={13} />
+                    <span>{diagRunning ? '6 组对照 + 正交计算中…' : '一键运行全维度体检'}</span>
+                  </button>
+                </div>
+
+                {/* Collapsible Locked Standard Hygiene Defaults */}
+                <div
+                  className="rounded-lg border p-2.5 space-y-2"
+                  style={{ borderColor: 'var(--border-subtle)', background: 'var(--bg-subtle)' }}
+                  data-testid="quant-diag-hygiene-accordion"
+                >
+                  <button
+                    type="button"
+                    className="w-full flex items-center justify-between text-xs font-semibold"
+                    style={{ color: 'var(--fg-secondary)' }}
+                    onClick={() => setHygieneExpanded((prev) => !prev)}
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <Lock size={12} />
+                      <span>标准卫生条件（已自动锁定）</span>
+                    </span>
+                    {hygieneExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                  </button>
+                  {hygieneExpanded && (
+                    <ul className="text-[11px] space-y-1 pl-1" style={{ color: 'var(--fg-muted)' }}>
+                      <li>• 去极值：MAD 3×（截尾稳健组用 5%–95%）</li>
+                      <li>• 缺失策略：保留 NaN（ADR-02 绝不填 0）</li>
+                      <li>• 标准化：Z-Score（对照含 Rank 排序组）</li>
+                      <li>• 分层组数：5 组（EW / VW 双口径）</li>
+                      <li>• 交易过滤：剔 ST / 停牌 / 一字板 / 上市&lt;60日</li>
+                      <li>• 持有期：T+1/3/5/10/20/60 自动寻峰</li>
+                    </ul>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  className="quant-btn quant-btn-block"
+                  onClick={() => setLabMode('factor')}
+                  data-testid="quant-switch-to-manual-btn"
+                >
+                  <SlidersHorizontal size={13} />
+                  <span>需要微调旋钮？切至高级自定义 →</span>
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="quant-card-header" style={{ marginBottom: 2 }}>
+                <div className="quant-card-title" style={{ fontSize: 14 }}>
+                  <BarChart3 size={15} />
+                  <span>单因子参数控台</span>
+                </div>
+                <span className="quant-badge quant-badge-neutral">0 LLM</span>
+              </div>
+
+              <div className="quant-rail-form">
           <div className="quant-field">
             <label>待检因子</label>
             <select
@@ -846,35 +1063,70 @@ export function SingleFactorLabTab({
             <span>存为预处理模板</span>
           </button>
         </div>
+            </>
+          )}
       </aside>
+      )}
 
       {/* Right Bento Results Canvas */}
       <div className="quant-canvas-stack" data-testid="quant-single-canvas">
-        {/* Compact Mode Switcher Strip */}
+        {/* Compact 4-Mode Switcher Strip */}
         <div className="quant-top-strip" data-testid="quant-single-mode-strip">
-          <FluidTabs<'factor' | 'corr' | 'event_study'>
+          <FluidTabs<'diagnostic' | 'tournament' | 'factor' | 'corr_event'>
             options={[
-              { id: 'factor', label: '横截面单因子检验', icon: <BarChart3 size={13} /> },
-              { id: 'corr', label: '多因子相关性矩阵', icon: <Grid3X3 size={13} /> },
-              { id: 'event_study', label: '事件研究 CAR & 1m→1d', icon: <Grid3X3 size={13} /> },
+              { id: 'diagnostic', label: '⚡ 一键全维度体检', icon: <Zap size={13} /> },
+              { id: 'tournament', label: '🏆 全因子一键赛马', icon: <Trophy size={13} /> },
+              { id: 'factor', label: '🎛 高级自定义单因子', icon: <SlidersHorizontal size={13} /> },
+              { id: 'corr_event', label: '📊 相关性与事件研究', icon: <Grid3X3 size={13} /> },
             ]}
             value={labMode}
             onChange={setLabMode}
-            ariaLabel="单因子与事件研究切换"
+            ariaLabel="单因子检验模式切换"
             layoutId="quant-single-lab-mode"
             size="sm"
           />
-          {evalResult && (
+          {labMode === 'diagnostic' && diagResult && (
+            <span style={{ fontSize: 11.5, color: 'var(--fg-muted)' }} className="font-mono">
+              {diagResult.factor_id} · 峰值 T+{diagResult.best_horizon} · {diagResult.start_date} ~ {diagResult.end_date}
+            </span>
+          )}
+          {labMode === 'factor' && evalResult && (
             <span style={{ fontSize: 11.5, color: 'var(--fg-muted)' }} className="font-mono">
               {evalResult.factor_id} · T+{evalResult.primary_horizon} · {evalResult.start_date} ~ {evalResult.end_date}
             </span>
           )}
         </div>
 
-        {labMode === 'event_study' ? (
-          <EventStudyPanel />
-        ) : labMode === 'corr' ? (
-          <div className="sp-bento-12">{correlationCard}</div>
+        {labMode === 'diagnostic' ? (
+          diagResult ? (
+            <SingleFactorDiagnosticPanel
+              diagnostic={diagResult}
+              factorCart={factorCart}
+              onAddToFactorCart={onAddToFactorCart}
+              onBuildStrategyFromCart={onBuildStrategyFromCart}
+              onOpenTerminal1m={onOpenTerminal1m}
+            />
+          ) : (
+            <section className="quant-card sp-col-12">
+              <div className="quant-empty">
+                {diagRunning
+                  ? '正在共享读取 PIT 面板并一次性计算 6 组黄金对照、6 周期自动寻峰与 183 维正交照妖镜…'
+                  : '请在左侧选择待检因子并点击「一键运行全维度体检」。'}
+              </div>
+            </section>
+          )
+        ) : labMode === 'tournament' ? (
+          <FactorTournamentPanel
+            factorCart={factorCart}
+            onAddToFactorCart={onAddToFactorCart}
+            onBuildStrategyFromCart={onBuildStrategyFromCart}
+            onDrillDownDiagnostic={handleDrillDownDiagnostic}
+          />
+        ) : labMode === 'corr_event' ? (
+          <div className="space-y-4">
+            <div className="sp-bento-12">{correlationCard}</div>
+            <EventStudyPanel />
+          </div>
         ) : (
           <div className="sp-bento-12">
             {/* Row 1 (12-col): Compact KPI Strip */}
