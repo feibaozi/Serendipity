@@ -39,15 +39,18 @@ const LEVEL_STYLES: Record<
 export interface MetricBenchmarkBadgeProps {
   metric?: MetricBenchmarkEval | null;
   compact?: boolean;
+  prefix?: string;
 }
 
 /**
  * Inline KPI benchmark indicator: status dot + concise reference range + hover/focus plain-language tooltip.
  */
-export function MetricBenchmarkBadge({ metric, compact = false }: MetricBenchmarkBadgeProps) {
+export function MetricBenchmarkBadge({ metric, compact = false, prefix }: MetricBenchmarkBadgeProps) {
   const [open, setOpen] = useState(false);
   if (!metric) return null;
   const st = LEVEL_STYLES[metric.level];
+  const displayStatus =
+    metric.level === 'neutral' && metric.formattedValue !== '缺失/待计算' ? '参考' : st.label;
   const shortRef = metric.referenceRange.split('·')[0]?.trim() || metric.referenceRange;
 
   return (
@@ -61,7 +64,7 @@ export function MetricBenchmarkBadge({ metric, compact = false }: MetricBenchmar
       <span
         tabIndex={0}
         role="note"
-        aria-label={`${metric.label}：${st.label}，参考 ${metric.referenceRange}。${metric.plainHint}`}
+        aria-label={`${metric.label}：${displayStatus}，参考 ${metric.referenceRange}。${metric.plainHint}`}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium leading-tight cursor-help outline-none focus:ring-1"
@@ -75,7 +78,9 @@ export function MetricBenchmarkBadge({ metric, compact = false }: MetricBenchmar
           className="inline-block w-1.5 h-1.5 rounded-full shrink-0"
           style={{ background: st.dot }}
         />
-        <span className="shrink-0 font-semibold">{st.label}</span>
+        <span className="shrink-0 font-semibold">
+          {prefix ? `${prefix} ${displayStatus}` : displayStatus}
+        </span>
         {!compact && (
           <span className="truncate max-w-[140px]" style={{ color: 'var(--fg-secondary)' }}>
             · {shortRef}

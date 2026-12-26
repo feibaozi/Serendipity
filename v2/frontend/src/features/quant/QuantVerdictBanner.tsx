@@ -220,12 +220,16 @@ export default function QuantVerdictBanner({
                 <tbody>
                   {metricList.map((m) => {
                     const rm = ROW_STATUS_META[m.level];
+                    const rowLabel =
+                      m.level === 'neutral' && m.formattedValue !== '缺失/待计算'
+                        ? '⚪ 参考'
+                        : rm.label;
                     return (
                       <tr key={m.key}>
                         <td className="font-semibold whitespace-nowrap">{m.label}</td>
                         <td className="font-mono whitespace-nowrap">{m.formattedValue}</td>
                         <td className="whitespace-nowrap font-semibold" style={{ color: rm.color }}>
-                          {rm.label}
+                          {rowLabel}
                         </td>
                         <td className="font-mono text-[11px]" style={{ color: 'var(--fg-secondary)' }}>
                           {m.referenceRange}

@@ -4,6 +4,7 @@ import type {
   QuantBrinsonResponse,
   QuantCapacityResponse,
   QuantCpcvResponse,
+  QuantFactorListItem,
   QuantFactorOrthogonalityResponse,
   QuantPaperPortfolioDetail,
   QuantParamSweepResponse,
@@ -104,7 +105,15 @@ function badgeForLevel(level: OverallVerdictLevel): string {
 export function evaluateSingleFactorVerdict(
   evalData: QuantSingleFactorEvalResponse,
   orthoData?: QuantFactorOrthogonalityResponse | null,
+  factorMeta?: Pick<QuantFactorListItem, 'category' | 'compute_mode' | 'source_kind'> | null,
 ): QuantVerdictReport {
+  const fidLower = (evalData.factor_id || '').toLowerCase();
+  const isTraditionalBaseline =
+    fidLower.startsWith('style_') ||
+    factorMeta?.category === 'style_barra' ||
+    factorMeta?.compute_mode === 'qdc_native' ||
+    factorMeta?.source_kind === 'paid_vendor';
+
   const ic = evalData.ic_summary;
   const mono = evalData.quantiles?.monotonicity;
   const topTurn = evalData.quantiles?.turnover?.top_mean;
@@ -283,15 +292,22 @@ export function evaluateSingleFactorVerdict(
     label: '183 维正交残差留存',
     formattedValue: fmtPct(retention, 1),
     level:
-      retention == null
+      retention == null || isTraditionalBaseline
         ? 'neutral'
         : retention >= 0.5
           ? 'good'
           : retention >= 0.25
             ? 'warn'
             : 'bad',
-    referenceRange: '≥ 50% 独立增量 · 25%~50% 观察 · < 25% 疑似换皮',
-    plainHint: '剥离 183 维传统因子中最像的 Top 3 后，剩余纯增量 IC 的留存比例',
+    referenceRange: isTraditionalBaseline
+      ? '传统基准/风格因子（豁免换皮红牌，仅供共线性参考）'
+      : '≥ 50% 独立增量 · 25%~50% 观察 · < 25% 疑似换皮',
+    plainHint: isTraditionalBaseline
+      ? '本因子本身属于传统风格/基准因子，与 183 维传统库高重合属正常现象，结果仅用于多因子合成排共线性'
+      : '剥离 183 维传统因子中最像的 Top 3 后，剩余纯增量 IC 的留存比例',
+    reason: isTraditionalBaseline
+      ? '传统基础/风格因子豁免换皮红牌判定'
+      : undefined,
   };
 
   // 9. 183-dim OLS R2
@@ -300,15 +316,22 @@ export function evaluateSingleFactorVerdict(
     label: 'Top 3 传统因子解释 R²',
     formattedValue: fmtPct(meanOlsR2, 1),
     level:
-      meanOlsR2 == null
+      meanOlsR2 == null || isTraditionalBaseline
         ? 'neutral'
         : meanOlsR2 <= 0.3
           ? 'good'
           : meanOlsR2 <= 0.6
             ? 'warn'
             : 'bad',
-    referenceRange: '≤ 30% 低重叠 · 30%~60% 中等 · > 60% 高度雷同',
-    plainHint: 'R² 过高说明当前因子大部分截面方差可由传统因子线性拼出',
+    referenceRange: isTraditionalBaseline
+      ? '传统基准/风格因子（豁免换皮红牌，仅供共线性参考）'
+      : '≤ 30% 低重叠 · 30%~60% 中等 · > 60% 高度雷同',
+    plainHint: isTraditionalBaseline
+      ? '高 R² 仅表明其归属于对应传统风格族，用于提醒多因子合成时避免重复叠加同类风格'
+      : 'R² 过高说明当前因子大部分截面方差可由传统因子线性拼出',
+    reason: isTraditionalBaseline
+      ? '传统基础/风格因子豁免换皮红牌判定'
+      : undefined,
   };
 
   const highlights: string[] = [];
@@ -329,8 +352,13 @@ export function evaluateSingleFactorVerdict(
   if (ls20Ann != null && ls20Ann > 0.05) {
     highlights.push(`扣 20bps 费后多空年化 ${fmtSignedPct(ls20Ann, 1)}，能覆盖常见双边摩擦`);
   }
-  if (retention != null && retention >= 0.5) {
+  if (!isTraditionalBaseline && retention != null && retention >= 0.5) {
     highlights.push(`183 维正交剥离后仍留存 ${fmtPct(retention, 1)} 独立 Alpha 增量`);
+  }
+  if (isTraditionalBaseline && orthoReady) {
+    highlights.push(
+      `传统基础/风格因子（已豁免换皮红牌，183 维 OLS R² ${fmtPct(meanOlsR2, 1)} 仅作多因子共线性参考）`,
+    );
   }
 
   const isReverseFactor = isNum(ic?.rank_ic_mean) && ic.rank_ic_mean < -0.02;
@@ -340,12 +368,18 @@ export function evaluateSingleFactorVerdict(
     );
   }
 
-  const isSkinSwapRed = orthoReady && retention != null && retention < 0.25 && meanOlsR2 != null && meanOlsR2 > 0.6;
+  const isSkinSwapRed =
+    !isTraditionalBaseline &&
+    orthoReady &&
+    retention != null &&
+    retention < 0.25 &&
+    meanOlsR2 != null &&
+    meanOlsR2 > 0.6;
   if (isSkinSwapRed) {
     warnings.push(
       `183 维照妖镜命中疑似换皮：Top 3 传统因子 OLS R² 达 ${fmtPct(meanOlsR2, 1)} 且剥离后残差留存仅 ${fmtPct(retention, 1)}`,
     );
-  } else if (orthoReady && retention != null && retention < 0.5) {
+  } else if (!isTraditionalBaseline && orthoReady && retention != null && retention < 0.5) {
     warnings.push(
       `与传统因子存在一定共线性（残差留存 ${fmtPct(retention, 1)}），建议在策略组合层开启对称正交`,
     );
@@ -419,7 +453,9 @@ export function evaluateSingleFactorVerdict(
     headline = '核心 IC / 统计检验指标缺失，暂无法给出可靠性判定。';
     actionAdvice = '请检查所选股票池与日期区间是否覆盖足够有效样本后重新运行检验。';
   } else if (level === 'usable') {
-    headline = `因子信号强度、稳定性与统计显著性均达 A 股实战门槛${orthoReady ? '且通过 183 维防换皮核验' : ''}，建议纳入多因子策略池。`;
+    headline = isTraditionalBaseline
+      ? '传统基础/风格因子信号强度、稳定性与统计显著性均达实战门槛（已豁免换皮拦截），适合作为基础风格纳入策略池。'
+      : `因子信号强度、稳定性与统计显著性均达 A 股实战门槛${orthoReady ? '且通过 183 维防换皮核验' : ''}，建议纳入多因子策略池。`;
     actionAdvice = isReverseFactor
       ? '可将本因子加入策略候选篮，注意在策略配置中把因子方向设为 -1（反向做多低值组），随后进入回测与防过拟合体检。'
       : '可将本因子加入策略候选篮或直接构建策略，进一步通过高保真 A 股事件回测与 CPCV 样本外检验。';

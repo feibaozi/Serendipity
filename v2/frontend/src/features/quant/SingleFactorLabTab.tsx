@@ -219,9 +219,14 @@ export function SingleFactorLabTab({
   const [orthoResult, setOrthoResult] = useState<QuantFactorOrthogonalityResponse | null>(null);
   const [evalError, setEvalError] = useState<string | null>(null);
 
+  const activeFactorMeta = useMemo(
+    () => (evalResult ? factors.find((f) => f.factor_id === evalResult.factor_id) ?? null : null),
+    [evalResult, factors],
+  );
+
   const verdict = useMemo(
-    () => (evalResult ? evaluateSingleFactorVerdict(evalResult, orthoResult) : null),
-    [evalResult, orthoResult],
+    () => (evalResult ? evaluateSingleFactorVerdict(evalResult, orthoResult, activeFactorMeta) : null),
+    [evalResult, orthoResult, activeFactorMeta],
   );
 
   // Correlation matrix state
@@ -928,7 +933,7 @@ export function SingleFactorLabTab({
                     <small>Normal IC {fmt(evalResult.ic_summary.ic_mean, 4)} · 胜率 {fmtPct(evalResult.ic_summary.rank_ic_win_rate, 1)}</small>
                     <div className="flex flex-wrap gap-1">
                       <MetricBenchmarkBadge metric={verdict?.metrics.rank_ic_mean} />
-                      <MetricBenchmarkBadge metric={verdict?.metrics.rank_ic_win_rate} compact />
+                      <MetricBenchmarkBadge metric={verdict?.metrics.rank_ic_win_rate} compact prefix="胜率" />
                     </div>
                   </div>
                   <div className="quant-kpi-card">
@@ -937,7 +942,7 @@ export function SingleFactorLabTab({
                     <small>Newey-West t = {fmt(evalResult.ic_summary.rank_ic_nw_t, 2)} (p={fmt(evalResult.ic_summary.rank_ic_nw_p, 4)})</small>
                     <div className="flex flex-wrap gap-1">
                       <MetricBenchmarkBadge metric={verdict?.metrics.rank_icir} />
-                      <MetricBenchmarkBadge metric={verdict?.metrics.rank_ic_nw_t} compact />
+                      <MetricBenchmarkBadge metric={verdict?.metrics.rank_ic_nw_t} compact prefix="t值" />
                     </div>
                   </div>
                   <div className="quant-kpi-card">
