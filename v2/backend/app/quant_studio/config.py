@@ -31,6 +31,20 @@ BROAD_INDEX_SPECS: dict[str, tuple[str, str, str]] = {
 ALIAS_TO_INDEX_CODE: dict[str, str] = {
     alias.upper(): code for code, (alias, _, _) in BROAD_INDEX_SPECS.items()
 }
+# Common English index aliases (e.g. CSI500 <-> ZZ500, CSI300 <-> HS300)
+ALIAS_TO_INDEX_CODE.update(
+    {
+        "CSI300": "000300",
+        "CSI500": "000905",
+        "CSI800": "000906",
+        "CSI1000": "000852",
+        "CSI2000": "932000",
+        "CSIA500": "000510",
+        "SSE50": "000016",
+        "SSE180": "000010",
+        "STAR50": "000688",
+    }
+)
 for _code in BROAD_INDEX_SPECS:
     ALIAS_TO_INDEX_CODE[_code] = _code
     ALIAS_TO_INDEX_CODE[f"{_code}.XSHG"] = _code
