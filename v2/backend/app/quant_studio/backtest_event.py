@@ -42,6 +42,7 @@ def load_corporate_actions(
     *,
     instruments: set[str] | None = None,
     config: QuantStudioConfig | None = None,
+    audit_out: dict[str, int] | None = None,
 ) -> dict[str, dict[str, CorporateAction]]:
     """Read deduplicated ex-dividend corporate actions from read-only ``QDCData/cn_dividend``."""
     qcfg = config or get_quant_config()
@@ -93,6 +94,8 @@ def load_corporate_actions(
         ypx_f = float(ypx) if ypx is not None and math.isfinite(float(ypx)) else 0.0
         dy_f = float(dy) if dy is not None and math.isfinite(float(dy)) else 0.0
         if (ypx_f > 0.0 and cps_f > ypx_f * 0.50) or (dy_f > 50.0):
+            if cps_f > 0.0 and audit_out is not None:
+                audit_out["corrupt_dividends_blocked"] = audit_out.get("corrupt_dividends_blocked", 0) + 1
             cps_f = 0.0
         if br_f > 5.0:
             br_f = 0.0
@@ -215,8 +218,14 @@ def run_event_backtest(
     # Execution & mark-to-market must use FULL-MARKET daily bars for touched instruments
     # so stocks removed from an index universe (e.g. HS300 rebalance exit) can be sold cleanly
     # instead of appearing permanently "suspended / missing market data".
+    data_sanity_audit: dict[str, int] = {
+        "corrupt_dividends_blocked": 0,
+        "extreme_ret_days_flagged": 0,
+        "universe_exit_bars_backfilled": 0,
+    }
     u_upper = str(universe_id or "ALL_A").strip().upper()
     if touched_insts and panel_was_loaded and u_upper not in {"ALL", "ALL_A", "CN_ALL_A"}:
+        uni_sub_h = panel.filter(pl.col("instrument_id").is_in(list(touched_insts))).height
         sub_panel = prov.get_panel(
             start_date=config.start_date,
             end_date=config.end_date,
@@ -224,8 +233,21 @@ def run_event_backtest(
             instruments=sorted(touched_insts),
             columns=_event_panel_cols,
         ).sort(["instrument_id", "trade_day"])
+        data_sanity_audit["universe_exit_bars_backfilled"] = max(0, int(sub_panel.height) - int(uni_sub_h))
     else:
         sub_panel = panel.filter(pl.col("instrument_id").is_in(list(touched_insts))) if touched_insts else panel.head(0)
+
+    if not sub_panel.is_empty() and "ret_1d" in sub_panel.columns:
+        try:
+            data_sanity_audit["extreme_ret_days_flagged"] = int(
+                sub_panel.filter(
+                    pl.col("ret_1d").is_not_null()
+                    & pl.col("ret_1d").is_finite()
+                    & (pl.col("ret_1d").abs() > 0.35)
+                ).height
+            )
+        except Exception:
+            data_sanity_audit["extreme_ret_days_flagged"] = 0
 
     # Attach backward-looking 20d ADV & daily volatility for square-root market impact
     if not sub_panel.is_empty():
@@ -267,6 +289,7 @@ def run_event_backtest(
             trade_days[-1],
             instruments=touched_insts if touched_insts else None,
             config=qcfg,
+            audit_out=data_sanity_audit,
         )
     )
 
@@ -291,7 +314,10 @@ def run_event_backtest(
         ledger.unlock_t_plus_1()
         day_actions = actions_by_day.get(td)
         if day_actions:
-            ledger.apply_corporate_actions(day_actions)
+            ca_events = ledger.apply_corporate_actions(day_actions)
+            for ev in ca_events:
+                if ev.get("skipped_corrupt_cash_per_share") is not None:
+                    data_sanity_audit["corrupt_dividends_blocked"] += 1
 
         day_market = market_by_day.get(td, {})
 
@@ -499,11 +525,23 @@ def run_event_backtest(
         )
     )
 
+    regime_df: pl.DataFrame | None = None
+    if trade_days:
+        try:
+            regime_df = prov.get_market_regime_series(start_date=trade_days[0], end_date=trade_days[-1])
+        except Exception:
+            regime_df = None
+
     kpis = compute_backtest_kpis(
         equity_df,
         trades_df,
         blocked_df,
         initial_capital=config.initial_capital,
+        risk_free_rate=config.risk_free_rate,
+        strategy_profile=config.strategy_profile,
+        oos_split_date=config.oos_split_date,
+        regime_df=regime_df,
+        data_sanity_audit=data_sanity_audit,
     )
     run_id = f"bt_evt_{uuid.uuid4().hex[:12]}"
     if persist:

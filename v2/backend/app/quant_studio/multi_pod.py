@@ -43,6 +43,10 @@ class MultiPodConfig(BaseModel):
     dd_step1_scale: float = Field(default=0.70, gt=0.0, le=1.0)
     dd_step2_threshold: float = Field(default=-0.10, lt=0.0, gt=-0.95)
     dd_step2_scale: float = Field(default=0.40, gt=0.0, le=1.0)
+    rebalance_mode: Literal["causal_monthly", "static_full_sample"] = Field(default="causal_monthly")
+    cov_lookback_days: int = Field(default=120, ge=20, le=504)
+    rebalance_cost_bps: float = Field(default=5.0, ge=0.0, le=50.0)
+    cash_parking_rate_annual: float = Field(default=0.018, ge=0.0, le=0.10)
 
 
 def _solve_max_diversification(cov: np.ndarray) -> np.ndarray:
@@ -179,6 +183,10 @@ def compose_multipod_portfolio(
 
     bandit_meta: dict[str, Any] | None = None
     w_traj: np.ndarray | None = None
+    rebalance_turnovers = np.zeros(T, dtype=np.float64)
+    weight_history: list[dict[str, Any]] = []
+    lookahead_free = True
+
     if cfg.allocation_method == "bandit_dynamic":
         b_res = run_causal_multipod_bandit(
             exc_mat,
@@ -200,9 +208,46 @@ def compose_multipod_portfolio(
             "causal_verified": True,
         }
         w_vec = np.array([weights[rid] for rid in cfg.run_ids], dtype=np.float64)
+        for t_idx in range(T):
+            if t_idx > 0:
+                rebalance_turnovers[t_idx] = float(np.sum(np.abs(w_traj[t_idx] - w_traj[t_idx - 1]))) * 0.5
+            if t_idx == 0 or days[t_idx][:7] != days[t_idx - 1][:7]:
+                weight_history.append(
+                    {
+                        "trade_day": days[t_idx],
+                        "weights": {rid: round(float(v), 6) for rid, v in zip(cfg.run_ids, w_traj[t_idx].tolist())},
+                    }
+                )
+    elif cfg.allocation_method == "fixed":
+        weights = _compute_pod_weights("fixed", ret_mat, cfg.run_ids, cfg.fixed_weights)
+        w_vec = np.array([weights[rid] for rid in cfg.run_ids], dtype=np.float64)
+        weight_history.append({"trade_day": days[0], "weights": weights})
+    elif cfg.rebalance_mode == "causal_monthly":
+        # Strictly causal monthly rolling covariance rebalancing (zero lookahead: only uses [t-L : t])
+        w_traj = np.zeros((T, M), dtype=np.float64)
+        cur_w = np.ones(M, dtype=np.float64) / M
+        cur_w_dict = {rid: round(float(v), 6) for rid, v in zip(cfg.run_ids, cur_w.tolist())}
+        weight_history.append({"trade_day": days[0], "weights": cur_w_dict})
+        warmup = min(20, max(5, cfg.cov_lookback_days // 6))
+        for t_idx in range(T):
+            is_month_turn = t_idx > 0 and days[t_idx][:7] != days[t_idx - 1][:7]
+            if t_idx >= warmup and (t_idx == warmup or is_month_turn):
+                hist_start = max(0, t_idx - int(cfg.cov_lookback_days))
+                hist_slice = ret_mat[hist_start:t_idx]  # Strictly < t_idx!
+                new_w_dict = _compute_pod_weights(cfg.allocation_method, hist_slice, cfg.run_ids, None)
+                new_w = np.array([new_w_dict[rid] for rid in cfg.run_ids], dtype=np.float64)
+                rebalance_turnovers[t_idx] = float(np.sum(np.abs(new_w - cur_w))) * 0.5
+                cur_w = new_w
+                cur_w_dict = new_w_dict
+                weight_history.append({"trade_day": days[t_idx], "weights": cur_w_dict})
+            w_traj[t_idx] = cur_w
+        weights = cur_w_dict
+        w_vec = cur_w
     else:
+        lookahead_free = False
         weights = _compute_pod_weights(cfg.allocation_method, ret_mat, cfg.run_ids, cfg.fixed_weights)
         w_vec = np.array([weights[rid] for rid in cfg.run_ids], dtype=np.float64)
+        weight_history.append({"trade_day": days[0], "weights": weights})
 
     # Causal portfolio-level max-drawdown step-down control
     # Step thresholds ordered: step2 <= step1 < 0
@@ -217,11 +262,14 @@ def compose_multipod_portfolio(
     exposures: list[float] = []
     ctrl_rets: list[float] = []
     curve_rows: list[dict[str, Any]] = []
+    daily_cash_rate = float(cfg.cash_parking_rate_annual) / 252.0
+    cost_rate = float(cfg.rebalance_cost_bps) / 10000.0
 
     for t, td in enumerate(days):
         wt = w_traj[t] if w_traj is not None else w_vec
-        r_unscaled = float(ret_mat[t] @ wt)
-        r_scaled = r_unscaled * exposure
+        r_unscaled = float(ret_mat[t] @ wt) - float(rebalance_turnovers[t]) * cost_rate
+        idle_yield = max(0.0, 1.0 - exposure) * daily_cash_rate
+        r_scaled = r_unscaled * exposure + idle_yield
         nav_raw *= 1.0 + r_unscaled
         nav_ctrl *= 1.0 + r_scaled
         peak_ctrl = max(peak_ctrl, nav_ctrl)
@@ -254,9 +302,33 @@ def compose_multipod_portfolio(
     total_ret = nav_ctrl - 1.0
     ann_ret = (nav_ctrl ** (252.0 / max(1, T))) - 1.0 if nav_ctrl > 0 else -1.0
     vol = float(np.std(rets_arr, ddof=1) * math.sqrt(252.0)) if T >= 2 else 0.0
-    sharpe = (ann_ret / vol) if vol > 1e-12 else 0.0
+    sharpe = ((float(np.mean(rets_arr)) - 0.02 / 252.0) / float(np.std(rets_arr, ddof=1)) * math.sqrt(252.0)) if T >= 2 and float(np.std(rets_arr, ddof=1)) > 1e-12 else 0.0
     max_dd = min((r["drawdown"] for r in curve_rows), default=0.0)
     calmar = (ann_ret / abs(max_dd)) if abs(max_dd) > 1e-12 else 0.0
+
+    # Calendar-year breakdown for Multi-Pod portfolio
+    yr_map: dict[str, list[int]] = {}
+    for idx, td in enumerate(days):
+        yr_map.setdefault(td[:4], []).append(idx)
+    yearly_breakdown: list[dict[str, Any]] = []
+    for yr in sorted(yr_map.keys()):
+        idxs = yr_map[yr]
+        yr_r = rets_arr[idxs]
+        yr_nav = np.cumprod(1.0 + yr_r)
+        yr_ret = float(yr_nav[-1] - 1.0)
+        yr_peaks = np.maximum.accumulate(np.concatenate(([1.0], yr_nav)))
+        yr_dd = float(np.min((np.concatenate(([1.0], yr_nav)) / yr_peaks) - 1.0))
+        yr_std = float(np.std(yr_r, ddof=1)) if len(yr_r) >= 2 else 0.0
+        yr_sh = float(((np.mean(yr_r) - 0.02 / 252.0) / yr_std) * math.sqrt(252.0)) if yr_std > 1e-12 else 0.0
+        yearly_breakdown.append(
+            {
+                "year": yr,
+                "trading_days": len(idxs),
+                "strategy_return": round(yr_ret, 6),
+                "sharpe": round(yr_sh, 4),
+                "max_drawdown": round(yr_dd, 6),
+            }
+        )
 
     kpis = {
         "total_return": round(total_ret, 6),
@@ -268,6 +340,9 @@ def compose_multipod_portfolio(
         "trading_days": T,
         "dd_scaling_days": dd_scaling_days,
         "avg_exposure": round(float(np.mean(exposures)), 4),
+        "lookahead_free": lookahead_free,
+        "rebalance_mode": cfg.rebalance_mode,
+        "yearly_breakdown": yearly_breakdown,
     }
 
     adequacy = classify_sample_adequacy(T)
@@ -279,6 +354,12 @@ def compose_multipod_portfolio(
         "dd_step2_threshold": th2,
         "dd_step2_scale": cfg.dd_step2_scale,
         "requested_allocation_method": cfg.allocation_method,
+        "rebalance_mode": cfg.rebalance_mode,
+        "cov_lookback_days": cfg.cov_lookback_days,
+        "rebalance_cost_bps": cfg.rebalance_cost_bps,
+        "cash_parking_rate_annual": cfg.cash_parking_rate_annual,
+        "lookahead_free": lookahead_free,
+        "weight_history": weight_history,
     }
     if bandit_meta is not None:
         dd_control["bandit_meta"] = bandit_meta
@@ -319,12 +400,16 @@ def compose_multipod_portfolio(
         "multipod_id": multipod_id,
         "name": cfg.name.strip(),
         "allocation_method": cfg.allocation_method,
+        "rebalance_mode": cfg.rebalance_mode,
+        "lookahead_free": lookahead_free,
         "run_ids": cfg.run_ids,
         "weights": weights,
+        "weight_history": weight_history,
         "bandit_meta": bandit_meta,
         "correlation": {"pod_ids": cfg.run_ids, "matrix": corr_matrix},
         "dd_control": dd_control,
         "kpis": kpis,
+        "yearly_breakdown": yearly_breakdown,
         "curve": curve_rows,
         "sample_adequacy": adequacy,
         "not_for_live_paper": not_for_live,
@@ -351,8 +436,11 @@ def list_multipods(limit: int = 30) -> list[dict[str, Any]]:
                 "multipod_id": d["multipod_id"],
                 "name": d["name"],
                 "allocation_method": eff_method,
+                "rebalance_mode": str(dd_ctrl.get("rebalance_mode") or "static_full_sample"),
+                "lookahead_free": bool(dd_ctrl.get("lookahead_free", False)),
                 "run_ids": json.loads(d["run_ids_json"] or "[]"),
                 "weights": json.loads(d["weights_json"] or "{}"),
+                "weight_history": dd_ctrl.get("weight_history") or [],
                 "bandit_meta": dd_ctrl.get("bandit_meta"),
                 "correlation": json.loads(d["corr_matrix_json"] or "{}"),
                 "dd_control": dd_ctrl,
