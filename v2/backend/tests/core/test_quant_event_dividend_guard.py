@@ -86,3 +86,120 @@ def test_portfolio_ledger_skips_corrupt_cash_dividend_exceeding_price_ratio() ->
     assert ev_map["601658.XSHG"]["cash_dividend"] == 0.0
     assert ev_map["601658.XSHG"]["skipped_corrupt_cash_per_share"] == 2026.0
     assert abs(ev_map["601328.XSHG"]["cash_dividend"] - 1680.0) < 1e-6
+
+
+@pytest.mark.core
+def test_event_backtest_exits_stock_dropped_from_index_universe_without_fake_suspension(
+    tmp_path: Path,
+) -> None:
+    """When a held HS300 constituent leaves HS300 (w_000300 -> None), it must sell cleanly."""
+    from app.quant_studio.backtest_event import run_event_backtest
+    from app.quant_studio.backtest_vectorized import BacktestRunConfig
+    from app.quant_studio.contracts import TargetIntent
+    from app.quant_studio.data_provider import QdcDuckDbPanelProvider
+
+    lake_root = tmp_path / "lake"
+    pit_dir = lake_root / "pit_panels"
+    pit_dir.mkdir(parents=True, exist_ok=True)
+
+    days = ["2025-01-02", "2025-01-03", "2025-01-06", "2025-01-07", "2025-01-08"]
+    rows = []
+    for idx, d in enumerate(days):
+        # 002568.XSHE is in HS300 on days 0-1, then DROPPED from HS300 on days 2-4!
+        rows.append(
+            {
+                "trade_day": d,
+                "instrument_id": "002568.XSHE",
+                "open": 10.0 + idx * 0.2,
+                "high": 10.5 + idx * 0.2,
+                "low": 9.8 + idx * 0.2,
+                "close": 10.1 + idx * 0.2,
+                "hfq_close": 10.1 + idx * 0.2,
+                "volume_shares": 1e7,
+                "amount_yuan": 1e8,
+                "ret_1d": 0.01,
+                "market_cap": 2e10,
+                "listed_days": 500,
+                "up_limit": 11.5,
+                "down_limit": 9.0,
+                "is_st": False,
+                "is_suspended": False,
+                "is_limit_up": False,
+                "is_limit_down": False,
+                "is_one_word_limit_up": False,
+                "is_one_word_limit_down": False,
+                "is_tradable": True,
+                "sw_l1_code": "SW1",
+                "sw_l2_code": "SW101",
+                "w_000300": 0.5 if idx <= 1 else None,
+            }
+        )
+        # 600519.XSHG remains in HS300 throughout
+        rows.append(
+            {
+                "trade_day": d,
+                "instrument_id": "600519.XSHG",
+                "open": 100.0 + idx,
+                "high": 102.0 + idx,
+                "low": 99.0 + idx,
+                "close": 101.0 + idx,
+                "hfq_close": 101.0 + idx,
+                "volume_shares": 5e6,
+                "amount_yuan": 5e8,
+                "ret_1d": 0.01,
+                "market_cap": 2e12,
+                "listed_days": 1000,
+                "up_limit": 115.0,
+                "down_limit": 90.0,
+                "is_st": False,
+                "is_suspended": False,
+                "is_limit_up": False,
+                "is_limit_down": False,
+                "is_one_word_limit_up": False,
+                "is_one_word_limit_down": False,
+                "is_tradable": True,
+                "sw_l1_code": "SW1",
+                "sw_l2_code": "SW101",
+                "w_000300": 0.5,
+            }
+        )
+
+    pl.DataFrame(rows).write_parquet(pit_dir / "pit_daily_2025.parquet")
+    cfg = QuantStudioConfig(
+        qdc_root=tmp_path / "empty_qdc",
+        quant_lake_root=lake_root,
+        market_db_path=tmp_path / "mkt.sqlite",
+        app_db_path=tmp_path / "app.sqlite",
+    )
+    prov = QdcDuckDbPanelProvider(config=cfg)
+
+    # Day 0: buy 50% 002568 + 50% 600519; Day 2 (after 002568 exits HS300): rotate to 100% 600519
+    intents = [
+        TargetIntent(trade_day="2025-01-02", instrument_id="002568.XSHE", target_weight=0.5),
+        TargetIntent(trade_day="2025-01-02", instrument_id="600519.XSHG", target_weight=0.5),
+        TargetIntent(trade_day="2025-01-06", instrument_id="600519.XSHG", target_weight=1.0),
+    ]
+    res = run_event_backtest(
+        BacktestRunConfig(
+            strategy_id="test_hs300_exit",
+            universe_id="HS300",
+            start_date="2025-01-02",
+            end_date="2025-01-08",
+            initial_capital=1_000_000.0,
+        ),
+        provider=prov,
+        intents=intents,
+        benchmark_returns={d: 0.0 for d in days},
+        corporate_actions={},
+        persist=False,
+        write_db=False,
+        quant_config=cfg,
+    )
+    suspended_blocks = res["blocked_df"].filter(pl.col("block_reason") == "suspended")
+    assert suspended_blocks.height == 0
+    sell_002568 = res["trades_df"].filter(
+        (pl.col("instrument_id") == "002568.XSHE") & (pl.col("side") == "sell")
+    )
+    assert sell_002568.height == 1
+    assert sell_002568["trade_day"][0] == "2025-01-07"
+

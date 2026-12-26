@@ -141,36 +141,38 @@ def run_event_backtest(
     strat_ver = strat.version if strat is not None else (config.strategy_version or "v1")
     universe_id = config.universe_id or (strat.config.universe_id if strat is not None else "ALL_A")
 
+    _event_panel_cols = [
+        "trade_day",
+        "instrument_id",
+        "open",
+        "high",
+        "low",
+        "close",
+        "hfq_close",
+        "volume_shares",
+        "amount_yuan",
+        "ret_1d",
+        "market_cap",
+        "listed_days",
+        "up_limit",
+        "down_limit",
+        "is_st",
+        "is_suspended",
+        "is_limit_up",
+        "is_limit_down",
+        "is_one_word_limit_up",
+        "is_one_word_limit_down",
+        "is_tradable",
+        "sw_l1_code",
+        "sw_l2_code",
+    ]
+    panel_was_loaded = panel is None
     if panel is None:
         panel = prov.get_panel(
             start_date=config.start_date,
             end_date=config.end_date,
             universe=universe_id,
-            columns=[
-                "trade_day",
-                "instrument_id",
-                "open",
-                "high",
-                "low",
-                "close",
-                "hfq_close",
-                "volume_shares",
-                "amount_yuan",
-                "ret_1d",
-                "market_cap",
-                "listed_days",
-                "up_limit",
-                "down_limit",
-                "is_st",
-                "is_suspended",
-                "is_limit_up",
-                "is_limit_down",
-                "is_one_word_limit_up",
-                "is_one_word_limit_down",
-                "is_tradable",
-                "sw_l1_code",
-                "sw_l2_code",
-            ],
+            columns=_event_panel_cols,
         )
 
     if panel.is_empty():
@@ -210,8 +212,20 @@ def run_event_backtest(
         intents_by_day.setdefault(it.trade_day, []).append(it)
         touched_insts.add(it.instrument_id)
 
-    # Restrict market-bar slicing to instruments actually touched by strategy (massive speedup!)
-    sub_panel = panel.filter(pl.col("instrument_id").is_in(list(touched_insts))) if touched_insts else panel.head(0)
+    # Execution & mark-to-market must use FULL-MARKET daily bars for touched instruments
+    # so stocks removed from an index universe (e.g. HS300 rebalance exit) can be sold cleanly
+    # instead of appearing permanently "suspended / missing market data".
+    u_upper = str(universe_id or "ALL_A").strip().upper()
+    if touched_insts and panel_was_loaded and u_upper not in {"ALL", "ALL_A", "CN_ALL_A"}:
+        sub_panel = prov.get_panel(
+            start_date=config.start_date,
+            end_date=config.end_date,
+            universe=None,
+            instruments=sorted(touched_insts),
+            columns=_event_panel_cols,
+        ).sort(["instrument_id", "trade_day"])
+    else:
+        sub_panel = panel.filter(pl.col("instrument_id").is_in(list(touched_insts))) if touched_insts else panel.head(0)
 
     # Attach backward-looking 20d ADV & daily volatility for square-root market impact
     if not sub_panel.is_empty():
