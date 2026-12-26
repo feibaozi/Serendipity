@@ -57,8 +57,14 @@ class PortfolioLedger:
     def apply_corporate_actions(
         self,
         actions: Mapping[str, CorporateAction],
+        *,
+        max_cash_div_price_ratio: float = 0.50,
     ) -> list[dict[str, Any]]:
-        """Apply ex-dividend cash payouts and bonus/conversion shares pre-market."""
+        """Apply ex-dividend cash payouts and bonus/conversion shares pre-market.
+
+        Guards against corrupted upstream dividend rows where cash_per_share exceeds
+        ``max_cash_div_price_ratio`` (default 50%) of the holding's last reference price.
+        """
         events: list[dict[str, Any]] = []
         for inst, pos in list(self.positions.items()):
             if pos.total_shares <= 0:
@@ -66,7 +72,16 @@ class PortfolioLedger:
             act = actions.get(inst)
             if act is None:
                 continue
-            cash_div = round(pos.total_shares * max(0.0, act.cash_per_share), 4)
+            raw_cps = max(0.0, act.cash_per_share)
+            skipped_corrupt_cps: float | None = None
+            if (
+                raw_cps > 0.0
+                and pos.last_price > 0.0
+                and raw_cps > pos.last_price * max_cash_div_price_ratio
+            ):
+                skipped_corrupt_cps = raw_cps
+                raw_cps = 0.0
+            cash_div = round(pos.total_shares * raw_cps, 4)
             bonus_shares = int(round(pos.total_shares * max(0.0, act.bonus_ratio_per_share)))
             if cash_div > 0.0:
                 self.cash += cash_div
@@ -77,15 +92,17 @@ class PortfolioLedger:
                 pos.sellable_shares += bonus_shares
                 if old_shares > 0 and pos.avg_cost > 0:
                     pos.avg_cost = (pos.avg_cost * old_shares) / pos.total_shares
-            if cash_div > 0.0 or bonus_shares > 0:
-                events.append(
-                    {
-                        "instrument_id": inst,
-                        "ex_date": act.ex_date,
-                        "cash_dividend": cash_div,
-                        "bonus_shares": bonus_shares,
-                    }
-                )
+            if cash_div > 0.0 or bonus_shares > 0 or skipped_corrupt_cps is not None:
+                ev: dict[str, Any] = {
+                    "instrument_id": inst,
+                    "ex_date": act.ex_date,
+                    "cash_dividend": cash_div,
+                    "bonus_shares": bonus_shares,
+                }
+                if skipped_corrupt_cps is not None:
+                    ev["skipped_corrupt_cash_per_share"] = skipped_corrupt_cps
+                    ev["ref_price"] = pos.last_price
+                events.append(ev)
         return events
 
     def mark_to_market(self, prices: Mapping[str, float]) -> float:

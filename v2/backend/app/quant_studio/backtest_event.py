@@ -52,6 +52,12 @@ def load_corporate_actions(
     p_str = str(div_path).replace("\\", "/")
     con = duckdb.connect()
     try:
+        desc_cols = {
+            str(d[0]).lower()
+            for d in (con.sql(f"SELECT * FROM read_parquet('{p_str}') LIMIT 0").description or [])
+        }
+        ypx_expr = "CAST(yield_price AS DOUBLE)" if "yield_price" in desc_cols else "NULL"
+        dy_expr = "CAST(div_yield AS DOUBLE)" if "div_yield" in desc_cols else "NULL"
         rows = con.sql(
             f"""
             SELECT
@@ -59,7 +65,9 @@ def load_corporate_actions(
                 CAST(ex_date AS VARCHAR) AS ex_d,
                 COALESCE(CAST(realized_cash_per_share AS DOUBLE), CAST(cash_per_share AS DOUBLE), CAST(cash AS DOUBLE) / 10.0, 0.0) AS cps,
                 COALESCE(CAST(bonus_total AS DOUBLE), COALESCE(CAST(bonus_share AS DOUBLE), 0.0) + COALESCE(CAST(convert_share AS DOUBLE), 0.0), 0.0) / 10.0 AS bratio,
-                CASE WHEN progress = '实施分配' OR is_realized = TRUE THEN 2 ELSE 1 END AS prio
+                CASE WHEN progress = '实施分配' OR is_realized = TRUE THEN 2 ELSE 1 END AS prio,
+                {ypx_expr} AS ypx,
+                {dy_expr} AS dy
             FROM read_parquet('{p_str}')
             WHERE ex_date IS NOT NULL
               AND CAST(ex_date AS VARCHAR) >= '{start_date}'
@@ -72,8 +80,9 @@ def load_corporate_actions(
         con.close()
 
     # Deduplicate per (ex_date, instrument_id) keeping highest priority (realized over announced)
+    # and reject clearly corrupted upstream PDF rows (e.g. year 2025/2026 parsed as cash_per_share)
     best: dict[tuple[str, str], tuple[int, CorporateAction]] = {}
-    for sym, ex_d, cps, bratio, prio in rows:
+    for sym, ex_d, cps, bratio, prio, ypx, dy in rows:
         inst = normalize_instrument_id(str(sym))
         if not inst:
             continue
@@ -81,6 +90,12 @@ def load_corporate_actions(
             continue
         cps_f = float(cps) if cps is not None and math.isfinite(float(cps)) else 0.0
         br_f = float(bratio) if bratio is not None and math.isfinite(float(bratio)) else 0.0
+        ypx_f = float(ypx) if ypx is not None and math.isfinite(float(ypx)) else 0.0
+        dy_f = float(dy) if dy is not None and math.isfinite(float(dy)) else 0.0
+        if (ypx_f > 0.0 and cps_f > ypx_f * 0.50) or (dy_f > 50.0):
+            cps_f = 0.0
+        if br_f > 5.0:
+            br_f = 0.0
         if cps_f <= 0.0 and br_f <= 0.0:
             continue
         key = (str(ex_d), inst)
