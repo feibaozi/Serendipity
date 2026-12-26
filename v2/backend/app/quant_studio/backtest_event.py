@@ -120,6 +120,52 @@ def load_corporate_actions(
     return by_day
 
 
+def _load_etf_parking_returns_ro(
+    symbol: str,
+    trade_days: list[str],
+    qcfg: QuantStudioConfig,
+) -> dict[str, float]:
+    """Strictly read-only ETF daily return loader from QDCData/cn_etf_1d/full/*.parquet."""
+    if not symbol or not trade_days:
+        return {}
+    etf_dir = qcfg.qdc_root / "cn_etf_1d" / "full"
+    if not etf_dir.is_dir():
+        return {}
+    code_clean = symbol.strip().upper()
+    code_6 = code_clean.split(".")[0]
+    candidates = sorted({code_clean, code_6, f"{code_6}.XSHG", f"{code_6}.XSHE"})
+    glob_pat = str(etf_dir / "*.parquet").replace("\\", "/")
+    con = duckdb.connect()
+    try:
+        ph = ",".join(f"'{c}'" for c in candidates)
+        rows = con.sql(
+            f"""
+            SELECT strftime(to_timestamp(ts / 1000) + INTERVAL 8 HOURS, '%Y-%m-%d') AS td,
+                   CAST(close AS DOUBLE) AS close
+            FROM read_parquet('{glob_pat}')
+            WHERE symbol IN ({ph})
+            ORDER BY td ASC
+            """
+        ).fetchall()
+        seen = {str(td): float(c) for td, c in rows if c is not None and float(c) > 0}
+        closes = sorted(seen.items())
+    except Exception:
+        return {}
+    finally:
+        con.close()
+
+    if len(closes) < 2:
+        return {}
+    ret_map: dict[str, float] = {}
+    prev_c: float | None = None
+    for td, c in closes:
+        if prev_c is not None and prev_c > 0:
+            ret_map[td] = (c / prev_c) - 1.0
+        prev_c = c
+    day_set = set(trade_days)
+    return {td: ret_map.get(td, 0.0) for td in trade_days if td in day_set}
+
+
 def run_event_backtest(
     config: BacktestRunConfig,
     *,
@@ -130,6 +176,7 @@ def run_event_backtest(
     intents: Sequence[TargetIntent] | None = None,
     benchmark_returns: Mapping[str, float] | None = None,
     corporate_actions: Mapping[str, Mapping[str, CorporateAction]] | None = None,
+    etf_parking_returns: Mapping[str, float] | None = None,
     persist: bool = True,
     write_db: bool = True,
     quant_config: QuantStudioConfig | None = None,
@@ -293,16 +340,26 @@ def run_event_backtest(
         )
     )
 
+    # Optional idle cash parking daily return lookup
+    cash_parking_ret_map: dict[str, float] = {}
+    if config.cash_parking_mode == "etf":
+        if etf_parking_returns is not None:
+            cash_parking_ret_map = {str(k): float(v) for k, v in etf_parking_returns.items()}
+        elif config.cash_parking_symbol:
+            cash_parking_ret_map = _load_etf_parking_returns_ro(config.cash_parking_symbol, trade_days, qcfg)
+
     exec_model = AStockExecutionModel()
     ledger = PortfolioLedger(cash=float(config.initial_capital))
     prev_equity = float(config.initial_capital)
     bench_nav = 1.0
     peak_nav = 1.0
+    total_cash_parking_yuan = 0.0
 
     # Strict 1-day signal lag: target_intents_active carries latest desired target portfolio
     queued_intents: list[TargetIntent] | None = None
     has_deferred_sells = False
     last_desired_intents: list[TargetIntent] = []
+    prev_limit_up_insts: set[str] = set()
 
     eq_rows: list[dict[str, Any]] = []
     pos_rows: list[dict[str, Any]] = []
@@ -321,13 +378,64 @@ def run_event_backtest(
 
         day_market = market_by_day.get(td, {})
 
-        # 2. Execute queued intents from t-1 (or retry deferred sells from prior blocked days)
+        # 1b. Causal per-stock stop-loss & trailing-stop trigger check (using prior EOD / today open)
+        stop_sell_insts: dict[str, str] = {}
+        if (config.stock_stop_loss_pct is not None) or (
+            config.trailing_stop_activate_pct is not None and config.trailing_stop_drawdown_pct is not None
+        ):
+            for inst, pos in ledger.positions.items():
+                if pos.sellable_shares <= 0 or pos.avg_cost <= 1e-9:
+                    continue
+                ref_row = day_market.get(inst)
+                ref_px = float(ref_row.get("open") or ref_row.get("close") or pos.last_price) if ref_row else pos.last_price
+                if ref_px <= 1e-9:
+                    continue
+                # Fixed stop-loss from average cost
+                if config.stock_stop_loss_pct is not None:
+                    if (ref_px / pos.avg_cost - 1.0) <= -float(config.stock_stop_loss_pct):
+                        stop_sell_insts[inst] = "stock_stop_loss"
+                        continue
+                # Trailing take-profit stop (only after peak gained >= activate_pct)
+                if (
+                    config.trailing_stop_activate_pct is not None
+                    and config.trailing_stop_drawdown_pct is not None
+                    and pos.peak_price > 1e-9
+                ):
+                    peak_gain = (pos.peak_price / pos.avg_cost) - 1.0
+                    dd_from_peak = (ref_px / pos.peak_price) - 1.0
+                    if peak_gain >= float(config.trailing_stop_activate_pct) and dd_from_peak <= -float(
+                        config.trailing_stop_drawdown_pct
+                    ):
+                        stop_sell_insts[inst] = "trailing_stop_profit"
+
+        # 2. Execute queued intents from t-1 (or retry deferred sells / stop-loss exits)
         day_fills = []
         day_blocked = []
         intents_to_run: list[TargetIntent] | None = None
         if queued_intents is not None:
-            intents_to_run = queued_intents
-            last_desired_intents = queued_intents
+            intents_to_run = list(queued_intents)
+            # Optional hold_prev_limit_up: on rebalance day, retain held stocks that hit limit-up yesterday
+            if config.hold_prev_limit_up and prev_limit_up_insts:
+                desired_pos_insts = {
+                    it.instrument_id
+                    for it in intents_to_run
+                    if (it.target_qty is not None and it.target_qty > 0)
+                    or (it.target_weight is not None and it.target_weight > 0)
+                }
+                for inst in sorted(prev_limit_up_insts):
+                    pos = ledger.positions.get(inst)
+                    if pos is not None and pos.total_shares > 0 and inst not in desired_pos_insts and inst not in stop_sell_insts:
+                        intents_to_run.append(
+                            TargetIntent(
+                                trade_day=td,
+                                instrument_id=inst,
+                                target_qty=float(pos.total_shares),
+                                side="rebalance",
+                                order_type=config.execution_price_mode,
+                                reason="hold_prev_limit_up",
+                            )
+                        )
+            last_desired_intents = intents_to_run
             queued_intents = None
         elif has_deferred_sells and last_desired_intents is not None:
             # Retry only exit/reduce sells for holdings with zero/absent desired target
@@ -362,6 +470,44 @@ def run_event_backtest(
                     if inst in desired_set
                 ]
 
+        # Apply stop-loss / trailing-stop forced liquidations
+        if stop_sell_insts:
+            if intents_to_run is None:
+                intents_to_run = [
+                    TargetIntent(
+                        trade_day=td,
+                        instrument_id=inst,
+                        target_qty=0.0,
+                        side="sell",
+                        order_type=config.execution_price_mode,
+                        reason=rsn,
+                    )
+                    for inst, rsn in sorted(stop_sell_insts.items())
+                ] + [
+                    TargetIntent(
+                        trade_day=td,
+                        instrument_id=inst,
+                        target_qty=float(pos.total_shares),
+                        side="rebalance",
+                        order_type=config.execution_price_mode,
+                        reason="keep_existing",
+                    )
+                    for inst, pos in ledger.positions.items()
+                    if inst not in stop_sell_insts
+                ]
+            else:
+                intents_to_run = [it for it in intents_to_run if it.instrument_id not in stop_sell_insts] + [
+                    TargetIntent(
+                        trade_day=td,
+                        instrument_id=inst,
+                        target_qty=0.0,
+                        side="sell",
+                        order_type=config.execution_price_mode,
+                        reason=rsn,
+                    )
+                    for inst, rsn in sorted(stop_sell_insts.items())
+                ]
+
         if intents_to_run is not None:
             ctx = ExecutionContext(
                 trade_day=td,
@@ -390,6 +536,17 @@ def run_event_backtest(
         else:
             has_deferred_sells = False
 
+        # 2b. Idle cash parking yield (strictly on uninvested cash)
+        if ledger.cash > 0.0 and config.cash_parking_mode != "none":
+            if config.cash_parking_mode == "rf_rate":
+                park_ret = float(config.risk_free_rate) / 252.0
+            else:
+                park_ret = float(cash_parking_ret_map.get(td, 0.0))
+            if math.isfinite(park_ret) and abs(park_ret) > 1e-12:
+                delta_cash = ledger.cash * park_ret
+                ledger.cash += delta_cash
+                total_cash_parking_yuan += delta_cash
+
         # 3. End-of-day mark-to-market valuation
         close_prices = {
             inst: float(r["close"])
@@ -397,6 +554,12 @@ def run_event_backtest(
             if r.get("close") is not None and not bool(r.get("is_suspended"))
         }
         equity = ledger.mark_to_market(close_prices)
+        # Track today's limit-up holdings for next trading day's optional hold_prev_limit_up
+        prev_limit_up_insts = {
+            inst
+            for inst, r in day_market.items()
+            if bool(r.get("is_limit_up")) or bool(r.get("is_one_word_limit_up"))
+        }
         nav = equity / float(config.initial_capital)
         daily_ret = (equity / prev_equity - 1.0) if prev_equity > 1e-12 else 0.0
         prev_equity = equity
@@ -542,6 +705,7 @@ def run_event_backtest(
         oos_split_date=config.oos_split_date,
         regime_df=regime_df,
         data_sanity_audit=data_sanity_audit,
+        cash_parking_yuan=total_cash_parking_yuan,
     )
     run_id = f"bt_evt_{uuid.uuid4().hex[:12]}"
     if persist:

@@ -34,6 +34,7 @@ class PositionLot:
     sellable_shares: int = 0
     avg_cost: float = 0.0
     last_price: float = 0.0
+    peak_price: float = 0.0
 
 
 @dataclass
@@ -114,6 +115,7 @@ class PortfolioLedger:
             px = prices.get(inst)
             if px is not None and math.isfinite(px) and px > 0:
                 pos.last_price = float(px)
+                pos.peak_price = max(pos.peak_price, pos.last_price)
             holdings_val += pos.total_shares * pos.last_price
         return self.cash + holdings_val
 
@@ -513,18 +515,22 @@ class AStockExecutionModel:
             pos = ledger.positions.get(inst)
             if pos is None:
                 # Newly bought shares are NOT sellable today (T+1 lock)
+                init_px = _safe_float(row.get("close"), fill_px)
                 ledger.positions[inst] = PositionLot(
                     instrument_id=inst,
                     total_shares=qty,
                     sellable_shares=0,
                     avg_cost=fill_px,
-                    last_price=_safe_float(row.get("close"), fill_px),
+                    last_price=init_px,
+                    peak_price=max(fill_px, init_px),
                 )
             else:
                 new_total = pos.total_shares + qty
                 pos.avg_cost = (pos.avg_cost * pos.total_shares + fill_px * qty) / max(1, new_total)
                 pos.total_shares = new_total
-                pos.last_price = _safe_float(row.get("close"), fill_px)
+                cur_px = _safe_float(row.get("close"), fill_px)
+                pos.last_price = cur_px
+                pos.peak_price = max(pos.peak_price, fill_px, cur_px)
 
             fills.append(
                 OrderFill(

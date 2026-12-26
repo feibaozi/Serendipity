@@ -52,6 +52,12 @@ class BacktestRunConfig(BaseModel):
     risk_free_rate: float = Field(default=0.02, ge=0.0, le=0.15)
     strategy_profile: Literal["auto", "index_enhancement", "absolute_return", "multi_asset"] = Field(default="auto")
     oos_split_date: str | None = Field(default=None, max_length=10)
+    stock_stop_loss_pct: float | None = Field(default=None, gt=0.0, le=0.95)
+    trailing_stop_activate_pct: float | None = Field(default=None, gt=0.0, le=5.0)
+    trailing_stop_drawdown_pct: float | None = Field(default=None, gt=0.0, le=0.95)
+    hold_prev_limit_up: bool = Field(default=False)
+    cash_parking_mode: Literal["none", "rf_rate", "etf"] = Field(default="none")
+    cash_parking_symbol: str | None = Field(default=None, max_length=24)
 
 
 def load_benchmark_returns(
@@ -437,6 +443,7 @@ def compute_backtest_kpis(
     oos_split_date: str | None = None,
     regime_df: pl.DataFrame | None = None,
     data_sanity_audit: dict[str, Any] | None = None,
+    cash_parking_yuan: float = 0.0,
 ) -> dict[str, Any]:
     """Compute standardized institutional backtest performance, rigor & risk metrics."""
     audit_clean = {
@@ -719,6 +726,8 @@ def compute_backtest_kpis(
             "stamp_duty_pct": round(tot_stamp / cap_base, 6),
             "slippage_pct": round(tot_slip / cap_base, 6),
             "avg_cash_ratio": avg_cash_ratio,
+            "cash_parking_yuan": round(float(cash_parking_yuan), 2),
+            "cash_parking_return_contrib": round(float(cash_parking_yuan) / cap_base, 6),
         },
         "is_oos_split": is_oos_split,
         "regime_breakdown": regime_breakdown,

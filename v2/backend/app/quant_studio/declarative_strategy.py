@@ -20,6 +20,23 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.quant_studio.contracts import AssetClass, TargetIntent
 from app.quant_studio.data_provider import QdcDuckDbPanelProvider
 from app.quant_studio.factor_combiner import FactorCombineConfig, combine_factors
+from app.quant_studio.timing_overlays import TimingOverlayConfig, compute_timing_exposure_series
+
+
+class HardFilterConfig(BaseModel):
+    """PIT-safe fundamental, valuation & board hard filters (Package QR3)."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    enable_guojiutiao_basic: bool = Field(default=False)
+    min_pe_ttm: float | None = Field(default=None)
+    max_pe_ttm: float | None = Field(default=None)
+    min_market_cap: float | None = Field(default=None, ge=0.0)
+    max_market_cap: float | None = Field(default=None, gt=0.0)
+    min_listed_days: int = Field(default=0, ge=0, le=2000)
+    exclude_star_market: bool = Field(default=False)
+    exclude_bj_market: bool = Field(default=False)
+    exclude_chinext: bool = Field(default=False)
 
 
 DEFAULT_REGIME_EXPOSURE_MAP: dict[str, float] = {
@@ -56,6 +73,11 @@ class DeclarativeStrategyConfig(BaseModel):
     softmax_temperature: float = Field(default=1.0, gt=0.01)
     vol_window: int = Field(default=20, ge=5, le=120)
     max_single_weight: float = Field(default=0.10, gt=0.0, le=1.0)
+    max_industry_weight: float | None = Field(default=None, gt=0.0, le=1.0)
+    max_stocks_per_industry: int | None = Field(default=None, ge=1, le=200)
+    hard_filters: HardFilterConfig = Field(default_factory=HardFilterConfig)
+    empty_months: list[int] = Field(default_factory=list)
+    timing_overlay: TimingOverlayConfig | None = None
     exclude_st: bool = Field(default=True)
     exclude_suspended: bool = Field(default=True)
     exclude_one_word_limit: bool = Field(default=True)
@@ -115,8 +137,10 @@ def _cap_and_normalize_weights(
     *,
     target_gross: float,
     max_single: float,
+    industry_map: Mapping[str, str] | None = None,
+    max_industry: float | None = None,
 ) -> dict[str, float]:
-    """Normalize positive weights to sum to ``target_gross`` with per-stock cap ``max_single``."""
+    """Normalize positive weights to sum to ``target_gross`` with per-stock & per-industry caps."""
     if not raw_weights or target_gross <= 1e-12:
         return {}
     clean = {k: max(0.0, float(v)) for k, v in raw_weights.items() if np.isfinite(v) and v > 0}
@@ -124,32 +148,86 @@ def _cap_and_normalize_weights(
         eq = target_gross / len(raw_weights)
         clean = {k: eq for k in raw_weights}
 
-    # Ensure cap is feasible (at least target_gross / len(clean))
+    # Ensure single-stock cap is feasible (at least target_gross / len(clean))
     eff_cap = max(max_single, target_gross / max(1, len(clean)))
     total = sum(clean.values())
     weights = {k: (v / total) * target_gross for k, v in clean.items()}
 
-    # Iterative water-filling cap (track permanently capped keys to avoid oscillation)
-    capped: set[str] = set()
-    for _ in range(len(weights) + 2):
-        over = {k: v for k, v in weights.items() if k not in capped and v > eff_cap + 1e-12}
-        if not over:
+    # Determine feasible industry cap if requested
+    eff_ind_cap: float | None = None
+    ind_groups: dict[str, list[str]] = {}
+    if max_industry is not None and industry_map is not None:
+        for k in weights:
+            ind = str(industry_map.get(k) or "IND_OTHER")
+            ind_groups.setdefault(ind, []).append(k)
+        if ind_groups:
+            eff_ind_cap = max(float(max_industry), target_gross / len(ind_groups))
+
+    # Iterative water-filling cap enforcing both single-stock and SW L1 industry hard caps
+    capped_stocks: set[str] = set()
+    capped_inds: set[str] = set()
+    for _ in range(len(weights) * 2 + 6):
+        changed = False
+        # 1. Enforce per-stock cap
+        over = {k: v for k, v in weights.items() if k not in capped_stocks and v > eff_cap + 1e-12}
+        if over:
+            changed = True
+            excess = sum(v - eff_cap for v in over.values())
+            for k in over:
+                weights[k] = eff_cap
+                capped_stocks.add(k)
+            under_keys = [
+                k
+                for k in weights
+                if k not in capped_stocks
+                and (eff_ind_cap is None or str((industry_map or {}).get(k) or "IND_OTHER") not in capped_inds)
+            ]
+            if under_keys:
+                under_sum = sum(weights[k] for k in under_keys)
+                if under_sum <= 1e-12:
+                    share = excess / len(under_keys)
+                    for k in under_keys:
+                        weights[k] += share
+                else:
+                    for k in under_keys:
+                        weights[k] += excess * (weights[k] / under_sum)
+
+        # 2. Enforce per-industry hard cap
+        if eff_ind_cap is not None:
+            over_inds: dict[str, float] = {}
+            for ind, members in ind_groups.items():
+                if ind in capped_inds:
+                    continue
+                ind_sum = sum(weights[m] for m in members)
+                if ind_sum > eff_ind_cap + 1e-12:
+                    over_inds[ind] = ind_sum
+            if over_inds:
+                changed = True
+                excess_ind = 0.0
+                for ind, ind_sum in over_inds.items():
+                    scale = eff_ind_cap / ind_sum
+                    for m in ind_groups[ind]:
+                        weights[m] *= scale
+                    excess_ind += ind_sum - eff_ind_cap
+                    capped_inds.add(ind)
+                free_keys = [
+                    k
+                    for k in weights
+                    if k not in capped_stocks
+                    and str((industry_map or {}).get(k) or "IND_OTHER") not in capped_inds
+                ]
+                if free_keys and excess_ind > 1e-12:
+                    free_sum = sum(weights[k] for k in free_keys)
+                    if free_sum <= 1e-12:
+                        share = excess_ind / len(free_keys)
+                        for k in free_keys:
+                            weights[k] += share
+                    else:
+                        for k in free_keys:
+                            weights[k] += excess_ind * (weights[k] / free_sum)
+
+        if not changed:
             break
-        excess = sum(v - eff_cap for v in over.values())
-        for k in over:
-            weights[k] = eff_cap
-            capped.add(k)
-        under_keys = [k for k in weights if k not in capped]
-        if not under_keys:
-            break
-        under_sum = sum(weights[k] for k in under_keys)
-        if under_sum <= 1e-12:
-            share = excess / len(under_keys)
-            for k in under_keys:
-                weights[k] += share
-        else:
-            for k in under_keys:
-                weights[k] += excess * (weights[k] / under_sum)
     return weights
 
 
@@ -210,10 +288,24 @@ def _compute_rule_weights(
 
         if method == "hrp":
             res = solve_hrp(instruments=insts, cov=cov, target_gross=target_gross)
-            return _cap_and_normalize_weights(res["weights"], target_gross=target_gross, max_single=cfg.max_single_weight)
+            ind_map = {str(r["instrument_id"]): str(r.get("sw_l1_code") or "IND_OTHER") for r in selected_rows}
+            return _cap_and_normalize_weights(
+                res["weights"],
+                target_gross=target_gross,
+                max_single=cfg.max_single_weight,
+                industry_map=ind_map,
+                max_industry=cfg.max_industry_weight,
+            )
         if method == "risk_parity":
             res = solve_risk_parity(instruments=insts, cov=cov, target_gross=target_gross)
-            return _cap_and_normalize_weights(res["weights"], target_gross=target_gross, max_single=cfg.max_single_weight)
+            ind_map = {str(r["instrument_id"]): str(r.get("sw_l1_code") or "IND_OTHER") for r in selected_rows}
+            return _cap_and_normalize_weights(
+                res["weights"],
+                target_gross=target_gross,
+                max_single=cfg.max_single_weight,
+                industry_map=ind_map,
+                max_industry=cfg.max_industry_weight,
+            )
         if method == "black_litterman":
             views = [BlViewSpec.model_validate(v) for v in cfg.bl_views]
             mvo_c = MvoConstraints(
@@ -255,10 +347,13 @@ def _compute_rule_weights(
     else:
         raw = {r["instrument_id"]: 1.0 for r in selected_rows}
 
+    ind_map = {str(r["instrument_id"]): str(r.get("sw_l1_code") or "IND_OTHER") for r in selected_rows}
     return _cap_and_normalize_weights(
         raw,
         target_gross=target_gross,
         max_single=cfg.max_single_weight,
+        industry_map=ind_map,
+        max_industry=cfg.max_industry_weight,
     )
 
 
@@ -288,6 +383,15 @@ class DeclarativeStrategy:
         regime_label: str | None = ctx.get("regime_label")
         cfg = self.config
 
+        # Empty-month calendar filter (e.g. [1, 4] earnings/small-cap calendar avoidance)
+        if cfg.empty_months:
+            try:
+                cur_month = int(str(trade_day)[5:7])
+                if cur_month in set(cfg.empty_months):
+                    return []
+            except Exception:
+                pass
+
         day_df = panel.filter(
             (pl.col("trade_day") == trade_day) & pl.col("composite_score").is_finite()
         )
@@ -301,6 +405,55 @@ class DeclarativeStrategy:
             if "is_one_word_limit_down" in day_df.columns:
                 day_df = day_df.filter(pl.col("is_one_word_limit_down").fill_null(0) == 0)
 
+        # Package QR3: PIT hard filters & New Nine Articles basic screening
+        hf = cfg.hard_filters
+        if hf.min_listed_days > 0 and "listed_days" in day_df.columns:
+            day_df = day_df.filter(pl.col("listed_days").fill_null(0) >= int(hf.min_listed_days))
+        if hf.exclude_star_market:
+            day_df = day_df.filter(~pl.col("instrument_id").cast(pl.Utf8).str.starts_with("688"))
+        if hf.exclude_chinext:
+            day_df = day_df.filter(
+                ~(
+                    pl.col("instrument_id").cast(pl.Utf8).str.starts_with("300")
+                    | pl.col("instrument_id").cast(pl.Utf8).str.starts_with("301")
+                )
+            )
+        if hf.exclude_bj_market:
+            day_df = day_df.filter(
+                ~(
+                    pl.col("instrument_id").cast(pl.Utf8).str.ends_with(".BJ")
+                    | pl.col("instrument_id").cast(pl.Utf8).str.starts_with("8")
+                    | pl.col("instrument_id").cast(pl.Utf8).str.starts_with("4")
+                    | pl.col("instrument_id").cast(pl.Utf8).str.starts_with("920")
+                )
+            )
+        if hf.enable_guojiutiao_basic:
+            if "stmt_total_operate_income" in day_df.columns:
+                day_df = day_df.filter(
+                    pl.col("stmt_total_operate_income").is_not_null()
+                    & (pl.col("stmt_total_operate_income") > 1e8)
+                )
+            if "stmt_netprofit" in day_df.columns:
+                day_df = day_df.filter(
+                    pl.col("stmt_netprofit").is_not_null() & (pl.col("stmt_netprofit") > 0.0)
+                )
+            if "fin_roe_kcjq" in day_df.columns:
+                day_df = day_df.filter(
+                    pl.col("fin_roe_kcjq").is_not_null() & (pl.col("fin_roe_kcjq") > 0.0)
+                )
+        if hf.min_pe_ttm is not None and "pe_ttm" in day_df.columns:
+            day_df = day_df.filter(pl.col("pe_ttm").is_not_null() & (pl.col("pe_ttm") >= float(hf.min_pe_ttm)))
+        if hf.max_pe_ttm is not None and "pe_ttm" in day_df.columns:
+            day_df = day_df.filter(pl.col("pe_ttm").is_not_null() & (pl.col("pe_ttm") <= float(hf.max_pe_ttm)))
+        if hf.min_market_cap is not None and "market_cap" in day_df.columns:
+            day_df = day_df.filter(
+                pl.col("market_cap").is_not_null() & (pl.col("market_cap") >= float(hf.min_market_cap))
+            )
+        if hf.max_market_cap is not None and "market_cap" in day_df.columns:
+            day_df = day_df.filter(
+                pl.col("market_cap").is_not_null() & (pl.col("market_cap") <= float(hf.max_market_cap))
+            )
+
         if day_df.is_empty():
             return []
 
@@ -309,18 +462,31 @@ class DeclarativeStrategy:
         rank_by_inst = {str(r["instrument_id"]): idx + 1 for idx, r in enumerate(rows)}
         row_by_inst = {str(r["instrument_id"]): r for r in rows}
 
-        # Buy/Sell Rank Buffer logic (suppresses unnecessary turnover)
+        # Buy/Sell Rank Buffer logic + optional max_stocks_per_industry quota
         hold_limit = max(cfg.hold_rank_limit, cfg.buy_rank_limit, cfg.top_n)
         buy_limit = max(1, cfg.buy_rank_limit)
+        max_per_ind = cfg.max_stocks_per_industry
+        ind_counts: dict[str, int] = {}
+
+        def _can_add_ind(inst_id: str) -> bool:
+            if max_per_ind is None:
+                return True
+            ind = str(row_by_inst[inst_id].get("sw_l1_code") or "IND_OTHER")
+            return ind_counts.get(ind, 0) < max_per_ind
+
+        def _mark_ind(inst_id: str) -> None:
+            ind = str(row_by_inst[inst_id].get("sw_l1_code") or "IND_OTHER")
+            ind_counts[ind] = ind_counts.get(ind, 0) + 1
 
         kept: list[str] = []
         for inst in sorted(current_holdings, key=lambda x: rank_by_inst.get(x, 10**9)):
+            if len(kept) >= cfg.top_n:
+                break
             rk = rank_by_inst.get(inst)
-            if rk is not None and rk <= hold_limit:
+            if rk is not None and rk <= hold_limit and _can_add_ind(inst):
                 kept.append(inst)
+                _mark_ind(inst)
 
-        # Trim if kept exceeds top_n (keep best-ranked)
-        kept = kept[: cfg.top_n]
         kept_set = set(kept)
 
         # Fill remaining slots from top candidates within buy_rank_limit
@@ -331,15 +497,19 @@ class DeclarativeStrategy:
             inst = str(r["instrument_id"])
             if inst in kept_set:
                 continue
-            if rank_by_inst[inst] <= buy_limit:
+            if rank_by_inst[inst] <= buy_limit and _can_add_ind(inst):
                 selected_ids.append(inst)
                 kept_set.add(inst)
+                _mark_ind(inst)
 
-        # Apply Serendipity Market Environment Thermometer Position Scaler
-        exposure_scale = 1.0
-        if cfg.use_regime_scaler and regime_label:
-            exposure_scale = float(cfg.regime_exposure_map.get(regime_label, 1.0))
-            exposure_scale = max(0.0, min(1.0, exposure_scale))
+        # Apply pluggable causal timing overlay exposure scale (or legacy thermometer scaler)
+        if ctx.get("exposure_scale") is not None:
+            exposure_scale = max(0.0, min(1.0, float(ctx["exposure_scale"])))
+        else:
+            exposure_scale = 1.0
+            if cfg.use_regime_scaler and regime_label:
+                exposure_scale = float(cfg.regime_exposure_map.get(regime_label, 1.0))
+                exposure_scale = max(0.0, min(1.0, exposure_scale))
 
         selected_rows = [row_by_inst[i] for i in selected_ids if i in row_by_inst]
         weights = _compute_rule_weights(selected_rows, cfg, target_gross=exposure_scale)
@@ -400,6 +570,11 @@ class DeclarativeStrategy:
                 "sw_l1_code",
                 "sw_l2_code",
             ]
+            hf = cfg.hard_filters
+            if hf.enable_guojiutiao_basic:
+                req_cols.extend(["stmt_total_operate_income", "stmt_netprofit", "fin_roe_kcjq"])
+            if hf.min_pe_ttm is not None or hf.max_pe_ttm is not None:
+                req_cols.append("pe_ttm")
             panel = prov.get_panel(
                 start_date=start_date,
                 end_date=end_date,
@@ -433,24 +608,22 @@ class DeclarativeStrategy:
         )
         scored_panel = panel.join(comp_df, on=["trade_day", "instrument_id"], how="left")
 
-        reg_df = (
-            regime_series
-            if regime_series is not None
-            else (
-                (prov or QdcDuckDbPanelProvider()).get_market_regime_series(
-                    start_date=start_date, end_date=end_date
-                )
-                if cfg.use_regime_scaler
-                else pl.DataFrame(schema={"trade_day": pl.Utf8, "regime_label": pl.Utf8, "regime_score": pl.Float64})
-            )
-        )
-        regime_map: dict[str, str] = {}
-        if not reg_df.is_empty():
-            for d, lbl in zip(reg_df["trade_day"].to_list(), reg_df["regime_label"].to_list()):
-                regime_map[str(d)] = str(lbl)
-
         trade_days = sorted(scored_panel["trade_day"].unique().to_list())
         rebal_days = select_rebalance_days(trade_days, cfg.rebalance_freq)
+
+        eff_timing = (
+            cfg.timing_overlay
+            if cfg.timing_overlay is not None
+            else TimingOverlayConfig(mode="thermometer" if cfg.use_regime_scaler else "none")
+        )
+        timing_map = compute_timing_exposure_series(
+            eff_timing,
+            trade_days,
+            panel=scored_panel,
+            regime_series=regime_series,
+            regime_exposure_map=cfg.regime_exposure_map,
+            provider=prov if prov is not None else (QdcDuckDbPanelProvider() if eff_timing.mode == "thermometer" else None),
+        )
 
         all_intents: list[TargetIntent] = []
         prev_weights: dict[str, float] = {}
@@ -460,12 +633,14 @@ class DeclarativeStrategy:
         for td in trade_days:
             if td not in rebal_days:
                 continue
+            t_info = timing_map.get(td, {"exposure": 1.0, "label": "unscaled"})
             day_intents = self.generate_intents(
                 scored_panel,
                 td,
                 context={
                     "current_holdings": set(prev_weights.keys()),
-                    "regime_label": regime_map.get(td),
+                    "regime_label": t_info.get("label"),
+                    "exposure_scale": t_info.get("exposure"),
                 },
             )
             cur_weights = {it.instrument_id: float(it.target_weight or 0.0) for it in day_intents}
@@ -478,7 +653,7 @@ class DeclarativeStrategy:
             exposure_log.append(
                 {
                     "trade_day": td,
-                    "regime_label": regime_map.get(td),
+                    "regime_label": t_info.get("label"),
                     "gross_exposure": round(sum(cur_weights.values()), 6),
                     "holding_count": len(cur_weights),
                 }
