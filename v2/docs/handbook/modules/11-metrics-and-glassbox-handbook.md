@@ -317,6 +317,19 @@
   - **6 周期自动寻峰与低相关贪心推荐**：基准组在 `T+1/3/5/10/20/60` 中自动取 $\arg\max |\text{RankICIR}|$ 作为 `best_horizon`；全库赛马在满足 $|\text{RankIC}| \ge 0.015$、$|\text{NW-}t| \ge 1.96$ 与 20bps 费后多空为正的候选中，按 $|\text{RankICIR}|$ 降序贪心挑选最多 3 个满足任意两两横截面 $|\rho_{\text{Spearman}}| < 0.45$ 的低相关优胜组合，并附白话推荐理由。
 - **⑤ 源码位置**：[factor_diagnostic.py](../../../backend/app/quant_studio/factor_diagnostic.py) · [SingleFactorDiagnosticPanel.tsx](../../../frontend/src/features/quant/SingleFactorDiagnosticPanel.tsx) · [FactorTournamentPanel.tsx](../../../frontend/src/features/quant/FactorTournamentPanel.tsx)
 
+### 5.7 机构级回测评测严谨性、5 合 1 因果择时与 Multi-Pod 因果月末滚动（`QR1–QR6`）
+- **① 扣无风险利率夏普、超额最大回撤与 FIFO 闭环胜率**：
+  - 机构夏普 $\text{Sharpe}_{r_f} = \frac{\bar{r}_d - r_f / 252}{\sigma_d} \sqrt{252}$（默认 $r_f = 2.0\%$，保留 `sharpe_raw_rf0` 对照）；
+  - 超额最大回撤定义在相对净值 $R_t = \text{NAV}_t / \text{BenchNAV}_t$ 上；FIFO 闭环按个股先进先出队列精确匹配每笔买卖成本与卖出净收入（无闭环交易按 ADR-02 返 `None`）；
+  - **双轨受阻率**：将 `insufficient_cash` / `min_lot_size` 等碎股尾款剥离至 `sizing_blocked_count`，体检红黄绿牌仅采用真实流动性受阻率 `market_blocked_rate = market_blocked / (trades + market_blocked)`；
+  - **三定位标尺**：`index_enhancement`（重超额/IR/超额回撤，豁免熊市绝对夏普误杀）、`absolute_return`（重夏普/绝对最大回撤）、`multi_asset`（重低波与稳健回撤）。
+- **② 5 合 1 严格因果择时外挂与 Multi-Pod 零前视**：
+  - `timing_overlays.py` 统一提供 `thermometer` / `causal_hmm` / `vol_rsrs`（成交量加权右偏 RSRS：$z_t \cdot R^2_t \cdot \beta_t$，严格 $\le t$）/ `market_breadth`（站上 MA20 占比）/ `macro_erp`（10Y 因果分位，缺库降级 `1.0x`），全部通过截断微扰零前视检验（`max_diff < 1e-12`）；
+  - `multi_pod.py` 默认 `rebalance_mode="causal_monthly"`：每月末严格仅用 $[t-L, t)$ 历史协方差重算权重、扣除换手成本，并对回撤阶梯减仓腾出的闲置资金按日计入 `cash_parking_rate_annual / 252` 避险收益；支持股票/ETF 轮动/期货对冲异构三轨合舱。
+- **③ 模拟盘拆单建议与止损预警线（纯提示零自动下单）**：
+  - 明日建议调仓单按 `order_adv_ratio = target_notional / ADV_20d` 分档给出 `>3% → VWAP 分4段`、`1%~3% → TWAP 分2-3段`、`<1% → 开盘限价单` 及平方根冲击预估；持仓明细按成本价与持仓期最高价给出止损线/跟踪止盈线与预警状态徽章。
+- **⑤ 源码位置**：[backtest_vectorized.py](../../../backend/app/quant_studio/backtest_vectorized.py) · [timing_overlays.py](../../../backend/app/quant_studio/timing_overlays.py) · [multi_pod.py](../../../backend/app/quant_studio/multi_pod.py) · [BacktestRigorPanels.tsx](../../../frontend/src/features/quant/BacktestRigorPanels.tsx)
+
 ---
 
 ## 六、06 外部参考与 4 类主体人工备注气泡
