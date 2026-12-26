@@ -24,7 +24,7 @@ SAMPLES = (
 )
 ARCHIVES = tuple(f"{ZONE}/来源/导入原件/{name}" for name in SAMPLES)
 BATCH = f"{ENTRY}/第0001批.md"
-PAGE = f"{ZONE}/项目档案/microsoft/Qlib｜微软开源的 AI 量化投资平台.md"
+PAGE = f"{ZONE}/项目档案/量化研究与策略回测/Qlib｜微软开源的 AI 量化投资平台.md"
 README = f"{ZONE}/README.md"
 NAVIGATION = ("首页.md", "README.md")
 LOCK = "state/locks/open-source.lock"

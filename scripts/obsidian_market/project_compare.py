@@ -7,22 +7,13 @@ import yaml
 from .delivery import safe_path
 from .open_source_import import MANIFEST, ZONE
 from .open_source_selection import CONFIG
+from .project_registry import registered_projects
 
 
 def catalog(root):
     manifest = json.loads(safe_path(root, MANIFEST).read_bytes())
     config = json.loads(safe_path(root, CONFIG).read_bytes())
-    paths = dict(manifest['projects'])
-    for family in config['families']:
-        for item in family['items']:
-            if 'path' in item:
-                paths[item['id']] = item['path']
-    web = safe_path(root, f'{ZONE}/项目档案/web')
-    if web.is_dir():
-        for entry in sorted(web.glob('*.md')):
-            relative = f'{ZONE}/项目档案/web/{entry.name}'
-            if relative not in paths.values():
-                paths[f'web:{entry.stem}'] = relative
+    paths = registered_projects(root, ZONE, manifest['projects'], config)
     frontend = {row['id']: row for row in config['frontend']}
     dims = config['frontend_dimensions']
     rows = []
@@ -48,7 +39,7 @@ def catalog(root):
             value = fields.get(key)
             return [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
         row = {'id': identity, 'path': relative, 'name': fields.get('canonical_name') or fields.get('selection_name') or heading,
-               'family': fields.get('selection_family') or '待归类',
+               'family': path.parent.name,
                'primary': fields.get('primary_function'), 'type': fields.get('project_type'),
                'tech': labels('tech_stack'), 'functions': labels('functions'), 'capabilities': labels('capabilities'),
                'stars': fields.get('stars'), 'stars_date': str(fields['stars_as_of']) if fields.get('stars_as_of') else None,

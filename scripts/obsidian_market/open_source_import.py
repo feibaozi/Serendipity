@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from .delivery import _reparse, atomic_json, check_write, restrict_writes, safe_path
 from .locking import zone_lock
-from .naming import named_document, project_title, repository_page
+from .naming import named_document, project_title, project_page, project_family
 
 
 ZONE = "分区/开源项目与工具"
@@ -107,6 +107,9 @@ def import_inputs(root, source, *, inputs=None):
         inputs = scan(source)
     catalog = declarations(inputs)
     catalog_rows = {repository(row['url']): row for row in json.loads(inputs[CATALOG])["projects"]} if CATALOG in inputs else {}
+    config = safe_path(root, f'{ZONE}/项目选型分类.json')
+    families = {item['id']: family['name'] for family in json.loads(config.read_bytes())['families']
+                for item in family['items']} if config.is_file() else {}
     previous = state["current"]
     missing = previous.keys() - inputs.keys()
     current, events = {}, []
@@ -154,7 +157,8 @@ def import_inputs(root, source, *, inputs=None):
         row = catalog_rows.get(project, {})
         description = row.get('naming_description') or re.split(r'[，。；、]', row.get('tagline') or '用途待核', maxsplit=1)[0]
         title = project_title(row.get('name') or name, description[:80])
-        page = repository_page(ZONE, project, title)
+        family = project_family(families.get(project) or row.get('selection_family'), row.get('group'))
+        page = project_page(ZONE, title, family)
         evidence = link_from(page, record["archive"])
         document = named_document(f"# {name}\n\n仓库 <https://github.com/{project}>\n\n[首次固定原件]({evidence})\n", title, [name, row.get('name')]).encode()
         if page in projects.values():

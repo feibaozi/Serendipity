@@ -48,12 +48,26 @@ def named_document(document, title, aliases):
     return '\n'.join(['---', *([header] if header else []), *metadata, '---', body])
 
 
-def repository_page(zone, repo, title):
-    owner, _ = repo.split('/')
-    return f'{zone}/项目档案/{owner}/{filename(title)}.md'
+PROJECT_FAMILIES = (
+    '界面组件与设计系统', '视觉动效与交互反馈', '可视解释与内容交付',
+    '量化研究与策略回测', '金融 AI 与策略模型', '公司与市场研究',
+    '技术指标与图表信号', 'Agent 运行与开发工具', '新闻情报与数据仪表盘',
+    '工作流编排', '资源发现与持续策展', '音乐相关工具研究', '待归类',
+)
 
 
-def is_repository_page(zone, repo, page):
-    owner, _ = repo.split('/')
+def project_family(value=None, group=None):
+    if value is not None and value not in PROJECT_FAMILIES:
+        raise ValueError('invalid_project_family')
+    return value or {'quant': '量化研究与策略回测', 'ai-finance': '金融 AI 与策略模型',
+                     'agent-tools': 'Agent 运行与开发工具'}.get(group, '待归类')
+
+
+def project_page(zone, title, family):
+    return f'{zone}/项目档案/{project_family(family)}/{filename(title)}.md'
+
+
+def is_project_page(zone, page):
     path = PurePosixPath(page)
-    return path.parent.as_posix() == f'{zone}/项目档案/{owner}' and path.suffix == '.md'
+    return (path.parent.parent.as_posix() == f'{zone}/项目档案'
+            and path.parent.name in PROJECT_FAMILIES and path.suffix == '.md')

@@ -2,7 +2,7 @@
 import argparse
 from datetime import datetime, timezone
 import json
-from .naming import is_repository_page
+from .naming import is_project_page
 from pathlib import Path
 import re
 from urllib.parse import urlencode
@@ -93,7 +93,7 @@ def finish(root, key, receipt):
             raise ValueError("item_not_pending")
         manifest = json.loads(safe_path(root, MANIFEST).read_bytes())
         page = manifest["projects"][item["repo"]]
-        if not is_repository_page(ZONE, item['repo'], page):
+        if not is_project_page(ZONE, page):
             raise ValueError("invalid_project_path")
         if not safe_path(root, page).is_file() or not safe_path(root, receipt).is_file():
             raise ValueError("verified_artifacts_required")

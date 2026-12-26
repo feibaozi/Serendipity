@@ -1,6 +1,7 @@
 """Manual evidence-backed clipping, staged for reviewed publication."""
 from hashlib import sha256
 import json
+from pathlib import PurePosixPath
 from urllib.parse import urlsplit, parse_qsl, urlencode, urlunsplit
 
 import yaml
@@ -9,7 +10,7 @@ from .open_source_overview import PROJECT, ZONE, OVERVIEW, write, wiki, read_opt
 from .personal_clips import read_clip, finished_bytes
 from .delivery import safe_path, atomic_json
 from .locking import zone_lock
-from .naming import filename, named_document, project_title
+from .naming import filename, named_document, project_title, project_page, project_family
 
 ROOT = PROJECT / "_tmp/unified-clips/vault"
 INBOX = "入口区/手动收件"
@@ -104,7 +105,8 @@ def process(reviews=None):
             if domain == "开源项目与工具":
                 if "page" not in item:
                     display = filename(review.get('display_name') or project_title(urlsplit(url).hostname, review['summary'][:65]))
-                    page = f"{ZONE}/项目档案/web/{display}.md"
+                    family = project_family(review.get('selection_family'))
+                    page = project_page(ZONE, display, family)
                     if any(value.get('page') == page for value in index.values()):
                         raise ValueError('collection_name_collision')
                     existing = read_optional(ROOT, page)
@@ -117,9 +119,16 @@ def process(reviews=None):
                     document = ('---\nproject_domain: 待核\nproject_type: 网站\n'
                         'primary_function: 待核\n---\n# ' + title + "\n\n" + item["summary"]
                         + "\n\n" + url + "\n\n" + wiki(target, "固定网页原件"))
-                    write(ROOT, page, named_document(document, item['title'], [title, urlsplit(url).hostname]).encode())
+                    from .open_source_selection import selection_properties
+                    named = named_document(document, item['title'], [title, urlsplit(url).hostname])
+                    named = selection_properties(named, {
+                        'selection_name': item['title'], 'selection_family': PurePosixPath(page).parent.name,
+                        'tech_stack': [], 'selection_best_for': None, 'selection_distinctive': None,
+                        'selection_boundary': None,
+                    })
+                    write(ROOT, page, named.encode())
                 item["summary"] = review["summary"]
-                sites = [v for v in index.values() if v.get('page', '').startswith(f'{ZONE}/项目档案/web/')]
+                sites = [v for v in index.values() if v.get('page', '').startswith(f'{ZONE}/项目档案/')]
                 item["frontend"] = bool(review.get("frontend"))
                 update_list(OVERVIEW, sites)
                 if item["frontend"] or START.encode() in (read_optional(ROOT, WATCH) or b""):

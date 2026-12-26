@@ -8,6 +8,7 @@ from .delivery import safe_path
 from .open_source_import import CATALOG, MANIFEST, ZONE, link_from, repository
 from .open_source_overview import OVERVIEW, BASE, wiki, write
 from .naming import document_title
+from .project_registry import registered_projects
 
 CONFIG = f"{ZONE}/项目选型分类.json"
 FAMILY_CHART = f"{ZONE}/项目选型分类图.svg"
@@ -127,25 +128,7 @@ def render(root):
     """Refresh two existing notes and the source-aligned graphics from the curated catalog."""
     config = selection_config(root)
     state = json.loads(safe_path(root, MANIFEST).read_bytes())
-    project_paths = dict(state["projects"])
-    # Explicit website entries are independent of the GitHub manifest.
-    for family in config["families"]:
-        for item in family["items"]:
-            if "path" in item:
-                path = item["path"]
-                if not path.startswith(f"{ZONE}/项目档案/web/"):
-                    raise ValueError("invalid_website_path")
-                if not safe_path(root, path).is_file():
-                    raise ValueError("missing_website")
-                project_paths[item["id"]] = path
-    web_dir = safe_path(root, f"{ZONE}/项目档案/web")
-    if web_dir.is_dir():
-        for entry in sorted(web_dir.iterdir()):
-            if entry.suffix.lower() != ".md":
-                continue
-            path = f"{ZONE}/项目档案/web/{entry.name}"
-            if safe_path(root, path).is_file() and path not in project_paths.values():
-                project_paths[f"web:{entry.stem}"] = path
+    project_paths = registered_projects(root, ZONE, state['projects'], config)
     names = {}
     catalog = json.loads(safe_path(root, state["current"][CATALOG]["archive"]).read_bytes())
     catalog_names = {repository(row["url"]): row["name"] for row in catalog["projects"]}
@@ -177,14 +160,18 @@ def render(root):
         title = family["name"]
         if title in counts:
             raise ValueError("duplicate_selection_family")
-        overview.append(f"| [[#{title}]] | {len(items)} | {family['purpose']} |")
-        counts[title] = len(items)
+        pending = sorted(key for key, path in project_paths.items()
+                         if Path(path).parent.name == title and key not in {item['id'] for item in items})
+        overview.append(f"| [[#{title}]] | {len(items) + len(pending)} | {family['purpose']} |")
+        counts[title] = len(items) + len(pending)
         detail += ["", f"### {title}", "", "| 项目 | 什么时候选 | 关键能力 / 差异 | 使用边界 |",
                    "| --- | --- | --- | --- |"]
         for item in items:
             key = item["id"]
             if key in seen or key not in project_paths:
                 raise ValueError(f"invalid_selection_identity: {key}")
+            if Path(project_paths[key]).parent.name != title:
+                raise ValueError(f"project_family_path_mismatch: {key}")
             seen.add(key)
             metadata[key] = {
                 "selection_family": title, "tech_stack": item.get("tech_stack", []),
@@ -195,6 +182,9 @@ def render(root):
                 metadata[key].update({field: item[field] for field in ("functions", "capabilities") if field in item})
             link = f"[{names[key]}]({link_from(OVERVIEW, project_paths[key])})"
             detail.append(f"| {link} | {item['best_for']} | {item['distinctive']} | {item['boundary']} |")
+        for key in pending:
+            seen.add(key)
+            detail.append(f"| {wiki(project_paths[key], names[key])} | 待补选型依据 | 待核 | 待核 |")
     unclassified = sorted(set(project_paths) - seen)
     if unclassified:
         counts["待归类"] = len(unclassified)
@@ -245,7 +235,7 @@ def render(root):
     }
     for key, path in project_paths.items():
         fields = {"selection_name": names[key], **metadata.get(key, {
-            "selection_family": "待归类", "tech_stack": [], "selection_best_for": None,
+            "selection_family": Path(path).parent.name, "tech_stack": [], "selection_best_for": None,
             "selection_distinctive": None, "selection_boundary": None,
         })}
         document = safe_path(root, path).read_text(encoding="utf-8")
