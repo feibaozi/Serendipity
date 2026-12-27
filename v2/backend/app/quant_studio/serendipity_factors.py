@@ -69,7 +69,7 @@ SERENDIPITY_FACTOR_TEMPLATES: dict[str, dict[str, Any]] = {
 SERENDIPITY_BUILTIN_FACTORS: dict[str, dict[str, Any]] = {
     "graph_demand_pull_diffusion_5d": {
         "factor_id": "graph_demand_pull_diffusion_5d",
-        "name": "需求拉动产业链补涨扩散 (5日)",
+        "name": "独门 · 产业链需求补涨(5日)",
         "category": "serendipity_graph",
         "direction": 1,
         "intraday_usable": True,
@@ -79,7 +79,7 @@ SERENDIPITY_BUILTIN_FACTORS: dict[str, dict[str, Any]] = {
     },
     "graph_cost_substitute_pressure_10d": {
         "factor_id": "graph_cost_substitute_pressure_10d",
-        "name": "成本推升与替代承压暴露 (10日)",
+        "name": "独门 · 产业链成本承压(10日)",
         "category": "serendipity_graph",
         "direction": 1,
         "intraday_usable": True,
@@ -89,7 +89,7 @@ SERENDIPITY_BUILTIN_FACTORS: dict[str, dict[str, Any]] = {
     },
     "chain_purity_mainflow_consensus_5d": {
         "factor_id": "chain_purity_mainflow_consensus_5d",
-        "name": "产业链纯度主力资金共识 (5日)",
+        "name": "独门 · 产业链纯度主力共振(5日)",
         "category": "serendipity_graph",
         "direction": 1,
         "intraday_usable": True,
@@ -99,7 +99,7 @@ SERENDIPITY_BUILTIN_FACTORS: dict[str, dict[str, Any]] = {
     },
     "earnings_surprise_credibility_pit": {
         "factor_id": "earnings_surprise_credibility_pit",
-        "name": "业绩预告增速×历史兑现率 (PIT)",
+        "name": "独门 · 业绩预告可信度(PIT)",
         "category": "serendipity_event",
         "direction": 1,
         "intraday_usable": True,
@@ -109,7 +109,7 @@ SERENDIPITY_BUILTIN_FACTORS: dict[str, dict[str, Any]] = {
     },
     "news_novelty_risk_adjusted_5d": {
         "factor_id": "news_novelty_risk_adjusted_5d",
-        "name": "新颖度风险调整新闻声量 Z-Score (5日)",
+        "name": "独门 · 风险调整新闻新颖度(5日)",
         "category": "serendipity_news",
         "direction": 1,
         "intraday_usable": False,
@@ -119,7 +119,7 @@ SERENDIPITY_BUILTIN_FACTORS: dict[str, dict[str, Any]] = {
     },
     "etf_passive_flow_5d_ratio": {
         "factor_id": "etf_passive_flow_5d_ratio",
-        "name": "ETF 每日 PCF 穿透被动资金流占比 (5日)",
+        "name": "独门 · ETF被动资金净流(5日)",
         "category": "serendipity_flow",
         "direction": 1,
         "intraday_usable": True,

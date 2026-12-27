@@ -25,10 +25,12 @@ from app.quant_studio.dsl_engine import evaluate_dsl_factor
 from app.quant_studio.external_import import import_external_factor_file
 from app.quant_studio.factor_auditor import run_full_factor_audit
 from app.quant_studio.factor_catalog_qdc import (
+    CLASSIC_PREBUILT_FACTOR_SPECS,
     LITE_BARRA_STYLE_IDS,
     LITE_BARRA_STYLE_SPECS,
     compute_lite_barra_styles,
     extract_qdc_native_factor,
+    materialize_classic_prebuilt_factors,
     materialize_lite_barra_styles,
 )
 from app.quant_studio.python_runner import compute_code_sha256, run_python_factor_isolated
@@ -732,6 +734,61 @@ def seed_builtin_lite_barra_factors(
                     factor_id, version, code_or_expr, code_sha256, params_json,
                     parquet_rel_path, audit_status, lookahead_passed, audit_report_json, created_at
                 ) VALUES (?, 'v1', ?, ?, '{}', ?, 'passed', 1, '{"audit_status":"passed","lookahead_passed":true,"builtin":"lite_barra_v1"}', ?)
+                ON CONFLICT(factor_id, version) DO UPDATE SET
+                    parquet_rel_path = excluded.parquet_rel_path,
+                    audit_status = 'passed',
+                    lookahead_passed = 1
+                """,
+                (fid, f"builtin:{fid}", sha, rel, now),
+            )
+        conn.commit()
+    finally:
+        conn.close()
+    return mat
+
+
+def seed_classic_prebuilt_factors(
+    provider: QdcDuckDbPanelProvider,
+    *,
+    register_in_db: bool = True,
+) -> dict[str, Any]:
+    """Compute, cache, and idempotently register all 12 positive-oriented classic PIT factors."""
+    mat = materialize_classic_prebuilt_factors(provider, version="v1")
+    if not register_in_db:
+        return mat
+
+    now = utc_now_iso()
+    conn = get_conn()
+    try:
+        for spec in CLASSIC_PREBUILT_FACTOR_SPECS:
+            fid = spec["factor_id"]
+            rel = mat["factors"][fid]
+            sha = hashlib.sha256(f"builtin:classic_prebuilt:{fid}:v1".encode("utf-8")).hexdigest()
+            conn.execute(
+                """
+                INSERT INTO quant_factor_v1 (
+                    factor_id, name, category, compute_mode, input_freq, asset_scope,
+                    output_granularity, source_kind, source_metadata_json, hypothesis,
+                    direction, status, active_version, created_at, updated_at
+                ) VALUES (?, ?, ?, 'qdc_native', '1d', 'cn_stock', 'cross_sectional',
+                          'qdc_native', '{"builtin":"classic_prebuilt_v1"}', ?, ?, 'validated', 'v1', ?, ?)
+                ON CONFLICT(factor_id) DO UPDATE SET
+                    name = excluded.name,
+                    category = excluded.category,
+                    hypothesis = excluded.hypothesis,
+                    direction = excluded.direction,
+                    active_version = 'v1',
+                    status = 'validated',
+                    updated_at = excluded.updated_at
+                """,
+                (fid, spec["name"], spec["category"], spec["hypothesis"], spec["direction"], now, now),
+            )
+            conn.execute(
+                """
+                INSERT INTO quant_factor_version_v1 (
+                    factor_id, version, code_or_expr, code_sha256, params_json,
+                    parquet_rel_path, audit_status, lookahead_passed, audit_report_json, created_at
+                ) VALUES (?, 'v1', ?, ?, '{}', ?, 'passed', 1, '{"audit_status":"passed","lookahead_passed":true,"builtin":"classic_prebuilt_v1"}', ?)
                 ON CONFLICT(factor_id, version) DO UPDATE SET
                     parquet_rel_path = excluded.parquet_rel_path,
                     audit_status = 'passed',

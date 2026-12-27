@@ -42,6 +42,7 @@ from app.quant_studio.factor_registry import (
     promote_factor_status,
     register_factor,
     seed_builtin_lite_barra_factors,
+    seed_classic_prebuilt_factors,
 )
 from app.quant_studio.factor_orthogonality import check_factor_orthogonality
 from app.quant_studio.microstructure_builder import (
@@ -596,9 +597,17 @@ def api_register_serendipity_builtin_factors(
 
 
 @router.post("/factors/seed-lite-barra")
-def api_seed_lite_barra() -> dict[str, Any]:
+def api_seed_lite_barra(
+    scope: Literal["style", "classic", "all"] = Query(default="style"),
+) -> dict[str, Any]:
     prov = QdcDuckDbPanelProvider()
     try:
+        if scope == "classic":
+            return seed_classic_prebuilt_factors(prov, register_in_db=True)
+        if scope == "all":
+            style_res = seed_builtin_lite_barra_factors(prov, register_in_db=True)
+            classic_res = seed_classic_prebuilt_factors(prov, register_in_db=True)
+            return {"scope": "all", "style": style_res, "classic": classic_res}
         return seed_builtin_lite_barra_factors(prov, register_in_db=True)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

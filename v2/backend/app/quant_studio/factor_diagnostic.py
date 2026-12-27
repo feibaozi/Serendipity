@@ -159,6 +159,7 @@ def is_traditional_baseline_factor(
     fid = (factor_id or "").strip().lower()
     return (
         fid.startswith("style_")
+        or fid.startswith("classic_")
         or (category or "").strip().lower() == "style_barra"
         or (compute_mode or "").strip().lower() == "qdc_native"
         or (source_kind or "").strip().lower() == "paid_vendor"
