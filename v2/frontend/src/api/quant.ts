@@ -495,8 +495,9 @@ export function fetchQuantSerendipityTemplates() {
   );
 }
 
-export function seedQuantLiteBarra() {
-  return postJson<Record<string, unknown>>('/api/v2/quant/factors/seed-lite-barra');
+export function seedQuantLiteBarra(scope: 'style' | 'classic' | 'all' = 'style') {
+  const qs = scope && scope !== 'style' ? `?scope=${encodeURIComponent(scope)}` : '';
+  return postJson<Record<string, unknown>>(`/api/v2/quant/factors/seed-lite-barra${qs}`);
 }
 
 export function dryRunQuantFactor(payload: {

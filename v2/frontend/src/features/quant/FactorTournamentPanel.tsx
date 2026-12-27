@@ -31,6 +31,7 @@ import {
   evaluateTournamentRowVerdict,
   type OverallVerdictLevel,
 } from './quantVerdictEngine';
+import { getFactorDisplay } from './factorDisplay';
 
 echarts.use([HeatmapChart, GridComponent, TooltipComponent, VisualMapComponent, SVGRenderer]);
 
@@ -246,7 +247,12 @@ export default function FactorTournamentPanel({
         data.push([j, i, v != null && Number.isFinite(v) ? Number(v.toFixed(2)) : 0]);
       }
     }
-    const shortLabels = fids.map((f) => (f.length > 16 ? `${f.slice(0, 14)}…` : f));
+    const rowMap = new Map(result.rows.map((r) => [r.factor_id, r]));
+    const shortLabels = fids.map((f) => {
+      const r = rowMap.get(f);
+      const d = getFactorDisplay(f, r?.name, r?.category);
+      return d.shortName.length > 10 ? `${d.shortName.slice(0, 9)}…` : d.shortName;
+    });
     return {
       tooltip: {
         position: 'top',
@@ -258,7 +264,9 @@ export default function FactorTournamentPanel({
           if (!p.value) return '';
           const [c, r, val] = p.value;
           const warn = c !== r && Math.abs(val) >= 0.45 ? ' ⚠️ 高相关冗余' : '';
-          return `${fids[r]} × ${fids[c]}<br/>Spearman 相关系数：<strong>${val.toFixed(2)}</strong>${warn}`;
+          const dr = getFactorDisplay(fids[r], rowMap.get(fids[r])?.name, rowMap.get(fids[r])?.category);
+          const dc = getFactorDisplay(fids[c], rowMap.get(fids[c])?.name, rowMap.get(fids[c])?.category);
+          return `${dr.fullLabel} × ${dc.fullLabel}<br/><span style="opacity:0.7;font-size:10px">${fids[r]} × ${fids[c]}</span><br/>Spearman 相关系数：<strong>${val.toFixed(2)}</strong>${warn}`;
         },
       },
       grid: { left: 130, right: 48, top: 20, bottom: 96 },
@@ -566,24 +574,44 @@ export default function FactorTournamentPanel({
                       >
                         <td className="font-mono">{idx + 1}</td>
                         <td>
-                          <div className="flex flex-col">
-                            <div className="flex items-center gap-1.5">
-                              <span className="font-mono font-semibold text-xs">{row.factor_id}</span>
-                              {isRec && (
-                                <span className="quant-badge quant-badge-ok" style={{ fontSize: 10 }}>
-                                  优胜推荐
+                          {(() => {
+                            const disp = getFactorDisplay(row.factor_id, row.name, row.category);
+                            return (
+                              <div className="flex flex-col gap-0.5">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span
+                                    style={{
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      padding: '1px 5px',
+                                      borderRadius: 999,
+                                      fontSize: 10,
+                                      fontWeight: 700,
+                                      background: disp.badgeStyle.bg,
+                                      color: disp.badgeStyle.fg,
+                                      border: `1px solid ${disp.badgeStyle.border}`,
+                                    }}
+                                  >
+                                    {disp.dimension}
+                                  </span>
+                                  <span className="font-semibold text-xs">{disp.shortName}</span>
+                                  {isRec && (
+                                    <span className="quant-badge quant-badge-ok" style={{ fontSize: 10 }}>
+                                      优胜推荐
+                                    </span>
+                                  )}
+                                  {row.is_traditional_baseline && (
+                                    <span className="quant-badge quant-badge-neutral" style={{ fontSize: 10 }}>
+                                      经典基准
+                                    </span>
+                                  )}
+                                </div>
+                                <span className="font-mono text-[10.5px]" style={{ color: 'var(--fg-muted)' }}>
+                                  {row.factor_id}
                                 </span>
-                              )}
-                              {row.is_traditional_baseline && (
-                                <span className="quant-badge quant-badge-neutral" style={{ fontSize: 10 }}>
-                                  传统基准
-                                </span>
-                              )}
-                            </div>
-                            <span className="text-[11px]" style={{ color: 'var(--fg-muted)' }}>
-                              {row.name}
-                            </span>
-                          </div>
+                              </div>
+                            );
+                          })()}
                         </td>
                         <td className="font-mono">
                           T+{row.best_horizon} ({row.suggested_direction > 0 ? '+1' : '-1'})

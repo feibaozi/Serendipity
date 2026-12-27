@@ -39,6 +39,7 @@ import {
   QUANT_STRATEGY_PRESETS,
   type QuantStrategyPreset,
 } from './quantPresets';
+import { getFactorDisplay } from './factorDisplay';
 
 interface StrategyBuilderTabProps {
   universes: { builtins: QuantUniverseItem[]; customs: QuantUniverseItem[] };
@@ -80,6 +81,7 @@ export function StrategyBuilderTab({
   const [sourceKind, setSourceKind] = useState<'in_house' | 'academic_paper' | 'broker_report' | 'paid_vendor'>('in_house');
   const [universeId, setUniverseId] = useState('HS300');
   const [selectedFactorIds, setSelectedFactorIds] = useState<string[]>(['style_value_bp', 'style_momentum']);
+  const [factorDirOverrides, setFactorDirOverrides] = useState<Record<string, 1 | -1>>({});
   const [combineMethod, setCombineMethod] = useState<'equal' | 'rolling_ic' | 'rolling_icir' | 'half_life_icir'>('rolling_icir');
   const [orthogonalize, setOrthogonalize] = useState<'none' | 'symmetric' | 'gram_schmidt'>('symmetric');
   const [rebalanceFreq, setRebalanceFreq] = useState<'daily' | 'weekly' | 'biweekly' | 'monthly'>('weekly');
@@ -203,6 +205,22 @@ export function StrategyBuilderTab({
     );
   };
 
+  const getEffectiveFactorDir = useCallback(
+    (fid: string): 1 | -1 => {
+      if (factorDirOverrides[fid] === 1 || factorDirOverrides[fid] === -1) {
+        return factorDirOverrides[fid];
+      }
+      const f = factors.find((x) => x.factor_id === fid);
+      return getFactorDisplay(fid, f?.name, f?.category, f?.direction).direction;
+    },
+    [factorDirOverrides, factors],
+  );
+
+  const flipFactorDirection = (fid: string) => {
+    const cur = getEffectiveFactorDir(fid);
+    setFactorDirOverrides((prev) => ({ ...prev, [fid]: cur === 1 ? -1 : 1 }));
+  };
+
   const handleRegisterStrategy = async () => {
     if (!strategyId.trim() || !strategyName.trim()) {
       toast.error('请填写策略 ID 与名称');
@@ -217,7 +235,10 @@ export function StrategyBuilderTab({
       const cfg: QuantDeclarativeStrategyConfig = {
         universe_id: universeId,
         combine_config: {
-          factors: selectedFactorIds.map((fid) => ({ factor_id: fid, direction: 1 })),
+          factors: selectedFactorIds.map((fid) => ({
+            factor_id: fid,
+            direction: getEffectiveFactorDir(fid),
+          })),
           method: combineMethod,
           orthogonalize,
           ic_window: 20,
@@ -436,18 +457,40 @@ export function StrategyBuilderTab({
                 </button>
               )}
             </div>
-            <div className="quant-factor-picker" style={{ maxHeight: 112 }}>
+            <div className="quant-factor-picker" style={{ maxHeight: 156 }}>
               {factors.map((f) => {
                 const active = selectedFactorIds.includes(f.factor_id);
+                const disp = getFactorDisplay(f.factor_id, f.name, f.category, f.direction);
+                const effDir = getEffectiveFactorDir(f.factor_id);
                 return (
-                  <button
+                  <div
                     key={f.factor_id}
-                    type="button"
-                    className={`quant-chip-btn ${active ? 'quant-chip-active' : ''}`}
-                    onClick={() => toggleFactorSelection(f.factor_id)}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}
                   >
-                    {f.name}
-                  </button>
+                    <button
+                      type="button"
+                      className={`quant-chip-btn ${active ? 'quant-chip-active' : ''}`}
+                      onClick={() => toggleFactorSelection(f.factor_id)}
+                      title={`${disp.fullLabel} (${f.factor_id}) · ${disp.directionHint}`}
+                    >
+                      {disp.fullLabel}
+                    </button>
+                    {active && (
+                      <button
+                        type="button"
+                        className="quant-chip-btn"
+                        style={{
+                          padding: '2px 5px',
+                          fontSize: 10,
+                          color: effDir > 0 ? '#10b981' : '#d97706',
+                        }}
+                        title="点击切换该因子在多因子合成中的买入方向（↑越大越买 / ↓越小越买）"
+                        onClick={() => flipFactorDirection(f.factor_id)}
+                      >
+                        {effDir > 0 ? '↑大' : '↓小'}
+                      </button>
+                    )}
+                  </div>
                 );
               })}
             </div>

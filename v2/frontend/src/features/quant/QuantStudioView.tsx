@@ -30,6 +30,7 @@ import { AttributionAndOverfitTab } from './AttributionAndOverfitTab';
 import { BacktestLabTab } from './BacktestLabTab';
 import { FactorRegistryTab } from './FactorRegistryTab';
 import { PaperTradingTab } from './PaperTradingTab';
+import { getFactorDisplay } from './factorDisplay';
 import { SingleFactorLabTab } from './SingleFactorLabTab';
 import { StrategyBuilderTab } from './StrategyBuilderTab';
 
@@ -400,27 +401,31 @@ export default function QuantStudioView({
               <ShoppingBasket size={13} />
               <span>因子候选篮 ({factorCart.length})</span>
             </span>
-            {factorCart.map((fid) => (
-              <span
-                key={fid}
-                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-mono border"
-                style={{
-                  borderColor: 'var(--border-subtle)',
-                  background: 'var(--bg-surface, var(--surface-1))',
-                }}
-              >
-                <span>{fid}</span>
-                <button
-                  type="button"
-                  aria-label={`移出 ${fid}`}
-                  onClick={() => handleRemoveFromFactorCart(fid)}
-                  className="border-0 bg-transparent p-0 cursor-pointer inline-flex items-center"
-                  style={{ color: 'var(--fg-muted)' }}
+            {factorCart.map((fid) => {
+              const disp = getFactorDisplay(fid);
+              return (
+                <span
+                  key={fid}
+                  title={`${disp.fullLabel} (${fid})`}
+                  className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] border"
+                  style={{
+                    borderColor: 'var(--border-subtle)',
+                    background: 'var(--bg-surface, var(--surface-1))',
+                  }}
                 >
-                  <X size={11} />
-                </button>
-              </span>
-            ))}
+                  <span>{disp.fullLabel}</span>
+                  <button
+                    type="button"
+                    aria-label={`移出 ${disp.fullLabel}`}
+                    onClick={() => handleRemoveFromFactorCart(fid)}
+                    className="border-0 bg-transparent p-0 cursor-pointer inline-flex items-center"
+                    style={{ color: 'var(--fg-muted)' }}
+                  >
+                    <X size={11} />
+                  </button>
+                </span>
+              );
+            })}
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             <button

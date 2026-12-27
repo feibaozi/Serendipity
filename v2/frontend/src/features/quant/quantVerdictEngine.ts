@@ -116,6 +116,7 @@ export function evaluateSingleFactorVerdict(
   const fidLower = (evalData.factor_id || '').toLowerCase();
   const isTraditionalBaseline =
     fidLower.startsWith('style_') ||
+    fidLower.startsWith('classic_') ||
     factorMeta?.category === 'style_barra' ||
     factorMeta?.compute_mode === 'qdc_native' ||
     factorMeta?.source_kind === 'paid_vendor';

@@ -25,6 +25,7 @@ import {
   fetchQuantSerendipityTemplates,
   promoteQuantFactor,
   registerQuantFactor,
+  seedQuantLiteBarra,
   type QuantAuditReport,
   type QuantComputeMode,
   type QuantDslOperator,
@@ -40,6 +41,7 @@ import { GpCandidatesPanel } from './GpCandidatesPanel';
 import { CopilotPaperFactorDrawer, type CompiledFactorPrefill } from './CopilotPaperFactorDrawer';
 import { AlphaEvolvePanel } from './AlphaEvolvePanel';
 import { NlpAlphaPanel } from './NlpAlphaPanel';
+import { getCategoryChineseLabel, getFactorDisplay, getSourceChineseLabel } from './factorDisplay';
 import { SerendipityBuiltinFactorsCard } from './SerendipityBuiltinFactorsCard';
 
 interface FactorRegistryTabProps {
@@ -202,6 +204,22 @@ export function FactorRegistryTab({
   const [qdcQuery, setQdcQuery] = useState('');
   const [qdcLoading, setQdcLoading] = useState(false);
   const [registeringQdcId, setRegisteringQdcId] = useState<string | null>(null);
+  const [seedingClassic, setSeedingClassic] = useState(false);
+
+  const handleSeedClassicFactors = async () => {
+    setSeedingClassic(true);
+    try {
+      const res = await seedQuantLiteBarra('classic');
+      const cnt = typeof res.count === 'number' ? res.count : 12;
+      toast.success(`已物化并注册 ${cnt} 个经典预置 PIT 因子（全部正向化，可直接去 Tab 2 赛马）`);
+      onFactorChanged();
+      void loadRegistered();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '经典预置因子构建失败');
+    } finally {
+      setSeedingClassic(false);
+    }
+  };
 
   // Registration drawer state
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -432,6 +450,17 @@ export function FactorRegistryTab({
           <button
             type="button"
             className="quant-btn"
+            onClick={() => void handleSeedClassicFactors()}
+            disabled={seedingClassic}
+            data-testid="quant-seed-classic-factors-btn"
+            title="一键基于现有 PIT 面板物化并注册 12 个正向化经典原子因子（ROIC/毛利率/扣非ROE/低负债/高股息/低PS/120日低波/缩量低换手/20日反转/分析师预期上修与增速/筹码CGO）"
+          >
+            <Sparkles size={14} />
+            <span>{seedingClassic ? '构建 12 经典因子中…' : '一键构建 12 经典因子'}</span>
+          </button>
+          <button
+            type="button"
+            className="quant-btn"
             onClick={() => setPaperCopilotOpen(true)}
             data-testid="quant-open-paper-copilot-btn"
           >
@@ -470,12 +499,19 @@ export function FactorRegistryTab({
               </div>
               <select className="quant-select" value={catFilter} onChange={(e) => setCatFilter(e.target.value)}>
                 <option value="">全部分类</option>
-                <option value="style_barra">Lite-Barra 风格</option>
-                <option value="momentum">动量/反转</option>
-                <option value="technical">技术量价</option>
+                <option value="style_barra">风格基准</option>
+                <option value="quality">质量/稳健</option>
                 <option value="valuation">估值</option>
-                <option value="fundamental">基本面</option>
-                <option value="serendipity_alt">Serendipity 另类</option>
+                <option value="dividend">高股息红利</option>
+                <option value="low_vol">低波动</option>
+                <option value="volume_price">量价/拥挤度</option>
+                <option value="reversal">反转</option>
+                <option value="analyst">分析师景气</option>
+                <option value="chips">筹码结构</option>
+                <option value="serendipity_graph">独门·产业链</option>
+                <option value="serendipity_event">独门·事件</option>
+                <option value="serendipity_news">独门·新闻</option>
+                <option value="serendipity_flow">独门·ETF流</option>
                 <option value="custom">自定义</option>
               </select>
               <select className="quant-select" value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value)}>
@@ -499,10 +535,9 @@ export function FactorRegistryTab({
               <table className="quant-table">
                 <thead>
                   <tr>
-                    <th>因子 ID</th>
-                    <th>名称</th>
-                    <th>分类 / 接入方式</th>
-                    <th>来源</th>
+                    <th>因子（维度 · 短名 · 方向）</th>
+                    <th>逻辑与技术 ID</th>
+                    <th>分类 / 来源</th>
                     <th>状态</th>
                     <th>未来函数安检</th>
                     <th>最近 RankIC / ICIR</th>
@@ -512,43 +547,85 @@ export function FactorRegistryTab({
                 <tbody>
                   {loading && (
                     <tr>
-                      <td colSpan={8} style={{ textAlign: 'center', color: 'var(--fg-muted)' }}>
+                      <td colSpan={7} style={{ textAlign: 'center', color: 'var(--fg-muted)' }}>
                         加载因子库…
                       </td>
                     </tr>
                   )}
                   {!loading && visibleFactors.length === 0 && (
                     <tr>
-                      <td colSpan={8} style={{ textAlign: 'center', color: 'var(--fg-muted)' }}>
-                        暂无匹配因子，可点击「注册新因子」或「刷新 8 风格缓存」。
+                      <td colSpan={7} style={{ textAlign: 'center', color: 'var(--fg-muted)' }}>
+                        暂无匹配因子，可点击「一键构建 12 经典因子」或「注册新因子」。
                       </td>
                     </tr>
                   )}
                   {visibleFactors.map((item) => {
                     const laOk = Boolean(item.lookahead_passed);
+                    const disp = getFactorDisplay(item.factor_id, item.name, item.category, item.direction);
                     return (
                       <tr key={item.factor_id}>
-                        <td className="font-mono" style={{ fontWeight: 600 }}>
-                          {item.factor_id}
-                          {item.active_version && (
-                            <span style={{ marginLeft: 5, fontSize: 11, color: 'var(--fg-muted)' }}>
-                              {item.active_version}
+                        <td>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                            <span
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                padding: '1px 6px',
+                                borderRadius: 999,
+                                fontSize: 10.5,
+                                fontWeight: 700,
+                                background: disp.badgeStyle.bg,
+                                color: disp.badgeStyle.fg,
+                                border: `1px solid ${disp.badgeStyle.border}`,
+                              }}
+                            >
+                              {disp.dimension}
                             </span>
-                          )}
+                            <strong style={{ fontSize: 12.5 }}>{disp.shortName}</strong>
+                            <span
+                              title={disp.directionHint}
+                              style={{
+                                fontSize: 10,
+                                padding: '1px 5px',
+                                borderRadius: 4,
+                                background: disp.direction > 0 ? 'rgba(16,185,129,0.10)' : 'rgba(245,158,11,0.12)',
+                                color: disp.direction > 0 ? '#10b981' : '#d97706',
+                                fontWeight: 600,
+                              }}
+                            >
+                              {disp.directionTag}
+                            </span>
+                          </div>
                         </td>
                         <td>
-                          <div>{item.name}</div>
                           {item.hypothesis && (
-                            <div style={{ fontSize: 11, color: 'var(--fg-muted)', maxWidth: 240, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            <div
+                              title={item.hypothesis}
+                              style={{
+                                fontSize: 11.5,
+                                color: 'var(--fg-secondary)',
+                                maxWidth: 260,
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
                               {item.hypothesis}
                             </div>
                           )}
+                          <div className="font-mono" style={{ fontSize: 10.5, color: 'var(--fg-muted)' }}>
+                            {item.factor_id}
+                            {item.active_version ? ` · ${item.active_version}` : ''}
+                          </div>
                         </td>
                         <td>
-                          <span className="quant-badge quant-badge-neutral">{item.category}</span>{' '}
-                          <span style={{ fontSize: 11, color: 'var(--fg-muted)' }}>{item.compute_mode}</span>
+                          <span className="quant-badge quant-badge-neutral">
+                            {getCategoryChineseLabel(item.category)}
+                          </span>{' '}
+                          <span style={{ fontSize: 11, color: 'var(--fg-muted)' }}>
+                            {getSourceChineseLabel(item.source_kind)}
+                          </span>
                         </td>
-                        <td style={{ fontSize: 11.5 }}>{item.source_kind}</td>
                         <td>
                           <span
                             className={`quant-badge ${

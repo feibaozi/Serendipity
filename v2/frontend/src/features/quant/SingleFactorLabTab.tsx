@@ -46,6 +46,7 @@ import type { EChartsCoreOption } from '../../components/charts/chartRuntimeType
 import { ProChartFrame } from '../../components/charts/pro';
 import { FluidTabs, toast } from '../../components/ui';
 import { useBackgroundTasks } from '../shell/backgroundTasks';
+import { getFactorDisplay } from './factorDisplay';
 import { useTheme } from '../theme/ThemeProvider';
 import { EventStudyPanel } from './EventStudyPanel';
 import FactorTournamentPanel from './FactorTournamentPanel';
@@ -690,12 +691,14 @@ export function SingleFactorLabTab({
       </div>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
-        {factors.slice(0, 16).map((f) => {
+        {factors.slice(0, 28).map((f) => {
           const checked = corrSelected.includes(f.factor_id);
+          const disp = getFactorDisplay(f.factor_id, f.name, f.category, f.direction);
           return (
             <label
               key={f.factor_id}
               className="quant-op-chip"
+              title={`${disp.fullLabel} (${f.factor_id})`}
               style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
             >
               <input
@@ -709,7 +712,7 @@ export function SingleFactorLabTab({
                   )
                 }
               />
-              <span>{f.factor_id}</span>
+              <span>{disp.fullLabel}</span>
             </label>
           );
         })}
@@ -747,16 +750,19 @@ export function SingleFactorLabTab({
                 <div className="quant-field">
                   <label>待检因子</label>
                   <select
-                    className="quant-select font-mono"
+                    className="quant-select"
                     value={factorId}
                     onChange={(e) => setFactorId(e.target.value)}
                     data-testid="quant-eval-factor-select"
                   >
-                    {factors.map((f) => (
-                      <option key={f.factor_id} value={f.factor_id}>
-                        {f.factor_id} · {f.name}
-                      </option>
-                    ))}
+                    {factors.map((f) => {
+                      const disp = getFactorDisplay(f.factor_id, f.name, f.category, f.direction);
+                      return (
+                        <option key={f.factor_id} value={f.factor_id}>
+                          {disp.fullLabel} ({disp.directionTag})
+                        </option>
+                      );
+                    })}
                   </select>
                 </div>
 
@@ -859,16 +865,19 @@ export function SingleFactorLabTab({
           <div className="quant-field">
             <label>待检因子</label>
             <select
-              className="quant-select font-mono"
+              className="quant-select"
               value={factorId}
               onChange={(e) => setFactorId(e.target.value)}
               data-testid="quant-eval-factor-select"
             >
-              {factors.map((f) => (
-                <option key={f.factor_id} value={f.factor_id}>
-                  {f.factor_id} · {f.name}
-                </option>
-              ))}
+              {factors.map((f) => {
+                const disp = getFactorDisplay(f.factor_id, f.name, f.category, f.direction);
+                return (
+                  <option key={f.factor_id} value={f.factor_id}>
+                    {disp.fullLabel} ({disp.directionTag})
+                  </option>
+                );
+              })}
             </select>
           </div>
 
