@@ -58,6 +58,15 @@ class BacktestRunConfig(BaseModel):
     hold_prev_limit_up: bool = Field(default=False)
     cash_parking_mode: Literal["none", "rf_rate", "etf"] = Field(default="none")
     cash_parking_symbol: str | None = Field(default=None, max_length=24)
+    # Optional Multi-Pod portfolio backtest overrides (used when strategy_kind == 'multi_pod')
+    mp_dd_control_enabled: bool | None = Field(default=None)
+    mp_dd_step1_threshold: float | None = Field(default=None, lt=0.0, gt=-0.95)
+    mp_dd_step1_scale: float | None = Field(default=None, gt=0.0, le=1.0)
+    mp_dd_step2_threshold: float | None = Field(default=None, lt=0.0, gt=-0.95)
+    mp_dd_step2_scale: float | None = Field(default=None, gt=0.0, le=1.0)
+    mp_rebalance_mode: Literal["causal_monthly", "static_full_sample"] | None = Field(default=None)
+    mp_cov_lookback_days: int | None = Field(default=None, ge=20, le=504)
+    mp_cash_parking_rate_annual: float | None = Field(default=None, ge=0.0, le=0.10)
 
 
 def load_benchmark_returns(

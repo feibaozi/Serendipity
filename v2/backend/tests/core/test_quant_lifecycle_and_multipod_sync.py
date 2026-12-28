@@ -367,3 +367,102 @@ def test_lifecycle_routes_and_schema_conservation() -> None:
     schema_path = Path(__file__).resolve().parents[3] / "db" / "schema_app_core.sql"
     tables = re.findall(r"CREATE TABLE IF NOT EXISTS\s+([a-zA-Z0-9_]+)", schema_path.read_text(encoding="utf-8"))
     assert len(tables) == 89
+
+
+@pytest.mark.core
+def test_multipod_persists_backtest_run_supports_tab4_rerun_and_cpcv(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Multi-Pod compose persists a standard Tab 4/5 backtest run, Tab 4 can rerun with overrides, and CPCV works."""
+    from app.api.quant_studio import api_get_backtest_detail, api_run_backtest
+    from app.quant_studio.backtest_vectorized import BacktestRunConfig
+    from app.quant_studio.multi_pod import sync_multipod_backtest_runs
+    from app.quant_studio.overfit_cpcv import compute_run_cpcv_analysis
+
+    _, qcfg, _ = _setup_isolated_env(tmp_path, monkeypatch)
+    days_80 = _make_weekdays(date(2025, 1, 2), 80)
+    rng = np.random.default_rng(7788)
+    for rid, drift in [("run_pod_a", 0.0012), ("run_pod_b", 0.0008)]:
+        r = rng.normal(drift, 0.011, size=len(days_80))
+        nav = np.cumprod(1.0 + r)
+        rdir = qcfg.runs_dir / rid
+        rdir.mkdir(parents=True, exist_ok=True)
+        pl.DataFrame(
+            {
+                "trade_day": days_80,
+                "nav": nav.tolist(),
+                "benchmark_nav": [1.0] * len(days_80),
+                "daily_return": r.tolist(),
+            }
+        ).write_parquet(rdir / "equity.parquet")
+
+    mp = compose_multipod_portfolio(
+        MultiPodConfig(
+            name="黄金双轨 Tab4 直通测试",
+            run_ids=["run_pod_a", "run_pod_b"],
+            allocation_method="risk_parity",
+            rebalance_mode="causal_monthly",
+            dd_control_enabled=True,
+            dd_step1_threshold=-0.08,
+            dd_step1_scale=0.70,
+            dd_step2_threshold=-0.15,
+            dd_step2_scale=0.40,
+            benchmark_code="000905.XSHG",
+            persist_backtest_run=True,
+        ),
+        quant_config=qcfg,
+    )
+    mp_id = mp["multipod_id"]
+    mp_sid = mp["strategy_id"]
+    bt_run_id = mp.get("backtest_run_id")
+    assert bt_run_id is not None and bt_run_id.startswith("bt_mp_")
+
+    # 1. Standard backtest detail API serves equity_curve + full institutional KPIs
+    detail = api_get_backtest_detail(bt_run_id)
+    assert detail["strategy_id"] == mp_sid
+    assert detail["universe_id"] == "MULTI_POD"
+    assert detail["kpis"]["pod_track_type"] == "multi_pod"
+    assert detail["kpis"]["dd_step1_threshold"] == pytest.approx(-0.08)
+    assert detail["kpis"]["dd_step2_threshold"] == pytest.approx(-0.15)
+    assert len(detail["equity_curve"]) >= 60
+    assert "daily_return" in detail["equity_curve"][0]
+    assert "excess_nav" in detail["equity_curve"][0]
+
+    # 2. Tab 5 CPCV runs directly on the Multi-Pod backtest run
+    cpcv = compute_run_cpcv_analysis([bt_run_id], n_groups=4, k_test_groups=1, purge_days=1, embargo_days=1, quant_config=qcfg)
+    assert len(cpcv["paths"]) >= 3
+    assert "median_oos_sharpe" in cpcv
+
+    # 3. Tab 4 POST /backtests/run executes the multi_pod strategy directly with overrides (disable DD + OOS split)
+    dates = [r["trade_day"] for r in detail["equity_curve"]]
+    mid_date = dates[len(dates) // 2]
+    rerun = api_run_backtest(
+        BacktestRunConfig(
+            strategy_id=mp_sid,
+            engine_type="event_astock",
+            benchmark_code="000300.XSHG",
+            oos_split_date=mid_date,
+            mp_dd_control_enabled=False,
+            mp_rebalance_mode="causal_monthly",
+        )
+    )
+    assert rerun["run_id"] != bt_run_id
+    assert rerun["strategy_id"] == mp_sid
+    assert rerun["universe_id"] == "MULTI_POD"
+    assert rerun["kpis"]["pod_track_type"] == "multi_pod"
+    assert rerun["kpis"]["dd_control_enabled"] is False
+    assert rerun["kpis"]["dd_scaling_days"] == 0
+    assert rerun["kpis"]["avg_exposure"] == pytest.approx(1.0)
+    assert rerun["kpis"]["is_oos_split"] is not None
+    assert rerun["kpis"]["is_oos_split"]["split_date"] == mid_date
+
+    # 4. sync_multipod_backtest_runs is idempotent (skips already-mirrored multipod)
+    sync_res = sync_multipod_backtest_runs(quant_config=qcfg)
+    assert sync_res["created_count"] == 0
+    assert mp_id in sync_res["skipped"]
+
+    # 5. Deleting the Multi-Pod cleans up its mirrored backtest runs & parquet dirs cleanly
+    del_res = api_delete_multipod(mp_id)
+    assert del_res["deleted"] is True
+    assert not (qcfg.runs_dir / bt_run_id).exists()
+    assert not (qcfg.runs_dir / rerun["run_id"]).exists()

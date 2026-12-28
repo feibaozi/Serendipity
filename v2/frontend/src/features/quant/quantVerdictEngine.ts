@@ -541,11 +541,20 @@ export function evaluateBacktestVerdict(
           : null;
   }
 
+  const isMultiAssetPod =
+    kpis?.pod_track_type === 'multi_pod' ||
+    kpis?.pod_track_type === 'multi_asset_etf' ||
+    kpis?.pod_track_type === 'multi_asset_cb' ||
+    kpis?.pod_track_type === 'futures_hedge' ||
+    run.universe_id === 'MULTI_POD';
+
   const effectiveProfile: 'index_enhancement' | 'absolute_return' | 'multi_asset' =
     rawProfile === 'auto'
-      ? annExcess != null && ir != null && annExcess >= 0.04 && ir >= 0.5
-        ? 'index_enhancement'
-        : 'absolute_return'
+      ? isMultiAssetPod
+        ? 'multi_asset'
+        : annExcess != null && ir != null && annExcess >= 0.04 && ir >= 0.5
+          ? 'index_enhancement'
+          : 'absolute_return'
       : rawProfile;
 
   const profileLabel =

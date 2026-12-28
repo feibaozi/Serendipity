@@ -1035,6 +1035,20 @@ export interface QuantBacktestKpis {
   is_oos_split?: QuantBacktestIsOosSplit | null;
   regime_breakdown?: QuantBacktestRegimeRow[];
   data_sanity_audit?: QuantBacktestDataSanityAudit;
+  pod_track_type?: string;
+  multipod_id?: string;
+  allocation_method?: string;
+  rebalance_mode?: string;
+  lookahead_free?: boolean;
+  avg_exposure?: number;
+  dd_scaling_days?: number;
+  dd_control_enabled?: boolean;
+  dd_step1_threshold?: number;
+  dd_step1_scale?: number;
+  dd_step2_threshold?: number;
+  dd_step2_scale?: number;
+  weights?: Record<string, number>;
+  pod_run_ids?: string[];
 }
 
 export interface QuantEquityPoint {
@@ -1238,6 +1252,14 @@ export function runQuantBacktest(payload: {
   hold_prev_limit_up?: boolean;
   cash_parking_mode?: 'none' | 'rf_rate' | 'etf';
   cash_parking_symbol?: string | null;
+  mp_dd_control_enabled?: boolean | null;
+  mp_dd_step1_threshold?: number | null;
+  mp_dd_step1_scale?: number | null;
+  mp_dd_step2_threshold?: number | null;
+  mp_dd_step2_scale?: number | null;
+  mp_rebalance_mode?: 'causal_monthly' | 'static_full_sample' | null;
+  mp_cov_lookback_days?: number | null;
+  mp_cash_parking_rate_annual?: number | null;
 }) {
   return postJson<QuantBacktestRunItem>('/api/v2/quant/backtests/run', payload);
 }
@@ -1729,6 +1751,7 @@ export interface QuantGpJobItem {
 export interface QuantMultiPodItem {
   multipod_id: string;
   strategy_id?: string;
+  backtest_run_id?: string | null;
   name: string;
   allocation_method: 'fixed' | 'inv_volatility' | 'risk_parity' | 'max_diversification' | 'bandit_dynamic';
   rebalance_mode?: 'causal_monthly' | 'static_full_sample';
@@ -1738,6 +1761,7 @@ export interface QuantMultiPodItem {
   weight_history?: Array<{ trade_day: string; weights: Record<string, number> }>;
   correlation: { pod_ids: string[]; matrix: number[][] };
   dd_control: {
+    dd_control_enabled?: boolean;
     dd_step1_threshold: number;
     dd_step1_scale: number;
     dd_step2_threshold: number;
@@ -1746,6 +1770,8 @@ export interface QuantMultiPodItem {
     cov_lookback_days?: number;
     rebalance_cost_bps?: number;
     cash_parking_rate_annual?: number;
+    benchmark_code?: string;
+    backtest_run_id?: string | null;
     lookahead_free?: boolean;
   };
   kpis: {
@@ -1861,6 +1887,7 @@ export function composeQuantMultiPod(payload: {
   run_ids: string[];
   allocation_method: 'fixed' | 'inv_volatility' | 'risk_parity' | 'max_diversification' | 'bandit_dynamic';
   bandit_algorithm?: 'exp3_ix' | 'decay_linucb';
+  dd_control_enabled?: boolean;
   dd_step1_threshold?: number;
   dd_step1_scale?: number;
   dd_step2_threshold?: number;
@@ -1869,6 +1896,12 @@ export function composeQuantMultiPod(payload: {
   cov_lookback_days?: number;
   rebalance_cost_bps?: number;
   cash_parking_rate_annual?: number;
+  benchmark_code?: string;
+  start_date?: string | null;
+  end_date?: string | null;
+  oos_split_date?: string | null;
+  risk_free_rate?: number;
+  persist_backtest_run?: boolean;
 }) {
   return postJson<QuantMultiPodItem>('/api/v2/quant/multipod/compose', payload);
 }

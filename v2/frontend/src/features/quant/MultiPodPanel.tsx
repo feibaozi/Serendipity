@@ -71,11 +71,13 @@ export function MultiPodPanel({
   focusMultipodId,
   onComposed,
   onDeleted,
+  onSendToBacktest,
 }: {
   refreshTick: number;
   focusMultipodId?: string | null;
   onComposed?: () => void;
   onDeleted?: () => void;
+  onSendToBacktest?: (strategyId: string) => void;
 }) {
   const [runs, setRuns] = useState<QuantBacktestRunItem[]>([]);
   const [pods, setPods] = useState<QuantMultiPodItem[]>([]);
@@ -83,25 +85,33 @@ export function MultiPodPanel({
   const [name, setName] = useState('多策略 Multi-Pod 组合');
   const [method, setMethod] = useState<
     'inv_volatility' | 'risk_parity' | 'max_diversification' | 'fixed' | 'bandit_dynamic'
-  >('inv_volatility');
+  >('risk_parity');
   const [banditAlgo, setBanditAlgo] = useState<'exp3_ix' | 'decay_linucb'>('exp3_ix');
   const [rebalanceMode, setRebalanceMode] = useState<'causal_monthly' | 'static_full_sample'>('causal_monthly');
   const [covLookbackDays, setCovLookbackDays] = useState<number>(120);
   const [cashParkingRatePct, setCashParkingRatePct] = useState<number>(1.8);
+  const [ddControlEnabled, setDdControlEnabled] = useState<boolean>(true);
+  const [ddStep1Pct, setDdStep1Pct] = useState<number>(8);
+  const [ddStep1Scale, setDdStep1Scale] = useState<number>(0.7);
+  const [ddStep2Pct, setDdStep2Pct] = useState<number>(15);
+  const [ddStep2Scale, setDdStep2Scale] = useState<number>(0.4);
+  const [benchmarkCode, setBenchmarkCode] = useState<string>('000905.XSHG');
   const [composing, setComposing] = useState(false);
   const [activePod, setActivePod] = useState<QuantMultiPodItem | null>(null);
   const appliedFocusRef = useRef<string | null>(null);
 
   const loadData = useCallback(async () => {
     try {
-      const [rRes, pRes] = await Promise.all([fetchQuantBacktests({ limit: 30 }), fetchQuantMultiPods()]);
-      setRuns(rRes.items);
+      const [rRes, pRes] = await Promise.all([fetchQuantBacktests({ limit: 50 }), fetchQuantMultiPods()]);
+      // Exclude nested multi_pod composite runs from base pod picker
+      const baseRuns = rRes.items.filter((r) => r.kpis?.pod_track_type !== 'multi_pod' && r.universe_id !== 'MULTI_POD');
+      setRuns(baseRuns);
       setPods(pRes.items);
       if (pRes.items.length > 0 && !activePod) {
         setActivePod(pRes.items[0]);
       }
-      if (selectedRunIds.length === 0 && rRes.items.length >= 2) {
-        setSelectedRunIds(rRes.items.slice(0, 2).map((r) => r.run_id));
+      if (selectedRunIds.length === 0 && baseRuns.length >= 2) {
+        setSelectedRunIds(baseRuns.slice(0, 2).map((r) => r.run_id));
       }
     } catch {
       // ignore
@@ -143,6 +153,8 @@ export function MultiPodPanel({
     }
     setComposing(true);
     try {
+      const s1 = Math.max(1, Math.min(80, Math.abs(ddStep1Pct) || 8));
+      const s2 = Math.max(s1 + 1, Math.min(90, Math.abs(ddStep2Pct) || 15));
       const res = await composeQuantMultiPod({
         name: name.trim() || 'Multi-Pod 组合',
         run_ids: selectedRunIds,
@@ -152,14 +164,17 @@ export function MultiPodPanel({
         cov_lookback_days: Math.max(20, Math.min(504, covLookbackDays)),
         rebalance_cost_bps: 5.0,
         cash_parking_rate_annual: Math.max(0, Math.min(0.1, cashParkingRatePct / 100)),
-        dd_step1_threshold: -0.05,
-        dd_step1_scale: 0.7,
-        dd_step2_threshold: -0.1,
-        dd_step2_scale: 0.4,
+        dd_control_enabled: ddControlEnabled,
+        dd_step1_threshold: -s1 / 100,
+        dd_step1_scale: Math.max(0.1, Math.min(1, ddStep1Scale)),
+        dd_step2_threshold: -s2 / 100,
+        dd_step2_scale: Math.max(0.1, Math.min(1, ddStep2Scale)),
+        benchmark_code: benchmarkCode,
+        persist_backtest_run: true,
       });
       setActivePod(res);
       toast.success(
-        `Multi-Pod 合成完成并已同步入策略版本库：年化 ${(res.kpis.annual_return * 100).toFixed(2)}%，Sharpe ${res.kpis.sharpe.toFixed(2)}`,
+        `Multi-Pod 合成完成并已同步入策略库与 Tab 4 回测记录：年化 ${(res.kpis.annual_return * 100).toFixed(2)}%，Sharpe ${res.kpis.sharpe.toFixed(2)}`,
       );
       void loadData();
       onComposed?.();
@@ -277,14 +292,14 @@ export function MultiPodPanel({
           <input className="quant-input" value={name} onChange={(e) => setName(e.target.value)} />
         </label>
         <label className="quant-field">
-          <span>资金分配方式（含 -5%/0.7x 与 -10%/0.4x 阶梯减仓）</span>
+          <span>资金分配方式</span>
           <select
             className="quant-select"
             value={method}
             onChange={(e) => setMethod(e.target.value as typeof method)}
           >
+            <option value="risk_parity">风险平价 (risk_parity · 推荐)</option>
             <option value="inv_volatility">逆波动率加权 (inv_volatility)</option>
-            <option value="risk_parity">风险平价 (risk_parity)</option>
             <option value="max_diversification">最大分散化 (max_diversification)</option>
             <option value="bandit_dynamic">因果 Bandit 动态风险预算 (bandit_dynamic · ADR-19 短样本门禁)</option>
             <option value="fixed">等权固定 (fixed)</option>
@@ -339,6 +354,99 @@ export function MultiPodPanel({
             onChange={(e) => setCashParkingRatePct(Number(e.target.value) || 0)}
           />
         </label>
+        <label className="quant-field">
+          <span>对比基准指数（供 Tab 4 体检）</span>
+          <select
+            className="quant-select"
+            value={benchmarkCode}
+            onChange={(e) => setBenchmarkCode(e.target.value)}
+            data-testid="quant-multipod-benchmark-select"
+          >
+            <option value="000905.XSHG">中证500</option>
+            <option value="000300.XSHG">沪深300</option>
+            <option value="000852.XSHG">中证1000</option>
+          </select>
+        </label>
+      </div>
+
+      <div
+        className="quant-form-grid"
+        style={{
+          marginBottom: 10,
+          padding: '8px 10px',
+          borderRadius: 8,
+          border: '1px solid var(--border-subtle)',
+          background: 'var(--bg-subtle, rgba(148,163,184,0.05))',
+        }}
+      >
+        <label className="quant-field" style={{ justifyContent: 'center' }}>
+          <span>组合级回撤阶梯减仓</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4 }}>
+            <input
+              type="checkbox"
+              checked={ddControlEnabled}
+              onChange={(e) => setDdControlEnabled(e.target.checked)}
+              data-testid="quant-multipod-dd-enabled"
+            />
+            <span style={{ fontSize: 12 }}>
+              {ddControlEnabled ? '已启用（推荐 -8% / -15%）' : '已关闭（保留原始合成净值）'}
+            </span>
+          </div>
+        </label>
+        {ddControlEnabled && (
+          <>
+            <label className="quant-field">
+              <span>一级减仓回撤阈值 (-%)</span>
+              <input
+                type="number"
+                className="quant-input"
+                min={1}
+                max={50}
+                step={1}
+                value={ddStep1Pct}
+                onChange={(e) => setDdStep1Pct(Number(e.target.value) || 8)}
+                data-testid="quant-multipod-dd-step1-pct"
+              />
+            </label>
+            <label className="quant-field">
+              <span>一级降仓系数 (0.1–1.0)</span>
+              <input
+                type="number"
+                className="quant-input"
+                min={0.1}
+                max={1}
+                step={0.05}
+                value={ddStep1Scale}
+                onChange={(e) => setDdStep1Scale(Number(e.target.value) || 0.7)}
+              />
+            </label>
+            <label className="quant-field">
+              <span>二级减仓回撤阈值 (-%)</span>
+              <input
+                type="number"
+                className="quant-input"
+                min={2}
+                max={80}
+                step={1}
+                value={ddStep2Pct}
+                onChange={(e) => setDdStep2Pct(Number(e.target.value) || 15)}
+                data-testid="quant-multipod-dd-step2-pct"
+              />
+            </label>
+            <label className="quant-field">
+              <span>二级降仓系数 (0.1–1.0)</span>
+              <input
+                type="number"
+                className="quant-input"
+                min={0.1}
+                max={1}
+                step={0.05}
+                value={ddStep2Scale}
+                onChange={(e) => setDdStep2Scale(Number(e.target.value) || 0.4)}
+              />
+            </label>
+          </>
+        )}
       </div>
 
       <div className="quant-field" style={{ marginBottom: 10 }}>
@@ -386,6 +494,18 @@ export function MultiPodPanel({
                 </option>
               ))}
             </select>
+            {activePod && onSendToBacktest && activePod.strategy_id && (
+              <button
+                type="button"
+                className="quant-btn"
+                onClick={() => onSendToBacktest(activePod.strategy_id!)}
+                data-testid="quant-multipod-send-backtest-btn"
+                title="在 Tab 4 回测实验室中以标准回测视图叠加对比、查看分年度/IS-OOS 或调参重测"
+              >
+                <Play size={12} />
+                <span>送入 Tab 4 深度回测对比</span>
+              </button>
+            )}
             {activePod && (
               <button
                 type="button"

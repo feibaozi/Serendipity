@@ -65,6 +65,27 @@ function fmtNum(v: number | null | undefined, digits = 2): string {
   return v.toFixed(digits);
 }
 
+function getRunTrackLabel(run: QuantBacktestRunItem): string {
+  const track = run.kpis?.pod_track_type;
+  if (track === 'multi_pod' || run.universe_id === 'MULTI_POD') return 'Multi-Pod';
+  if (track === 'multi_asset_etf') return 'ETF 轮动';
+  if (track === 'multi_asset_cb') return '转债轮动';
+  if (track === 'futures_hedge') return '期货对冲';
+  return run.engine_type === 'event_astock' ? '高保真' : '向量化';
+}
+
+function isCompositeOrNonStockRun(run: QuantBacktestRunItem | undefined): boolean {
+  if (!run) return false;
+  const track = run.kpis?.pod_track_type;
+  return (
+    track === 'multi_pod' ||
+    track === 'multi_asset_etf' ||
+    track === 'multi_asset_cb' ||
+    track === 'futures_hedge' ||
+    run.universe_id === 'MULTI_POD'
+  );
+}
+
 function QuantSvgChart({
   option,
   height,
@@ -117,6 +138,21 @@ export function BacktestLabTab({
   const [holdPrevLimitUp, setHoldPrevLimitUp] = useState<boolean>(false);
   const [cashParkingMode, setCashParkingMode] = useState<'none' | 'rf_rate' | 'etf'>('none');
   const [cashParkingSymbol, setCashParkingSymbol] = useState<string>('511880.XSHG');
+  // Multi-Pod backtest override params (active when selected strategy is multi_pod)
+  const [mpStartDate, setMpStartDate] = useState<string>('');
+  const [mpEndDate, setMpEndDate] = useState<string>('');
+  const [mpDdEnabled, setMpDdEnabled] = useState<boolean>(true);
+  const [mpDdStep1Pct, setMpDdStep1Pct] = useState<number>(8);
+  const [mpDdStep1Scale, setMpDdStep1Scale] = useState<number>(0.7);
+  const [mpDdStep2Pct, setMpDdStep2Pct] = useState<number>(15);
+  const [mpDdStep2Scale, setMpDdStep2Scale] = useState<number>(0.4);
+  const [mpRebalanceMode, setMpRebalanceMode] = useState<'causal_monthly' | 'static_full_sample'>('causal_monthly');
+
+  const selectedStrategy = useMemo(
+    () => strategies.find((s) => s.strategy_id === strategyId),
+    [strategies, strategyId],
+  );
+  const isSelectedMultiPod = selectedStrategy?.strategy_kind === 'multi_pod';
 
   // Multi-run overlay selection (up to 5 runs)
   const [checkedRunIds, setCheckedRunIds] = useState<string[]>([]);
@@ -157,23 +193,33 @@ export function BacktestLabTab({
   );
 
   useEffect(() => {
-    if (initialStrategyId) setStrategyId(initialStrategyId);
-  }, [initialStrategyId]);
+    if (!initialStrategyId) return;
+    setStrategyId(initialStrategyId);
+    const matched = runs.find((r) => r.strategy_id === initialStrategyId);
+    if (matched) {
+      setCheckedRunIds((prev) => [matched.run_id, ...prev.filter((id) => id !== matched.run_id)].slice(0, 5));
+    }
+  }, [initialStrategyId, runs]);
 
   const loadBase = useCallback(async () => {
     setLoading(true);
     try {
-      const [sRes, bRes] = await Promise.all([fetchQuantStrategies(), fetchQuantBacktests({ limit: 50 })]);
-      // Exclude multi_pod composite records from single-strategy backtest launcher
-      const runnable = sRes.items.filter((s) => s.strategy_kind !== 'multi_pod');
-      setStrategies(runnable);
+      const [sRes, bRes] = await Promise.all([fetchQuantStrategies(), fetchQuantBacktests({ limit: 60 })]);
+      setStrategies(sRes.items);
       setRuns(bRes.items);
-      if (!strategyId && runnable.length > 0) {
-        const firstCurated = runnable.find((s) => s.status === 'validated' || s.status === 'production_paper');
-        setStrategyId((firstCurated ?? runnable[0]).strategy_id);
+      if (!strategyId && sRes.items.length > 0) {
+        const firstCurated = sRes.items.find((s) => s.status === 'validated' || s.status === 'production_paper');
+        setStrategyId((firstCurated ?? sRes.items[0]).strategy_id);
       }
       setCheckedRunIds((prev) => {
         if (prev.length > 0) return prev.filter((id) => bRes.items.some((r) => r.run_id === id));
+        if (initialStrategyId) {
+          const matchedRun = bRes.items.find((r) => r.strategy_id === initialStrategyId);
+          if (matchedRun) {
+            const other = bRes.items.find((r) => r.run_id !== matchedRun.run_id);
+            return other ? [matchedRun.run_id, other.run_id] : [matchedRun.run_id];
+          }
+        }
         return bRes.items.slice(0, 2).map((r) => r.run_id);
       });
     } catch (err) {
@@ -181,7 +227,7 @@ export function BacktestLabTab({
     } finally {
       setLoading(false);
     }
-  }, [strategyId]);
+  }, [strategyId, initialStrategyId]);
 
   useEffect(() => {
     void loadBase();
@@ -208,6 +254,7 @@ export function BacktestLabTab({
   }, [checkedRunIds, runDetailsMap]);
 
   // Fetch deep analytics (Trial Counter, Brinson, Capacity, Blocked Orders, Trades, Positions) for primary run
+  const primaryIsComposite = isCompositeOrNonStockRun(primaryRun);
   useEffect(() => {
     if (!primaryRunId || !primaryRun) {
       setTrialLedger(null);
@@ -216,6 +263,21 @@ export function BacktestLabTab({
       return;
     }
     let cancelled = false;
+    if (primaryIsComposite) {
+      setBrinson(null);
+      setCapacity(null);
+      setBlockedData({ total: 0, reason_counts: {}, items: [] });
+      setTradesData({ total: 0, items: [] });
+      setPositionsData({ trade_day: null, total: 0, items: [] });
+      fetchQuantTrialLedger(primaryRun.strategy_id)
+        .then((tRes) => {
+          if (!cancelled) setTrialLedger(tRes);
+        })
+        .catch(() => {});
+      return () => {
+        cancelled = true;
+      };
+    }
     Promise.allSettled([
       fetchQuantTrialLedger(primaryRun.strategy_id),
       fetchQuantBacktestBrinson(primaryRunId),
@@ -235,7 +297,7 @@ export function BacktestLabTab({
     return () => {
       cancelled = true;
     };
-  }, [primaryRunId, primaryRun?.strategy_id]);
+  }, [primaryRunId, primaryRun?.strategy_id, primaryIsComposite]);
 
   const handleRunBacktest = async () => {
     if (!strategyId) {
@@ -246,33 +308,48 @@ export function BacktestLabTab({
     const taskId = bgTasks.registerTask({
       id: `quant_bt:${strategyId}:${Date.now()}`,
       kind: 'quant_job',
-      title: `回测：${strategyId} (${engineType === 'event_astock' ? '高保真' : '向量化'})`,
-      stageText: '正在执行回测撮合与归因统计…',
+      title: `回测：${strategyId} (${isSelectedMultiPod ? 'Multi-Pod 组合' : engineType === 'event_astock' ? '高保真' : '向量化'})`,
+      stageText: isSelectedMultiPod ? '正在执行 Multi-Pod 组合滚动配权与回撤控仓回测…' : '正在执行回测撮合与归因统计…',
       targetView: 'quant',
     });
     try {
+      const s1 = Math.max(1, Math.min(80, Math.abs(mpDdStep1Pct) || 8));
+      const s2 = Math.max(s1 + 1, Math.min(90, Math.abs(mpDdStep2Pct) || 15));
       const res = await runQuantBacktest({
         strategy_id: strategyId,
         engine_type: engineType,
         benchmark_code: benchmarkCode,
         initial_capital: initialCapital,
         execution_price_mode: priceMode,
-        exclude_unlock_30d_ratio_gt: excludeUnlockGt ? Number(excludeUnlockGt) : null,
-        strategy_profile: strategyProfile,
+        exclude_unlock_30d_ratio_gt: !isSelectedMultiPod && excludeUnlockGt ? Number(excludeUnlockGt) : null,
+        strategy_profile: isSelectedMultiPod && strategyProfile === 'auto' ? 'multi_asset' : strategyProfile,
         oos_split_date: oosSplitDate.trim() || null,
         risk_free_rate: Math.max(0, Math.min(0.15, riskFreeRatePct / 100)),
-        stock_stop_loss_pct: stopLossPct.trim() ? Math.max(0.01, Math.min(0.9, Number(stopLossPct) / 100)) : null,
-        trailing_stop_activate_pct: trailingActivatePct.trim() ? Math.max(0.01, Number(trailingActivatePct) / 100) : null,
-        trailing_stop_drawdown_pct: trailingDrawdownPct.trim() ? Math.max(0.01, Math.min(0.9, Number(trailingDrawdownPct) / 100)) : null,
-        hold_prev_limit_up: holdPrevLimitUp,
-        cash_parking_mode: cashParkingMode,
-        cash_parking_symbol: cashParkingMode === 'etf' ? cashParkingSymbol.trim() || '511880.XSHG' : null,
+        ...(isSelectedMultiPod
+          ? {
+              start_date: mpStartDate.trim() || null,
+              end_date: mpEndDate.trim() || null,
+              mp_dd_control_enabled: mpDdEnabled,
+              mp_dd_step1_threshold: -s1 / 100,
+              mp_dd_step1_scale: Math.max(0.1, Math.min(1, mpDdStep1Scale)),
+              mp_dd_step2_threshold: -s2 / 100,
+              mp_dd_step2_scale: Math.max(0.1, Math.min(1, mpDdStep2Scale)),
+              mp_rebalance_mode: mpRebalanceMode,
+            }
+          : {
+              stock_stop_loss_pct: stopLossPct.trim() ? Math.max(0.01, Math.min(0.9, Number(stopLossPct) / 100)) : null,
+              trailing_stop_activate_pct: trailingActivatePct.trim() ? Math.max(0.01, Number(trailingActivatePct) / 100) : null,
+              trailing_stop_drawdown_pct: trailingDrawdownPct.trim() ? Math.max(0.01, Math.min(0.9, Number(trailingDrawdownPct) / 100)) : null,
+              hold_prev_limit_up: holdPrevLimitUp,
+              cash_parking_mode: cashParkingMode,
+              cash_parking_symbol: cashParkingMode === 'etf' ? cashParkingSymbol.trim() || '511880.XSHG' : null,
+            }),
       });
       bgTasks.completeTask(taskId, {
         stageText: `回测完成 · 总收益 ${fmtPct(res.kpis.total_return)} · 夏普 ${fmtNum(res.kpis.sharpe_annual)}`,
       });
       toast.success(
-        `回测完成 (${res.engine_type === 'event_astock' ? 'A股高保真' : '极速向量化'}): 总收益 ${fmtPct(res.kpis.total_return)} · 夏普 ${fmtNum(res.kpis.sharpe_annual)}`,
+        `回测完成 (${getRunTrackLabel(res)}): 总收益 ${fmtPct(res.kpis.total_return)} · 夏普 ${fmtNum(res.kpis.sharpe_annual)}`,
       );
       setRunDetailsMap((prev) => ({ ...prev, [res.run_id]: res }));
       setCheckedRunIds((prev) => [res.run_id, ...prev.filter((id) => id !== res.run_id)].slice(0, 5));
@@ -342,37 +419,43 @@ export function BacktestLabTab({
     const splitDateStr = selectedDetails[0].kpis?.is_oos_split?.split_date || (oosSplitDate.trim() || null);
     const splitAxisDay = splitDateStr ? dates.find((d) => d >= splitDateStr) : undefined;
 
-    const series: echarts.SeriesOption[] = selectedDetails.map((run, idx) => ({
-      name: `${run.strategy_id} (${run.engine_type === 'event_astock' ? '高保真' : '向量化'} · ${run.run_id.slice(-6)})`,
-      type: 'line',
-      showSymbol: false,
-      smooth: false,
-      lineStyle: { width: 2, color: CURVE_PALETTE[idx % CURVE_PALETTE.length] },
-      itemStyle: { color: CURVE_PALETTE[idx % CURVE_PALETTE.length] },
-      ...(idx === 0 && splitAxisDay
-        ? {
-            markLine: {
-              symbol: ['none', 'none'],
-              silent: true,
-              lineStyle: { type: 'dashed', color: '#f59e0b', width: 1.5 },
-              label: {
-                formatter: `IS | OOS (${splitDateStr})`,
-                color: '#f59e0b',
-                fontSize: 10,
-                position: 'insideEndTop',
+    const series: echarts.SeriesOption[] = selectedDetails.map((run, idx) => {
+      const byDay = new Map(run.equity_curve!.map((p) => [p.trade_day, p]));
+      return {
+        name: `${run.strategy_id} (${getRunTrackLabel(run)} · ${run.run_id.slice(-6)})`,
+        type: 'line',
+        showSymbol: false,
+        smooth: false,
+        lineStyle: { width: 2, color: CURVE_PALETTE[idx % CURVE_PALETTE.length] },
+        itemStyle: { color: CURVE_PALETTE[idx % CURVE_PALETTE.length] },
+        ...(idx === 0 && splitAxisDay
+          ? {
+              markLine: {
+                symbol: ['none', 'none'],
+                silent: true,
+                lineStyle: { type: 'dashed', color: '#f59e0b', width: 1.5 },
+                label: {
+                  formatter: `IS | OOS (${splitDateStr})`,
+                  color: '#f59e0b',
+                  fontSize: 10,
+                  position: 'insideEndTop',
+                },
+                data: [{ xAxis: splitAxisDay }],
               },
-              data: [{ xAxis: splitAxisDay }],
-            },
+            }
+          : {}),
+        data: dates.map((d) => {
+          const p = byDay.get(d);
+          if (!p) return null;
+          if (curveMetric === 'nav') return Number((p.nav ?? 1).toFixed(4));
+          if (curveMetric === 'excess_nav') {
+            const ex = p.excess_nav ?? (p.nav ?? 1) / Math.max(1e-12, p.benchmark_nav ?? 1);
+            return Number(ex.toFixed(4));
           }
-        : {}),
-      data: run.equity_curve!.map((p) =>
-        curveMetric === 'nav'
-          ? Number(p.nav.toFixed(4))
-          : curveMetric === 'excess_nav'
-            ? Number(p.excess_nav.toFixed(4))
-            : Number((p.drawdown * 100).toFixed(2)),
-      ),
-    }));
+          return Number(((p.drawdown ?? 0) * 100).toFixed(2));
+        }),
+      };
+    });
 
     if (curveMetric === 'nav') {
       series.push({
@@ -381,7 +464,7 @@ export function BacktestLabTab({
         showSymbol: false,
         lineStyle: { width: 1.5, type: 'dashed', color: '#94a3b8' },
         itemStyle: { color: '#94a3b8' },
-        data: selectedDetails[0].equity_curve!.map((p) => Number(p.benchmark_nav.toFixed(4))),
+        data: selectedDetails[0].equity_curve!.map((p) => Number((p.benchmark_nav ?? 1).toFixed(4))),
       });
     }
 
@@ -545,7 +628,8 @@ export function BacktestLabTab({
                       <optgroup label="⭐ 成熟精选策略">
                         {curated.map((s) => (
                           <option key={s.strategy_id} value={s.strategy_id}>
-                            ⭐ {s.name} ({s.strategy_id}@{s.active_version || 'v1'})
+                            ⭐ {s.strategy_kind === 'multi_pod' ? '[Multi-Pod] ' : ''}
+                            {s.name} ({s.strategy_id}@{s.active_version || 'v1'})
                           </option>
                         ))}
                       </optgroup>
@@ -554,6 +638,7 @@ export function BacktestLabTab({
                       <optgroup label="🧪 实验打磨中策略">
                         {experimental.map((s) => (
                           <option key={s.strategy_id} value={s.strategy_id}>
+                            {s.strategy_kind === 'multi_pod' ? '[Multi-Pod] ' : ''}
                             {s.name} ({s.strategy_id}@{s.active_version || 'v1'})
                           </option>
                         ))}
@@ -563,7 +648,7 @@ export function BacktestLabTab({
                       <optgroup label="🗄️ 已归档策略">
                         {archived.map((s) => (
                           <option key={s.strategy_id} value={s.strategy_id}>
-                            [归档] {s.name} ({s.strategy_id})
+                            [归档]{s.strategy_kind === 'multi_pod' ? '[Multi-Pod]' : ''} {s.name} ({s.strategy_id})
                           </option>
                         ))}
                       </optgroup>
@@ -574,68 +659,209 @@ export function BacktestLabTab({
             </select>
           </label>
 
-          <label className="quant-field">
-            <span>回测引擎</span>
-            <select
-              className="quant-select"
-              value={engineType}
-              onChange={(e) => setEngineType(e.target.value as 'vectorized' | 'event_astock')}
-              data-testid="quant-bt-engine-select"
-            >
-              <option value="event_astock">A 股高保真事件撮合 (T+1/涨跌停)</option>
-              <option value="vectorized">极速向量化引擎 (NumPy/Polars)</option>
-            </select>
-          </label>
-
-          <div className="quant-rail-row-2">
-            <label className="quant-field">
-              <span>基准指数</span>
-              <select className="quant-select" value={benchmarkCode} onChange={(e) => setBenchmarkCode(e.target.value)}>
-                <option value="000300.XSHG">沪深300</option>
-                <option value="000905.XSHG">中证500</option>
-                <option value="000852.XSHG">中证1000</option>
-              </select>
-            </label>
-            <label className="quant-field">
-              <span>撮合价口径</span>
-              <select
-                className="quant-select"
-                value={priceMode}
-                onChange={(e) => setPriceMode(e.target.value as typeof priceMode)}
+          {isSelectedMultiPod ? (
+            <>
+              <div
+                style={{
+                  fontSize: 11.5,
+                  padding: '8px 10px',
+                  borderRadius: 8,
+                  border: '1px solid var(--border-subtle)',
+                  background: 'var(--bg-subtle, rgba(59,130,246,0.06))',
+                  color: 'var(--fg-secondary)',
+                  lineHeight: 1.5,
+                }}
+                data-testid="quant-bt-multipod-mode-hint"
               >
-                <option value="next_open">次日开盘</option>
-                <option value="vwap">次日 VWAP</option>
-                <option value="close">次日收盘</option>
-              </select>
-            </label>
-          </div>
+                <strong>Multi-Pod 组合回测模式</strong>：自动按所含子策略曲线做因果资金分配与组合级回撤控仓，结果直接进入历史对比与 Tab 5 CPCV 检验。
+              </div>
 
-          <label className="quant-field">
-            <span>初始资金（元）</span>
-            <input
-              type="number"
-              className="quant-input"
-              step={100000}
-              min={50000}
-              value={initialCapital}
-              onChange={(e) => setInitialCapital(Number(e.target.value) || 1_000_000)}
-            />
-          </label>
+              <label className="quant-field">
+                <span>基准指数</span>
+                <select className="quant-select" value={benchmarkCode} onChange={(e) => setBenchmarkCode(e.target.value)}>
+                  <option value="000905.XSHG">中证500</option>
+                  <option value="000300.XSHG">沪深300</option>
+                  <option value="000852.XSHG">中证1000</option>
+                </select>
+              </label>
 
-          <label className="quant-field">
-            <span>解禁排雷过滤（PIT）</span>
-            <select
-              className="quant-select"
-              value={excludeUnlockGt}
-              onChange={(e) => setExcludeUnlockGt(e.target.value)}
-              data-testid="quant-bt-unlock-filter-select"
-            >
-              <option value="">不过滤未来解禁</option>
-              <option value="3">剔除未来30日解禁 &gt; 3%</option>
-              <option value="5">剔除未来30日解禁 &gt; 5%</option>
-              <option value="10">剔除未来30日解禁 &gt; 10%</option>
-            </select>
-          </label>
+              <div className="quant-rail-row-2">
+                <label className="quant-field">
+                  <span>起始日（可选）</span>
+                  <input
+                    type="date"
+                    className="quant-input"
+                    value={mpStartDate}
+                    onChange={(e) => setMpStartDate(e.target.value)}
+                    data-testid="quant-bt-mp-start-date"
+                  />
+                </label>
+                <label className="quant-field">
+                  <span>结束日（可选）</span>
+                  <input
+                    type="date"
+                    className="quant-input"
+                    value={mpEndDate}
+                    onChange={(e) => setMpEndDate(e.target.value)}
+                    data-testid="quant-bt-mp-end-date"
+                  />
+                </label>
+              </div>
+
+              <label className="quant-field">
+                <span>协方差重平衡模式</span>
+                <select
+                  className="quant-select"
+                  value={mpRebalanceMode}
+                  onChange={(e) => setMpRebalanceMode(e.target.value as typeof mpRebalanceMode)}
+                  data-testid="quant-bt-mp-rebal-select"
+                >
+                  <option value="causal_monthly">因果月末滚动（默认 · 零前视）</option>
+                  <option value="static_full_sample">全样本静态权重（仅参考）</option>
+                </select>
+              </label>
+
+              <details
+                open
+                className="quant-field"
+                style={{ border: '1px solid var(--border-subtle)', borderRadius: 8, padding: '6px 8px' }}
+              >
+                <summary style={{ cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>
+                  🛡️ 组合级回撤阶梯减仓参数
+                </summary>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+                  <label className="flex items-center gap-2 text-xs" style={{ cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={mpDdEnabled}
+                      onChange={(e) => setMpDdEnabled(e.target.checked)}
+                      data-testid="quant-bt-mp-dd-enabled"
+                    />
+                    <span>{mpDdEnabled ? '启用组合回撤减仓' : '关闭减仓（原始合成净值）'}</span>
+                  </label>
+                  {mpDdEnabled && (
+                    <>
+                      <div className="quant-rail-row-2">
+                        <label className="quant-field">
+                          <span>一级阈值 (-%)</span>
+                          <input
+                            type="number"
+                            className="quant-input"
+                            min={1}
+                            max={50}
+                            value={mpDdStep1Pct}
+                            onChange={(e) => setMpDdStep1Pct(Number(e.target.value) || 8)}
+                          />
+                        </label>
+                        <label className="quant-field">
+                          <span>一级仓位</span>
+                          <input
+                            type="number"
+                            className="quant-input"
+                            step={0.05}
+                            min={0.1}
+                            max={1}
+                            value={mpDdStep1Scale}
+                            onChange={(e) => setMpDdStep1Scale(Number(e.target.value) || 0.7)}
+                          />
+                        </label>
+                      </div>
+                      <div className="quant-rail-row-2">
+                        <label className="quant-field">
+                          <span>二级阈值 (-%)</span>
+                          <input
+                            type="number"
+                            className="quant-input"
+                            min={2}
+                            max={80}
+                            value={mpDdStep2Pct}
+                            onChange={(e) => setMpDdStep2Pct(Number(e.target.value) || 15)}
+                          />
+                        </label>
+                        <label className="quant-field">
+                          <span>二级仓位</span>
+                          <input
+                            type="number"
+                            className="quant-input"
+                            step={0.05}
+                            min={0.1}
+                            max={1}
+                            value={mpDdStep2Scale}
+                            onChange={(e) => setMpDdStep2Scale(Number(e.target.value) || 0.4)}
+                          />
+                        </label>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </details>
+            </>
+          ) : (
+            <>
+              <label className="quant-field">
+                <span>回测引擎</span>
+                <select
+                  className="quant-select"
+                  value={engineType}
+                  onChange={(e) => setEngineType(e.target.value as 'vectorized' | 'event_astock')}
+                  data-testid="quant-bt-engine-select"
+                >
+                  <option value="event_astock">A 股高保真事件撮合 (T+1/涨跌停)</option>
+                  <option value="vectorized">极速向量化引擎 (NumPy/Polars)</option>
+                </select>
+              </label>
+
+              <div className="quant-rail-row-2">
+                <label className="quant-field">
+                  <span>基准指数</span>
+                  <select className="quant-select" value={benchmarkCode} onChange={(e) => setBenchmarkCode(e.target.value)}>
+                    <option value="000300.XSHG">沪深300</option>
+                    <option value="000905.XSHG">中证500</option>
+                    <option value="000852.XSHG">中证1000</option>
+                  </select>
+                </label>
+                <label className="quant-field">
+                  <span>撮合价口径</span>
+                  <select
+                    className="quant-select"
+                    value={priceMode}
+                    onChange={(e) => setPriceMode(e.target.value as typeof priceMode)}
+                  >
+                    <option value="next_open">次日开盘</option>
+                    <option value="vwap">次日 VWAP</option>
+                    <option value="close">次日收盘</option>
+                  </select>
+                </label>
+              </div>
+
+              <label className="quant-field">
+                <span>初始资金（元）</span>
+                <input
+                  type="number"
+                  className="quant-input"
+                  step={100000}
+                  min={50000}
+                  value={initialCapital}
+                  onChange={(e) => setInitialCapital(Number(e.target.value) || 1_000_000)}
+                />
+              </label>
+
+              <label className="quant-field">
+                <span>解禁排雷过滤（PIT）</span>
+                <select
+                  className="quant-select"
+                  value={excludeUnlockGt}
+                  onChange={(e) => setExcludeUnlockGt(e.target.value)}
+                  data-testid="quant-bt-unlock-filter-select"
+                >
+                  <option value="">不过滤未来解禁</option>
+                  <option value="3">剔除未来30日解禁 &gt; 3%</option>
+                  <option value="5">剔除未来30日解禁 &gt; 5%</option>
+                  <option value="10">剔除未来30日解禁 &gt; 10%</option>
+                </select>
+              </label>
+            </>
+          )}
 
           <label className="quant-field">
             <span>策略定位标尺</span>
@@ -678,6 +904,7 @@ export function BacktestLabTab({
             </label>
           </div>
 
+          {!isSelectedMultiPod && (
           <details className="quant-field" style={{ border: '1px solid var(--border-subtle)', borderRadius: 8, padding: '6px 8px' }}>
             <summary style={{ cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>
               🛡️ 执行风控与闲置现金停泊（高保真）
@@ -757,6 +984,7 @@ export function BacktestLabTab({
               )}
             </div>
           </details>
+          )}
         </div>
 
         <div className="quant-rail-actions">
@@ -768,7 +996,7 @@ export function BacktestLabTab({
             data-testid="quant-bt-run-btn"
           >
             <Play size={13} />
-            <span>{running ? '回测运行中…' : '发起回测'}</span>
+            <span>{running ? '回测运行中…' : isSelectedMultiPod ? '发起组合回测' : '发起回测'}</span>
           </button>
 
           {runs.length > 0 && (
@@ -886,7 +1114,7 @@ export function BacktestLabTab({
           )}
         </div>
 
-        {primaryRun && kpis && (
+        {primaryRun && kpis && !primaryIsComposite && (
           <div className="quant-section-card sp-col-5" data-testid="quant-bt-brinson-card">
             <div className="quant-card-header">
               <div className="quant-card-title" style={{ fontSize: 13.5 }}>
@@ -903,11 +1131,78 @@ export function BacktestLabTab({
           </div>
         )}
 
+        {primaryRun && kpis && primaryIsComposite && (
+          <div className="quant-section-card sp-col-5" data-testid="quant-bt-multipod-summary-card">
+            <div className="quant-card-header">
+              <div className="quant-card-title" style={{ fontSize: 13.5 }}>
+                <BarChart3 size={15} />
+                <span>{getRunTrackLabel(primaryRun)} 组合架构与风控摘要</span>
+              </div>
+              {kpis.lookahead_free && (
+                <span className="quant-badge quant-badge-ok">因果零前视 ✓</span>
+              )}
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '6px 2px', fontSize: 12 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <div className="quant-kpi-card">
+                  <span className="quant-kpi-label">配权方式 / 重平衡</span>
+                  <strong style={{ fontSize: 13 }}>
+                    {kpis.allocation_method || getRunTrackLabel(primaryRun)} · {kpis.rebalance_mode === 'causal_monthly' ? '因果月末滚动' : '固定/静态'}
+                  </strong>
+                </div>
+                <div className="quant-kpi-card">
+                  <span className="quant-kpi-label">平均资金暴露 / 减仓天数</span>
+                  <strong style={{ fontSize: 13 }}>
+                    {kpis.avg_exposure != null ? `${(kpis.avg_exposure * 100).toFixed(1)}%` : '—'} · {kpis.dd_scaling_days ?? 0} 日
+                  </strong>
+                </div>
+              </div>
+              {kpis.dd_control_enabled !== undefined && (
+                <div style={{ fontSize: 11.5, color: 'var(--fg-muted)' }}>
+                  组合回撤控仓：
+                  {kpis.dd_control_enabled
+                    ? `已开启（${((kpis.dd_step1_threshold ?? -0.08) * 100).toFixed(0)}% → ${(kpis.dd_step1_scale ?? 0.7).toFixed(2)}×，${((kpis.dd_step2_threshold ?? -0.15) * 100).toFixed(0)}% → ${(kpis.dd_step2_scale ?? 0.4).toFixed(2)}×）`
+                    : '已关闭（原始满仓合成净值）'}
+                </div>
+              )}
+              {kpis.weights && Object.keys(kpis.weights).length > 0 && (
+                <div>
+                  <div style={{ fontWeight: 600, marginBottom: 6 }}>最新子策略权重分配</div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {Object.entries(kpis.weights).map(([rid, w]) => (
+                      <div key={rid} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <span className="font-mono" style={{ width: 120, fontSize: 11, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {rid}
+                        </span>
+                        <div style={{ flex: 1, height: 8, borderRadius: 4, background: 'var(--border-subtle)', overflow: 'hidden' }}>
+                          <div
+                            style={{
+                              width: `${Math.min(100, Math.max(0, Number(w) * 100)).toFixed(1)}%`,
+                              height: '100%',
+                              background: 'var(--accent)',
+                            }}
+                          />
+                        </div>
+                        <span className="font-mono" style={{ width: 46, textAlign: 'right', fontSize: 11.5 }}>
+                          {(Number(w) * 100).toFixed(1)}%
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <div style={{ fontSize: 11.5, color: 'var(--fg-muted)', marginTop: 4 }}>
+                提示：组合级 Multi-Pod 跨股票/ETF/期货资产，不适用单股申万行业 Brinson 与单股冲击容量；下方分年度、IS/OOS 与 5 档市场环境切片均已按完整真实净值计算，并可直接送入 Tab 5 跑 CPCV 防过拟合检验。
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Row 2.5 (Institutional Rigor Panels: Audit, IS/OOS Decay, Regime Slicing, Yearly Breakdown) */}
         {primaryRun && kpis && <BacktestRigorPanels kpis={kpis} />}
 
         {/* Row 3 (6:6): 6-Tier Capacity Decay + Multi-Run History Table */}
-        {primaryRun && kpis && (
+        {primaryRun && kpis && !primaryIsComposite && (
           <div className="quant-section-card sp-col-6" data-testid="quant-bt-capacity-card">
             <div className="quant-card-header">
               <div className="quant-card-title" style={{ fontSize: 13.5 }}>
@@ -929,7 +1224,7 @@ export function BacktestLabTab({
           </div>
         )}
 
-        <div className={`quant-section-card ${primaryRun && kpis ? 'sp-col-6' : 'sp-col-12'}`}>
+        <div className={`quant-section-card ${primaryRun && kpis && !primaryIsComposite ? 'sp-col-6' : 'sp-col-12'}`}>
           <div className="quant-card-header">
             <div className="quant-card-title" style={{ fontSize: 13.5 }}>
               <LineChart size={15} />
@@ -972,8 +1267,16 @@ export function BacktestLabTab({
                         <td>
                           <div style={{ fontWeight: 600 }}>
                             {r.strategy_id}@{r.strategy_version}{' '}
-                            <span className={`quant-badge ${r.engine_type === 'event_astock' ? 'quant-badge-ok' : ''}`}>
-                              {r.engine_type === 'event_astock' ? '高保真' : '向量化'}
+                            <span
+                              className={`quant-badge ${
+                                r.kpis?.pod_track_type === 'multi_pod'
+                                  ? 'quant-badge-warn'
+                                  : r.engine_type === 'event_astock'
+                                    ? 'quant-badge-ok'
+                                    : ''
+                              }`}
+                            >
+                              {getRunTrackLabel(r)}
                             </span>
                           </div>
                           <div style={{ fontFamily: 'var(--font-mono)', fontSize: 10.5, color: 'var(--fg-muted)' }}>
@@ -1004,7 +1307,7 @@ export function BacktestLabTab({
         </div>
 
         {/* Row 4 (12-col): Blocked Orders / Trades / Positions Penetration Table */}
-        {primaryRun && kpis && (
+        {primaryRun && kpis && !primaryIsComposite && (
           <div className="quant-section-card sp-col-12" data-testid="quant-bt-penetration-card">
             <div className="quant-card-header">
               <div className="quant-card-title">

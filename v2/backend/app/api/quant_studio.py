@@ -151,6 +151,7 @@ from app.quant_studio.multi_pod import (
     compose_multipod_portfolio,
     delete_multipod,
     list_multipods,
+    run_multipod_backtest,
 )
 from app.quant_studio.options_iv_timing import compute_options_iv_timing
 from app.quant_studio.walk_forward import WalkForwardConfig, run_walk_forward
@@ -1212,7 +1213,19 @@ def _load_run_meta_and_dir(run_id: str) -> tuple[dict[str, Any], Any]:
 @router.post("/backtests/run")
 def api_run_backtest(payload: BacktestRunConfig) -> dict[str, Any]:
     try:
-        if payload.engine_type == "event_astock":
+        conn = get_conn()
+        try:
+            s_row = conn.execute(
+                "SELECT strategy_kind FROM quant_strategy_v1 WHERE strategy_id = ?",
+                (payload.strategy_id,),
+            ).fetchone()
+            s_kind = str(s_row["strategy_kind"]) if s_row is not None else ""
+        finally:
+            conn.close()
+
+        if s_kind == "multi_pod":
+            res = run_multipod_backtest(payload)
+        elif payload.engine_type == "event_astock":
             res = run_event_backtest(payload)
         else:
             res = run_vectorized_backtest(payload)

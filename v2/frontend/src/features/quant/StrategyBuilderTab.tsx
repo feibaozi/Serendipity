@@ -1661,18 +1661,33 @@ export function StrategyBuilderTab({
                             <span>{isCurated ? '退回实验' : '移入精选'}</span>
                           </button>
                           {isMp ? (
-                            <button
-                              type="button"
-                              className="quant-btn quant-btn-primary"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleJumpToMultipod(s);
-                              }}
-                              data-testid={`quant-view-multipod-${s.strategy_id}`}
-                            >
-                              <Layers size={12} />
-                              <span>查看组合</span>
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                className="quant-btn quant-btn-primary"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onSendToBacktest(s.strategy_id);
+                                }}
+                                data-testid={`quant-send-backtest-${s.strategy_id}`}
+                                title="送入 Tab 4 回测实验室：支持与单策略/基准同屏叠加对比、调减仓阈值与切区间重测"
+                              >
+                                <Play size={12} />
+                                <span>去回测</span>
+                              </button>
+                              <button
+                                type="button"
+                                className="quant-btn"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleJumpToMultipod(s);
+                                }}
+                                data-testid={`quant-view-multipod-${s.strategy_id}`}
+                              >
+                                <Layers size={12} />
+                                <span>查看组合</span>
+                              </button>
+                            </>
                           ) : (
                             <button
                               type="button"
@@ -1824,6 +1839,7 @@ export function StrategyBuilderTab({
             focusMultipodId={focusMultipodId}
             onComposed={() => void loadList()}
             onDeleted={() => void loadList()}
+            onSendToBacktest={onSendToBacktest}
           />
         </div>
       </div>
