@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as echarts from 'echarts';
 import { Layers, Play, RefreshCw, Trash2 } from 'lucide-react';
 import {
@@ -90,6 +90,7 @@ export function MultiPodPanel({
   const [cashParkingRatePct, setCashParkingRatePct] = useState<number>(1.8);
   const [composing, setComposing] = useState(false);
   const [activePod, setActivePod] = useState<QuantMultiPodItem | null>(null);
+  const appliedFocusRef = useRef<string | null>(null);
 
   const loadData = useCallback(async () => {
     try {
@@ -112,16 +113,20 @@ export function MultiPodPanel({
   }, [loadData, refreshTick]);
 
   useEffect(() => {
-    if (!focusMultipodId) return;
+    if (!focusMultipodId || appliedFocusRef.current === focusMultipodId) return;
     const hit = pods.find((p) => p.multipod_id === focusMultipodId);
     if (hit) {
+      appliedFocusRef.current = focusMultipodId;
       setActivePod(hit);
     } else {
       void fetchQuantMultiPods()
         .then((pRes) => {
           setPods(pRes.items);
           const found = pRes.items.find((p) => p.multipod_id === focusMultipodId);
-          if (found) setActivePod(found);
+          if (found) {
+            appliedFocusRef.current = focusMultipodId;
+            setActivePod(found);
+          }
         })
         .catch(() => {});
     }
