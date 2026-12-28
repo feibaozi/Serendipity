@@ -46,6 +46,7 @@ import QuantVerdictBanner from './QuantVerdictBanner';
 import { evaluateBacktestVerdict, type BacktestEvalTrack } from './quantVerdictEngine';
 import { BacktestRigorPanels } from './BacktestRigorPanels';
 import { BacktestAdaptiveEvalCard } from './BacktestAdaptiveEvalCard';
+import { MarketRegimeArchivePanel } from './MarketRegimeArchivePanel';
 
 interface BacktestLabTabProps {
   initialStrategyId?: string;
@@ -146,6 +147,8 @@ export function BacktestLabTab({
   const [mpEndDate, setMpEndDate] = useState<string>('');
   const [evalTrack, setEvalTrack] = useState<BacktestEvalTrack>('auto');
   const [regimeOptions, setRegimeOptions] = useState<QuantRegimeArchiveItem[]>([]);
+  const [subView, setSubView] = useState<'backtest' | 'regime_archive'>('backtest');
+  const [focusedRegimeId, setFocusedRegimeId] = useState<string | null>(null);
   const [mpDdEnabled, setMpDdEnabled] = useState<boolean>(true);
   const [mpDdStep1Pct, setMpDdStep1Pct] = useState<number>(8);
   const [mpDdStep1Scale, setMpDdStep1Scale] = useState<number>(0.7);
@@ -599,11 +602,63 @@ export function BacktestLabTab({
   const trialAudit = kpis?.trial_audit;
 
   return (
-    <div
-      className="sp-workbench-split"
-      style={{ '--sp-rail-w': '332px' } as React.CSSProperties}
-      data-testid="quant-backtest-lab-tab"
-    >
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }} data-testid="quant-backtest-lab-tab">
+      {/* Top Dual Sub-View Switcher (AE4) */}
+      <div
+        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2"
+        style={{ borderColor: 'var(--border-subtle)', background: 'var(--bg-card, transparent)' }}
+        data-testid="quant-bt-subview-bar"
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className={`quant-btn ${subView === 'backtest' ? 'quant-btn-primary' : ''}`}
+            onClick={() => setSubView('backtest')}
+            data-testid="quant-bt-subview-backtest"
+          >
+            <span>🔬 策略回测与体检</span>
+          </button>
+          <button
+            type="button"
+            className={`quant-btn ${subView === 'regime_archive' ? 'quant-btn-primary' : ''}`}
+            onClick={() => setSubView('regime_archive')}
+            data-testid="quant-bt-subview-regimes"
+          >
+            <span>📚 A 股历史剧本库 &amp; 剧本选将</span>
+          </button>
+        </div>
+        <span style={{ fontSize: 11.5, color: 'var(--fg-muted)' }}>
+          {subView === 'backtest'
+            ? '正向考场：双轨自适应客观评价 · 9 主周期 + 3 压力窗通关单 · 组合互补雷达'
+            : '反向选将：按任意 A 股历史剧本客观指纹排出全库策略实战榜，支持一键定向区间回测'}
+        </span>
+      </div>
+
+      {subView === 'regime_archive' ? (
+        <MarketRegimeArchivePanel
+          initialRegimeId={focusedRegimeId}
+          onTargetBacktest={(sd, ed, rName) => {
+            setMpStartDate(sd);
+            setMpEndDate(ed);
+            setSubView('backtest');
+            toast.success(`已切换至回测控台并填入「${rName}」区间 (${sd} ~ ${ed})`);
+          }}
+          onOpenRunDetail={(runId, sid) => {
+            setStrategyId(sid);
+            setCheckedRunIds((prev) => [runId, ...prev.filter((id) => id !== runId)].slice(0, 5));
+            setSubView('backtest');
+          }}
+          onArchiveMutated={() => {
+            fetchQuantRegimeArchive(false)
+              .then((res) => setRegimeOptions(res.items))
+              .catch(() => {});
+          }}
+        />
+      ) : (
+        <div
+          className="sp-workbench-split"
+          style={{ '--sp-rail-w': '332px' } as React.CSSProperties}
+        >
       {/* Left 332px Sticky Control Rail */}
       <aside
         className="quant-section-card quant-rail-card sp-sticky-rail"
@@ -1259,7 +1314,15 @@ export function BacktestLabTab({
 
         {/* Row 2.5 (Institutional Rigor Panels: Audit, IS/OOS Decay, Regime Slicing, Yearly Breakdown) */}
         {/* Row 3.5 (12-col): Adaptive Objective Evaluation (AE3) + Institutional Rigor Panels */}
-        {primaryRun && kpis && <BacktestAdaptiveEvalCard kpis={kpis} />}
+        {primaryRun && kpis && (
+          <BacktestAdaptiveEvalCard
+            kpis={kpis}
+            onSelectRegime={(rid) => {
+              setFocusedRegimeId(rid);
+              setSubView('regime_archive');
+            }}
+          />
+        )}
         {primaryRun && kpis && <BacktestRigorPanels kpis={kpis} />}
 
         {/* Row 3 (6:6): 6-Tier Capacity Decay + Multi-Run History Table */}
@@ -1573,6 +1636,8 @@ export function BacktestLabTab({
           </div>
         )}
       </div>
+        </div>
+      )}
     </div>
   );
 }

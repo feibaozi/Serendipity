@@ -34,6 +34,7 @@ import {
   type QuantLineageDag,
   type QuantStrategyDetail,
   type QuantStrategyListItem,
+  type QuantStrategyRole,
   type QuantUniverseItem,
 } from '../../api/quant';
 import { SlideOverDrawer, toast } from '../../components/ui';
@@ -1438,7 +1439,49 @@ export function StrategyBuilderTab({
             return true;
           });
 
-          const handleStatusChange = async (s: QuantStrategyListItem, targetStatus: QuantFactorStatus) => {
+          const handleRoleChange = async (s: QuantStrategyListItem, role: QuantStrategyRole | '') => {
+    try {
+      const res = await updateQuantStrategyStatus(s.strategy_id, {
+        status: s.status as QuantFactorStatus,
+        strategy_role: role,
+      });
+      setStrategies((prev) =>
+        prev.map((item) =>
+          item.strategy_id === s.strategy_id
+            ? { ...item, source_metadata: res.source_metadata }
+            : item,
+        ),
+      );
+      toast.success(`已更新「${s.name}」定位角色`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '更新策略角色失败');
+    }
+  };
+
+  const handleEditStudyNote = async (s: QuantStrategyListItem) => {
+    const current =
+      typeof s.source_metadata?.study_note === 'string' ? s.source_metadata.study_note : '';
+    const next = window.prompt(`编辑「${s.name}」学习备注（留空清除）：`, current);
+    if (next === null) return;
+    try {
+      const res = await updateQuantStrategyStatus(s.strategy_id, {
+        status: s.status as QuantFactorStatus,
+        study_note: next.trim(),
+      });
+      setStrategies((prev) =>
+        prev.map((item) =>
+          item.strategy_id === s.strategy_id
+            ? { ...item, source_metadata: res.source_metadata }
+            : item,
+        ),
+      );
+      toast.success('策略学习备注已保存');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '保存学习备注失败');
+    }
+  };
+
+  const handleStatusChange = async (s: QuantStrategyListItem, targetStatus: QuantFactorStatus) => {
             try {
               const res = await updateQuantStrategyStatus(s.strategy_id, { status: targetStatus });
               const labelMap: Record<QuantFactorStatus, string> = {
@@ -1633,20 +1676,65 @@ export function StrategyBuilderTab({
                         )}
                       </td>
                       <td>
-                        <span
-                          className={`quant-badge ${
-                            isCurated
-                              ? 'quant-badge-ok'
-                              : s.status === 'deprecated'
-                                ? 'quant-badge-neutral'
-                                : 'quant-badge-warn'
-                          }`}
-                        >
-                          {isCurated ? '⭐ 成熟精选' : s.status === 'deprecated' ? '已归档' : '🧪 实验打磨'}
-                        </span>
+                        <div className="flex flex-col gap-1">
+                          <span
+                            className={`quant-badge ${
+                              isCurated
+                                ? 'quant-badge-ok'
+                                : s.status === 'deprecated'
+                                  ? 'quant-badge-neutral'
+                                  : 'quant-badge-warn'
+                            }`}
+                          >
+                            {isCurated ? '⭐ 成熟精选' : s.status === 'deprecated' ? '已归档' : '🧪 实验打磨'}
+                          </span>
+                          <select
+                            className="quant-select"
+                            style={{ fontSize: 11, padding: '2px 6px', height: 'auto' }}
+                            value={
+                              typeof s.source_metadata?.strategy_role === 'string'
+                                ? s.source_metadata.strategy_role
+                                : ''
+                            }
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={(e) =>
+                              void handleRoleChange(s, e.target.value as QuantStrategyRole | '')
+                            }
+                            data-testid={`quant-strat-role-select-${s.strategy_id}`}
+                          >
+                            <option value="">角色：未标注</option>
+                            <option value="core">🛡️ 核心压舱石</option>
+                            <option value="satellite">🎯 卫星战术</option>
+                            <option value="hedge">🧯 熊市防盾</option>
+                            <option value="observe">🔍 观察待打磨</option>
+                          </select>
+                          {typeof s.source_metadata?.study_note === 'string' &&
+                            s.source_metadata.study_note.trim() && (
+                              <div
+                                className="text-[10.5px] truncate max-w-[160px]"
+                                style={{ color: 'var(--fg-muted)' }}
+                                title={s.source_metadata.study_note}
+                                data-testid={`quant-strat-note-preview-${s.strategy_id}`}
+                              >
+                                📝 {s.source_metadata.study_note}
+                              </div>
+                            )}
+                        </div>
                       </td>
                       <td>
                         <div className="quant-toolbar" style={{ flexWrap: 'wrap', gap: 4 }}>
+                          <button
+                            type="button"
+                            className="quant-btn"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void handleEditStudyNote(s);
+                            }}
+                            data-testid={`quant-strat-note-btn-${s.strategy_id}`}
+                            title="编辑策略复盘/学习备注"
+                          >
+                            <span>📝 备注</span>
+                          </button>
                           <button
                             type="button"
                             className="quant-btn"
