@@ -43,3 +43,46 @@ def test_load_futures_series_spans_multiple_year_partitions(
 
     df_all = _load_futures_series("IC", get_quant_config(), "2018-01-01", "2026-12-31")
     assert df_all.height == 3
+
+
+@pytest.mark.core
+def test_multi_asset_rotation_is_strictly_causal_no_same_day_close_lookahead() -> None:
+    """Perturbing day t's close must NOT change the order executed at day t's open."""
+    from datetime import date, timedelta
+    from app.quant_studio.execution_multi_asset import (
+        MultiAssetBacktestRequest,
+        run_multi_asset_rotation_backtest,
+    )
+
+    days = [(date(2025, 1, 2) + timedelta(days=i)).isoformat() for i in range(20)]
+    rows = []
+    for i, d in enumerate(days):
+        # Asset A trends up slowly; Asset B flat
+        rows.append({"trade_day": d, "instrument_id": "510300.XSHG", "open": 4.0 + 0.01 * i, "close": 4.0 + 0.01 * i, "volume": 1e6})
+        rows.append({"trade_day": d, "instrument_id": "510500.XSHG", "open": 5.0, "close": 5.0, "volume": 1e6})
+    df_base = pl.DataFrame(rows)
+
+    # On the first rebalance day (idx = lookback + 1 = 6), spike Asset B's close AFTER open
+    rebal_day = days[6]
+    df_pert = df_base.with_columns(
+        pl.when((pl.col("trade_day") == rebal_day) & (pl.col("instrument_id") == "510500.XSHG"))
+        .then(pl.lit(9.0))
+        .otherwise(pl.col("close"))
+        .alias("close")
+    )
+
+    req = MultiAssetBacktestRequest(
+        asset_class="cn_etf",
+        top_k=1,
+        lookback_days=5,
+        rebalance_interval=10,
+        persist_as_pod=False,
+    )
+    res_base = run_multi_asset_rotation_backtest(req, panel_override=df_base)
+    res_pert = run_multi_asset_rotation_backtest(req, panel_override=df_pert)
+
+    # On rebal_day, if strictly causal, Asset A (not B!) is bought at open; B's close spike at end of rebal_day
+    # must NOT affect rebal_day's portfolio NAV at all (since B is not held).
+    nav_base_t = res_base["curve"][6]["nav"]
+    nav_pert_t = res_pert["curve"][6]["nav"]
+    assert nav_base_t == pytest.approx(nav_pert_t, abs=1e-9)

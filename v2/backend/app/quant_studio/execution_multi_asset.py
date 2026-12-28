@@ -574,8 +574,14 @@ def run_multi_asset_rotation_backtest(
     if df.is_empty():
         raise ValueError(f"Empty panel for {req.asset_class}")
 
+    # Strictly causal: signals for executing at day t's open MUST only use closes up to t-1 (zero 1-day lookahead)
     df = df.sort(["instrument_id", "trade_day"]).with_columns(
-        (pl.col("close") / pl.col("close").shift(req.lookback_days).over("instrument_id") - 1.0).alias("mom")
+        pl.col("close").shift(1).over("instrument_id").alias("prev_close"),
+        (
+            pl.col("close").shift(1).over("instrument_id")
+            / pl.col("close").shift(req.lookback_days + 1).over("instrument_id")
+            - 1.0
+        ).alias("mom"),
     )
     days = sorted(df["trade_day"].unique().to_list())
     bars_by_day: dict[str, dict[str, dict[str, Any]]] = {}
@@ -593,21 +599,26 @@ def run_multi_asset_rotation_backtest(
     for idx, td in enumerate(days):
         ledger.unlock_t_plus_1()
         day_bars = bars_by_day.get(td, {})
+        opens = {
+            k: float(v.get("open") or v.get("close"))
+            for k, v in day_bars.items()
+            if (v.get("open") or v.get("close"))
+        }
         closes = {k: float(v["close"]) for k, v in day_bars.items() if v.get("close")}
-        if idx >= req.lookback_days and (idx - req.lookback_days) % req.rebalance_interval == 0:
-            # Rank instruments: for ETF highest momentum; for CB lowest close price (proxy for double-low)
+        if idx >= req.lookback_days + 1 and (idx - req.lookback_days - 1) % req.rebalance_interval == 0:
+            # Rank instruments strictly from t-1 features: ETF highest momentum; CB lowest prev_close + momentum
             scored = []
             for inst, b in day_bars.items():
                 m = b.get("mom")
-                c = b.get("close")
-                if c is None or not math.isfinite(float(c)):
+                c_prev = b.get("prev_close")
+                if c_prev is None or not math.isfinite(float(c_prev)):
                     continue
                 if req.asset_class == "cn_etf":
                     if m is not None and math.isfinite(float(m)):
                         scored.append((float(m), inst))
                 else:
                     # CB double-low proxy: prefer lower price + positive momentum
-                    score = -float(c) + (20.0 * float(m) if (m is not None and math.isfinite(float(m))) else 0.0)
+                    score = -float(c_prev) + (20.0 * float(m) if (m is not None and math.isfinite(float(m))) else 0.0)
                     scored.append((score, inst))
             scored.sort(reverse=True)
             chosen = [inst for _, inst in scored[: req.top_k]]
@@ -616,7 +627,7 @@ def run_multi_asset_rotation_backtest(
                 TargetIntent(trade_day=td, instrument_id=inst, target_weight=w, reason=f"{req.asset_class}_rot")
                 for inst in chosen
             ]
-            nav_ref = ledger.mark_to_market(closes)
+            nav_ref = ledger.mark_to_market(opens)
             fills, _ = exec_model.execute_day(
                 intents,
                 day_bars,
