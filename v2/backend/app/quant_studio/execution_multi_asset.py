@@ -512,9 +512,19 @@ def _persist_hetero_pod_run(
 
 def _load_multi_asset_panel(asset_class: str, qcfg: QuantStudioConfig, start_date: str | None, end_date: str | None) -> pl.DataFrame:
     sub_dir = qcfg.qdc_root / ("cn_etf_1d" if asset_class == "cn_etf" else "cn_cb_1d") / "full"
-    files = sorted(sub_dir.glob("2026*.parquet")) or sorted(sub_dir.glob("*.parquet"))[-3:]
-    if not files:
+    all_files = sorted(sub_dir.glob("*.parquet"))
+    if not all_files:
         raise FileNotFoundError(f"No parquet files found under {sub_dir}")
+    if start_date or end_date:
+        y0 = int(start_date[:4]) if start_date and len(start_date) >= 4 and start_date[:4].isdigit() else 1990
+        y1 = int(end_date[:4]) if end_date and len(end_date) >= 4 and end_date[:4].isdigit() else 2100
+        selected = [
+            p for p in all_files
+            if len(p.stem) >= 4 and p.stem[:4].isdigit() and y0 <= int(p.stem[:4]) <= y1
+        ]
+        files = selected or all_files[-5:]
+    else:
+        files = sorted(sub_dir.glob("2026*.parquet")) or all_files[-3:]
     glob_list = "[" + ",".join(f"'{p.as_posix()}'" for p in files) + "]"
     con = duckdb.connect(":memory:")
     try:
