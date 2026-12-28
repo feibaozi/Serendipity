@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 from time import perf_counter
 from typing import Any
 
@@ -685,6 +686,7 @@ def list_factors(
                 pit_watermark=pit_watermark,
             )
             item.update(dossier_fields)
+            item["deletable"] = str(item.get("factor_id") or "") not in LITE_BARRA_STYLE_IDS
             if usage_role and item.get("usage_role") != usage_role:
                 continue
             out.append(item)
@@ -726,6 +728,7 @@ def get_factor_detail(
         if active_audit is None and ver_list:
             active_audit = ver_list[0].get("audit_report")
         item["versions"] = ver_list
+        item["deletable"] = str(item.get("factor_id") or "") not in LITE_BARRA_STYLE_IDS
         item.update(
             extract_factor_dossier_fields(
                 item["source_metadata"],
@@ -737,6 +740,125 @@ def get_factor_detail(
         return item
     finally:
         conn.close()
+
+
+class FactorDeleteBlockedError(ValueError):
+    """Raised when deleting a factor violates a protection or reference guardrail."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        reason_code: str,
+        referencing_strategies: list[dict[str, str]] | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.reason_code = reason_code
+        self.referencing_strategies = referencing_strategies or []
+
+
+def delete_factor(
+    factor_id: str,
+    *,
+    config: QuantStudioConfig | None = None,
+) -> dict[str, Any]:
+    """Physically delete a non-basis, unreferenced factor and its quant_lake cache.
+
+    Guardrails:
+    1. The 8 Lite-Barra risk-model basis factors (style_*) are permanently protected.
+    2. Any factor referenced by an existing strategy (ranking or factor_gates) is blocked (409).
+    3. Never touches immutable quant_trial_ledger_v1.
+    """
+    fid = str(factor_id).strip()
+    if not fid:
+        raise KeyError("Empty factor_id")
+    if fid in LITE_BARRA_STYLE_IDS:
+        raise FactorDeleteBlockedError(
+            f"Lite-Barra 风格底座因子 '{fid}' 为风险归因核心依赖，禁止删除。",
+            reason_code="protected_lite_barra_basis",
+        )
+
+    cfg = config or get_quant_config()
+    conn = get_conn()
+    try:
+        exists = conn.execute(
+            "SELECT factor_id, name FROM quant_factor_v1 WHERE factor_id = ?",
+            (fid,),
+        ).fetchone()
+        if exists is None:
+            raise KeyError(f"Factor not found: {fid}")
+
+        # Scan all existing strategy versions for references to this factor
+        strat_rows = conn.execute(
+            """
+            SELECT DISTINCT s.strategy_id, s.name, v.upstream_factors_json, v.config_json
+            FROM quant_strategy_v1 s
+            LEFT JOIN quant_strategy_version_v1 v ON s.strategy_id = v.strategy_id
+            """
+        ).fetchall()
+        refs: list[dict[str, str]] = []
+        seen_sids: set[str] = set()
+        for sr in strat_rows:
+            sid = str(sr["strategy_id"])
+            if sid in seen_sids:
+                continue
+            hit = False
+            try:
+                uf = json.loads(sr["upstream_factors_json"] or "[]")
+                if any(isinstance(x, dict) and str(x.get("factor_id") or "") == fid for x in uf):
+                    hit = True
+            except Exception:
+                pass
+            if not hit:
+                try:
+                    cobj = json.loads(sr["config_json"] or "{}")
+                    comb_f = ((cobj.get("combine_config") or {}).get("factors") or []) if isinstance(cobj, dict) else []
+                    gate_f = (cobj.get("factor_gates") or []) if isinstance(cobj, dict) else []
+                    if any(isinstance(x, dict) and str(x.get("factor_id") or "") == fid for x in comb_f + gate_f):
+                        hit = True
+                except Exception:
+                    pass
+            if hit:
+                seen_sids.add(sid)
+                refs.append({"strategy_id": sid, "name": str(sr["name"] or sid)})
+
+        if refs:
+            names = "、".join(f"{r['name']}({r['strategy_id']})" for r in refs[:5])
+            raise FactorDeleteBlockedError(
+                f"因子 '{fid}' 正被 {len(refs)} 个策略引用（{names}），请先删除或修改相关策略后再清理。",
+                reason_code="referenced_by_strategies",
+                referencing_strategies=refs,
+            )
+
+        conn.execute(
+            """
+            DELETE FROM quant_lineage_edge_v1
+            WHERE (upstream_kind = 'factor' AND upstream_id = ?)
+               OR (downstream_kind = 'factor' AND downstream_id = ?)
+            """,
+            (fid, fid),
+        )
+        conn.execute("DELETE FROM quant_factor_v1 WHERE factor_id = ?", (fid,))
+        conn.commit()
+    finally:
+        conn.close()
+
+    # Clean up cached parquet directory strictly inside factors_dir
+    removed_cache = False
+    try:
+        factors_root = cfg.factors_dir.resolve()
+        target_dir = (factors_root / fid).resolve()
+        if target_dir.parent == factors_root and target_dir.is_dir():
+            shutil.rmtree(target_dir, ignore_errors=True)
+            removed_cache = not target_dir.exists()
+    except Exception:
+        removed_cache = False
+
+    return {
+        "deleted": True,
+        "factor_id": fid,
+        "cache_removed": removed_cache,
+    }
 
 
 def load_factor_values(

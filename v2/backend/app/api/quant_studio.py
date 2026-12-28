@@ -40,6 +40,8 @@ from app.quant_studio.factor_dossier import (
     update_factor_usage_role,
 )
 from app.quant_studio.factor_registry import (
+    FactorDeleteBlockedError,
+    delete_factor,
     dry_run_factor,
     get_factor_detail,
     list_factors,
@@ -97,12 +99,15 @@ from app.quant_studio.serendipity_factors import (
     register_serendipity_builtin_factors,
 )
 from app.quant_studio.strategy_registry import (
+    StrategyDeleteBlockedError,
+    delete_strategy,
     get_strategy_detail,
     list_strategies,
     load_declarative_strategy,
     query_lineage_dag,
     register_declarative_strategy,
     register_python_sdk_strategy,
+    update_strategy_status,
 )
 from app.quant_studio.strategy_sdk import (
     LookAheadViolationError,
@@ -144,6 +149,7 @@ from app.quant_studio.ml_tabular import (
 from app.quant_studio.multi_pod import (
     MultiPodConfig,
     compose_multipod_portfolio,
+    delete_multipod,
     list_multipods,
 )
 from app.quant_studio.options_iv_timing import compute_options_iv_timing
@@ -258,6 +264,12 @@ class FactorPromoteRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     target_status: Literal["draft", "testing", "validated", "production_paper", "deprecated"]
     version: str | None = None
+
+
+class StrategyStatusUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    status: Literal["draft", "testing", "validated", "production_paper", "deprecated"]
+    curated_note: str | None = Field(default=None, max_length=300)
 
 
 class FactorRoleUpdateRequest(BaseModel):
@@ -812,6 +824,24 @@ def api_promote_factor(factor_id: str, payload: FactorPromoteRequest) -> dict[st
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+@router.delete("/factors/{factor_id}")
+def api_delete_factor(factor_id: str) -> dict[str, Any]:
+    """Physically delete a non-basis, unreferenced factor and its lake cache."""
+    try:
+        return delete_factor(factor_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except FactorDeleteBlockedError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "message": str(exc),
+                "reason_code": exc.reason_code,
+                "referencing_strategies": exc.referencing_strategies,
+            },
+        ) from exc
+
+
 # ---------------------------------------------------------------------------
 # Preprocessing Templates CRUD
 # ---------------------------------------------------------------------------
@@ -1079,6 +1109,42 @@ def api_get_strategy(strategy_id: str) -> dict[str, Any]:
         direction="both",
     )
     return detail
+
+
+@router.post("/strategies/{strategy_id}/status")
+def api_update_strategy_status(
+    strategy_id: str,
+    payload: StrategyStatusUpdateRequest,
+) -> dict[str, Any]:
+    """Promote/demote/archive a strategy into curated mature vs experimental groups."""
+    try:
+        return update_strategy_status(
+            strategy_id,
+            status=payload.status,
+            curated_note=payload.curated_note,
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.delete("/strategies/{strategy_id}")
+def api_delete_strategy(strategy_id: str) -> dict[str, Any]:
+    """Physically delete a strategy (and synced multipod if applicable), never touching trial ledger."""
+    try:
+        return delete_strategy(strategy_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except StrategyDeleteBlockedError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "message": str(exc),
+                "reason_code": exc.reason_code,
+                "blocking_portfolios": exc.blocking_portfolios,
+            },
+        ) from exc
 
 
 @router.post("/strategies/{strategy_id}/preview-intents")
@@ -1826,6 +1892,24 @@ def api_compose_multipod(payload: MultiPodConfig) -> dict[str, Any]:
 def api_list_multipods(limit: int = Query(default=30, ge=1, le=100)) -> dict[str, Any]:
     items = list_multipods(limit=limit)
     return {"count": len(items), "items": items}
+
+
+@router.delete("/multipod/{multipod_id}")
+def api_delete_multipod(multipod_id: str) -> dict[str, Any]:
+    """Delete a saved Multi-Pod portfolio and its synced strategy registry entry."""
+    try:
+        return delete_multipod(multipod_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except StrategyDeleteBlockedError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "message": str(exc),
+                "reason_code": exc.reason_code,
+                "blocking_portfolios": exc.blocking_portfolios,
+            },
+        ) from exc
 
 
 # ---------------------------------------------------------------------------

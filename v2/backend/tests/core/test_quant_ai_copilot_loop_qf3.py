@@ -5,7 +5,7 @@
 - AI Strategy Architect whitelist sanitization stripping hallucinated factor_ids & clamping parameters
 - Investment Committee Postmortem structured suggested_config_patch + backward compatibility
 - Paper-to-Factor end-to-end auto_register_and_dossier (strictly 'draft' status, never 'validated') + optional ai_memo
-- Active route guard: quant_studio = 94, active /api/v2 = 388, sealed = 0, core tables = 89
+- Active route guard: quant_studio = 98, active /api/v2 = 392, sealed = 0, core tables = 89
 """
 from __future__ import annotations
 
@@ -538,8 +538,8 @@ def test_qf3_active_routes_388_quant_94_sealed_zero_and_core_tables_89(
     paths = {getattr(r, "path", "") for r in v2_routes}
 
     assert len(sealed_routes) == 0
-    assert len(quant_studio.router.routes) == 94
-    assert len(v2_routes) == 388
+    assert len(quant_studio.router.routes) == 98
+    assert len(v2_routes) == 392
     assert "/api/v2/quant/copilot/factor-dossier-memo" in paths
     assert "/api/v2/quant/copilot/strategy-architect" in paths
 

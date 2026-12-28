@@ -4,11 +4,13 @@ from __future__ import annotations
 from collections import deque
 import hashlib
 import json
+from pathlib import Path
+import shutil
 from typing import Any, Literal
 import uuid
 
 from app.db.connection import get_conn
-from app.quant_studio.config import utc_now_iso
+from app.quant_studio.config import QuantStudioConfig, get_quant_config, utc_now_iso
 from app.quant_studio.declarative_strategy import DeclarativeStrategy, DeclarativeStrategyConfig
 
 
@@ -388,7 +390,7 @@ def list_strategies(
         wsql = ("WHERE " + " AND ".join(where)) if where else ""
         rows = conn.execute(
             f"""
-            SELECT s.*, v.config_sha256, v.upstream_factors_json
+            SELECT s.*, v.config_sha256, v.upstream_factors_json, v.config_json
             FROM quant_strategy_v1 s
             LEFT JOIN quant_strategy_version_v1 v
               ON s.strategy_id = v.strategy_id AND s.active_version = v.version
@@ -400,12 +402,314 @@ def list_strategies(
         out = []
         for r in rows:
             item = dict(r)
-            item["source_metadata"] = json.loads(item.pop("source_metadata_json", "{}") or "{}")
+            meta = json.loads(item.pop("source_metadata_json", "{}") or "{}")
+            item["source_metadata"] = meta
             item["upstream_factors"] = json.loads(item.pop("upstream_factors_json", "[]") or "[]")
+            raw_cfg = item.pop("config_json", None)
+            if item.get("strategy_kind") == "multi_pod" and raw_cfg:
+                try:
+                    item["multipod_summary"] = json.loads(raw_cfg)
+                except Exception:
+                    item["multipod_summary"] = None
             out.append(item)
         return out
     finally:
         conn.close()
+
+
+ALLOWED_STRATEGY_STATUSES: tuple[str, ...] = (
+    "draft",
+    "testing",
+    "validated",
+    "production_paper",
+    "deprecated",
+)
+
+
+class StrategyDeleteBlockedError(ValueError):
+    """Raised when deleting a strategy violates an active paper-portfolio guardrail."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        reason_code: str,
+        blocking_portfolios: list[dict[str, str]] | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.reason_code = reason_code
+        self.blocking_portfolios = blocking_portfolios or []
+
+
+def register_multipod_strategy(
+    *,
+    multipod_id: str,
+    name: str,
+    allocation_method: str,
+    rebalance_mode: str,
+    run_ids: list[str],
+    weights: dict[str, float],
+    kpis: dict[str, Any],
+    status: str = "testing",
+    created_at: str | None = None,
+) -> dict[str, Any]:
+    """Idempotently register or update a Multi-Pod portfolio inside quant_strategy_v1."""
+    sid = f"mp_{multipod_id}"
+    now = created_at or utc_now_iso()
+    cfg_obj = {
+        "multipod_id": multipod_id,
+        "allocation_method": allocation_method,
+        "rebalance_mode": rebalance_mode,
+        "run_ids": list(run_ids),
+        "weights": dict(weights),
+        "kpis": {
+            "annual_return": kpis.get("annual_return"),
+            "sharpe": kpis.get("sharpe"),
+            "max_drawdown": kpis.get("max_drawdown"),
+            "avg_exposure": kpis.get("avg_exposure"),
+            "trading_days": kpis.get("trading_days"),
+            "lookahead_free": kpis.get("lookahead_free"),
+        },
+    }
+    cfg_canonical = json.dumps(cfg_obj, sort_keys=True, ensure_ascii=False)
+    cfg_sha = hashlib.sha256(cfg_canonical.encode("utf-8")).hexdigest()
+    ann = kpis.get("annual_return")
+    mdd = kpis.get("max_drawdown")
+    sh = kpis.get("sharpe")
+    desc = (
+        f"Multi-Pod 组合（{len(run_ids)} 子策略 · {allocation_method}/{rebalance_mode}）"
+        + (
+            f"：年化 {float(ann) * 100:+.2f}% · 夏普 {float(sh):.2f} · 最大回撤 {float(mdd) * 100:.2f}%"
+            if isinstance(ann, (int, float)) and isinstance(mdd, (int, float)) and isinstance(sh, (int, float))
+            else ""
+        )
+    )
+    meta_obj = {
+        "multipod_id": multipod_id,
+        "pod_count": len(run_ids),
+        "allocation_method": allocation_method,
+        "rebalance_mode": rebalance_mode,
+        "kpis": cfg_obj["kpis"],
+    }
+
+    conn = get_conn()
+    try:
+        existing = conn.execute(
+            "SELECT status, source_metadata_json FROM quant_strategy_v1 WHERE strategy_id = ?",
+            (sid,),
+        ).fetchone()
+        eff_status = str(existing["status"]) if existing is not None else status
+        if existing is not None:
+            prev_meta = json.loads(existing["source_metadata_json"] or "{}")
+            if isinstance(prev_meta, dict):
+                prev_meta.update(meta_obj)
+                meta_obj = prev_meta
+
+        conn.execute(
+            """
+            INSERT INTO quant_strategy_v1 (
+                strategy_id, name, strategy_kind, asset_scope, source_kind,
+                source_metadata_json, description, status, active_version, created_at, updated_at
+            ) VALUES (?, ?, 'multi_pod', 'multi_asset', 'in_house', ?, ?, ?, 'v1', ?, ?)
+            ON CONFLICT(strategy_id) DO UPDATE SET
+                name = excluded.name,
+                source_metadata_json = excluded.source_metadata_json,
+                description = excluded.description,
+                status = excluded.status,
+                active_version = 'v1',
+                updated_at = excluded.updated_at
+            """,
+            (
+                sid,
+                name.strip() or f"Multi-Pod {multipod_id}",
+                json.dumps(meta_obj, ensure_ascii=False),
+                desc,
+                eff_status,
+                now,
+                now,
+            ),
+        )
+        conn.execute(
+            """
+            INSERT INTO quant_strategy_version_v1 (
+                strategy_id, version, config_json, config_sha256, upstream_factors_json, created_at
+            ) VALUES (?, 'v1', ?, ?, '[]', ?)
+            ON CONFLICT(strategy_id, version) DO UPDATE SET
+                config_json = excluded.config_json,
+                config_sha256 = excluded.config_sha256
+            """,
+            (sid, cfg_canonical, cfg_sha, now),
+        )
+        for rid in run_ids:
+            record_lineage_edge(
+                upstream_kind="backtest_run",
+                upstream_id=str(rid),
+                upstream_version="",
+                downstream_kind="strategy",
+                downstream_id=sid,
+                downstream_version="v1",
+                relation_type="composes_multipod",
+                meta={"multipod_id": multipod_id, "allocation_method": allocation_method},
+                conn=conn,
+            )
+        conn.commit()
+    finally:
+        conn.close()
+
+    return {"strategy_id": sid, "multipod_id": multipod_id, "status": eff_status}
+
+
+def update_strategy_status(
+    strategy_id: str,
+    *,
+    status: str,
+    curated_note: str | None = None,
+) -> dict[str, Any]:
+    """Promote, demote, or archive a strategy (zero migration via quant_strategy_v1.status)."""
+    sid = str(strategy_id).strip()
+    if status not in ALLOWED_STRATEGY_STATUSES:
+        raise ValueError(f"Unsupported strategy status: {status}")
+
+    conn = get_conn()
+    try:
+        row = conn.execute(
+            "SELECT strategy_id, name, strategy_kind, status, source_metadata_json FROM quant_strategy_v1 WHERE strategy_id = ?",
+            (sid,),
+        ).fetchone()
+        if row is None:
+            raise KeyError(f"Strategy not found: {sid}")
+
+        meta = json.loads(row["source_metadata_json"] or "{}")
+        if not isinstance(meta, dict):
+            meta = {}
+        now = utc_now_iso()
+        if curated_note is not None:
+            meta["curated_note"] = str(curated_note).strip()[:300]
+        if status in ("validated", "production_paper"):
+            meta["curated_at"] = now
+
+        conn.execute(
+            """
+            UPDATE quant_strategy_v1
+            SET status = ?, source_metadata_json = ?, updated_at = ?
+            WHERE strategy_id = ?
+            """,
+            (status, json.dumps(meta, ensure_ascii=False), now, sid),
+        )
+        conn.commit()
+        return {
+            "strategy_id": sid,
+            "name": str(row["name"]),
+            "strategy_kind": str(row["strategy_kind"]),
+            "previous_status": str(row["status"]),
+            "status": status,
+            "source_metadata": meta,
+            "updated_at": now,
+        }
+    finally:
+        conn.close()
+
+
+def delete_strategy(
+    strategy_id: str,
+    *,
+    config: QuantStudioConfig | None = None,
+) -> dict[str, Any]:
+    """Physically delete a strategy, its versions, backtest runs & lake cache.
+
+    Guardrails:
+    1. Blocks deletion if occupied by any non-archived paper trading portfolio (HTTP 409).
+    2. Never deletes any rows from immutable quant_trial_ledger_v1.
+    3. If strategy_kind == 'multi_pod', also removes linked quant_multipod_v1 record.
+    """
+    sid = str(strategy_id).strip()
+    if not sid:
+        raise KeyError("Empty strategy_id")
+    cfg = config or get_quant_config()
+
+    run_dirs_to_remove: list[str] = []
+    deleted_multipod_id: str | None = None
+    conn = get_conn()
+    try:
+        row = conn.execute(
+            "SELECT strategy_id, name, strategy_kind, source_metadata_json FROM quant_strategy_v1 WHERE strategy_id = ?",
+            (sid,),
+        ).fetchone()
+        if row is None:
+            raise KeyError(f"Strategy not found: {sid}")
+
+        # Guard: active / paused paper portfolios
+        pp_rows = conn.execute(
+            """
+            SELECT portfolio_id, name, status
+            FROM quant_paper_portfolio_v1
+            WHERE strategy_id = ? AND status != 'archived'
+            """,
+            (sid,),
+        ).fetchall()
+        if pp_rows:
+            blockers = [
+                {"portfolio_id": str(r["portfolio_id"]), "name": str(r["name"]), "status": str(r["status"])}
+                for r in pp_rows
+            ]
+            names = "、".join(f"{b['name']}({b['portfolio_id']})" for b in blockers[:5])
+            raise StrategyDeleteBlockedError(
+                f"策略 '{sid}' 正被活跃模拟盘占用（{names}），请先归档或关闭模拟盘后再删除。",
+                reason_code="occupied_by_paper_portfolio",
+                blocking_portfolios=blockers,
+            )
+
+        # Collect run dirs before CASCADE delete
+        run_rows = conn.execute(
+            "SELECT run_id, lake_run_rel_dir FROM quant_backtest_run_v1 WHERE strategy_id = ?",
+            (sid,),
+        ).fetchall()
+        for rr in run_rows:
+            rid = str(rr["run_id"] or "")
+            rel = str(rr["lake_run_rel_dir"] or (f"runs/{rid}" if rid else ""))
+            if rel:
+                run_dirs_to_remove.append(rel)
+
+        if str(row["strategy_kind"] or "") == "multi_pod":
+            meta = json.loads(row["source_metadata_json"] or "{}")
+            mp_id = str(meta.get("multipod_id") or (sid[3:] if sid.startswith("mp_") else "")).strip()
+            if mp_id:
+                conn.execute("DELETE FROM quant_multipod_v1 WHERE multipod_id = ?", (mp_id,))
+                deleted_multipod_id = mp_id
+
+        conn.execute(
+            """
+            DELETE FROM quant_lineage_edge_v1
+            WHERE (upstream_kind = 'strategy' AND upstream_id = ?)
+               OR (downstream_kind = 'strategy' AND downstream_id = ?)
+            """,
+            (sid, sid),
+        )
+        conn.execute("DELETE FROM quant_strategy_v1 WHERE strategy_id = ?", (sid,))
+        conn.commit()
+    finally:
+        conn.close()
+
+    removed_run_dirs = 0
+    try:
+        runs_root = cfg.runs_dir.resolve()
+        lake_root = cfg.quant_lake_root.resolve()
+        for rel in run_dirs_to_remove:
+            cand = (lake_root / rel).resolve()
+            if cand.parent == runs_root and cand.is_dir():
+                shutil.rmtree(cand, ignore_errors=True)
+                if not cand.exists():
+                    removed_run_dirs += 1
+    except Exception:
+        pass
+
+    return {
+        "deleted": True,
+        "strategy_id": sid,
+        "removed_backtest_runs": len(run_dirs_to_remove),
+        "removed_run_cache_dirs": removed_run_dirs,
+        "deleted_multipod_id": deleted_multipod_id,
+    }
 
 
 def get_strategy_detail(strategy_id: str) -> dict[str, Any] | None:

@@ -396,8 +396,23 @@ def compose_multipod_portfolio(
     finally:
         conn.close()
 
+    from app.quant_studio.strategy_registry import register_multipod_strategy
+
+    reg_info = register_multipod_strategy(
+        multipod_id=multipod_id,
+        name=cfg.name.strip(),
+        allocation_method=cfg.allocation_method,
+        rebalance_mode=cfg.rebalance_mode,
+        run_ids=cfg.run_ids,
+        weights=weights,
+        kpis=kpis,
+        status="testing",
+        created_at=now,
+    )
+
     return {
         "multipod_id": multipod_id,
+        "strategy_id": reg_info["strategy_id"],
         "name": cfg.name.strip(),
         "allocation_method": cfg.allocation_method,
         "rebalance_mode": cfg.rebalance_mode,
@@ -434,6 +449,7 @@ def list_multipods(limit: int = 30) -> list[dict[str, Any]]:
         out.append(
             {
                 "multipod_id": d["multipod_id"],
+                "strategy_id": f"mp_{d['multipod_id']}",
                 "name": d["name"],
                 "allocation_method": eff_method,
                 "rebalance_mode": str(dd_ctrl.get("rebalance_mode") or "static_full_sample"),
@@ -450,3 +466,67 @@ def list_multipods(limit: int = 30) -> list[dict[str, Any]]:
             }
         )
     return out
+
+
+def sync_all_multipods_to_strategy_registry() -> dict[str, Any]:
+    """Idempotently ensure every saved quant_multipod_v1 row has a synced multi_pod strategy entry."""
+    from app.quant_studio.strategy_registry import register_multipod_strategy
+
+    pods = list_multipods(limit=200)
+    synced: list[str] = []
+    for p in pods:
+        res = register_multipod_strategy(
+            multipod_id=str(p["multipod_id"]),
+            name=str(p["name"]),
+            allocation_method=str(p["allocation_method"]),
+            rebalance_mode=str(p["rebalance_mode"]),
+            run_ids=list(p["run_ids"]),
+            weights=dict(p["weights"]),
+            kpis=dict(p["kpis"]),
+            status="testing",
+            created_at=str(p.get("created_at") or utc_now_iso()),
+        )
+        synced.append(str(res["strategy_id"]))
+    return {"synced_count": len(synced), "strategy_ids": synced}
+
+
+def delete_multipod(multipod_id: str) -> dict[str, Any]:
+    """Delete a Multi-Pod record and its synced quant_strategy_v1 entry (with paper-portfolio guard)."""
+    from app.quant_studio.strategy_registry import StrategyDeleteBlockedError, delete_strategy
+
+    mp_id = str(multipod_id).strip()
+    if not mp_id:
+        raise KeyError("Empty multipod_id")
+
+    conn = get_conn()
+    try:
+        row = conn.execute(
+            "SELECT multipod_id FROM quant_multipod_v1 WHERE multipod_id = ?",
+            (mp_id,),
+        ).fetchone()
+        if row is None:
+            raise KeyError(f"Multi-Pod not found: {mp_id}")
+    finally:
+        conn.close()
+
+    sid = f"mp_{mp_id}"
+    synced_deleted = False
+    try:
+        delete_strategy(sid)
+        synced_deleted = True
+    except KeyError:
+        # No synced strategy row existed; delete multipod directly
+        conn = get_conn()
+        try:
+            conn.execute("DELETE FROM quant_multipod_v1 WHERE multipod_id = ?", (mp_id,))
+            conn.commit()
+        finally:
+            conn.close()
+    except StrategyDeleteBlockedError:
+        raise
+
+    return {
+        "deleted": True,
+        "multipod_id": mp_id,
+        "strategy_id": sid if synced_deleted else None,
+    }
