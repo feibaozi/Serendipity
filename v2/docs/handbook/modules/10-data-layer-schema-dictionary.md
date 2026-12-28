@@ -23,12 +23,12 @@ flowchart TB
     L1["Layer 1 · 统一市场事实底座<br/>qdc_market.sqlite (21 表 · 9 核心域 · 单写者发布 / 读路径 ?mode=ro)"]
     L2["Layer 2 · 盘面派生加速库<br/>market_cockpit.sqlite (6 业务表 · 宏观宽表/ERP 2,797行/龙虎榜/天梯/ETF流)"]
     L3["Layer 3 · 业务状态与用户资产库<br/>serendipity_app.sqlite (89 核心表 + 按需 74 兼容表/1 视图 · WAL + 30s busy_timeout)"]
-    L4["Layer 4 · 量化派生列式湖<br/>quant_lake/ (PIT 5年面板 100列 / 8风格 / ETF被动流 / 微观结构6特征 / 本地NLP / 回测流水)"]
+    L4["Layer 4 · 量化派生列式湖<br/>quant_lake/ (PIT 10年面板 100列 2017–2026 / 8风格+12经典 / ETF被动流 / 微观结构6特征 / 本地NLP / 回测流水 / regime_archive_user.json)"]
     L5["独立隔离存储<br/>news_observation.sqlite3 (实时光点只读) · data/single_agent/ (单Agent容器会话) · .secrets/llm_profiles.dpapi.json"]
     L0 -->|"sync_engine 幂等发布"| L1
     L0 -->|"DuckDB 增量聚合"| L2
     L0 -->|"DuckDB/Polars 零拷贝 ASOF JOIN"| L4
-    L0 -.->|"DuckDB/PyArrow 直读 (06外部参考/个股富矿/估值财务/催化日历/1m分时/183维正交)"| APP["FastAPI /api/v2 (382 活跃路由)"]
+    L0 -.->|"DuckDB/PyArrow 直读 (06外部参考/个股富矿/估值财务/催化日历/1m分时/183维正交)"| APP["FastAPI /api/v2 (396 活跃路由)"]
     L1 -->|"?mode=ro"| APP
     L2 -->|"?mode=ro"| APP
     L3 <-->|"WAL 读写"| APP
@@ -2315,13 +2315,14 @@ flowchart TB
 
 | 子目录 | 分区命名 | 生成模块 | 关键列与用途 |
 | :--- | :--- | :--- | :--- |
-| `pit_panels/` | `YYYY.parquet`（当前 2022–2026 共 5 年 `1,194` 日 / `6,286,910` 行） | `quant_studio/pit_builder.py` | 100 列日频 PIT 主宽表（下表逐列展开）：行情、复权、市值、估值、财报 `ASOF JOIN`（`notice_date <= trade_day`）、一致预期（`visible_from <= trade_day`）、申万 L1/L2/L3、9 宽基权重、涨跌停/ST/停牌可交易掩码、资金流、两融与筹码胜率 |
-| `factors/` | `<factor_id>/v1.parquet` | `quant_studio/factor_catalog_qdc.py`、`nlp_alpha_factors.py` | 标准化三列长表：`trade_day (large_string)`、`instrument_id (large_string)`、`raw_value (double)`；存放 8 大 Lite-Barra 风格缓存、本地 RTX 5060 NLP 因子与自定义物化因子 |
+| `pit_panels/` | `YYYY.parquet`（当前 2017–2026 共 10 年 `2,424` 日 / `10,879,828` 行 / `1.96 GB`） | `quant_studio/pit_builder.py` | 100 列日频 PIT 主宽表（下表逐列展开）：行情、复权、市值、估值、财报 `ASOF JOIN`（`notice_date <= trade_day`）、一致预期（`visible_from <= trade_day`）、申万 L1/L2/L3、9 宽基权重、涨跌停/ST/停牌可交易掩码、资金流、两融与筹码胜率 |
+| `factors/` | `<factor_id>/v1.parquet` | `quant_studio/factor_catalog_qdc.py`、`nlp_alpha_factors.py` | 标准化三列长表：`trade_day (large_string)`、`instrument_id (large_string)`、`raw_value (double)`；存放 8 大 Lite-Barra 风格 10 年缓存、12 个经典预制因子、本地 RTX 5060 NLP 因子与自定义物化因子 |
 | `etf_passive_flow/` | `YYYY.parquet`（按需构建） | `quant_studio/etf_passive_flow.py` | 个股日频 ETF 每日 PCF 穿透被动买盘流：`trade_day`、`instrument_id`、`etf_passive_buy_yuan`、`etf_passive_sell_yuan`、`etf_passive_net_yuan`、`etf_passive_flow_ratio`、`etf_count` |
 | `microstructure/` | `YYYY.parquet`（按需构建） | `quant_studio/microstructure_builder.py` | E7 高频转低频 6 特征日频蒸馏表：`trade_day`、`instrument_id`、`am_pm_ret_spread`、`smart_vs_retail_flow`、`rsj_intraday`、`corr_ret_vol_1m`、`pm_amount_share`、`avg_tick_amount_ratio` |
 | `risk_models/` | `lite_barra_<date>.parquet` | `quant_studio/risk_model_lite_barra.py` | Lite-Barra 因子收益、Ledoit-Wolf 收缩协方差矩阵与特质方差缓存 |
 | `runs/` | `<run_id>/{equity,positions,orders}.parquet` | `quant_studio/backtest_{vectorized,event}.py` | 高保真回测逐日净值、持仓权重与委托撮合大明细（不入 SQLite 防膨胀） |
 | `models/` | `<model_id>/<run_id>.*` | `quant_studio/{ml_tabular,dl_trainer,dfl_portfolio}.py` | LightGBM / PyTorch CUDA 模型权重、SHAP 值与 OOS 预测落盘 |
+| `regime_archive_user.json` | 根目录单文件 JSON（原子 `.tmp -> replace`） | `quant_studio/regime_archive.py` | A 股历史剧本档案馆的用户复盘学习笔记（`notes`）与自定义历史区间（`custom_regimes`）零迁库持久化存储 |
 
 ### `pit_panels/YYYY.parquet` 完整 100 列字段清册
 

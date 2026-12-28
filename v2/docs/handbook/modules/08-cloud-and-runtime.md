@@ -1,7 +1,7 @@
 # 模块 08 · 本地多运行环境与个人云端部署规划
 
 > **入口与规划文档**：[../../2026-11-07-personal-cloud-data-and-deployment-plan.md](../../2026-11-07-personal-cloud-data-and-deployment-plan.md) · 本地运行红线见 [../06-operations-and-guardrails.md](../06-operations-and-guardrails.md)  
-> **核对日期**：2026-12-23（`v3.0-serendipity-os` 及后续稳固演进：统一双库 + `quant_lake` 5 年 PIT 底座、方案 A `.venv` 桥接、DPAPI 加密凭证路径、独立官网 `website/` 与十五个黄金里程碑标签就绪）
+> **核对日期**：2026-12-29（`v3.0-serendipity-os` 及后续稳固演进：统一双库 + `quant_lake` 10 年 PIT 底座、方案 A `.venv` 桥接、DPAPI 加密凭证路径、独立官网 `website/` 与十五个黄金里程碑标签就绪）
 
 ---
 

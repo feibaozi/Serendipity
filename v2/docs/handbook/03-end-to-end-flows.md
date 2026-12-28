@@ -1,7 +1,7 @@
 # 03 · 跨模块核心端到端链路与当前边界图集
 
 > **文档角色**：串联 Serendipity V2 七条核心跨模块业务闭环，并在图上直接标明**当前已贯通环节与受控/待验边界**  
-> **核对日期**：2026-12-27（核实 `v3.0-serendipity-os`、盘面总控 M1-P1~P4、全站导航历史/保活 `N0–N4`、QDC 深度玻璃箱与外部参考 `E0–E7` + `EG1` 正式库补表、前端空间排版重构 `L0–L6`、券商研究所级投研终端升级 `R1–R6`、通用多标的自由对比引擎与大盘指数叠加 `C1–C6`、全站专业金融图表体系重构 `V1–V8`、多日连续分时与分时多标的叠加 `M1–M4` 及**量化工作坊 0-LLM 双层体检结论卡与交互闭环 `QU1–QU4`**；模块详规见 [modules/01-market-tracking.md](modules/01-market-tracking.md)、[modules/02-domain-and-graph.md](modules/02-domain-and-graph.md)、[modules/04-stock-research-backtest.md](modules/04-stock-research-backtest.md)、[modules/07-visual-and-admin.md](modules/07-visual-and-admin.md) 与 [modules/09-quant-studio.md](modules/09-quant-studio.md)）
+> **核对日期**：2026-12-29（核实 `v3.0-serendipity-os`、盘面总控 M1-P1~P4、全站导航历史/保活 `N0–N4`、QDC 深度玻璃箱与外部参考 `E0–E7` + `EG1` 正式库补表、前端空间排版重构 `L0–L6`、券商研究所级投研终端升级 `R1–R6`、通用多标的自由对比引擎与大盘指数叠加 `C1–C6`、全站专业金融图表体系重构 `V1–V8`、多日连续分时与分时多标的叠加 `M1–M4`、量化工作坊 `QU1–QU4` 体检结论卡 / `QD1–QD4` 一键全维度体检与赛马 / `QR1–QR6` 机构级评测严谨性与因果择时 / `QF1–QF6` 26 因子角色分层与固化档案及 AI 副驾 / Multi-Pod 双向入库回测与 **`AE1–AE5` 自适应客观评价体系与 A 股 10 年历史剧本档案馆**；模块详规见 [modules/01-market-tracking.md](modules/01-market-tracking.md)、[modules/02-domain-and-graph.md](modules/02-domain-and-graph.md)、[modules/04-stock-research-backtest.md](modules/04-stock-research-backtest.md)、[modules/07-visual-and-admin.md](modules/07-visual-and-admin.md) 与 [modules/09-quant-studio.md](modules/09-quant-studio.md)）
 
 ---
 
@@ -23,7 +23,7 @@ flowchart LR
 ```
 
 **已通与边界核实**：
-- **已通**：9 域统一建库 + `market_cockpit.sqlite` 6 派生表（`EG1` 已同步 `market_macro_erp_panel` `2,797` 行 2016–2026）、盘面总控 4 子视图（驾驶舱宏观 ERP 锚、30 秒主线/板块轮动摘要卡、未来 30 天催化日历与每日复盘一页纸；行情深度与 `04` 共用 `<ProMarketChart />`：默认前复权 `qfq`、多副图自由叠加、241 分钟对称双轴分时与 **`1–60` 日多日连续分时**（`五日` 快捷入口 + `1/3/5/10/20日/自定义` 范围条、`当日/连续` 双口径 VWAP、不限数量 `+ 叠加标的` 右轴累计%同屏对比、超 20 日自动 `5m` 降采样与超 5 日分笔流自动回退提示）、`←/→` 驱动筹码峰逐日演化、`Shift` 测距含资金穿透、3 件套画线持久化、`C5` 原地多指数/ETF 双模式叠加与一键带入 `04`；情绪页与板块发现 4 子 Tab）、产业图谱交互式 SVG 思维导图与同行对比、个股深度尽调台（`<ProMarketChart />` + `GET /stocks/{symbol}/chart-overlays` 3Y PE 中枢价与 PIT 多源事件旗标 + 估值分位带与 8–12Q 财务 + `C1–C5` 通用多标的自由对比联动缩放副图栈 + 结构化逻辑证伪红线）、`05 量化工作坊` 全 9 子图统一 `<ProChartFrame />`（100% ECharts SVG）并配备 Tab 2/4/5/6 纯前端 0-LLM 双层体检结论卡（传统基准风格因子豁免换皮红牌）、因子候选篮、跨 Tab 全链路直通与 Tab 4/6 持仓/明日调仓单双向直达 `04 个股验证 / 多标的对比`、清爽研究假设账本、题材快检与 `qdc_eod_update` 盘后一键闭环（0 LLM）全部打通。
+- **已通**：9 域统一建库 + `market_cockpit.sqlite` 6 派生表（`EG1` 已同步 `market_macro_erp_panel` `2,797` 行 2016–2026）、盘面总控 4 子视图（驾驶舱宏观 ERP 锚、30 秒主线/板块轮动摘要卡、未来 30 天催化日历与每日复盘一页纸；行情深度与 `04` 共用 `<ProMarketChart />`：默认前复权 `qfq`、多副图自由叠加、241 分钟对称双轴分时与 **`1–60` 日多日连续分时**（`五日` 快捷入口 + `1/3/5/10/20日/自定义` 范围条、`当日/连续` 双口径 VWAP、不限数量 `+ 叠加标的` 右轴累计%同屏对比、超 20 日自动 `5m` 降采样与超 5 日分笔流自动回退提示）、`←/→` 驱动筹码峰逐日演化、`Shift` 测距含资金穿透、3 件套画线持久化、`C5` 原地多指数/ETF 双模式叠加与一键带入 `04`；情绪页与板块发现 4 子 Tab）、产业图谱交互式 SVG 思维导图与同行对比、个股深度尽调台（`<ProMarketChart />` + `GET /stocks/{symbol}/chart-overlays` 3Y PE 中枢价与 PIT 多源事件旗标 + 估值分位带与 8–12Q 财务 + `C1–C5` 通用多标的自由对比联动缩放副图栈 + 结构化逻辑证伪红线）、`05 量化工作坊` 全 9 子图统一 `<ProChartFrame />`（100% ECharts SVG），覆盖 26 开箱 PIT 因子四类角色分层与 0-LLM 固化档案、一键 6 组全维度体检与赛马、排座次+`factor_gates` 排雷双槽、5 合 1 因果择时、Multi-Pod 因果滚动与 Tab 4/5 统一回测/CPCV 直连、**Adaptive Verdict v2 核心/卫星双轨动态评价与 A 股 9+3 历史剧本档案馆（正反向选将与一键定向回测）**、因子候选篮与跨 Tab 全链路直通及 Tab 4/6 持仓/明日调仓单双向直达 `04 个股验证 / 多标的对比`、清爽研究假设账本、题材快检与 `qdc_eod_update` 盘后一键闭环（0 LLM）全部打通。
 - **边界**：自动调度保持关闭（`enabled=False`）；东财历史完整分母未知按 ADR-02 固定 `expected_member_count=NULL, member_ranking_ready=False`；2026-12-09 之后新交易日到货待连续多日 `qdc_eod_update` 观察。
 
 ---
@@ -130,23 +130,23 @@ flowchart LR
 
 ---
 
-## 链路六：独立量化工作坊全栈闭环、183 维正交照妖镜与 `1m` 分时联动（`/?view=quant` · `v2.7` → `E7`）
+## 链路六：独立量化工作坊全栈闭环、183 维正交照妖镜与历史剧本双向评价（`/?view=quant` · `v2.7` → `AE5`）
 
 ```mermaid
 flowchart LR
-    QDC["D盘 QDCData (109 SKUs)<br/>+ 1m/5m/cn_tick + cn_factor_daily 183维 + 本地 Qwen3"] -->|"DuckDB ASOF JOIN + 流式蒸馏 + RTX 5060 NLP"| LAKE["quant_lake/ PIT 面板与派生湖<br/>(5年 PIT + ETF被动流 + 微观结构6特征 + 8 Lite-Barra + 6独门因子 + 本地NLP)"]
-    LEFT["左翼主观投研与盘面总控<br/>(自选池/题材快检/领域/东财板块/冻结情报)"] -.->|"一键导池 + 冻结情报→BL 草案(人工审批)"| QS1["Tab 1-2 · 5 入口因子中心、单因子检验与183维正交照妖镜<br/>(Paper-to-Factor/Alpha-Evolve/本地NLP/Rank-OLS正交对比/极值跳1m分时)"]
+    QDC["D盘 QDCData (109 SKUs)<br/>+ 1m/5m/cn_tick + cn_factor_daily 183维 + 本地 Qwen3"] -->|"DuckDB ASOF JOIN + 流式蒸馏 + RTX 5060 NLP"| LAKE["quant_lake/ PIT 面板与派生湖<br/>(10年 PIT 2017–2026 + ETF被动流 + 微观结构6特征 + 26开箱因子 + 本地NLP + regime_archive_user.json)"]
+    LEFT["左翼主观投研与盘面总控<br/>(自选池/题材快检/领域/东财板块/冻结情报)"] -.->|"一键导池 + 冻结情报→BL 草案(人工审批)"| QS1["Tab 1-2 · 5 入口因子中心、固化体检与一键赛马<br/>(4角色分层/0-LLM固化档案/一键6组体检+全库赛马/183维正交/极值跳1m分时)"]
     LAKE --> QS1
     QS1 -.->|"点击极值样本→盘面总控1m分时 (←保活退回)"| LEFT
-    QS1 -->|"因果合成 + 血缘 DAG"| QS2["Tab 3 · 策略构建器<br/>(声明式/CVXPY/HRP/BL/SDK/ML·CUDA DL·DFL/因果 HMM/Multi-Pod Bandit)"]
-    QS2 -->|"TargetIntent"| QS3["Tab 4-5 · 双引擎回测与深度归因<br/>(向量化/A股高保真/期货对冲/投委会 AI 诊断/DSR·CPCV·Lite-Barra)"]
-    QS2 -->|"冻结版本"| QS4["Tab 6 · 手工盘后模拟盘<br/>(Implementation Shortfall + 明日调仓单)"]
+    QS1 -->|"排座次 + factor_gates + 因果合成"| QS2["Tab 3 · 策略构建器与4分组精选库<br/>(5合1因果择时/CVXPY·HRP·BL·SDK·ML·CUDA DL·DFL/Multi-Pod因果滚动)"]
+    QS2 -->|"TargetIntent / bt_mp_* 镜像"| QS3["Tab 4-5 · 双引擎回测、Adaptive Verdict v2 与历史剧本档案馆<br/>(核心/卫星双轨评价/9+3剧本通关单与反向选将/精选组合互补雷达/DSR·CPCV·Lite-Barra)"]
+    QS2 -->|"冻结版本"| QS4["Tab 6 · 手工盘后模拟盘<br/>(Implementation Shortfall + 拆单建议与止损预警线)"]
     QS4 -.->|"纯前端剪贴板卡片"| OBS["Obsidian 个人知识库"]
     QS1 -.->|"ADR-05/16 单向只读: 8 风格风口 + 因果 HMM 双印证 + 模拟盘快览"| LEFT
 ```
 
 **已通与边界核实**：
-- **已通**：`Q1A–Q6F` + `O1` + `E3/E7` 全部完成后端（**`88`** 路由 / 20 张 `quant_*` 表）与前端全 6 Tab（全 SVG `0 <canvas>`）闭环：含 **6 个独门开箱 PIT 因子**（含 E3 `etf_passive_flow_5d_ratio`）、E7 **高频微观结构 6 特征日频蒸馏**（`quant_lake/microstructure/`）与 **`cn_factor_daily` 183 维防换皮正交照妖镜**（Top 5 Spearman + Top 3 Rank-OLS 剥离前后 RankIC/ICIR 玻璃箱默认展开，支持极值样本一键跳盘面总控 `1m` 分时回放并经顶栏 `←` 保活退回）；`quant_lake/pit_panels/` 已覆盖 `2022–2026` 5 年 `1,194` 交易日（`6,286,910` 行）；统一副驾网关支持 5 供应商并接入 DPAPI UI 凭证；严守零自动下单、自动调度关闭与 ADR-05 主观总分零污染。
+- **已通**：`Q1A–Q6F` + `O1` + `E3/E7` + `QU1–QU4` + `QD1–QD4` + `QR1–QR6` + `QF1–QF6` + Multi-Pod 双向入库/Tab 4·5 统一回测直连 + `AE1–AE5`（含 `ed8d878` 精修）全部完成后端（**`102`** 路由 / 20 张 `quant_*` 表）与前端全 6 Tab（全 SVG `0 <canvas>`）闭环：含 **26 个开箱 PIT 因子**（8 风格 + 6 独门 + 12 经典，四类角色分层与 0-LLM 入库固化档案）、一键 6 组黄金对照与全库赛马、`cn_factor_daily` 183 维正交照妖镜与 `1m` 分时跳转、排座次+`factor_gates` 排雷双槽、5 合 1 因果择时、Multi-Pod 因果月末滚动与 Tab 4/5 统一回测、以及 **Adaptive Verdict v2 双轨评价 + A 股 9+3 历史剧本档案馆（正反向选将与一键定向回测）**；`quant_lake/pit_panels/` 已覆盖 **`2017–2026` 10 年 `2,424` 交易日（`10,879,828` 行 / `1.96 GB`）**；统一副驾网关接入 DPAPI UI 凭证；严守零自动下单、自动调度关闭与 ADR-05 主观总分零污染。
 - **边界**：任意 `< 250` 交易日的窄窗口实验仍受 ADR-19 `Sample-Adequacy Guard` 门禁保护（禁短样本 ML/DL/DFL 直上模拟盘）；真模型副驾调用必须由用户显式勾选 `confirm_paid_llm=true` 触发。
 
 ---

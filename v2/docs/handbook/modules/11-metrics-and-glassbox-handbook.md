@@ -347,9 +347,9 @@
 - **② 相对基准动态标尺、双窗切片与精选组合互补雷达（`adaptive_eval.py`）**：
   - 同期基准对照输出 `drawdown_ratio` $= \frac{|\text{strategy\_max\_dd}|}{\max(|\text{benchmark\_max\_dd}|, 0.01)}$、`sharpe_delta`、`calmar_delta` 与 `positive_year_ratio`；对全库剧本逐一给出客观通关等级（`excel / pass / weak / fail`）；
   - 双窗切片同步核算 `modern_era_2019_plus`（注册制时代 `R03–R09`）与 `guojiutiao_era_2024_plus`（新国九条时代 `R07–R09`），并强制附带 `full_period_stress`（全周期最大回撤、2019 前最大回撤、最痛年份与最痛剧本）；
-  - 精选组合互补雷达只读比对 `validated / production_paper` 精选旗舰与核心腿的相关系数及 **20% 混仓** `marginal_sharpe_delta` / `marginal_dd_delta`，输出 `high_diversifier / moderate_complement / redundant_overlap / dilutive`。
+  - 场景画像读取五档市场温度计切片（`regime_label`、`strategy_annual_return`、`excess_annual_return`）提炼优势与弱势环境；精选组合互补雷达只读比对 `validated / production_paper` 精选旗舰与核心腿的相关系数及 **20% 混仓** `marginal_sharpe_delta` / `marginal_dd_delta`，输出 `flagship_self`（查看旗舰组合自身时自动跳过其自有子腿，标示 `👑 当前精选旗舰基准`） / `high_diversifier` / `moderate_complement` / `redundant_overlap` / `dilutive`。
 - **③ Adaptive Verdict v2 双轨判定（`quantVerdictEngine.ts`）**：
-  - 先查 **4 条不可妥协底线**（`vectorized` 封顶观察、受阻率 `> 25%` 或年化换手 `> 3000%` 红牌、`DSR < 35%` 红牌、OOS `≥ 120` 日且 `oos_sharpe < -0.20 & oos_excess < -5%` 红牌），再按 **`🛡️ 核心压舱石（全周期主考）`** 与 **`🎯 卫星战术（2019+ 现代窗主考 + 全周期回撤 > 30% 强制顶部橙色披露条）`** 双轨动态判定。
+  - 先查 **4 条不可妥协底线**（`vectorized` 封顶观察、受阻率 `> 25%` 或年化换手 `> 3000%` 红牌、`DSR < 35%` 红牌、OOS `≥ 120` 日且 `oos_sharpe < -0.20 & oos_excess < -5%` 红牌），再按 **`🛡️ 核心压舱石（全周期主考）`** 与 **`🎯 卫星战术（2019+ 现代窗主考 + 全周期回撤 > 30% 强制顶部橙色披露条）`** 双轨动态判定，并确保单指标 KPI 徽章与警告标签同步对齐同期基准相对门槛。
 - **⑤ 源码位置**：[regime_archive.py](../../../backend/app/quant_studio/regime_archive.py) · [adaptive_eval.py](../../../backend/app/quant_studio/adaptive_eval.py) · [quantVerdictEngine.ts](../../../frontend/src/features/quant/quantVerdictEngine.ts) · [BacktestAdaptiveEvalCard.tsx](../../../frontend/src/features/quant/BacktestAdaptiveEvalCard.tsx) · [MarketRegimeArchivePanel.tsx](../../../frontend/src/features/quant/MarketRegimeArchivePanel.tsx)
 
 ---
