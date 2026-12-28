@@ -21,6 +21,7 @@ import {
   fetchQuantBacktestPositions,
   fetchQuantBacktests,
   fetchQuantBacktestTrades,
+  fetchQuantRegimeArchive,
   fetchQuantStrategies,
   fetchQuantTrialLedger,
   runQuantBacktest,
@@ -29,6 +30,7 @@ import {
   type QuantBrinsonResponse,
   type QuantCapacityResponse,
   type QuantPositionRecord,
+  type QuantRegimeArchiveItem,
   type QuantStrategyListItem,
   type QuantStrategyProfile,
   type QuantTradeRecord,
@@ -41,8 +43,9 @@ import { HedgeAndAssetPanel } from './HedgeAndAssetPanel';
 import { CopilotPostmortemCard, type AiTuningDraftPayload } from './CopilotPostmortemCard';
 import { MetricBenchmarkBadge } from './QuantMetricHint';
 import QuantVerdictBanner from './QuantVerdictBanner';
-import { evaluateBacktestVerdict } from './quantVerdictEngine';
+import { evaluateBacktestVerdict, type BacktestEvalTrack } from './quantVerdictEngine';
 import { BacktestRigorPanels } from './BacktestRigorPanels';
+import { BacktestAdaptiveEvalCard } from './BacktestAdaptiveEvalCard';
 
 interface BacktestLabTabProps {
   initialStrategyId?: string;
@@ -141,6 +144,8 @@ export function BacktestLabTab({
   // Multi-Pod backtest override params (active when selected strategy is multi_pod)
   const [mpStartDate, setMpStartDate] = useState<string>('');
   const [mpEndDate, setMpEndDate] = useState<string>('');
+  const [evalTrack, setEvalTrack] = useState<BacktestEvalTrack>('auto');
+  const [regimeOptions, setRegimeOptions] = useState<QuantRegimeArchiveItem[]>([]);
   const [mpDdEnabled, setMpDdEnabled] = useState<boolean>(true);
   const [mpDdStep1Pct, setMpDdStep1Pct] = useState<number>(8);
   const [mpDdStep1Scale, setMpDdStep1Scale] = useState<number>(0.7);
@@ -187,9 +192,10 @@ export function BacktestLabTab({
             capacity,
             blockedTotal: blockedData.total,
             strategyProfile,
+            evalTrack,
           })
         : null,
-    [primaryRun, trialLedger, capacity, blockedData.total, strategyProfile],
+    [primaryRun, trialLedger, capacity, blockedData.total, strategyProfile, evalTrack],
   );
 
   useEffect(() => {
@@ -232,6 +238,12 @@ export function BacktestLabTab({
   useEffect(() => {
     void loadBase();
   }, [loadBase, refreshTick]);
+
+  useEffect(() => {
+    fetchQuantRegimeArchive(false)
+      .then((res) => setRegimeOptions(res.items))
+      .catch(() => {});
+  }, [refreshTick]);
 
   // Fetch equity curves for all checked runs
   useEffect(() => {
@@ -325,10 +337,10 @@ export function BacktestLabTab({
         strategy_profile: isSelectedMultiPod && strategyProfile === 'auto' ? 'multi_asset' : strategyProfile,
         oos_split_date: oosSplitDate.trim() || null,
         risk_free_rate: Math.max(0, Math.min(0.15, riskFreeRatePct / 100)),
+        start_date: mpStartDate.trim() || null,
+        end_date: mpEndDate.trim() || null,
         ...(isSelectedMultiPod
           ? {
-              start_date: mpStartDate.trim() || null,
-              end_date: mpEndDate.trim() || null,
               mp_dd_control_enabled: mpDdEnabled,
               mp_dd_step1_threshold: -s1 / 100,
               mp_dd_step1_scale: Math.max(0.1, Math.min(1, mpDdStep1Scale)),
@@ -685,29 +697,6 @@ export function BacktestLabTab({
                 </select>
               </label>
 
-              <div className="quant-rail-row-2">
-                <label className="quant-field">
-                  <span>起始日（可选）</span>
-                  <input
-                    type="date"
-                    className="quant-input"
-                    value={mpStartDate}
-                    onChange={(e) => setMpStartDate(e.target.value)}
-                    data-testid="quant-bt-mp-start-date"
-                  />
-                </label>
-                <label className="quant-field">
-                  <span>结束日（可选）</span>
-                  <input
-                    type="date"
-                    className="quant-input"
-                    value={mpEndDate}
-                    onChange={(e) => setMpEndDate(e.target.value)}
-                    data-testid="quant-bt-mp-end-date"
-                  />
-                </label>
-              </div>
-
               <label className="quant-field">
                 <span>协方差重平衡模式</span>
                 <select
@@ -862,6 +851,76 @@ export function BacktestLabTab({
               </label>
             </>
           )}
+
+          {/* Universal Targeted Regime Range (for ALL strategies & Multi-Pod) */}
+          <label className="quant-field">
+            <span>快速套用历史剧本区间</span>
+            <select
+              className="quant-select"
+              value=""
+              onChange={(e) => {
+                const rid = e.target.value;
+                if (rid === '__clear__') {
+                  setMpStartDate('');
+                  setMpEndDate('');
+                  return;
+                }
+                const found = regimeOptions.find((r) => r.regime_id === rid);
+                if (found) {
+                  setMpStartDate(found.start_date);
+                  setMpEndDate(found.end_date);
+                  toast.success(`已填入区间：${found.name} (${found.start_date} ~ ${found.end_date})`);
+                }
+              }}
+              data-testid="quant-bt-regime-quick-select"
+            >
+              <option value="">选择历史剧本自动填入起止日…</option>
+              <option value="__clear__">清空区间（回测全量 10 年历史）</option>
+              {regimeOptions.map((r) => (
+                <option key={r.regime_id} value={r.regime_id}>
+                  {r.kind === 'stress_window' ? '[压力窗] ' : r.kind === 'custom' ? '[自定义] ' : ''}
+                  {r.name} ({r.start_date} ~ {r.end_date})
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <div className="quant-rail-row-2">
+            <label className="quant-field">
+              <span>定向起始日（可选）</span>
+              <input
+                type="date"
+                className="quant-input"
+                value={mpStartDate}
+                onChange={(e) => setMpStartDate(e.target.value)}
+                data-testid="quant-bt-start-date"
+              />
+            </label>
+            <label className="quant-field">
+              <span>定向结束日（可选）</span>
+              <input
+                type="date"
+                className="quant-input"
+                value={mpEndDate}
+                onChange={(e) => setMpEndDate(e.target.value)}
+                data-testid="quant-bt-end-date"
+              />
+            </label>
+          </div>
+
+          <label className="quant-field">
+            <span>评价轨道视角（实时切换不重跑）</span>
+            <select
+              className="quant-select"
+              value={evalTrack}
+              onChange={(e) => setEvalTrack(e.target.value as BacktestEvalTrack)}
+              data-testid="quant-bt-eval-track-select"
+            >
+              <option value="auto">自动推荐视角（按策略特征匹配）</option>
+              <option value="core">🛡️ 核心压舱石视角（全周期主考）</option>
+              <option value="satellite">🎯 卫星战术视角（2019+ 现代窗主考）</option>
+            </select>
+          </label>
 
           <label className="quant-field">
             <span>策略定位标尺</span>
@@ -1199,6 +1258,8 @@ export function BacktestLabTab({
         )}
 
         {/* Row 2.5 (Institutional Rigor Panels: Audit, IS/OOS Decay, Regime Slicing, Yearly Breakdown) */}
+        {/* Row 3.5 (12-col): Adaptive Objective Evaluation (AE3) + Institutional Rigor Panels */}
+        {primaryRun && kpis && <BacktestAdaptiveEvalCard kpis={kpis} />}
         {primaryRun && kpis && <BacktestRigorPanels kpis={kpis} />}
 
         {/* Row 3 (6:6): 6-Tier Capacity Decay + Multi-Run History Table */}

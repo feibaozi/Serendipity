@@ -79,6 +79,21 @@ export default function QuantVerdictBanner({
       data-testid={testId ?? `quant-verdict-banner-${report.scope}`}
       data-verdict-level={report.level}
     >
+      {/* Pinned Mandatory Full-Period Risk Banner (Satellite track with >30% full DD) */}
+      {report.fullPeriodRiskBanner && (
+        <div
+          className="rounded-lg border px-3 py-2 text-xs font-medium"
+          style={{
+            borderColor: 'rgba(245, 158, 11, 0.55)',
+            background: 'rgba(245, 158, 11, 0.14)',
+            color: '#d97706',
+          }}
+          data-testid="quant-verdict-full-period-risk-banner"
+        >
+          {report.fullPeriodRiskBanner}
+        </div>
+      )}
+
       {/* Top Row: Status Badge + Headline + Actions + Expand Toggle */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1 space-y-1">

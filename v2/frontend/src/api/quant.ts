@@ -987,6 +987,264 @@ export interface QuantBacktestDataSanityAudit {
   universe_exit_bars_backfilled: number;
 }
 
+export type QuantStrategyRole = 'core' | 'satellite' | 'hedge' | 'observe';
+
+export interface QuantRegimeIndexStat {
+  code: string;
+  symbol: string;
+  name: string;
+  trading_days: number;
+  return: number | null;
+  max_drawdown: number | null;
+}
+
+export interface QuantRegimeFingerprint {
+  start_date: string;
+  end_date: string;
+  trading_days: number | null;
+  data_source: string;
+  indices: Record<string, QuantRegimeIndexStat>;
+  ret_300: number | null;
+  ret_500: number | null;
+  ret_1000: number | null;
+  ret_cyb: number | null;
+  dd_300: number | null;
+  dd_500: number | null;
+  dd_1000: number | null;
+  dd_cyb: number | null;
+  small_minus_large: number | null;
+  hs300_volatility_annual: number | null;
+  hs300_avg_daily_amount_yuan: number | null;
+}
+
+export interface QuantRegimeArchiveItem {
+  regime_id: string;
+  name: string;
+  short_label: string;
+  kind: 'main_cycle' | 'stress_window' | 'custom';
+  start_date: string;
+  end_date: string;
+  era_group: string;
+  market_tone: 'bull' | 'bear' | 'sideways' | 'stress';
+  macro_policy_summary: string;
+  style_tags: string[];
+  built_in: boolean;
+  user_note: string;
+  note_updated_at?: string | null;
+  fingerprint?: QuantRegimeFingerprint;
+}
+
+export interface QuantRegimeArchiveResponse {
+  count: number;
+  built_in_count: number;
+  main_cycle_count: number;
+  stress_window_count: number;
+  custom_count: number;
+  writes_performed: boolean;
+  llm_calls: number;
+  items: QuantRegimeArchiveItem[];
+}
+
+export interface QuantRegimeUpsertRequest {
+  regime_id?: string | null;
+  name?: string | null;
+  start_date?: string | null;
+  end_date?: string | null;
+  macro_policy_summary?: string | null;
+  style_tags?: string[] | null;
+  user_note?: string | null;
+  market_tone?: 'bull' | 'bear' | 'sideways' | 'stress' | null;
+}
+
+export interface QuantRegimeUpsertResponse {
+  action: 'note_updated' | 'custom_created' | 'custom_updated';
+  regime: QuantRegimeArchiveItem;
+  llm_calls: number;
+}
+
+export interface QuantRegimeLeaderboardRow {
+  rank: number;
+  strategy_id: string;
+  strategy_name: string;
+  strategy_kind: string;
+  status: string;
+  strategy_role?: QuantStrategyRole | null;
+  study_note?: string | null;
+  run_id: string;
+  strategy_version: string;
+  engine_type: string;
+  universe_id: string;
+  benchmark_code: string;
+  trading_days: number;
+  strategy_return: number;
+  benchmark_return: number | null;
+  excess_return: number | null;
+  annual_return: number;
+  sharpe: number | null;
+  max_drawdown: number;
+  benchmark_max_drawdown: number | null;
+  drawdown_ratio: number | null;
+  calmar: number | null;
+  grade: 'excel' | 'pass' | 'weak' | 'fail';
+}
+
+export interface QuantRegimeLeaderboardResponse {
+  regime: QuantRegimeArchiveItem;
+  sort_by: string;
+  total_matched: number;
+  count: number;
+  writes_performed: boolean;
+  llm_calls: number;
+  items: QuantRegimeLeaderboardRow[];
+}
+
+export interface QuantBenchmarkComparison {
+  benchmark_code: string;
+  has_real_benchmark: boolean;
+  benchmark_annual_return: number | null;
+  benchmark_volatility_annual: number | null;
+  benchmark_sharpe: number | null;
+  benchmark_max_drawdown: number | null;
+  benchmark_calmar: number | null;
+  drawdown_ratio: number | null;
+  sharpe_delta: number | null;
+  calmar_delta: number | null;
+  positive_year_ratio: number | null;
+}
+
+export interface QuantHistoricalRegimeScore {
+  regime_id: string;
+  name: string;
+  short_label: string;
+  kind: 'main_cycle' | 'stress_window' | 'custom';
+  era_group: string;
+  market_tone: 'bull' | 'bear' | 'sideways' | 'stress';
+  built_in: boolean;
+  start_date: string;
+  end_date: string;
+  trading_days: number;
+  strategy_return: number;
+  benchmark_return: number | null;
+  excess_return: number | null;
+  annual_return: number;
+  sharpe: number | null;
+  max_drawdown: number;
+  benchmark_max_drawdown: number | null;
+  drawdown_ratio: number | null;
+  calmar: number | null;
+  grade: 'excel' | 'pass' | 'weak' | 'fail';
+}
+
+export interface QuantEraSliceMetrics {
+  era_key: string;
+  label: string;
+  start_date: string;
+  end_date: string;
+  trading_days: number;
+  strategy_return: number | null;
+  annual_return: number | null;
+  benchmark_return: number | null;
+  benchmark_annual_return: number | null;
+  excess_return: number | null;
+  annual_excess_return: number | null;
+  sharpe: number | null;
+  benchmark_sharpe: number | null;
+  sharpe_delta: number | null;
+  max_drawdown: number | null;
+  benchmark_max_drawdown: number | null;
+  drawdown_ratio: number | null;
+  calmar: number | null;
+  positive_year_ratio: number | null;
+}
+
+export interface QuantFullPeriodStress {
+  full_max_drawdown: number | null;
+  pre_2019_max_drawdown: number | null;
+  pre_2019_trading_days: number;
+  worst_year: {
+    year: string;
+    strategy_return: number | null;
+    benchmark_return?: number | null;
+    max_drawdown: number | null;
+  } | null;
+  worst_regime: {
+    regime_id: string;
+    name: string;
+    short_label: string;
+    strategy_return: number | null;
+    excess_return: number | null;
+    max_drawdown: number | null;
+    grade: string | null;
+  } | null;
+  has_severe_full_drawdown: boolean;
+}
+
+export interface QuantEraSlices {
+  modern_era_2019_plus: QuantEraSliceMetrics | null;
+  guojiutiao_era_2024_plus: QuantEraSliceMetrics | null;
+  full_period_stress: QuantFullPeriodStress;
+}
+
+export interface QuantRegimeBadge {
+  regime_id: string;
+  label: string;
+  name: string;
+  kind: string;
+  grade: string;
+  strategy_return: number | null;
+  excess_return: number | null;
+  drawdown_ratio?: number | null;
+  max_drawdown?: number | null;
+}
+
+export interface QuantScenarioPortrait {
+  suggested_role: QuantStrategyRole;
+  suggested_role_label: string;
+  proven_regime_badges: QuantRegimeBadge[];
+  fail_regime_badges: QuantRegimeBadge[];
+  regime_summary: {
+    total: number;
+    excel: number;
+    pass: number;
+    weak: number;
+    fail: number;
+  };
+  best_regimes: string[];
+  weak_regimes: string[];
+  era_divergence_note: string | null;
+}
+
+export interface QuantComplementarityPeer {
+  strategy_id: string;
+  strategy_name: string;
+  strategy_kind: string;
+  status: string;
+  strategy_role?: QuantStrategyRole | null;
+  run_id: string;
+  overlap_days: number;
+  correlation: number | null;
+  peer_sharpe: number | null;
+  blend_sharpe: number | null;
+  marginal_sharpe_delta: number | null;
+  peer_max_drawdown: number | null;
+  blend_max_drawdown: number | null;
+  marginal_dd_delta: number | null;
+}
+
+export interface QuantPortfolioComplementarity {
+  verdict: 'high_diversifier' | 'moderate_complement' | 'redundant_overlap' | 'dilutive' | 'no_flagship_reference' | 'insufficient_sample';
+  verdict_label: string;
+  flagship_strategy_id: string | null;
+  flagship_strategy_name: string | null;
+  blend_weight: number;
+  marginal_sharpe_delta: number | null;
+  marginal_dd_delta: number | null;
+  max_correlation: number | null;
+  peers: QuantComplementarityPeer[];
+  writes_performed: boolean;
+  llm_calls: number;
+}
+
 export interface QuantBacktestKpis {
   trading_days: number;
   initial_capital: number;
@@ -1049,6 +1307,11 @@ export interface QuantBacktestKpis {
   dd_step2_scale?: number;
   weights?: Record<string, number>;
   pod_run_ids?: string[];
+  benchmark_comparison?: QuantBenchmarkComparison;
+  historical_regime_scores?: QuantHistoricalRegimeScore[];
+  era_slices?: QuantEraSlices;
+  scenario_portrait?: QuantScenarioPortrait;
+  portfolio_complementarity?: QuantPortfolioComplementarity;
 }
 
 export interface QuantEquityPoint {
@@ -2865,7 +3128,12 @@ export function deleteQuantFactor(factorId: string) {
 
 export function updateQuantStrategyStatus(
   strategyId: string,
-  payload: { status: QuantFactorStatus; curated_note?: string },
+  payload: {
+    status: QuantFactorStatus;
+    curated_note?: string;
+    strategy_role?: QuantStrategyRole | '';
+    study_note?: string;
+  },
 ) {
   return postJson<{
     strategy_id: string;
@@ -2876,6 +3144,38 @@ export function updateQuantStrategyStatus(
     source_metadata: Record<string, unknown>;
     updated_at: string;
   }>(`/api/v2/quant/strategies/${encodeURIComponent(strategyId)}/status`, payload);
+}
+
+export function fetchQuantRegimeArchive(includeFingerprints = true) {
+  return getJson<QuantRegimeArchiveResponse>(
+    `/api/v2/quant/regimes/archive?include_fingerprints=${includeFingerprints ? 'true' : 'false'}`,
+  );
+}
+
+export function upsertQuantCustomRegime(payload: QuantRegimeUpsertRequest) {
+  return postJson<QuantRegimeUpsertResponse>('/api/v2/quant/regimes/custom', payload);
+}
+
+export function deleteQuantCustomRegime(regimeId: string) {
+  return deleteJson<{ deleted: boolean; regime_id: string; name?: string | null; llm_calls: number }>(
+    `/api/v2/quant/regimes/custom/${encodeURIComponent(regimeId)}`,
+  );
+}
+
+export function fetchQuantRegimeLeaderboard(
+  regimeId: string,
+  opts?: {
+    sort_by?: 'sharpe' | 'strategy_return' | 'excess_return' | 'annual_return' | 'max_drawdown' | 'drawdown_ratio' | 'calmar';
+    limit?: number;
+  },
+) {
+  const sp = new URLSearchParams();
+  if (opts?.sort_by) sp.set('sort_by', opts.sort_by);
+  if (opts?.limit) sp.set('limit', String(opts.limit));
+  const qs = sp.toString();
+  return getJson<QuantRegimeLeaderboardResponse>(
+    `/api/v2/quant/regimes/${encodeURIComponent(regimeId)}/leaderboard${qs ? `?${qs}` : ''}`,
+  );
 }
 
 export function deleteQuantStrategy(strategyId: string) {

@@ -28,6 +28,8 @@ export interface MetricBenchmarkEval {
   reason?: string;
 }
 
+export type BacktestEvalTrack = 'auto' | 'core' | 'satellite';
+
 export interface QuantVerdictReport {
   scope: 'single_factor' | 'backtest' | 'attribution_overfit' | 'paper_trading';
   level: OverallVerdictLevel;
@@ -35,6 +37,8 @@ export interface QuantVerdictReport {
   headline: string;
   actionAdvice: string;
   sampleCappedByAdr19: boolean;
+  resolvedEvalTrack?: 'core' | 'satellite';
+  fullPeriodRiskBanner?: string | null;
   highlights: string[];
   warnings: string[];
   metrics: Record<string, MetricBenchmarkEval>;
@@ -508,10 +512,12 @@ export function evaluateBacktestVerdict(
     capacity?: QuantCapacityResponse | null;
     blockedTotal?: number | null;
     strategyProfile?: 'auto' | 'index_enhancement' | 'absolute_return' | 'multi_asset';
+    evalTrack?: BacktestEvalTrack;
   },
 ): QuantVerdictReport {
   const kpis = run.kpis;
   const rawProfile = opts?.strategyProfile ?? kpis?.strategy_profile ?? 'auto';
+  const rawTrack: BacktestEvalTrack = opts?.evalTrack ?? 'auto';
   const annExcess = isNum(kpis?.annual_excess_return) ? kpis.annual_excess_return : null;
   const sharpe = isNum(kpis?.sharpe_annual) ? kpis.sharpe_annual : null;
   const ir = isNum(kpis?.information_ratio) ? kpis.information_ratio : null;
@@ -519,6 +525,31 @@ export function evaluateBacktestVerdict(
   const excMaxDdAbs = isNum(kpis?.excess_max_drawdown) ? Math.abs(kpis.excess_max_drawdown) : null;
   const calmar = isNum(kpis?.calmar_ratio) ? kpis.calmar_ratio : null;
   const annTurn = isNum(kpis?.annual_turnover) ? kpis.annual_turnover : null;
+
+  // Adaptive Eval v2 blocks (AE2)
+  const bc = kpis?.benchmark_comparison;
+  const es = kpis?.era_slices;
+  const sp = kpis?.scenario_portrait;
+  const pc = kpis?.portfolio_complementarity;
+  const ddRatio = isNum(bc?.drawdown_ratio) ? bc!.drawdown_ratio! : null;
+  const sharpeDelta = isNum(bc?.sharpe_delta) ? bc!.sharpe_delta! : null;
+  const posYearRatio = isNum(bc?.positive_year_ratio) ? bc!.positive_year_ratio! : null;
+  const yearlyExcessWinRate = isNum(kpis?.yearly_excess_win_rate) ? kpis.yearly_excess_win_rate! : null;
+  const modernEra = es?.modern_era_2019_plus ?? null;
+  const fullStress = es?.full_period_stress ?? null;
+  const modSharpeDelta = isNum(modernEra?.sharpe_delta) ? modernEra!.sharpe_delta! : null;
+  const modAnnExcess = isNum(modernEra?.annual_excess_return) ? modernEra!.annual_excess_return! : null;
+  const modDdRatio = isNum(modernEra?.drawdown_ratio) ? modernEra!.drawdown_ratio! : null;
+  const modDdAbs = isNum(modernEra?.max_drawdown) ? Math.abs(modernEra!.max_drawdown!) : null;
+  const modPosYr = isNum(modernEra?.positive_year_ratio) ? modernEra!.positive_year_ratio! : null;
+  const modSharpe = isNum(modernEra?.sharpe) ? modernEra!.sharpe! : null;
+
+  const resolvedTrack: 'core' | 'satellite' =
+    rawTrack === 'auto'
+      ? sp?.suggested_role === 'satellite'
+        ? 'satellite'
+        : 'core'
+      : rawTrack;
 
   // Dual-track blocked rate: prefer market_blocked_rate (excludes cash-tail / lot-size rounding)
   const bb = kpis?.blocked_breakdown;
@@ -782,50 +813,152 @@ export function evaluateBacktestVerdict(
   const shortSample = isShortSampleAdr19(tradingDays, kpis?.sample_adequacy ?? run.sample_adequacy);
   let sampleCappedByAdr19 = false;
   let level: OverallVerdictLevel;
+  let fullPeriodRiskBanner: string | null = null;
+
+  // 4 non-negotiable hard bottom lines (SOP §3.4.1)
+  const oosSplit = kpis?.is_oos_split;
+  const oosDays = isNum(oosSplit?.oos_days) ? oosSplit!.oos_days : 0;
+  const oosSharpe = isNum(oosSplit?.oos_kpis?.sharpe) ? oosSplit!.oos_kpis.sharpe : null;
+  const oosExcess = isNum(oosSplit?.oos_kpis?.excess_return) ? oosSplit!.oos_kpis.excess_return : null;
+
+  const hardBlockedReject =
+    (blockedRate != null && blockedRate > 0.25) || (annTurn != null && annTurn > 30.0);
+  const hardDsrReject = dsrProb != null && dsrProb < 0.35;
+  const softDsrCap = dsrProb != null && dsrProb < 0.50;
+  const hardOosReject =
+    oosDays >= 120 && oosSharpe != null && oosSharpe < -0.2 && oosExcess != null && oosExcess < -0.05;
+
+  if (hardBlockedReject) {
+    warnings.unshift('触及不可妥协底线：真实流动性受阻率 > 25% 或年化双边换手 > 3000%，实盘不可落地');
+  }
+  if (hardDsrReject) {
+    warnings.unshift(`触及不可妥协底线：试参折扣夏普 DSR = ${fmtPct(dsrProb, 1)} < 35%，过拟合风险过高`);
+  }
+  if (hardOosReject) {
+    warnings.unshift('触及不可妥协底线：样本外 OOS（≥120日）夏普 < -0.20 且超额 < -5%，实盘外推失效');
+  }
+
+  // Relative benchmark highlights
+  if (ddRatio != null && ddRatio <= 0.65) {
+    highlights.push(`回撤压降比 ${ddRatio.toFixed(2)}×（≤ 0.65×基准），熊市防守远优于同期指数`);
+  }
+  if (sharpeDelta != null && sharpeDelta >= 0.35) {
+    highlights.push(`相对同期基准夏普增量 +${sharpeDelta.toFixed(2)}（≥ +0.35），风险调整超额显著`);
+  }
+  if (pc?.verdict === 'high_diversifier') {
+    highlights.push(`精选组合互补雷达判定「💎 稀缺增厚源」（最高相关 ${fmtNum(pc.max_correlation, 2)}，20% 混仓有效增厚旗舰）`);
+  }
+
+  // Mandatory orange full-period stress banner when satellite view has severe full-period DD > 30%
+  const fullDdAbsVal = isNum(fullStress?.full_max_drawdown)
+    ? Math.abs(fullStress!.full_max_drawdown!)
+    : maxDdAbs;
+  if (resolvedTrack === 'satellite' && fullDdAbsVal != null && fullDdAbsVal > 0.30) {
+    const failNames = (sp?.fail_regime_badges ?? [])
+      .slice(0, 3)
+      .map((b) => b.label)
+      .join(' / ');
+    fullPeriodRiskBanner =
+      `⚠️ 全周期压力强制披露：本策略全周期最大回撤达 -${(fullDdAbsVal * 100).toFixed(1)}%` +
+      (isNum(fullStress?.pre_2019_max_drawdown)
+        ? `（2019年前最大回撤 ${(fullStress!.pre_2019_max_drawdown! * 100).toFixed(1)}%）`
+        : '') +
+      (failNames ? ` · 历史雷区剧本：${failNames}` : '') +
+      ' · 仅宜作为低仓位卫星战术腿，严禁充当全天候核心压舱石。';
+  }
 
   if (annExcess == null && sharpe == null && maxDdAbs == null) {
     level = 'insufficient';
+  } else if (hardBlockedReject || hardDsrReject || hardOosReject) {
+    level = 'reject';
   } else {
-    const dsrReject = dsrProb != null && dsrProb < 0.5;
-    let rejectHit: boolean;
-    let usableHit: boolean;
+    const hasAdaptive = bc?.has_real_benchmark === true;
+    let rejectHit = false;
+    let usableHit = false;
 
-    if (effectiveProfile === 'index_enhancement') {
-      rejectHit =
-        (annExcess != null && annExcess <= 0) ||
-        (excMaxDdAbs != null && excMaxDdAbs > 0.20) ||
-        dsrReject;
-      usableHit =
-        !isVectorized &&
-        annExcess != null &&
-        annExcess >= 0.08 &&
-        (ir == null || ir >= 0.8) &&
-        (excMaxDdAbs == null || excMaxDdAbs <= 0.12) &&
-        (dsrProb == null || dsrProb >= 0.8);
-    } else if (effectiveProfile === 'multi_asset') {
-      rejectHit =
-        (sharpe != null && sharpe < 0.3) ||
-        (maxDdAbs != null && maxDdAbs > 0.25) ||
-        dsrReject;
-      usableHit =
-        !isVectorized &&
-        sharpe != null &&
-        sharpe >= 1.0 &&
-        maxDdAbs != null &&
-        maxDdAbs <= 0.15 &&
-        (dsrProb == null || dsrProb >= 0.8);
+    if (resolvedTrack === 'satellite' && (modernEra != null || pc?.verdict === 'high_diversifier')) {
+      // 🎯 Satellite / Scenario Tactical Track (2019+ modern era + mandatory full-period disclosure)
+      const modRetOk =
+        (modSharpeDelta != null && modSharpeDelta >= 0.35) ||
+        (modAnnExcess != null && modAnnExcess >= 0.05);
+      const modDdOk =
+        (modDdRatio != null && modDdRatio <= 0.85) ||
+        (modDdAbs != null && modDdAbs <= 0.25);
+      const modWinOk = modPosYr == null || modPosYr >= 0.65;
+      const diversifierPass =
+        pc?.verdict === 'high_diversifier' &&
+        (modSharpe == null || modSharpe >= 0.25) &&
+        (sharpe == null || sharpe >= 0.15);
+
+      const severeModernFail =
+        (modSharpe != null && modSharpe < 0.20) ||
+        (modDdAbs != null && modDdAbs > 0.45 && (modDdRatio == null || modDdRatio > 1.05)) ||
+        (sharpe != null && sharpe < 0.05 && (modSharpeDelta == null || modSharpeDelta < 0.20));
+
+      rejectHit = severeModernFail;
+      usableHit = !isVectorized && !softDsrCap && ((modRetOk && modDdOk && modWinOk) || diversifierPass);
+    } else if (hasAdaptive) {
+      // 🛡️ Core Ballast Track (Full-period adaptive relative-to-benchmark gauges, SOP §3.4.2)
+      const ddOk =
+        effectiveProfile === 'index_enhancement'
+          ? (excMaxDdAbs == null || excMaxDdAbs <= 0.20) && (ddRatio == null || ddRatio <= 0.90)
+          : (ddRatio != null && ddRatio <= 0.65) || (maxDdAbs != null && maxDdAbs <= 0.20);
+      const retOk =
+        effectiveProfile === 'index_enhancement'
+          ? annExcess != null && annExcess >= 0.04 && (ir == null || ir >= 0.45)
+          : sharpeDelta != null && sharpeDelta >= 0.35 && (sharpe == null || sharpe >= 0.45);
+      const concOk = topYearShare == null || topYearShare <= 0.60;
+      const winOk =
+        (posYearRatio == null || posYearRatio >= 0.60) ||
+        (yearlyExcessWinRate != null && yearlyExcessWinRate >= 0.60);
+
+      const severeCoreFail =
+        (sharpe != null && sharpe < 0.15 && (sharpeDelta == null || sharpeDelta < 0.10)) ||
+        (effectiveProfile === 'index_enhancement' && annExcess != null && annExcess <= 0) ||
+        (maxDdAbs != null && maxDdAbs > 0.38 && (ddRatio == null || ddRatio > 0.95));
+
+      rejectHit = severeCoreFail;
+      usableHit = !isVectorized && !softDsrCap && ddOk && retOk && concOk && winOk;
     } else {
-      rejectHit =
-        (sharpe != null && sharpe < 0.5) ||
-        (maxDdAbs != null && maxDdAbs > 0.30) ||
-        dsrReject;
-      usableHit =
-        !isVectorized &&
-        sharpe != null &&
-        sharpe >= 1.2 &&
-        maxDdAbs != null &&
-        maxDdAbs <= 0.18 &&
-        (dsrProb == null || dsrProb >= 0.8);
+      // Fallback when benchmark_comparison is unavailable (legacy fixture without real benchmark)
+      const dsrReject = softDsrCap;
+      if (effectiveProfile === 'index_enhancement') {
+        rejectHit =
+          (annExcess != null && annExcess <= 0) ||
+          (excMaxDdAbs != null && excMaxDdAbs > 0.20) ||
+          dsrReject;
+        usableHit =
+          !isVectorized &&
+          annExcess != null &&
+          annExcess >= 0.08 &&
+          (ir == null || ir >= 0.8) &&
+          (excMaxDdAbs == null || excMaxDdAbs <= 0.12) &&
+          (dsrProb == null || dsrProb >= 0.8);
+      } else if (effectiveProfile === 'multi_asset') {
+        rejectHit =
+          (sharpe != null && sharpe < 0.3) ||
+          (maxDdAbs != null && maxDdAbs > 0.25) ||
+          dsrReject;
+        usableHit =
+          !isVectorized &&
+          sharpe != null &&
+          sharpe >= 1.0 &&
+          maxDdAbs != null &&
+          maxDdAbs <= 0.15 &&
+          (dsrProb == null || dsrProb >= 0.8);
+      } else {
+        rejectHit =
+          (sharpe != null && sharpe < 0.5) ||
+          (maxDdAbs != null && maxDdAbs > 0.30) ||
+          dsrReject;
+        usableHit =
+          !isVectorized &&
+          sharpe != null &&
+          sharpe >= 1.2 &&
+          maxDdAbs != null &&
+          maxDdAbs <= 0.18 &&
+          (dsrProb == null || dsrProb >= 0.8);
+      }
     }
 
     if (rejectHit) {
@@ -851,15 +984,26 @@ export function evaluateBacktestVerdict(
 
   let headline: string;
   let actionAdvice: string;
+  let badgeText = badgeForLevel(level);
   if (level === 'insufficient') {
     headline = '回测核心收益与风险指标尚未就绪，暂无法判定。';
     actionAdvice = '请确认策略已成功跑完并选择有效回测记录。';
   } else if (level === 'usable') {
-    headline = 'A 股高保真回测收益、夏普与回撤全面达标，建议送入 Tab 5 执行防过拟合与深度归因体检。';
-    actionAdvice = '请将本 run 送入「归因与防过拟合」验证 CPCV 样本外夏普、PBO 过拟合概率与特质 Alpha 纯度。';
+    if (resolvedTrack === 'satellite') {
+      badgeText = '✅ 卫星场景可用';
+      headline = '🎯 卫星战术视角（2019+ 现代制度窗）相对基准与正年占比达标，可作为低仓位场景增厚腿。';
+      actionAdvice = '请结合下方剧本通关单与精选组合互补雷达核验相关性，并严控卫星仓位上限与止损纪律。';
+    } else {
+      badgeText = '✅ 核心达标';
+      headline = '🛡️ 核心压舱石视角（全周期）相对同期基准回撤压降、夏普增量与稳健度全面达标。';
+      actionAdvice = '建议送入 Tab 5 执行 CPCV / PBO 防过拟合审计，通过后可晋升核心精选或部署盘后模拟盘。';
+    }
   } else if (level === 'reject') {
-    headline = '回测存在负超额、低夏普、深回撤或 DSR 过拟合红牌，暂不建议进入模拟盘。';
-    actionAdvice = '建议回到 Tab 2/3 检查因子方向与正交度、收紧单票上限或开启温度计仓位缩放后重新验证。';
+    headline =
+      resolvedTrack === 'satellite'
+        ? '🎯 即使在卫星战术（2019+ 现代窗）视角下仍触及底线红牌或现代窗显著失效，暂不建议采用。'
+        : '🛡️ 回测触及不可妥协底线或全周期相对基准明显偏弱/回撤失控，暂不建议进入模拟盘。';
+    actionAdvice = '建议回到 Tab 2/3 检查因子角色分工与排雷闸门，或切换至剧本库排查弱势行情原因。';
   } else if (isVectorized) {
     headline = '当前仅完成向量化快速粗测（vectorized），结果仅供初筛观察，尚未经过 A 股真实撮合检验。';
     actionAdvice = '请在左侧将引擎切换为「A 股高保真事件撮合 (event_astock)」重跑，核验涨跌停与 T+1 约束。';
@@ -867,17 +1011,22 @@ export function evaluateBacktestVerdict(
     headline = `回测在近 ${tradingDays} 日表现良好，但受 ADR-19 短样本门禁封顶（< 250 日），当前仅作原型观察。`;
     actionAdvice = '可先送入 Tab 5 查看行业/风格归因结构，并择机补全更长历史年度 PIT 面板做跨周期复验。';
   } else {
-    headline = '回测整体具一定超额潜力，但收益/回撤/换手或 DSR 中仍有临界项，建议送入 Tab 5 深度体检。';
-    actionAdvice = '建议送入 Tab 5 排查收益是否过度依赖单一风格暴露，或适当调高 Rank Buffer 压缩换手成本。';
+    headline =
+      resolvedTrack === 'satellite'
+        ? '🎯 卫星战术视角下具一定场景特点，但现代窗收益/回撤或互补度仍有临界项，建议结合剧本通关单细查。'
+        : '🛡️ 全周期核心压舱石视角存在临界项（可切换「🎯 卫星战术」查看 2019+ 现代窗表现或查剧本通关单）。';
+    actionAdvice = '建议查看下方历史剧本通关成绩单与组合互补雷达，明确适用场景后再决定定位角色。';
   }
 
   return {
     scope: 'backtest',
     level,
-    badgeText: badgeForLevel(level),
+    badgeText,
     headline,
     actionAdvice,
     sampleCappedByAdr19,
+    resolvedEvalTrack: resolvedTrack,
+    fullPeriodRiskBanner,
     highlights,
     warnings,
     metrics,
