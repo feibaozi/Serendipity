@@ -780,8 +780,8 @@ def test_qf1_qf2_active_routes_386_sealed_zero_and_core_tables_89(
     paths = {getattr(r, "path", "") for r in v2_routes}
 
     assert len(sealed_routes) == 0
-    assert len(quant_studio.router.routes) == 98
-    assert len(v2_routes) == 392
+    assert len(quant_studio.router.routes) == 102
+    assert len(v2_routes) == 396
     assert "/api/v2/quant/factors/{factor_id}/role" in paths
     assert "/api/v2/quant/factors/dossiers/refresh" in paths
 

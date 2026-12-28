@@ -723,7 +723,7 @@ def test_active_route_count_is_377_with_compare_endpoints(monkeypatch: pytest.Mo
     v2_routes = [r for r in app.routes if getattr(r, "path", "").startswith("/api/v2")]
     paths = {getattr(r, "path", "") for r in v2_routes}
     sealed = [p for p in paths if "/research-lab/" in p or "/research-team/" in p]
-    assert len(v2_routes) == 392
+    assert len(v2_routes) == 396
     assert len(sealed) == 0
     for expected in (
         "/api/v2/stocks/compare",

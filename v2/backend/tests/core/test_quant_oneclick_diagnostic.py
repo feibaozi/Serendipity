@@ -316,6 +316,6 @@ def test_qd1_active_routes_384_and_sealed_zero(monkeypatch: pytest.MonkeyPatch) 
     paths = {getattr(r, "path", "") for r in v2_routes}
 
     assert len(sealed_routes) == 0
-    assert len(v2_routes) == 392
+    assert len(v2_routes) == 396
     assert "/api/v2/quant/evaluations/single-factor-diagnostic" in paths
     assert "/api/v2/quant/evaluations/tournament" in paths

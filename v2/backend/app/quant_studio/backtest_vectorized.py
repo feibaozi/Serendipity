@@ -685,7 +685,7 @@ def compute_backtest_kpis(
     blocked_breakdown = _compute_blocked_breakdown(blocked_df, int(trades_df.height))
     regime_breakdown = _compute_regime_breakdown(equity_df, regime_df)
 
-    return {
+    kpis_out: dict[str, Any] = {
         "trading_days": n,
         "initial_capital": round(float(initial_capital), 2),
         "final_equity": round(float(equity_df["equity"][-1]), 2),
@@ -742,6 +742,39 @@ def compute_backtest_kpis(
         "regime_breakdown": regime_breakdown,
         "data_sanity_audit": audit_clean,
     }
+
+    # Package AE2: incremental read-only 0-LLM adaptive evaluation blocks
+    try:
+        from app.quant_studio.adaptive_eval import (
+            build_scenario_portrait,
+            compute_benchmark_comparison,
+            compute_era_slices,
+            compute_historical_regime_scores,
+        )
+
+        bc = compute_benchmark_comparison(equity_df, risk_free_rate=risk_free_rate)
+        hrs = compute_historical_regime_scores(equity_df, risk_free_rate=risk_free_rate)
+        es = compute_era_slices(
+            equity_df,
+            risk_free_rate=risk_free_rate,
+            historical_regime_scores=hrs,
+            yearly_breakdown=yearly_breakdown,
+        )
+        sp = build_scenario_portrait(
+            historical_regime_scores=hrs,
+            regime_breakdown=regime_breakdown,
+            era_slices=es,
+            benchmark_comparison=bc,
+            kpis=kpis_out,
+        )
+        kpis_out["benchmark_comparison"] = bc
+        kpis_out["historical_regime_scores"] = hrs
+        kpis_out["era_slices"] = es
+        kpis_out["scenario_portrait"] = sp
+    except Exception:
+        pass
+
+    return kpis_out
 
 
 def persist_backtest_run_artifacts(

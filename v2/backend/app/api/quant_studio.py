@@ -271,6 +271,20 @@ class StrategyStatusUpdateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     status: Literal["draft", "testing", "validated", "production_paper", "deprecated"]
     curated_note: str | None = Field(default=None, max_length=300)
+    strategy_role: Literal["core", "satellite", "hedge", "observe", ""] | None = None
+    study_note: str | None = Field(default=None, max_length=1000)
+
+
+class RegimeUpsertRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    regime_id: str | None = Field(default=None, max_length=64)
+    name: str | None = Field(default=None, max_length=80)
+    start_date: str | None = Field(default=None, max_length=10)
+    end_date: str | None = Field(default=None, max_length=10)
+    macro_policy_summary: str | None = Field(default=None, max_length=600)
+    style_tags: list[str] | None = Field(default=None, max_length=8)
+    user_note: str | None = Field(default=None, max_length=2000)
+    market_tone: Literal["bull", "bear", "sideways", "stress"] | None = None
 
 
 class FactorRoleUpdateRequest(BaseModel):
@@ -1123,6 +1137,8 @@ def api_update_strategy_status(
             strategy_id,
             status=payload.status,
             curated_note=payload.curated_note,
+            strategy_role=payload.strategy_role,
+            study_note=payload.study_note,
         )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -1281,10 +1297,14 @@ def api_list_backtests(
 @router.get("/backtests/{run_id}")
 def api_get_backtest_detail(run_id: str) -> dict[str, Any]:
     import polars as pl
+    from app.quant_studio.adaptive_eval import ensure_adaptive_eval_on_detail
 
     meta, run_dir = _load_run_meta_and_dir(run_id)
     eq_path = run_dir / "equity.parquet"
-    meta["equity_curve"] = pl.read_parquet(eq_path).to_dicts() if eq_path.is_file() else []
+    eq_df = pl.read_parquet(eq_path) if eq_path.is_file() else None
+    meta["equity_curve"] = eq_df.to_dicts() if eq_df is not None else []
+    if eq_df is not None:
+        meta = ensure_adaptive_eval_on_detail(meta, eq_df)
     return meta
 
 
@@ -2207,3 +2227,71 @@ def api_ml_train_dfl(payload: DflTrainConfig) -> dict[str, Any]:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+# ---------------------------------------------------------------------------
+# Package AE1–AE2: Canonical A-Share Historical Regime Archive & Leaderboard
+# ---------------------------------------------------------------------------
+
+@router.get("/regimes/archive")
+def api_list_regime_archive(
+    include_fingerprints: bool = Query(default=True),
+) -> dict[str, Any]:
+    from app.quant_studio.regime_archive import list_regime_archive
+
+    return list_regime_archive(include_fingerprints=include_fingerprints)
+
+
+@router.post("/regimes/custom")
+def api_upsert_custom_regime(payload: RegimeUpsertRequest) -> dict[str, Any]:
+    from app.quant_studio.regime_archive import upsert_custom_regime_or_note
+
+    try:
+        return upsert_custom_regime_or_note(
+            regime_id=payload.regime_id,
+            name=payload.name,
+            start_date=payload.start_date,
+            end_date=payload.end_date,
+            macro_policy_summary=payload.macro_policy_summary,
+            style_tags=payload.style_tags,
+            user_note=payload.user_note,
+            market_tone=payload.market_tone,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.delete("/regimes/custom/{regime_id}")
+def api_delete_custom_regime(regime_id: str) -> dict[str, Any]:
+    from app.quant_studio.regime_archive import delete_custom_regime
+
+    try:
+        return delete_custom_regime(regime_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get("/regimes/{regime_id}/leaderboard")
+def api_get_regime_leaderboard(
+    regime_id: str,
+    sort_by: Literal[
+        "sharpe",
+        "strategy_return",
+        "excess_return",
+        "annual_return",
+        "max_drawdown",
+        "drawdown_ratio",
+        "calmar",
+    ] = Query(default="sharpe"),
+    limit: int = Query(default=50, ge=1, le=200),
+) -> dict[str, Any]:
+    from app.quant_studio.regime_archive import rank_strategies_on_regime
+
+    try:
+        return rank_strategies_on_regime(regime_id, sort_by=sort_by, limit=limit)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc

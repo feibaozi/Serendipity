@@ -559,16 +559,23 @@ def register_multipod_strategy(
     return {"strategy_id": sid, "multipod_id": multipod_id, "status": eff_status}
 
 
+ALLOWED_STRATEGY_ROLES = frozenset({"core", "satellite", "hedge", "observe"})
+
+
 def update_strategy_status(
     strategy_id: str,
     *,
     status: str,
     curated_note: str | None = None,
+    strategy_role: str | None = None,
+    study_note: str | None = None,
 ) -> dict[str, Any]:
-    """Promote, demote, or archive a strategy (zero migration via quant_strategy_v1.status)."""
+    """Promote, demote, or archive a strategy (zero migration via quant_strategy_v1.status & source_metadata_json)."""
     sid = str(strategy_id).strip()
     if status not in ALLOWED_STRATEGY_STATUSES:
         raise ValueError(f"Unsupported strategy status: {status}")
+    if strategy_role is not None and strategy_role != "" and strategy_role not in ALLOWED_STRATEGY_ROLES:
+        raise ValueError(f"Unsupported strategy_role: {strategy_role}")
 
     conn = get_conn()
     try:
@@ -585,6 +592,13 @@ def update_strategy_status(
         now = utc_now_iso()
         if curated_note is not None:
             meta["curated_note"] = str(curated_note).strip()[:300]
+        if strategy_role is not None:
+            if strategy_role == "":
+                meta.pop("strategy_role", None)
+            else:
+                meta["strategy_role"] = strategy_role
+        if study_note is not None:
+            meta["study_note"] = str(study_note).strip()[:1000]
         if status in ("validated", "production_paper"):
             meta["curated_at"] = now
 
