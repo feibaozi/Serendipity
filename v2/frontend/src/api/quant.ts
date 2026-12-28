@@ -21,6 +21,97 @@ export type QuantFactorStatus =
   | 'production_paper'
   | 'deprecated';
 
+export type FactorUsageRole =
+  | 'ranking_alpha'
+  | 'screening_filter'
+  | 'risk_style'
+  | 'thematic_overlay';
+
+export interface QuantFactorIntakeGroupSummary {
+  group_key: string;
+  label: string;
+  universe_id: string;
+  neutralized: boolean;
+  valid_days: number;
+  avg_stocks: number | null;
+  rank_ic_mean: number | null;
+  rank_icir: number | null;
+  rank_ic_nw_t: number | null;
+  rank_ic_win_rate: number | null;
+  monotonicity_score: number | null;
+  is_strictly_monotonic: boolean;
+  top_turnover_mean: number | null;
+  ew_ls_annualized_return: number | null;
+  cost_20bps_ls_annualized_return: number | null;
+}
+
+export interface QuantFactorIntakeDossier {
+  schema_version: string;
+  factor_id: string;
+  factor_version: string;
+  pit_panel_end_date: string | null;
+  computed_at: string;
+  start_date: string;
+  end_date: string;
+  trading_days: number;
+  sample_adequacy: string;
+  verdict_level: 'usable' | 'caution' | 'reject' | 'insufficient' | string;
+  verdict_headline: string;
+  best_horizon: number;
+  best_universe_key: string | null;
+  empirical_direction: 1 | -1;
+  neutralization_retention: number | null;
+  coverage_ratio: number | null;
+  auto_suggested_role: FactorUsageRole;
+  auto_role_reason: string;
+  is_traditional_baseline: boolean;
+  primary_kpis?: {
+    rank_ic_mean: number | null;
+    rank_icir: number | null;
+    rank_ic_nw_t: number | null;
+    rank_ic_win_rate: number | null;
+    monotonicity_score: number | null;
+    is_strictly_monotonic: boolean;
+    top_turnover_mean: number | null;
+    cost_20bps_ls_annualized_return: number | null;
+    quantile_mean_returns: Record<string, number | null> | null;
+  };
+  groups_summary: QuantFactorIntakeGroupSummary[];
+  orthogonality_summary: {
+    status: string;
+    reason?: string | null;
+    mean_ols_r2?: number | null;
+    ic_retention_ratio?: number | null;
+    raw_rank_ic?: number | null;
+    residual_rank_ic?: number | null;
+    top_correlated?: Array<{ column: string; abs_corr: number | null; mean_corr: number | null }>;
+    is_traditional_baseline: boolean;
+  } | null;
+}
+
+export interface QuantFactorAiMemo {
+  factor_id: string;
+  plain_summary: string;
+  recommended_usage_role: FactorUsageRole;
+  role_rationale: string;
+  best_scenarios: string;
+  pairing_suggestions: string[];
+  pitfalls: string[];
+  generated_at: string;
+  provider?: string;
+  model?: string;
+  pit_panel_end_date?: string | null;
+  is_mock?: boolean;
+}
+
+export interface QuantFactorGateConfig {
+  factor_id: string;
+  factor_version?: string | null;
+  direction: 1 | -1;
+  drop_bottom_pct: number;
+  nan_policy: 'keep' | 'drop';
+}
+
 export interface SampleAdequacyDetail {
   level: 'sufficient' | 'limited_warning' | 'short_sample_prototype';
   trading_days: number;
@@ -78,6 +169,14 @@ export interface QuantFactorListItem {
   parquet_rel_path: string | null;
   latest_rank_icir: number | null;
   latest_rank_ic_mean: number | null;
+  usage_role?: FactorUsageRole;
+  usage_role_source?: 'auto' | 'manual';
+  usage_role_reason?: string;
+  auto_suggested_role?: FactorUsageRole;
+  intake_dossier?: QuantFactorIntakeDossier | null;
+  dossier_stale?: boolean;
+  pit_watermark?: string | null;
+  ai_memo?: QuantFactorAiMemo | null;
   created_at: string;
   updated_at: string;
 }
@@ -179,6 +278,14 @@ export interface QuantFactorRegisterResponse {
   code_sha256: string;
   parquet_rel_path: string | null;
   audit: QuantAuditReport;
+  usage_role?: FactorUsageRole;
+  usage_role_source?: 'auto' | 'manual';
+  auto_suggested_role?: FactorUsageRole;
+  intake_dossier?: QuantFactorIntakeDossier | null;
+  dossier_stale?: boolean;
+  pit_watermark?: string | null;
+  ai_memo?: QuantFactorAiMemo | null;
+  dossier_warning?: string;
   created_at: string;
 }
 
@@ -452,12 +559,14 @@ export function fetchQuantFactors(params?: {
   source_kind?: string;
   status?: string;
   compute_mode?: string;
+  usage_role?: FactorUsageRole;
 }) {
   const qs = new URLSearchParams();
   if (params?.category) qs.set('category', params.category);
   if (params?.source_kind) qs.set('source_kind', params.source_kind);
   if (params?.status) qs.set('status', params.status);
   if (params?.compute_mode) qs.set('compute_mode', params.compute_mode);
+  if (params?.usage_role) qs.set('usage_role', params.usage_role);
   const query = qs.toString();
   return getJson<{ count: number; items: QuantFactorListItem[] }>(
     `/api/v2/quant/factors${query ? `?${query}` : ''}`,
@@ -524,8 +633,65 @@ export function registerQuantFactor(payload: {
   params?: Record<string, unknown>;
   direction?: number;
   auto_promote_if_passed?: boolean;
+  auto_build_dossier?: boolean;
 }) {
   return postJson<QuantFactorRegisterResponse>('/api/v2/quant/factors/register', payload);
+}
+
+export interface QuantFactorRoleUpdateResponse {
+  factor_id: string;
+  usage_role: FactorUsageRole;
+  usage_role_source: 'manual';
+  usage_role_reason: string;
+  auto_suggested_role: FactorUsageRole | null;
+  updated_at: string;
+  llm_calls: number;
+}
+
+export interface QuantFactorDossierRefreshResponse {
+  pit_watermark: string | null;
+  total_requested: number;
+  refreshed_count: number;
+  skipped_count: number;
+  error_count: number;
+  role_distribution: Record<FactorUsageRole, number>;
+  items: Array<{
+    factor_id: string;
+    version: string;
+    skipped: boolean;
+    usage_role: FactorUsageRole;
+    usage_role_source: 'auto' | 'manual';
+    auto_suggested_role: FactorUsageRole;
+    intake_dossier: QuantFactorIntakeDossier | null;
+    dossier_stale: boolean;
+    pit_watermark: string | null;
+    ai_memo: QuantFactorAiMemo | null;
+  }>;
+  errors: Array<{ factor_id: string; error: string }>;
+  elapsed_seconds: number;
+  llm_calls: number;
+}
+
+export function updateQuantFactorRole(
+  factorId: string,
+  payload: { usage_role: FactorUsageRole; note?: string },
+) {
+  return postJson<QuantFactorRoleUpdateResponse>(
+    `/api/v2/quant/factors/${encodeURIComponent(factorId)}/role`,
+    payload,
+  );
+}
+
+export function refreshQuantFactorDossiers(payload?: {
+  factor_ids?: string[];
+  include_orthogonality?: boolean;
+  force?: boolean;
+  ortho_max_sample_days?: number;
+}) {
+  return postJson<QuantFactorDossierRefreshResponse>(
+    '/api/v2/quant/factors/dossiers/refresh',
+    payload ?? {},
+  );
 }
 
 export function promoteQuantFactor(factorId: string, targetStatus: QuantFactorStatus) {
@@ -647,6 +813,7 @@ export interface QuantDeclarativeStrategyConfig {
   max_industry_weight?: number | null;
   max_stocks_per_industry?: number | null;
   hard_filters?: QuantHardFilterConfig;
+  factor_gates?: QuantFactorGateConfig[];
   two_stage_industry?: QuantTwoStageIndustryConfig;
   empty_months?: number[];
   timing_overlay?: QuantTimingOverlayConfig | null;
@@ -1905,6 +2072,9 @@ export interface QuantPaperToFactorResponse {
     lookahead?: { passed: boolean; reason?: string | null; max_abs_diff?: number | null };
     warnings?: string[];
   } | null;
+  registered_factor?: QuantFactorRegisterResponse | null;
+  ai_memo?: QuantFactorAiMemo | null;
+  auto_register_warning?: string | null;
   error_message?: string;
   dictionary_meta: {
     dsl_operator_count: number;
@@ -1923,10 +2093,33 @@ export interface QuantPaperToFactorResponse {
   created_at: string;
 }
 
+export interface PostmortemFactorAdjustment {
+  factor_id: string;
+  action: 'flip_direction' | 'remove' | 'move_to_gate' | 'adjust_weight';
+  value?: number;
+}
+
+export interface PostmortemSuggestedConfigPatch {
+  top_n?: number;
+  rebalance_freq?: 'daily' | 'weekly' | 'biweekly' | 'monthly';
+  max_single_weight?: number;
+  max_industry_weight?: number;
+  enable_guojiutiao_basic?: boolean;
+  timing_overlay_mode?: string;
+  factor_adjustments?: PostmortemFactorAdjustment[];
+  backtest_risk_patch?: {
+    stock_stop_loss_pct?: number;
+    cash_parking_mode?: 'none' | 'money_market' | 'gov_bond_etf';
+  };
+}
+
 export interface QuantPostmortemResponse {
   copilot_run_id: string;
   run_id: string | null;
   paper_portfolio_id: string | null;
+  strategy_id?: string | null;
+  strategy_version?: string | null;
+  current_strategy_config?: QuantDeclarativeStrategyConfig | null;
   input_payload_bytes: number;
   input_budget_bytes: number;
   verdict: 'approve_prototype' | 'tighten_constraints' | 'hold_for_more_data' | 'reject';
@@ -1938,6 +2131,8 @@ export interface QuantPostmortemResponse {
     suggested_action: string;
     expected_impact: string;
   }>;
+  suggested_config_patch?: PostmortemSuggestedConfigPatch;
+  patch_summary?: string;
   obsidian_markdown: string;
   obsidian_export_mode: 'clipboard_only';
   execution: {
@@ -1945,6 +2140,66 @@ export interface QuantPostmortemResponse {
     model: string;
     slot_index: number;
     is_mock: boolean;
+    latency_ms: number;
+  };
+  created_at: string;
+}
+
+export interface CopilotFactorDossierMemoResponse {
+  copilot_run_id: string | null;
+  status: 'succeeded' | 'cached';
+  generated_count: number;
+  cached_count: number;
+  llm_calls_made: number;
+  prompt_bytes: number;
+  items: Array<{
+    factor_id: string;
+    cached: boolean;
+    ai_memo: QuantFactorAiMemo;
+  }>;
+  execution: {
+    provider: string;
+    model: string;
+    slot_index: number;
+    is_mock: boolean;
+    prompt_tokens: number;
+    completion_tokens: number;
+    latency_ms: number;
+  } | null;
+  created_at: string;
+}
+
+export interface CopilotStrategyArchitectResponse {
+  copilot_run_id: string;
+  status: 'succeeded';
+  requires_human_review: boolean;
+  auto_registered: boolean;
+  auto_deployed: boolean;
+  input_payload_bytes: number;
+  input_budget_bytes: number;
+  strategy_name_suggestion: string;
+  strategy_profile: 'index_enhancement' | 'absolute_return' | 'multi_asset';
+  rationale_markdown: string;
+  role_assignment_explanation: {
+    ranking_factors: string;
+    gate_factors: string;
+    risk_controls: string;
+  };
+  declarative_config: QuantDeclarativeStrategyConfig;
+  backtest_suggestions: {
+    oos_split_date: string;
+    stock_stop_loss_pct: number;
+    cash_parking_mode: 'none' | 'money_market' | 'gov_bond_etf';
+    notes: string;
+  };
+  sanitization_warnings: string[];
+  execution: {
+    provider: string;
+    model: string;
+    slot_index: number;
+    is_mock: boolean;
+    prompt_tokens: number;
+    completion_tokens: number;
     latency_ms: number;
   };
   created_at: string;
@@ -2150,11 +2405,38 @@ export function compileQuantPaperToFactor(payload: {
   year?: number | null;
   source_kind?: 'academic_paper' | 'broker_report' | 'in_house' | 'paid_vendor';
   preferred_mode?: 'auto' | 'dsl' | 'python_panel';
-  provider?: 'deepseek' | 'qwen';
+  provider?: 'deepseek' | 'qwen' | 'volcengine_ark' | 'zhipu' | 'custom';
+  model?: string | null;
   confirm_paid_llm: boolean;
   max_repair_rounds?: number;
+  auto_register_and_dossier?: boolean;
+  generate_ai_memo?: boolean;
+  factor_id_hint?: string | null;
 }) {
   return postJson<QuantPaperToFactorResponse>('/api/v2/quant/copilot/paper-to-factor', payload);
+}
+
+export function generateQuantFactorDossierMemos(payload: {
+  factor_ids: string[];
+  provider?: 'deepseek' | 'qwen' | 'volcengine_ark' | 'zhipu' | 'custom';
+  model?: string | null;
+  confirm_paid_llm: boolean;
+  force_regenerate?: boolean;
+  auto_build_missing_dossier?: boolean;
+}) {
+  return postJson<CopilotFactorDossierMemoResponse>('/api/v2/quant/copilot/factor-dossier-memo', payload);
+}
+
+export function architectQuantStrategy(payload: {
+  goal_text: string;
+  universe_hint?: string | null;
+  risk_preference?: 'conservative' | 'balanced' | 'aggressive';
+  preferred_factor_ids?: string[] | null;
+  provider?: 'deepseek' | 'qwen' | 'volcengine_ark' | 'zhipu' | 'custom';
+  model?: string | null;
+  confirm_paid_llm: boolean;
+}) {
+  return postJson<CopilotStrategyArchitectResponse>('/api/v2/quant/copilot/strategy-architect', payload);
 }
 
 export function runQuantCopilotPostmortem(payload: {

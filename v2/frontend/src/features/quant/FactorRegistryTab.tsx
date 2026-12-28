@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowUpRight,
+  BookOpen,
   Bot,
   CheckCircle2,
   Code2,
@@ -12,6 +13,7 @@ import {
   Layers,
   Play,
   Plus,
+  RefreshCw,
   Search,
   ShieldAlert,
   ShieldCheck,
@@ -19,15 +21,21 @@ import {
 } from 'lucide-react';
 import {
   dryRunQuantFactor,
+  fetchQuantCopilotStatus,
   fetchQuantDslOperators,
   fetchQuantFactors,
   fetchQuantQdcCatalog,
   fetchQuantSerendipityTemplates,
+  generateQuantFactorDossierMemos,
   promoteQuantFactor,
+  refreshQuantFactorDossiers,
   registerQuantFactor,
   seedQuantLiteBarra,
+  updateQuantFactorRole,
+  type FactorUsageRole,
   type QuantAuditReport,
   type QuantComputeMode,
+  type QuantCopilotStatusResponse,
   type QuantDslOperator,
   type QuantFactorDryRunResponse,
   type QuantFactorListItem,
@@ -41,7 +49,15 @@ import { GpCandidatesPanel } from './GpCandidatesPanel';
 import { CopilotPaperFactorDrawer, type CompiledFactorPrefill } from './CopilotPaperFactorDrawer';
 import { AlphaEvolvePanel } from './AlphaEvolvePanel';
 import { NlpAlphaPanel } from './NlpAlphaPanel';
-import { getCategoryChineseLabel, getFactorDisplay, getSourceChineseLabel } from './factorDisplay';
+import {
+  FACTOR_ROLE_OPTIONS,
+  getCategoryChineseLabel,
+  getDossierVerdictBadge,
+  getFactorDisplay,
+  getFactorRoleMeta,
+  getSourceChineseLabel,
+  getUniverseShortLabel,
+} from './factorDisplay';
 import { SerendipityBuiltinFactorsCard } from './SerendipityBuiltinFactorsCard';
 
 interface FactorRegistryTabProps {
@@ -193,9 +209,22 @@ export function FactorRegistryTab({
 
   // Registered filters
   const [search, setSearch] = useState('');
+  const [roleFilter, setRoleFilter] = useState<'all' | FactorUsageRole>('all');
   const [catFilter, setCatFilter] = useState('');
   const [sourceFilter, setSourceFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+
+  // Package QF4: Dossier batch refresh, inline role override, & AI Factor Archivist state
+  const [refreshingDossiers, setRefreshingDossiers] = useState(false);
+  const [updatingRoleId, setUpdatingRoleId] = useState<string | null>(null);
+  const [selectedMemoIds, setSelectedMemoIds] = useState<string[]>([]);
+  const [expandedMemoId, setExpandedMemoId] = useState<string | null>(null);
+  const [memoDrawerOpen, setMemoDrawerOpen] = useState(false);
+  const [memoProvider, setMemoProvider] = useState<'deepseek' | 'qwen'>('deepseek');
+  const [memoConfirmPaid, setMemoConfirmPaid] = useState(false);
+  const [memoForceRegen, setMemoForceRegen] = useState(false);
+  const [generatingMemos, setGeneratingMemos] = useState(false);
+  const [copilotStatus, setCopilotStatus] = useState<QuantCopilotStatusResponse | null>(null);
 
   // QDC Native catalog
   const [qdcItems, setQdcItems] = useState<QuantQdcCatalogEntry[]>([]);
@@ -300,16 +329,147 @@ export function FactorRegistryTab({
     }
   }, [drawerOpen, dslOperators.length, serTemplates.length]);
 
+  const roleCounts = useMemo(() => {
+    const counts: Record<FactorUsageRole, number> = {
+      ranking_alpha: 0,
+      screening_filter: 0,
+      risk_style: 0,
+      thematic_overlay: 0,
+    };
+    for (const f of factors) {
+      const r: FactorUsageRole = f.usage_role ?? 'ranking_alpha';
+      if (r in counts) counts[r] += 1;
+    }
+    return counts;
+  }, [factors]);
+
+  const staleCount = useMemo(
+    () => factors.filter((f) => Boolean(f.parquet_rel_path) && (f.dossier_stale || !f.intake_dossier)).length,
+    [factors],
+  );
+
   const visibleFactors = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return factors;
-    return factors.filter(
-      (f) =>
+    return factors.filter((f) => {
+      if (roleFilter !== 'all' && (f.usage_role ?? 'ranking_alpha') !== roleFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
         f.factor_id.toLowerCase().includes(q) ||
         f.name.toLowerCase().includes(q) ||
-        f.category.toLowerCase().includes(q),
-    );
-  }, [factors, search]);
+        f.category.toLowerCase().includes(q)
+      );
+    });
+  }, [factors, search, roleFilter]);
+
+  useEffect(() => {
+    if (!memoDrawerOpen) return;
+    fetchQuantCopilotStatus()
+      .then((s) => setCopilotStatus(s))
+      .catch(() => {});
+  }, [memoDrawerOpen]);
+
+  const handleRefreshDossiers = async (forceAll: boolean) => {
+    setRefreshingDossiers(true);
+    try {
+      const res = await refreshQuantFactorDossiers({
+        include_orthogonality: true,
+        force: forceAll,
+      });
+      toast.success(
+        `0-LLM 体检档案刷新完成：更新 ${res.refreshed_count} 条，跳过已最新 ${res.skipped_count} 条（${res.elapsed_seconds}s）`,
+      );
+      onFactorChanged();
+      void loadRegistered();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '刷新固化体检档案失败');
+    } finally {
+      setRefreshingDossiers(false);
+    }
+  };
+
+  const handleRoleChange = async (fid: string, nextRole: FactorUsageRole) => {
+    setUpdatingRoleId(fid);
+    try {
+      const res = await updateQuantFactorRole(fid, { usage_role: nextRole });
+      setFactors((prev) =>
+        prev.map((item) =>
+          item.factor_id === fid
+            ? {
+                ...item,
+                usage_role: res.usage_role,
+                usage_role_source: res.usage_role_source,
+                usage_role_reason: res.usage_role_reason,
+              }
+            : item,
+        ),
+      );
+      toast.success(`已人工改标 ${fid} → ${getFactorRoleMeta(nextRole).label}（刷新不覆盖）`);
+      onFactorChanged();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '修改因子角色失败');
+    } finally {
+      setUpdatingRoleId(null);
+    }
+  };
+
+  const toggleSelectForMemo = (fid: string) => {
+    setSelectedMemoIds((prev) => {
+      if (prev.includes(fid)) return prev.filter((x) => x !== fid);
+      if (prev.length >= 10) {
+        toast.info('单次 AI 打包最多支持 10 个因子（单次 Prompt 省 Token）');
+        return prev;
+      }
+      return [...prev, fid];
+    });
+  };
+
+  const openBatchMemoDrawer = (presetIds?: string[]) => {
+    if (presetIds && presetIds.length > 0) {
+      setSelectedMemoIds(presetIds.slice(0, 10));
+    } else if (selectedMemoIds.length === 0) {
+      const withoutMemo = visibleFactors.filter((f) => !f.ai_memo).slice(0, 6).map((f) => f.factor_id);
+      const fallback = visibleFactors.slice(0, 5).map((f) => f.factor_id);
+      setSelectedMemoIds(withoutMemo.length > 0 ? withoutMemo : fallback);
+    }
+    setMemoConfirmPaid(false);
+    setMemoDrawerOpen(true);
+  };
+
+  const handleGenerateAiMemos = async () => {
+    if (selectedMemoIds.length === 0) {
+      toast.error('请至少勾选 1 个因子');
+      return;
+    }
+    if (!memoConfirmPaid) {
+      toast.error('请先勾选付费 LLM 外发授权（ADR-20 强制门禁）');
+      return;
+    }
+    setGeneratingMemos(true);
+    try {
+      const res = await generateQuantFactorDossierMemos({
+        factor_ids: selectedMemoIds,
+        provider: memoProvider,
+        confirm_paid_llm: true,
+        force_regenerate: memoForceRegen,
+        auto_build_missing_dossier: true,
+      });
+      toast.success(
+        `AI 因子档案师完成：新生成 ${res.generated_count} 份，命中永久缓存 ${res.cached_count} 份（本次调用 ${res.llm_calls_made} 次）`,
+      );
+      if (selectedMemoIds.length === 1) {
+        setExpandedMemoId(selectedMemoIds[0]);
+      }
+      setMemoDrawerOpen(false);
+      onFactorChanged();
+      void loadRegistered();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'AI 因子说明书生成失败');
+    } finally {
+      setGeneratingMemos(false);
+    }
+  };
 
   const currentCodeOrExpr = (): { mode: QuantComputeMode; codeOrExpr: string; params: Record<string, unknown> } => {
     if (intakeMode === 'dsl') {
@@ -450,6 +610,35 @@ export function FactorRegistryTab({
           <button
             type="button"
             className="quant-btn"
+            onClick={() => void handleRefreshDossiers(staleCount === 0)}
+            disabled={refreshingDossiers}
+            data-testid="quant-refresh-dossiers-btn"
+            title="0-LLM 共享读取 PIT 面板批量刷新因子固化体检档案（保留已有 AI 说明书与人工改标）"
+          >
+            <RefreshCw size={13} className={refreshingDossiers ? 'animate-spin' : undefined} />
+            <span>
+              {refreshingDossiers
+                ? '0-LLM 刷新档案中…'
+                : staleCount > 0
+                  ? `刷新过期 0-LLM 档案 (${staleCount})`
+                  : '刷新全部 0-LLM 档案'}
+            </span>
+          </button>
+          <button
+            type="button"
+            className="quant-btn"
+            onClick={() => openBatchMemoDrawer()}
+            data-testid="quant-open-ai-memo-batch-btn"
+            title="按 5–10 因子打包单次 Prompt 省 Token 生成并永久缓存白话说明书"
+          >
+            <BookOpen size={13} />
+            <span>
+              AI 打包写说明书{selectedMemoIds.length > 0 ? ` (${selectedMemoIds.length})` : ''}
+            </span>
+          </button>
+          <button
+            type="button"
+            className="quant-btn"
             onClick={() => void handleSeedClassicFactors()}
             disabled={seedingClassic}
             data-testid="quant-seed-classic-factors-btn"
@@ -486,6 +675,46 @@ export function FactorRegistryTab({
         <div className="sp-bento-12" data-testid="quant-registry-bento">
           {/* Left 8 cols: Search/Filter + Registered Factor Catalog Wide Table */}
           <div className="sp-col-8 quant-canvas-stack" data-testid="quant-registry-main-col">
+            {/* Package QF4: Four-Role Filter Capsules */}
+            <div
+              className="quant-toolbar"
+              style={{ flexWrap: 'wrap', gap: 6 }}
+              data-testid="quant-role-filter-bar"
+            >
+              <button
+                type="button"
+                className={`quant-btn ${roleFilter === 'all' ? 'quant-btn-primary' : ''}`}
+                style={{ fontSize: 12, padding: '4px 10px' }}
+                onClick={() => setRoleFilter('all')}
+                data-testid="quant-role-filter-all"
+              >
+                全部 ({factors.length})
+              </button>
+              {FACTOR_ROLE_OPTIONS.map((opt) => {
+                const active = roleFilter === opt.role;
+                return (
+                  <button
+                    key={opt.role}
+                    type="button"
+                    className="quant-btn"
+                    title={opt.description}
+                    onClick={() => setRoleFilter(opt.role)}
+                    data-testid={`quant-role-filter-${opt.role}`}
+                    style={{
+                      fontSize: 12,
+                      padding: '4px 10px',
+                      background: active ? opt.badgeStyle.bg : undefined,
+                      color: active ? opt.badgeStyle.fg : undefined,
+                      borderColor: active ? opt.badgeStyle.border : undefined,
+                      fontWeight: active ? 700 : 500,
+                    }}
+                  >
+                    {opt.shortLabel} ({roleCounts[opt.role]})
+                  </button>
+                );
+              })}
+            </div>
+
             <div className="quant-toolbar">
               <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
                 <Search size={13} style={{ position: 'absolute', left: 9, color: 'var(--fg-muted)' }} />
@@ -535,26 +764,25 @@ export function FactorRegistryTab({
               <table className="quant-table">
                 <thead>
                   <tr>
+                    <th style={{ width: 28 }} title="勾选 1–10 个因子打包生成 AI 白话说明书">选</th>
                     <th>因子（维度 · 短名 · 方向）</th>
-                    <th>逻辑与技术 ID</th>
-                    <th>分类 / 来源</th>
-                    <th>状态</th>
-                    <th>未来函数安检</th>
-                    <th>最近 RankIC / ICIR</th>
+                    <th>角色定位（可改标）</th>
+                    <th>固化体检档案（0-LLM 秒读）</th>
+                    <th>状态 / 安检</th>
                     <th>操作</th>
                   </tr>
                 </thead>
                 <tbody>
                   {loading && (
                     <tr>
-                      <td colSpan={7} style={{ textAlign: 'center', color: 'var(--fg-muted)' }}>
+                      <td colSpan={6} style={{ textAlign: 'center', color: 'var(--fg-muted)' }}>
                         加载因子库…
                       </td>
                     </tr>
                   )}
                   {!loading && visibleFactors.length === 0 && (
                     <tr>
-                      <td colSpan={7} style={{ textAlign: 'center', color: 'var(--fg-muted)' }}>
+                      <td colSpan={6} style={{ textAlign: 'center', color: 'var(--fg-muted)' }}>
                         暂无匹配因子，可点击「一键构建 12 经典因子」或「注册新因子」。
                       </td>
                     </tr>
@@ -562,121 +790,283 @@ export function FactorRegistryTab({
                   {visibleFactors.map((item) => {
                     const laOk = Boolean(item.lookahead_passed);
                     const disp = getFactorDisplay(item.factor_id, item.name, item.category, item.direction);
+                    const curRole: FactorUsageRole = item.usage_role ?? 'ranking_alpha';
+                    const roleMeta = getFactorRoleMeta(curRole);
+                    const dossier = item.intake_dossier ?? null;
+                    const verdictBadge = getDossierVerdictBadge(dossier?.verdict_level);
+                    const isExpanded = expandedMemoId === item.factor_id;
+                    const isChecked = selectedMemoIds.includes(item.factor_id);
+                    const icMean = dossier?.primary_kpis?.rank_ic_mean ?? item.latest_rank_ic_mean;
+                    const icirVal = dossier?.primary_kpis?.rank_icir ?? item.latest_rank_icir;
                     return (
-                      <tr key={item.factor_id}>
-                        <td>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                            <span
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                padding: '1px 6px',
-                                borderRadius: 999,
-                                fontSize: 10.5,
-                                fontWeight: 700,
-                                background: disp.badgeStyle.bg,
-                                color: disp.badgeStyle.fg,
-                                border: `1px solid ${disp.badgeStyle.border}`,
-                              }}
-                            >
-                              {disp.dimension}
-                            </span>
-                            <strong style={{ fontSize: 12.5 }}>{disp.shortName}</strong>
-                            <span
-                              title={disp.directionHint}
-                              style={{
-                                fontSize: 10,
-                                padding: '1px 5px',
-                                borderRadius: 4,
-                                background: disp.direction > 0 ? 'rgba(16,185,129,0.10)' : 'rgba(245,158,11,0.12)',
-                                color: disp.direction > 0 ? '#10b981' : '#d97706',
-                                fontWeight: 600,
-                              }}
-                            >
-                              {disp.directionTag}
-                            </span>
-                          </div>
-                        </td>
-                        <td>
-                          {item.hypothesis && (
-                            <div
-                              title={item.hypothesis}
-                              style={{
-                                fontSize: 11.5,
-                                color: 'var(--fg-secondary)',
-                                maxWidth: 260,
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                whiteSpace: 'nowrap',
-                              }}
-                            >
-                              {item.hypothesis}
+                      <React.Fragment key={item.factor_id}>
+                        <tr>
+                          <td>
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => toggleSelectForMemo(item.factor_id)}
+                              aria-label={`选择 ${item.factor_id}`}
+                            />
+                          </td>
+                          <td>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                              <span
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  padding: '1px 6px',
+                                  borderRadius: 999,
+                                  fontSize: 10.5,
+                                  fontWeight: 700,
+                                  background: disp.badgeStyle.bg,
+                                  color: disp.badgeStyle.fg,
+                                  border: `1px solid ${disp.badgeStyle.border}`,
+                                }}
+                              >
+                                {disp.dimension}
+                              </span>
+                              <strong style={{ fontSize: 12.5 }}>{disp.shortName}</strong>
+                              <span
+                                title={disp.directionHint}
+                                style={{
+                                  fontSize: 10,
+                                  padding: '1px 5px',
+                                  borderRadius: 4,
+                                  background: disp.direction > 0 ? 'rgba(16,185,129,0.10)' : 'rgba(245,158,11,0.12)',
+                                  color: disp.direction > 0 ? '#10b981' : '#d97706',
+                                  fontWeight: 600,
+                                }}
+                              >
+                                {disp.directionTag}
+                              </span>
                             </div>
-                          )}
-                          <div className="font-mono" style={{ fontSize: 10.5, color: 'var(--fg-muted)' }}>
-                            {item.factor_id}
-                            {item.active_version ? ` · ${item.active_version}` : ''}
-                          </div>
-                        </td>
-                        <td>
-                          <span className="quant-badge quant-badge-neutral">
-                            {getCategoryChineseLabel(item.category)}
-                          </span>{' '}
-                          <span style={{ fontSize: 11, color: 'var(--fg-muted)' }}>
-                            {getSourceChineseLabel(item.source_kind)}
-                          </span>
-                        </td>
-                        <td>
-                          <span
-                            className={`quant-badge ${
-                              item.status === 'validated' || item.status === 'production_paper'
-                                ? 'quant-badge-ok'
-                                : item.status === 'testing'
-                                  ? 'quant-badge-warn'
-                                  : 'quant-badge-neutral'
-                            }`}
-                          >
-                            {item.status}
-                          </span>
-                        </td>
-                        <td>
-                          {laOk ? (
-                            <span className="quant-badge quant-badge-ok">
-                              <ShieldCheck size={11} /> 通过
-                            </span>
-                          ) : (
-                            <span className="quant-badge quant-badge-err">
-                              <ShieldAlert size={11} /> 拦截
-                            </span>
-                          )}
-                        </td>
-                        <td className="font-mono">
-                          {fmtNum(item.latest_rank_ic_mean, 4)} / {fmtNum(item.latest_rank_icir, 2)}
-                        </td>
-                        <td>
-                          <div className="quant-toolbar">
-                            <button
-                              type="button"
-                              className="quant-btn"
-                              disabled={!item.parquet_rel_path}
-                              onClick={() => onEvaluateFactor(item.factor_id)}
-                              title="送入单因子检验室"
+                            <div
+                              className="font-mono"
+                              style={{ fontSize: 10.5, color: 'var(--fg-muted)', marginTop: 2 }}
+                              title={item.hypothesis || item.factor_id}
                             >
-                              <ArrowUpRight size={12} />
-                              <span>检验</span>
-                            </button>
-                            {item.status !== 'validated' && laOk && (
+                              {item.factor_id}
+                              {item.active_version ? ` · ${item.active_version}` : ''} · {getCategoryChineseLabel(item.category)} · {getSourceChineseLabel(item.source_kind)}
+                            </div>
+                          </td>
+                          <td>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                              <select
+                                className="quant-select"
+                                value={curRole}
+                                disabled={updatingRoleId === item.factor_id}
+                                onChange={(e) => void handleRoleChange(item.factor_id, e.target.value as FactorUsageRole)}
+                                data-testid={`quant-role-select-${item.factor_id}`}
+                                title={item.usage_role_reason || roleMeta.description}
+                                style={{
+                                  fontSize: 11.5,
+                                  padding: '3px 6px',
+                                  background: roleMeta.badgeStyle.bg,
+                                  color: roleMeta.badgeStyle.fg,
+                                  borderColor: roleMeta.badgeStyle.border,
+                                  fontWeight: 600,
+                                }}
+                              >
+                                {FACTOR_ROLE_OPTIONS.map((opt) => (
+                                  <option key={opt.role} value={opt.role}>
+                                    {opt.shortLabel}
+                                  </option>
+                                ))}
+                              </select>
+                              <span style={{ fontSize: 10, color: 'var(--fg-muted)' }}>
+                                {item.usage_role_source === 'manual' ? '人工锁定' : '自动判定'}
+                              </span>
+                            </div>
+                          </td>
+                          <td data-testid={`quant-dossier-cell-${item.factor_id}`}>
+                            {dossier ? (
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                                  <span
+                                    style={{
+                                      fontSize: 10.5,
+                                      fontWeight: 700,
+                                      padding: '1px 6px',
+                                      borderRadius: 999,
+                                      color: verdictBadge.color,
+                                      background: verdictBadge.bg,
+                                    }}
+                                  >
+                                    {verdictBadge.label}
+                                  </span>
+                                  <span className="font-mono" style={{ fontSize: 11, fontWeight: 600 }}>
+                                    T+{dossier.best_horizon}
+                                  </span>
+                                  <span style={{ fontSize: 11, color: 'var(--fg-secondary)' }}>
+                                    {getUniverseShortLabel(dossier.best_universe_key)}
+                                  </span>
+                                  <span style={{ fontSize: 10.5, color: 'var(--fg-muted)' }}>
+                                    实测{dossier.empirical_direction > 0 ? '+1' : '-1'}
+                                  </span>
+                                  {item.dossier_stale && (
+                                    <span
+                                      className="quant-badge quant-badge-warn"
+                                      style={{ fontSize: 10, padding: '0 5px' }}
+                                      data-testid={`quant-dossier-stale-${item.factor_id}`}
+                                      title={`PIT 水印已更新至 ${item.pit_watermark ?? '最新'}，可点顶部刷新`}
+                                    >
+                                      可刷新
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="font-mono" style={{ fontSize: 10.5, color: 'var(--fg-muted)' }}>
+                                  IC {fmtNum(icMean, 4)} · ICIR {fmtNum(icirVal, 2)} · 覆盖 {fmtPct(dossier.coverage_ratio, 0)}
+                                </div>
+                              </div>
+                            ) : (
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                <span className="quant-badge quant-badge-neutral">待固化</span>
+                                <span className="font-mono" style={{ fontSize: 10.5, color: 'var(--fg-muted)' }}>
+                                  {fmtNum(icMean, 4)} / {fmtNum(icirVal, 2)}
+                                </span>
+                              </div>
+                            )}
+                          </td>
+                          <td>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 3, alignItems: 'flex-start' }}>
+                              <span
+                                className={`quant-badge ${
+                                  item.status === 'validated' || item.status === 'production_paper'
+                                    ? 'quant-badge-ok'
+                                    : item.status === 'testing'
+                                      ? 'quant-badge-warn'
+                                      : 'quant-badge-neutral'
+                                }`}
+                              >
+                                {item.status}
+                              </span>
+                              {laOk ? (
+                                <span className="quant-badge quant-badge-ok">
+                                  <ShieldCheck size={10} /> 通过
+                                </span>
+                              ) : (
+                                <span className="quant-badge quant-badge-err">
+                                  <ShieldAlert size={10} /> 拦截
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td>
+                            <div className="quant-toolbar" style={{ flexWrap: 'wrap', gap: 4 }}>
                               <button
                                 type="button"
                                 className="quant-btn"
-                                onClick={() => handlePromote(item.factor_id)}
+                                disabled={!item.parquet_rel_path}
+                                onClick={() => onEvaluateFactor(item.factor_id)}
+                                title="送入单因子检验室"
                               >
-                                晋级
+                                <ArrowUpRight size={12} />
+                                <span>检验</span>
                               </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
+                              <button
+                                type="button"
+                                className="quant-btn"
+                                onClick={() => setExpandedMemoId(isExpanded ? null : item.factor_id)}
+                                data-testid={`quant-memo-toggle-${item.factor_id}`}
+                                title={item.ai_memo ? '展开已缓存 AI 白话说明书' : '查看或生成 AI 白话说明书'}
+                                style={
+                                  item.ai_memo
+                                    ? {
+                                        borderColor: 'rgba(99, 102, 241, 0.35)',
+                                        color: '#6366f1',
+                                      }
+                                    : undefined
+                                }
+                              >
+                                <BookOpen size={12} />
+                                <span>{item.ai_memo ? '说明书' : '写说明'}</span>
+                              </button>
+                              {item.status !== 'validated' && laOk && (
+                                <button
+                                  type="button"
+                                  className="quant-btn"
+                                  onClick={() => handlePromote(item.factor_id)}
+                                >
+                                  晋级
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                        {isExpanded && (
+                          <tr data-testid={`quant-memo-card-${item.factor_id}`}>
+                            <td colSpan={6} style={{ background: 'var(--bg-subtle)', padding: 12 }}>
+                              {item.ai_memo ? (
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12 }}>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                      <BookOpen size={14} style={{ color: '#6366f1' }} />
+                                      <strong>AI 因子白话说明书（永久缓存复用）</strong>
+                                      <span className="quant-badge quant-badge-neutral">
+                                        AI 建议角色：{getFactorRoleMeta(item.ai_memo.recommended_usage_role).shortLabel}
+                                      </span>
+                                      {item.ai_memo.model && (
+                                        <span className="font-mono" style={{ fontSize: 10.5, color: 'var(--fg-muted)' }}>
+                                          {item.ai_memo.model} · 水印 {item.ai_memo.pit_panel_end_date || '—'}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <button
+                                      type="button"
+                                      className="quant-btn"
+                                      style={{ fontSize: 11.5 }}
+                                      onClick={() => {
+                                        setMemoForceRegen(true);
+                                        openBatchMemoDrawer([item.factor_id]);
+                                      }}
+                                    >
+                                      <RefreshCw size={11} />
+                                      <span>重生成</span>
+                                    </button>
+                                  </div>
+                                  <div style={{ lineHeight: 1.6 }}>{item.ai_memo.plain_summary}</div>
+                                  {item.ai_memo.best_scenarios && (
+                                    <div style={{ color: 'var(--fg-secondary)' }}>
+                                      <strong>最佳适用场景：</strong>
+                                      {item.ai_memo.best_scenarios}
+                                    </div>
+                                  )}
+                                  {item.ai_memo.pairing_suggestions.length > 0 && (
+                                    <div style={{ color: 'var(--fg-secondary)' }}>
+                                      <strong>互补搭配建议：</strong>
+                                      {item.ai_memo.pairing_suggestions.join('；')}
+                                    </div>
+                                  )}
+                                  {item.ai_memo.pitfalls.length > 0 && (
+                                    <div style={{ color: '#d97706' }}>
+                                      <strong>主要风险陷阱：</strong>
+                                      {item.ai_memo.pitfalls.join('；')}
+                                    </div>
+                                  )}
+                                </div>
+                              ) : (
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, fontSize: 12 }}>
+                                  <span style={{ color: 'var(--fg-muted)' }}>
+                                    该因子尚未缓存 AI 白话说明书（生成后永久落库复用，后续零 Token 成本）。
+                                  </span>
+                                  <button
+                                    type="button"
+                                    className="quant-btn quant-btn-primary"
+                                    onClick={() => {
+                                      setMemoForceRegen(false);
+                                      openBatchMemoDrawer([item.factor_id]);
+                                    }}
+                                  >
+                                    <Sparkles size={12} />
+                                    <span>立即生成说明书（1 次调用）</span>
+                                  </button>
+                                </div>
+                              )}
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
                     );
                   })}
                 </tbody>
@@ -1062,6 +1452,10 @@ export function FactorRegistryTab({
       <CopilotPaperFactorDrawer
         open={paperCopilotOpen}
         onClose={() => setPaperCopilotOpen(false)}
+        onOneStopRegistered={() => {
+          onFactorChanged();
+          void loadRegistered();
+        }}
         onLoadDraftToRegistry={(prefill: CompiledFactorPrefill) => {
           setFactorId(`paper_${Date.now().toString(36).slice(-5)}`);
           setFactorName(prefill.name);
@@ -1081,6 +1475,117 @@ export function FactorRegistryTab({
           toast.success('已将编译草案预填至注册抽屉，请人工复核后试算入库');
         }}
       />
+
+      {/* Package QF4: AI Factor Dossier Archivist Batch Drawer */}
+      <SlideOverDrawer
+        open={memoDrawerOpen}
+        onClose={() => setMemoDrawerOpen(false)}
+        title="AI 因子档案师 · 打包写白话说明书（省 Token）"
+        subtitle="将 1–10 个因子的 <1 KB 固化统计摘要合并为单次 Prompt，生成后永久缓存至本地数据库"
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }} data-testid="quant-ai-memo-batch-drawer">
+          <div className="quant-card" style={{ padding: 10, fontSize: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+              <strong>调用预算与模型通道</strong>
+              {copilotStatus?.mock_transport_active && (
+                <span className="quant-badge quant-badge-ok">隔离 Mock 态（llm_calls=0）</span>
+              )}
+            </div>
+            <div style={{ color: 'var(--fg-secondary)', marginBottom: 8 }}>
+              已选 <strong>{selectedMemoIds.length}</strong> / 10 个因子，预计最多调用{' '}
+              <strong>1 次</strong> 付费 LLM（已缓存且未强制重生的因子自动跳过零费用）。
+            </div>
+            <div className="quant-form-grid">
+              <label className="quant-field">
+                <span>模型通道</span>
+                <select
+                  className="quant-select"
+                  value={memoProvider}
+                  onChange={(e) => setMemoProvider(e.target.value as 'deepseek' | 'qwen')}
+                >
+                  <option value="deepseek">DeepSeek（绑定默认通道）</option>
+                  <option value="qwen">百炼 Qwen</option>
+                </select>
+              </label>
+              <label
+                className="quant-field"
+                style={{ justifyContent: 'flex-end', flexDirection: 'row', alignItems: 'center', gap: 6 }}
+              >
+                <input
+                  type="checkbox"
+                  checked={memoForceRegen}
+                  onChange={(e) => setMemoForceRegen(e.target.checked)}
+                />
+                <span>强制重生成已缓存说明书</span>
+              </label>
+            </div>
+          </div>
+
+          <div className="quant-card" style={{ padding: 10 }}>
+            <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>
+              勾选待生成说明书的因子（最多 10 个）
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, maxHeight: 220, overflowY: 'auto' }}>
+              {factors.map((f) => {
+                const checked = selectedMemoIds.includes(f.factor_id);
+                const disp = getFactorDisplay(f.factor_id, f.name, f.category, f.direction);
+                return (
+                  <label
+                    key={f.factor_id}
+                    className="quant-op-chip"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5,
+                      borderColor: checked ? '#6366f1' : undefined,
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleSelectForMemo(f.factor_id)}
+                    />
+                    <span>{disp.shortName}</span>
+                    {f.ai_memo && <span style={{ fontSize: 10, color: '#10b981' }}>已缓存</span>}
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+
+          <label
+            className="quant-card"
+            style={{ padding: '8px 10px', display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 12 }}
+          >
+            <input
+              type="checkbox"
+              checked={memoConfirmPaid}
+              onChange={(e) => setMemoConfirmPaid(e.target.checked)}
+              data-testid="quant-ai-memo-confirm-paid"
+            />
+            <span>
+              <strong>显式授权付费 LLM 外发（confirm_paid_llm=true）</strong>：仅发送 &lt;8 KB 确定性统计摘要，绝不预测个股涨跌。
+            </span>
+          </label>
+
+          <div className="quant-toolbar">
+            <button
+              type="button"
+              className="quant-btn quant-btn-primary"
+              disabled={generatingMemos || !memoConfirmPaid || selectedMemoIds.length === 0}
+              onClick={() => void handleGenerateAiMemos()}
+              data-testid="quant-ai-memo-submit-btn"
+            >
+              <Sparkles size={13} />
+              <span>
+                {generatingMemos
+                  ? '打包生成并缓存说明书中…'
+                  : `生成并永久缓存说明书（${selectedMemoIds.length} 因子 · 1 次调用）`}
+              </span>
+            </button>
+          </div>
+        </div>
+      </SlideOverDrawer>
     </section>
   );
 }

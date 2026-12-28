@@ -23,10 +23,12 @@ export function CopilotPaperFactorDrawer({
   open,
   onClose,
   onLoadDraftToRegistry,
+  onOneStopRegistered,
 }: {
   open: boolean;
   onClose: () => void;
   onLoadDraftToRegistry: (prefill: CompiledFactorPrefill) => void;
+  onOneStopRegistered?: () => void;
 }) {
   const [status, setStatus] = useState<QuantCopilotStatusResponse | null>(null);
   const [paperTitle, setPaperTitle] = useState('');
@@ -39,6 +41,9 @@ export function CopilotPaperFactorDrawer({
   const [provider, setProvider] = useState<'deepseek' | 'qwen'>('deepseek');
   const [paperText, setPaperText] = useState('');
   const [confirmPaid, setConfirmPaid] = useState(false);
+  const [autoRegisterDossier, setAutoRegisterDossier] = useState(false);
+  const [generateAiMemo, setGenerateAiMemo] = useState(false);
+  const [factorIdHint, setFactorIdHint] = useState('');
   const [compiling, setCompiling] = useState(false);
   const [result, setResult] = useState<QuantPaperToFactorResponse | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -73,10 +78,20 @@ export function CopilotPaperFactorDrawer({
         provider,
         confirm_paid_llm: true,
         max_repair_rounds: 5,
+        auto_register_and_dossier: autoRegisterDossier,
+        generate_ai_memo: autoRegisterDossier && generateAiMemo,
+        factor_id_hint: factorIdHint.trim() || null,
       });
       setResult(res);
       if (res.lookahead_passed) {
-        toast.success(`编译并通过未来函数安检（自修复 ${res.repair_rounds} 轮）`);
+        if (res.registered_factor) {
+          toast.success(
+            `一条龙入库完成：${res.registered_factor.factor_id} 已建 draft 草稿并固化 0-LLM 档案`,
+          );
+          onOneStopRegistered?.();
+        } else {
+          toast.success(`编译并通过未来函数安检（自修复 ${res.repair_rounds} 轮）`);
+        }
       } else {
         toast.error('编译草案未通过未来函数安检门（已红牌拦截）');
       }
@@ -219,6 +234,48 @@ export function CopilotPaperFactorDrawer({
           </span>
         </label>
 
+        {/* Package QF4: Optional One-Stop Auto-Register + 0-LLM Dossier + AI Memo */}
+        <div
+          className="quant-card"
+          style={{ padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12 }}
+        >
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={autoRegisterDossier}
+              onChange={(e) => {
+                setAutoRegisterDossier(e.target.checked);
+                if (!e.target.checked) setGenerateAiMemo(false);
+              }}
+              data-testid="quant-paper-auto-register-checkbox"
+            />
+            <span>
+              <strong>安检通过后自动入库（draft 草稿）并固化 0-LLM 体检档案</strong>（严守 ADR-20，待人工审核晋级）
+            </span>
+          </label>
+          {autoRegisterDossier && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingLeft: 20 }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={generateAiMemo}
+                  onChange={(e) => setGenerateAiMemo(e.target.checked)}
+                  data-testid="quant-paper-gen-memo-checkbox"
+                />
+                <span>同时生成并永久缓存 AI 白话说明书（额外 1 次付费调用）</span>
+              </label>
+              <input
+                className="quant-input font-mono"
+                style={{ fontSize: 11.5 }}
+                placeholder="可选：指定因子 ID 提示（例如 paper_alpha_rev3，留空自动生成）"
+                value={factorIdHint}
+                onChange={(e) => setFactorIdHint(e.target.value)}
+                data-testid="quant-paper-factor-id-hint"
+              />
+            </div>
+          )}
+        </div>
+
         {errorMsg && (
           <div className="quant-badge quant-badge-err" style={{ padding: '8px 10px', borderRadius: 8, whiteSpace: 'normal' }}>
             {errorMsg}
@@ -285,6 +342,36 @@ export function CopilotPaperFactorDrawer({
                     论文溯源：{result.draft.provenance.paper_title}
                     {result.draft.provenance.year ? ` (${result.draft.provenance.year})` : ''}
                   </div>
+                )}
+                {result.registered_factor && (
+                  <div
+                    className="quant-card"
+                    style={{
+                      padding: '8px 10px',
+                      background: 'rgba(16, 185, 129, 0.08)',
+                      borderColor: 'rgba(16, 185, 129, 0.30)',
+                    }}
+                    data-testid="quant-paper-onestop-receipt"
+                  >
+                    <div style={{ fontWeight: 700, color: '#10b981', marginBottom: 4 }}>
+                      ✓ 已一条龙入库为 <code>{result.registered_factor.status}</code> 草稿：{result.registered_factor.factor_id} ({result.registered_factor.version})
+                    </div>
+                    {result.registered_factor.intake_dossier && (
+                      <div style={{ fontSize: 11.5, color: 'var(--fg-secondary)' }}>
+                        0-LLM 固化体检：最优 T+{result.registered_factor.intake_dossier.best_horizon} · 角色{' '}
+                        <code>{result.registered_factor.usage_role}</code> · 水印{' '}
+                        {result.registered_factor.intake_dossier.pit_panel_end_date || '—'}
+                      </div>
+                    )}
+                    {result.ai_memo && (
+                      <div style={{ fontSize: 11.5, color: 'var(--fg-secondary)', marginTop: 4 }}>
+                        AI 白话说明书已缓存：{result.ai_memo.plain_summary}
+                      </div>
+                    )}
+                  </div>
+                )}
+                {result.auto_register_warning && (
+                  <div className="quant-badge quant-badge-warn">{result.auto_register_warning}</div>
                 )}
                 <div className="quant-toolbar" style={{ marginTop: 6 }}>
                   <button

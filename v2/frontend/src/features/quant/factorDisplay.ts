@@ -6,6 +6,8 @@
  * elevating plain-Chinese strategy-oriented labels across Tab 1/2/3, Tournament & Factor Cart.
  */
 
+import type { FactorUsageRole } from '../../api/quant';
+
 export interface FactorDisplayMeta {
   factorId: string;
   dimension: string;
@@ -366,4 +368,108 @@ export function getFactorDisplay(
     badgeStyle,
     isClassicBaseline: factorId.startsWith('style_') || factorId.startsWith('classic_'),
   };
+}
+
+// ---------------------------------------------------------------------------
+// Package QF4: Four-Role Taxonomy Badges, Dossier Verdict & Universe Labels
+// ---------------------------------------------------------------------------
+
+export interface FactorRoleDisplayMeta {
+  role: FactorUsageRole;
+  shortLabel: string;
+  label: string;
+  description: string;
+  badgeStyle: { bg: string; fg: string; border: string };
+}
+
+export const FACTOR_ROLE_OPTIONS: ReadonlyArray<FactorRoleDisplayMeta> = [
+  {
+    role: 'ranking_alpha',
+    shortLabel: '排座次',
+    label: '排座次主攻',
+    description: '进入多因子线性/动态打分槽，负责全截面排序挑出头部超额标的。',
+    badgeStyle: {
+      bg: 'rgba(59, 130, 246, 0.14)',
+      fg: '#3b82f6',
+      border: 'rgba(59, 130, 246, 0.34)',
+    },
+  },
+  {
+    role: 'screening_filter',
+    shortLabel: '排雷过滤',
+    label: '排雷过滤',
+    description: '挂入底部淘汰排雷闸门（factor_gates），先剔除最差尾部再打分。',
+    badgeStyle: {
+      bg: 'rgba(16, 185, 129, 0.14)',
+      fg: '#10b981',
+      border: 'rgba(16, 185, 129, 0.34)',
+    },
+  },
+  {
+    role: 'risk_style',
+    shortLabel: '风格归因',
+    label: '风格风险归因',
+    description: '传统 Barra 风险风格基准，用于组合暴露控制、中性化与归因。',
+    badgeStyle: {
+      bg: 'rgba(100, 116, 139, 0.16)',
+      fg: '#64748b',
+      border: 'rgba(100, 116, 139, 0.34)',
+    },
+  },
+  {
+    role: 'thematic_overlay',
+    shortLabel: '专题增量',
+    label: '专题辅助增量',
+    description: '产业链图谱/事件/新闻/资金流或局部覆盖因子，适合作为专题增强。',
+    badgeStyle: {
+      bg: 'rgba(139, 92, 246, 0.14)',
+      fg: '#8b5cf6',
+      border: 'rgba(139, 92, 246, 0.34)',
+    },
+  },
+];
+
+const ROLE_META_MAP: Record<FactorUsageRole, FactorRoleDisplayMeta> = {
+  ranking_alpha: FACTOR_ROLE_OPTIONS[0],
+  screening_filter: FACTOR_ROLE_OPTIONS[1],
+  risk_style: FACTOR_ROLE_OPTIONS[2],
+  thematic_overlay: FACTOR_ROLE_OPTIONS[3],
+};
+
+export function getFactorRoleMeta(role?: FactorUsageRole | string | null): FactorRoleDisplayMeta {
+  if (role && role in ROLE_META_MAP) {
+    return ROLE_META_MAP[role as FactorUsageRole];
+  }
+  return ROLE_META_MAP.ranking_alpha;
+}
+
+export function getDossierVerdictBadge(level?: string | null): {
+  label: string;
+  color: string;
+  bg: string;
+} {
+  if (level === 'usable') {
+    return { label: '🟢 可用', color: '#10b981', bg: 'rgba(16, 185, 129, 0.14)' };
+  }
+  if (level === 'caution') {
+    return { label: '🟡 观察', color: '#d97706', bg: 'rgba(245, 158, 11, 0.15)' };
+  }
+  if (level === 'reject') {
+    return { label: '🔴 偏弱', color: '#ef4444', bg: 'rgba(239, 68, 68, 0.14)' };
+  }
+  return { label: '⚪ 待检', color: 'var(--fg-muted)', bg: 'rgba(148, 163, 184, 0.14)' };
+}
+
+const DOSSIER_UNIVERSE_SHORT: Record<string, string> = {
+  all_a_neutral: '全A双中性',
+  all_a_raw: '全A原始',
+  hs300_neutral: '沪深300',
+  zz500_neutral: '中证500',
+  zz1000_neutral: '中证1000',
+  all_a_rank: '全A Rank',
+};
+
+export function getUniverseShortLabel(key?: string | null): string {
+  if (!key) return '—';
+  return DOSSIER_UNIVERSE_SHORT[key] ?? key;
 }

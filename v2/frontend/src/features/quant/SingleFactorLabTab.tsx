@@ -13,6 +13,7 @@ import { SVGRenderer } from 'echarts/renderers';
 import {
   ArrowRight,
   BarChart3,
+  BookOpen,
   Check,
   ChevronDown,
   ChevronUp,
@@ -20,6 +21,7 @@ import {
   Lock,
   Play,
   Plus,
+  RefreshCw,
   Save,
   SlidersHorizontal,
   Trophy,
@@ -28,6 +30,7 @@ import {
 import {
   fetchQuantFactors,
   fetchQuantPreprocessTemplates,
+  refreshQuantFactorDossiers,
   runQuantCorrelationMatrix,
   runQuantSingleFactorDiagnostic,
   runQuantSingleFactorEval,
@@ -46,7 +49,12 @@ import type { EChartsCoreOption } from '../../components/charts/chartRuntimeType
 import { ProChartFrame } from '../../components/charts/pro';
 import { FluidTabs, toast } from '../../components/ui';
 import { useBackgroundTasks } from '../shell/backgroundTasks';
-import { getFactorDisplay } from './factorDisplay';
+import {
+  getDossierVerdictBadge,
+  getFactorDisplay,
+  getFactorRoleMeta,
+  getUniverseShortLabel,
+} from './factorDisplay';
 import { useTheme } from '../theme/ThemeProvider';
 import { EventStudyPanel } from './EventStudyPanel';
 import FactorTournamentPanel from './FactorTournamentPanel';
@@ -242,6 +250,12 @@ export function SingleFactorLabTab({
   const [diagRunning, setDiagRunning] = useState(false);
   const [diagResult, setDiagResult] = useState<QuantSingleFactorDiagnosticResponse | null>(null);
   const [diagError, setDiagError] = useState<string | null>(null);
+  const [refreshingSingleDossier, setRefreshingSingleDossier] = useState(false);
+
+  const selectedFactorItem = useMemo(
+    () => factors.find((f) => f.factor_id === factorId) ?? null,
+    [factors, factorId],
+  );
 
   const [running, setRunning] = useState(false);
   const [evalResult, setEvalResult] = useState<QuantSingleFactorEvalResponse | null>(null);
@@ -372,15 +386,35 @@ export function SingleFactorLabTab({
     [handleRunDiagnostic],
   );
 
-  // Auto-run diagnostic once on first entry when factors load
+  const handleRefreshSingleDossier = useCallback(async (targetFid?: string) => {
+    const fid = targetFid || factorId;
+    if (!fid) return;
+    setRefreshingSingleDossier(true);
+    try {
+      await refreshQuantFactorDossiers({
+        factor_ids: [fid],
+        include_orthogonality: diagIncludeOrtho,
+        force: true,
+      });
+      toast.success(`已刷新 ${fid} 的 0-LLM 固化体检档案`);
+      await loadMeta();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '刷新固化档案失败');
+    } finally {
+      setRefreshingSingleDossier(false);
+    }
+  }, [factorId, diagIncludeOrtho, loadMeta]);
+
+  // Auto-run live diagnostic on first entry ONLY if no persisted intake_dossier is already cached
   useEffect(() => {
+    const curItem = factors.find((f) => f.factor_id === factorId);
     if (
       labMode === 'diagnostic' &&
       !diagResult &&
       !diagRunning &&
       !diagError &&
-      factors.length > 0 &&
-      factors.some((f) => f.factor_id === factorId)
+      curItem &&
+      !curItem.intake_dossier
     ) {
       void handleRunDiagnostic(factorId);
     }
@@ -1107,23 +1141,204 @@ export function SingleFactorLabTab({
         </div>
 
         {labMode === 'diagnostic' ? (
-          diagResult ? (
-            <SingleFactorDiagnosticPanel
-              diagnostic={diagResult}
-              factorCart={factorCart}
-              onAddToFactorCart={onAddToFactorCart}
-              onBuildStrategyFromCart={onBuildStrategyFromCart}
-              onOpenTerminal1m={onOpenTerminal1m}
-            />
-          ) : (
-            <section className="quant-card sp-col-12">
-              <div className="quant-empty">
-                {diagRunning
-                  ? '正在共享读取 PIT 面板并一次性计算 6 组黄金对照、6 周期自动寻峰与 183 维正交照妖镜…'
-                  : '请在左侧选择待检因子并点击「一键运行全维度体检」。'}
-              </div>
-            </section>
-          )
+          <div className="quant-canvas-stack">
+            {/* Package QF4: Instant Zero-Wait Persisted Dossier + Role + Cached AI Memo Summary Card */}
+            {selectedFactorItem?.intake_dossier && (
+              <section
+                className="quant-card"
+                data-testid="quant-tab2-instant-dossier-card"
+                style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
+              >
+                {(() => {
+                  const dossier = selectedFactorItem.intake_dossier;
+                  const roleMeta = getFactorRoleMeta(selectedFactorItem.usage_role);
+                  const verdictBadge = getDossierVerdictBadge(dossier.verdict_level);
+                  const disp = getFactorDisplay(
+                    selectedFactorItem.factor_id,
+                    selectedFactorItem.name,
+                    selectedFactorItem.category,
+                    selectedFactorItem.direction,
+                  );
+                  return (
+                    <>
+                      <div className="quant-card-header" style={{ marginBottom: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                          <strong style={{ fontSize: 14 }}>{disp.fullLabel}</strong>
+                          <span
+                            style={{
+                              fontSize: 11,
+                              fontWeight: 700,
+                              padding: '2px 8px',
+                              borderRadius: 999,
+                              background: roleMeta.badgeStyle.bg,
+                              color: roleMeta.badgeStyle.fg,
+                              border: `1px solid ${roleMeta.badgeStyle.border}`,
+                            }}
+                          >
+                            {roleMeta.label}
+                            {selectedFactorItem.usage_role_source === 'manual' ? ' · 人工' : ''}
+                          </span>
+                          <span
+                            style={{
+                              fontSize: 11,
+                              fontWeight: 700,
+                              padding: '2px 8px',
+                              borderRadius: 999,
+                              color: verdictBadge.color,
+                              background: verdictBadge.bg,
+                            }}
+                          >
+                            {verdictBadge.label}
+                          </span>
+                          {selectedFactorItem.dossier_stale ? (
+                            <span
+                              className="quant-badge quant-badge-warn"
+                              data-testid="quant-tab2-dossier-stale-badge"
+                            >
+                              PIT 数据已更新 ({selectedFactorItem.pit_watermark}) · 建议刷新
+                            </span>
+                          ) : (
+                            <span
+                              className="quant-badge quant-badge-ok"
+                              data-testid="quant-tab2-dossier-fresh-badge"
+                            >
+                              已对齐最新 PIT ({dossier.pit_panel_end_date || '—'})
+                            </span>
+                          )}
+                        </div>
+                        <div className="quant-toolbar">
+                          <button
+                            type="button"
+                            className="quant-btn"
+                            disabled={refreshingSingleDossier}
+                            onClick={() => void handleRefreshSingleDossier(selectedFactorItem.factor_id)}
+                            data-testid="quant-tab2-refresh-dossier-btn"
+                          >
+                            <RefreshCw size={12} className={refreshingSingleDossier ? 'animate-spin' : undefined} />
+                            <span>{refreshingSingleDossier ? '刷新中…' : '刷新固化档案'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="quant-btn quant-btn-primary"
+                            disabled={diagRunning}
+                            onClick={() => void handleRunDiagnostic(selectedFactorItem.factor_id)}
+                            data-testid="quant-tab2-expand-live-charts-btn"
+                          >
+                            <Zap size={12} />
+                            <span>
+                              {diagRunning
+                                ? '计算完整 6 组交互图表中…'
+                                : diagResult?.factor_id === selectedFactorItem.factor_id
+                                  ? '重跑实时图表'
+                                  : '展开实时 6 组交互图表'}
+                            </span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div style={{ fontSize: 12.5, color: 'var(--fg-secondary)' }}>
+                        {dossier.verdict_headline}
+                      </div>
+
+                      <div className="quant-kpi-grid">
+                        <div className="quant-kpi-card">
+                          <span>峰值持有期 / 实测方向</span>
+                          <strong>
+                            T+{dossier.best_horizon} · {dossier.empirical_direction > 0 ? '正向 (+1)' : '反向 (-1)'}
+                          </strong>
+                          <small>{dossier.trading_days} 交易日 ({dossier.start_date} ~ {dossier.end_date})</small>
+                        </div>
+                        <div className="quant-kpi-card">
+                          <span>最适用股票池</span>
+                          <strong>{getUniverseShortLabel(dossier.best_universe_key)}</strong>
+                          <small>覆盖率 {fmtPct(dossier.coverage_ratio, 1)}</small>
+                        </div>
+                        <div className="quant-kpi-card">
+                          <span>基准 RankIC / ICIR</span>
+                          <strong>
+                            {fmt(dossier.primary_kpis?.rank_ic_mean, 4)} / {fmt(dossier.primary_kpis?.rank_icir, 2)}
+                          </strong>
+                          <small>
+                            单调性 {fmt(dossier.primary_kpis?.monotonicity_score, 2)} · 20bps 多空 {fmtPct(dossier.primary_kpis?.cost_20bps_ls_annualized_return, 1)}
+                          </small>
+                        </div>
+                        <div className="quant-kpi-card">
+                          <span>中性化留存 / 正交参考</span>
+                          <strong>{fmtPct(dossier.neutralization_retention, 1)}</strong>
+                          <small>
+                            {dossier.orthogonality_summary?.status === 'ready'
+                              ? `183 维留存 ${fmtPct(dossier.orthogonality_summary.ic_retention_ratio, 1)}`
+                              : dossier.is_traditional_baseline
+                                ? '传统基准（豁免换皮红牌）'
+                                : '183 维正交待扫描'}
+                          </small>
+                        </div>
+                      </div>
+
+                      {selectedFactorItem.ai_memo && (
+                        <div
+                          className="rounded-lg border p-3 space-y-1.5 text-xs"
+                          style={{
+                            borderColor: 'rgba(99, 102, 241, 0.28)',
+                            background: 'var(--bg-subtle)',
+                          }}
+                          data-testid="quant-tab2-cached-memo-card"
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                            <span style={{ fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 5, color: '#6366f1' }}>
+                              <BookOpen size={13} />
+                              <span>AI 白话说明书（永久缓存）</span>
+                            </span>
+                            <span className="font-mono" style={{ fontSize: 10.5, color: 'var(--fg-muted)' }}>
+                              {selectedFactorItem.ai_memo.model || 'cached'}
+                            </span>
+                          </div>
+                          <div style={{ lineHeight: 1.6 }}>{selectedFactorItem.ai_memo.plain_summary}</div>
+                          {selectedFactorItem.ai_memo.best_scenarios && (
+                            <div style={{ color: 'var(--fg-secondary)' }}>
+                              <strong>适用场景：</strong>
+                              {selectedFactorItem.ai_memo.best_scenarios}
+                            </div>
+                          )}
+                          {selectedFactorItem.ai_memo.pairing_suggestions.length > 0 && (
+                            <div style={{ color: 'var(--fg-secondary)' }}>
+                              <strong>互补搭配：</strong>
+                              {selectedFactorItem.ai_memo.pairing_suggestions.join('；')}
+                            </div>
+                          )}
+                          {selectedFactorItem.ai_memo.pitfalls.length > 0 && (
+                            <div style={{ color: '#d97706' }}>
+                              <strong>注意陷阱：</strong>
+                              {selectedFactorItem.ai_memo.pitfalls.join('；')}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
+              </section>
+            )}
+
+            {diagResult && diagResult.factor_id === factorId ? (
+              <SingleFactorDiagnosticPanel
+                diagnostic={diagResult}
+                factorItem={selectedFactorItem}
+                factorCart={factorCart}
+                onAddToFactorCart={onAddToFactorCart}
+                onBuildStrategyFromCart={onBuildStrategyFromCart}
+                onOpenTerminal1m={onOpenTerminal1m}
+              />
+            ) : !selectedFactorItem?.intake_dossier ? (
+              <section className="quant-card sp-col-12">
+                <div className="quant-empty">
+                  {diagRunning
+                    ? '正在共享读取 PIT 面板并一次性计算 6 组黄金对照、6 周期自动寻峰与 183 维正交照妖镜…'
+                    : '请在左侧选择待检因子并点击「一键运行全维度体检」。'}
+                </div>
+              </section>
+            ) : null}
+          </div>
         ) : labMode === 'tournament' ? (
           <FactorTournamentPanel
             factorCart={factorCart}

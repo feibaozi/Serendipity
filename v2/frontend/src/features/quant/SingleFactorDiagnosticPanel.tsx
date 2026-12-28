@@ -20,9 +20,11 @@ import {
 } from 'lucide-react';
 import type {
   QuantDiagnosticGroupRow,
+  QuantFactorListItem,
   QuantFactorOrthogonalityResponse,
   QuantSingleFactorDiagnosticResponse,
 } from '../../api/quant';
+import { getFactorRoleMeta } from './factorDisplay';
 import { useECharts } from '../../components/charts/useECharts';
 import type { EChartsCoreOption } from '../../components/charts/chartRuntimeTypes';
 import { ProChartFrame } from '../../components/charts/pro';
@@ -47,6 +49,7 @@ echarts.use([
 
 export interface SingleFactorDiagnosticPanelProps {
   diagnostic: QuantSingleFactorDiagnosticResponse;
+  factorItem?: QuantFactorListItem | null;
   factorCart: string[];
   onAddToFactorCart?: (factorId: string) => void;
   onBuildStrategyFromCart?: (ensureFactorId?: string) => void;
@@ -158,11 +161,13 @@ function DiagSvgChart({
 
 export default function SingleFactorDiagnosticPanel({
   diagnostic,
+  factorItem,
   factorCart,
   onAddToFactorCart,
   onBuildStrategyFromCart,
   onOpenTerminal1m,
 }: SingleFactorDiagnosticPanelProps) {
+  const roleMeta = factorItem?.usage_role ? getFactorRoleMeta(factorItem.usage_role) : null;
   const { theme } = useTheme();
   const isDark = theme === 'dark';
 
@@ -446,6 +451,21 @@ export default function SingleFactorDiagnosticPanel({
           testId="quant-diagnostic-verdict-banner"
           actions={
             <>
+              {roleMeta && (
+                <span
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 700,
+                    padding: '3px 8px',
+                    borderRadius: 999,
+                    background: roleMeta.badgeStyle.bg,
+                    color: roleMeta.badgeStyle.fg,
+                    border: `1px solid ${roleMeta.badgeStyle.border}`,
+                  }}
+                >
+                  角色：{roleMeta.shortLabel}
+                </span>
+              )}
               {onAddToFactorCart && (
                 <button
                   type="button"
