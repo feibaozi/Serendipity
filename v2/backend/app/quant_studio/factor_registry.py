@@ -33,6 +33,11 @@ from app.quant_studio.factor_catalog_qdc import (
     materialize_classic_prebuilt_factors,
     materialize_lite_barra_styles,
 )
+from app.quant_studio.factor_dossier import (
+    build_and_persist_factor_dossier,
+    extract_factor_dossier_fields,
+    get_current_pit_watermark,
+)
 from app.quant_studio.python_runner import compute_code_sha256, run_python_factor_isolated
 from app.quant_studio.serendipity_factors import compute_serendipity_template_factor
 
@@ -353,6 +358,7 @@ def register_factor(
     timeout_seconds: float = 60.0,
     max_memory_mb: int = 2048,
     auto_promote_if_passed: bool = False,
+    auto_build_dossier: bool = True,
 ) -> dict[str, Any]:
     """Compute, audit via 4-gate security/lookahead checks, freeze version, and persist factor."""
     prov = provider or QdcDuckDbPanelProvider()
@@ -410,10 +416,11 @@ def register_factor(
     conn = get_conn()
     try:
         existing = conn.execute(
-            "SELECT factor_id FROM quant_factor_v1 WHERE factor_id = ?",
+            "SELECT factor_id, source_metadata_json FROM quant_factor_v1 WHERE factor_id = ?",
             (norm_fid,),
         ).fetchone()
         if existing is None:
+            merged_source_meta = dict(source_metadata or {})
             conn.execute(
                 """
                 INSERT INTO quant_factor_v1 (
@@ -431,7 +438,7 @@ def register_factor(
                     asset_scope,
                     output_granularity,
                     source_kind,
-                    json.dumps(source_metadata or {}, ensure_ascii=False),
+                    json.dumps(merged_source_meta, ensure_ascii=False),
                     hypothesis,
                     norm_dir,
                     initial_status,
@@ -441,6 +448,20 @@ def register_factor(
                 ),
             )
         else:
+            prev_meta = json.loads(existing["source_metadata_json"] or "{}")
+            if not isinstance(prev_meta, dict):
+                prev_meta = {}
+            merged_source_meta = dict(source_metadata or {})
+            for role_key in (
+                "usage_role",
+                "usage_role_source",
+                "usage_role_reason",
+                "usage_role_updated_at",
+                "auto_suggested_role",
+                "auto_role_reason",
+            ):
+                if role_key in prev_meta and role_key not in merged_source_meta:
+                    merged_source_meta[role_key] = prev_meta[role_key]
             conn.execute(
                 """
                 UPDATE quant_factor_v1
@@ -455,7 +476,7 @@ def register_factor(
                     category,
                     compute_mode,
                     source_kind,
-                    json.dumps(source_metadata or {}, ensure_ascii=False),
+                    json.dumps(merged_source_meta, ensure_ascii=False),
                     hypothesis,
                     norm_dir,
                     1 if audit["lookahead_passed"] else 0,
@@ -489,7 +510,30 @@ def register_factor(
     finally:
         conn.close()
 
-    return {
+    dossier_fields: dict[str, Any] = {}
+    dossier_warning: str | None = None
+    if auto_build_dossier and audit["lookahead_passed"] and parquet_rel_path:
+        try:
+            d_res = build_and_persist_factor_dossier(
+                norm_fid,
+                version=version,
+                include_orthogonality=True,
+                provider=prov,
+                force=True,
+            )
+            dossier_fields = {
+                "usage_role": d_res.get("usage_role"),
+                "usage_role_source": d_res.get("usage_role_source"),
+                "usage_role_reason": d_res.get("usage_role_reason"),
+                "auto_suggested_role": d_res.get("auto_suggested_role"),
+                "intake_dossier": d_res.get("intake_dossier"),
+                "dossier_stale": d_res.get("dossier_stale"),
+                "pit_watermark": d_res.get("pit_watermark"),
+            }
+        except Exception as exc:
+            dossier_warning = f"auto_build_dossier degraded: {exc}"
+
+    out_payload: dict[str, Any] = {
         "factor_id": norm_fid,
         "version": version,
         "name": name,
@@ -501,6 +545,20 @@ def register_factor(
         "audit": audit,
         "created_at": now,
     }
+    if dossier_fields:
+        out_payload.update(dossier_fields)
+    else:
+        pit_wm = get_current_pit_watermark(prov)
+        fallback_fields = extract_factor_dossier_fields(
+            merged_source_meta,
+            audit,
+            factor_row={"factor_id": norm_fid, "category": category, "compute_mode": compute_mode, "source_kind": source_kind},
+            pit_watermark=pit_wm,
+        )
+        out_payload.update(fallback_fields)
+    if dossier_warning:
+        out_payload["dossier_warning"] = dossier_warning
+    return out_payload
 
 
 def promote_factor_status(
@@ -570,7 +628,10 @@ def list_factors(
     source_kind: str | None = None,
     status: str | None = None,
     compute_mode: str | None = None,
+    usage_role: str | None = None,
+    provider: QdcDuckDbPanelProvider | None = None,
 ) -> list[dict[str, Any]]:
+    pit_watermark = get_current_pit_watermark(provider)
     conn = get_conn()
     try:
         where: list[str] = []
@@ -592,6 +653,7 @@ def list_factors(
             f"""
             SELECT f.*,
                    v.audit_status, v.lookahead_passed, v.code_sha256, v.parquet_rel_path,
+                   v.audit_report_json,
                    (SELECT rank_icir FROM quant_factor_eval_run_v1 e
                     WHERE e.factor_id = f.factor_id
                     ORDER BY e.created_at DESC LIMIT 1) AS latest_rank_icir,
@@ -610,13 +672,29 @@ def list_factors(
         for r in rows:
             item = dict(r)
             item["source_metadata"] = json.loads(item.pop("source_metadata_json", "{}") or "{}")
+            audit_raw = item.pop("audit_report_json", None)
+            audit_dict = json.loads(audit_raw or "{}") if audit_raw else {}
+            dossier_fields = extract_factor_dossier_fields(
+                item["source_metadata"],
+                audit_dict,
+                factor_row=item,
+                pit_watermark=pit_watermark,
+            )
+            item.update(dossier_fields)
+            if usage_role and item.get("usage_role") != usage_role:
+                continue
             out.append(item)
         return out
     finally:
         conn.close()
 
 
-def get_factor_detail(factor_id: str) -> dict[str, Any] | None:
+def get_factor_detail(
+    factor_id: str,
+    *,
+    provider: QdcDuckDbPanelProvider | None = None,
+) -> dict[str, Any] | None:
+    pit_watermark = get_current_pit_watermark(provider)
     conn = get_conn()
     try:
         fac = conn.execute(
@@ -631,13 +709,27 @@ def get_factor_detail(factor_id: str) -> dict[str, Any] | None:
         item = dict(fac)
         item["source_metadata"] = json.loads(item.pop("source_metadata_json", "{}") or "{}")
         ver_list: list[dict[str, Any]] = []
+        active_audit: dict[str, Any] | None = None
+        active_ver = item.get("active_version")
         for v in versions:
             vd = dict(v)
             vd["params"] = json.loads(vd.pop("params_json", "{}") or "{}")
             vd["audit_report"] = json.loads(vd.pop("audit_report_json", "{}") or "{}")
             vd["lookahead_passed"] = bool(vd["lookahead_passed"])
+            if active_ver and vd.get("version") == active_ver:
+                active_audit = vd["audit_report"]
             ver_list.append(vd)
+        if active_audit is None and ver_list:
+            active_audit = ver_list[0].get("audit_report")
         item["versions"] = ver_list
+        item.update(
+            extract_factor_dossier_fields(
+                item["source_metadata"],
+                active_audit,
+                factor_row=item,
+                pit_watermark=pit_watermark,
+            )
+        )
         return item
     finally:
         conn.close()

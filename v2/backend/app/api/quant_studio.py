@@ -35,6 +35,10 @@ from app.quant_studio.factor_diagnostic import (
     run_factor_tournament,
     run_single_factor_diagnostic,
 )
+from app.quant_studio.factor_dossier import (
+    batch_refresh_factor_dossiers,
+    update_factor_usage_role,
+)
 from app.quant_studio.factor_registry import (
     dry_run_factor,
     get_factor_detail,
@@ -239,12 +243,27 @@ class FactorRegisterRequest(BaseModel):
     end_date: str | None = None
     timeout_seconds: float = Field(default=60.0, gt=0.5, le=300.0)
     auto_promote_if_passed: bool = False
+    auto_build_dossier: bool = True
 
 
 class FactorPromoteRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     target_status: Literal["draft", "testing", "validated", "production_paper", "deprecated"]
     version: str | None = None
+
+
+class FactorRoleUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    usage_role: Literal["ranking_alpha", "screening_filter", "risk_style", "thematic_overlay"]
+    note: str = Field(default="", max_length=500)
+
+
+class FactorDossierRefreshRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    factor_ids: list[str] | None = Field(default=None, max_length=100)
+    include_orthogonality: bool = True
+    force: bool = False
+    ortho_max_sample_days: int = Field(default=40, ge=5, le=250)
 
 
 class PreprocessTemplateRequest(BaseModel):
@@ -507,12 +526,14 @@ def api_list_factors(
     source_kind: str | None = None,
     status: str | None = None,
     compute_mode: str | None = None,
+    usage_role: str | None = None,
 ) -> dict[str, Any]:
     items = list_factors(
         category=category,
         source_kind=source_kind,
         status=status,
         compute_mode=compute_mode,
+        usage_role=usage_role,
     )
     return {"count": len(items), "items": items}
 
@@ -656,6 +677,7 @@ def api_register_factor(payload: FactorRegisterRequest) -> dict[str, Any]:
             end_date=payload.end_date,
             timeout_seconds=payload.timeout_seconds,
             auto_promote_if_passed=payload.auto_promote_if_passed,
+            auto_build_dossier=payload.auto_build_dossier,
         )
     except (DslSyntaxError, ValueError, FileNotFoundError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -734,12 +756,40 @@ def api_build_microstructure(payload: MicrostructureBuildRequest) -> dict[str, A
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+@router.post("/factors/dossiers/refresh")
+def api_refresh_factor_dossiers(payload: FactorDossierRefreshRequest | None = None) -> dict[str, Any]:
+    """Package QF1: 0-LLM single or batch refresh of persisted factor intake dossiers."""
+    req = payload or FactorDossierRefreshRequest()
+    try:
+        return batch_refresh_factor_dossiers(
+            factor_ids=req.factor_ids,
+            include_orthogonality=req.include_orthogonality,
+            force=req.force,
+            ortho_max_sample_days=req.ortho_max_sample_days,
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 @router.get("/factors/{factor_id}")
 def api_get_factor_detail(factor_id: str) -> dict[str, Any]:
     detail = get_factor_detail(factor_id)
     if detail is None:
         raise HTTPException(status_code=404, detail=f"Factor not found: {factor_id}")
     return detail
+
+
+@router.post("/factors/{factor_id}/role")
+def api_update_factor_role(factor_id: str, payload: FactorRoleUpdateRequest) -> dict[str, Any]:
+    """Package QF1: Manual factor usage_role override (protected from automatic refresh overwrite)."""
+    try:
+        return update_factor_usage_role(factor_id, payload.usage_role, note=payload.note)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @router.post("/factors/{factor_id}/promote")

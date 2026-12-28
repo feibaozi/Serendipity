@@ -791,6 +791,10 @@ def run_single_factor_diagnostic(
     include_orthogonality: bool = True,
     ortho_max_sample_days: int = 40,
     provider: QdcDuckDbPanelProvider | None = None,
+    shared_panel: pl.DataFrame | None = None,
+    shared_filtered_panel: pl.DataFrame | None = None,
+    shared_fwd_df: pl.DataFrame | None = None,
+    shared_regime_df: pl.DataFrame | None = None,
 ) -> dict[str, Any]:
     """Run one-click 6-group full-dimension single-factor diagnostic (strictly read-only, 0 LLM)."""
     t0 = perf_counter()
@@ -812,22 +816,50 @@ def run_single_factor_diagnostic(
     eff_ver = factor_version or str(factor_meta.get("active_version") or "v1")
     eff_horizons = sorted(set(int(h) for h in horizons if int(h) >= 1) | {max(1, int(primary_horizon))})
 
-    # 1. Single shared read of full A-share PIT panel (clamping lower bound to factor coverage)
+    # 1. Single shared read of full A-share PIT panel (clamping bounds to factor coverage)
     panel_start = start_date
+    panel_end = end_date
     if not factor_df.is_empty():
         f_min = str(factor_df["trade_day"].min())
+        f_max = str(factor_df["trade_day"].max())
         if not panel_start or f_min > str(panel_start)[:10]:
             panel_start = f_min
+        if not panel_end or f_max < str(panel_end)[:10]:
+            panel_end = f_max
 
-    panel = prov.get_panel(
-        start_date=panel_start,
-        end_date=end_date,
-        universe="ALL_A",
-        columns=_PANEL_BASE_COLS,
-    )
-    fwd_df = _compute_forward_returns(panel, eff_horizons)
-    filtered_panel = _pre_filter_panel(panel)
-    regime_df = prov.get_market_regime_series(start_date=panel_start, end_date=end_date)
+    def _clamp_days(df_in: pl.DataFrame) -> pl.DataFrame:
+        out_df = df_in
+        if panel_start:
+            out_df = out_df.filter(pl.col("trade_day") >= str(panel_start)[:10])
+        if panel_end:
+            out_df = out_df.filter(pl.col("trade_day") <= str(panel_end)[:10])
+        return out_df
+
+    if shared_panel is not None:
+        panel = _clamp_days(shared_panel)
+    else:
+        panel = prov.get_panel(
+            start_date=panel_start,
+            end_date=end_date,
+            universe="ALL_A",
+            columns=_PANEL_BASE_COLS,
+        )
+
+    needed_fwd_cols = {f"fwd_ret_{h}" for h in eff_horizons}
+    if shared_fwd_df is not None and needed_fwd_cols.issubset(set(shared_fwd_df.columns)):
+        fwd_df = _clamp_days(shared_fwd_df)
+    else:
+        fwd_df = _compute_forward_returns(panel, eff_horizons)
+
+    if shared_filtered_panel is not None:
+        filtered_panel = _clamp_days(shared_filtered_panel)
+    else:
+        filtered_panel = _pre_filter_panel(panel)
+
+    if shared_regime_df is not None:
+        regime_df = _clamp_days(shared_regime_df)
+    else:
+        regime_df = prov.get_market_regime_series(start_date=panel_start, end_date=end_date)
 
     # 2. Primary baseline group: all_a_neutral (vectorized Polars FWL)
     primary_spec = _DIAGNOSTIC_GROUP_SPECS[0]

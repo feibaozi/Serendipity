@@ -346,4 +346,4 @@ def test_r3_r4_active_routes_registered_and_guard_371():
     assert "/api/v2/workspace/catalyst-calendar" in paths
     assert "/api/v2/workspace/catalyst-calendar/custom" in paths
     assert "/api/v2/workspace/catalyst-calendar/custom/{event_id}" in paths
-    assert len(v2_routes) == 384
+    assert len(v2_routes) == 386
