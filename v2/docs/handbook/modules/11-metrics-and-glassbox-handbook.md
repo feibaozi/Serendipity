@@ -330,6 +330,16 @@
   - 明日建议调仓单按 `order_adv_ratio = target_notional / ADV_20d` 分档给出 `>3% → VWAP 分4段`、`1%~3% → TWAP 分2-3段`、`<1% → 开盘限价单` 及平方根冲击预估；持仓明细按成本价与持仓期最高价给出止损线/跟踪止盈线与预警状态徽章。
 - **⑤ 源码位置**：[backtest_vectorized.py](../../../backend/app/quant_studio/backtest_vectorized.py) · [timing_overlays.py](../../../backend/app/quant_studio/timing_overlays.py) · [multi_pod.py](../../../backend/app/quant_studio/multi_pod.py) · [BacktestRigorPanels.tsx](../../../frontend/src/features/quant/BacktestRigorPanels.tsx)
 
+### 5.8 因子四类角色分层、0-LLM 固化体检档案与 PIT 排雷闸门（`QF1–QF6`）
+- **① 四类因子角色确定性分类与固化档案（`factor_dossier.py`）**：
+  - 按元数据语义、实测单调性/稳定性与 183 维正交结构将每个因子自动归类为 4 类角色之一：`ranking_alpha`（主攻排座次）、`screening_filter`（尾部排雷闸门）、`risk_style`（风险/风格基准）、`thematic_overlay`（主题/事件催化），人工通过 `POST /factors/{factor_id}/role` 改标后标记 `usage_role_source = "manual"` 永不被自动刷新覆盖；
+  - 每次入库或批量刷新时以 `llm_calls = 0` 将压缩体检档案（6 组对照、自动寻峰 `best_horizon`、实测方向 `empirical_direction`、183 维正交摘要与 `pit_watermark`）持久化至 `quant_factor_version_v1.audit_report_json["intake_dossier"]`（同时保留已有 `ai_memo`）；当最新 PIT 面板日期晚于档案水印时自动提示 `dossier_stale = True`。
+- **② 通用 PIT 因子底部淘汰排雷闸门（`factor_gates`）**：
+  - 在声明式策略流水线的 `hard_filters` 之后、`combine_factors` 打分之前，按每个交易日 $t$ 严格 $\le t$ 截面有效样本，将 `direction * factor_value` 落入最差 `drop_bottom_pct`（`0.05 ~ 0.50`）分位的标的剔除，缺失值支持 `keep` / `drop`（遵循 ADR-02 绝不填 0），并通过截断微扰零前视校验（`max_diff < 1e-12`），闸门因子自动并入策略血缘 `upstream_factors_json`。
+- **③ AI 全链路副驾闭环（受控 `confirm_paid_llm=True`）**：
+  - AI 因子档案师（1–10 因子打包写入永久缓存 `ai_memo`）、AI 策略架构师（`< 8 KB` 固化档案压缩 + `DeclarativeStrategyConfig.model_validate` 白名单消毒生成排座次 + `factor_gates` 草案）、投委会 Postmortem 输出结构化 `suggested_config_patch` 一键带入 Tab 3 生成新版策略（绝不覆盖旧策略）。
+- **⑤ 源码位置**：[factor_dossier.py](../../../backend/app/quant_studio/factor_dossier.py) · [declarative_strategy.py](../../../backend/app/quant_studio/declarative_strategy.py) · [copilot_factor_dossier.py](../../../backend/app/quant_studio/copilot_factor_dossier.py) · [copilot_strategy_architect.py](../../../backend/app/quant_studio/copilot_strategy_architect.py) · [CopilotStrategyArchitectDrawer.tsx](../../../frontend/src/features/quant/CopilotStrategyArchitectDrawer.tsx)
+
 ---
 
 ## 六、06 外部参考与 4 类主体人工备注气泡
