@@ -322,7 +322,7 @@ def test_qf3_strategy_architect_whitelist_sanitization_and_sub_task_audit(
                     "max_single_weight": 0.08,
                     "max_industry_weight": 0.25,
                     "hard_filters": {"enable_guojiutiao_basic": True, "min_listed_days": 120},
-                    "timing_overlay": {"mode": "thermometer"},
+                    "timing_overlay": {"mode": "drawdown_guard"},
                 },
                 "backtest_suggestions": {
                     "oos_split_date": "2024-06-01",
@@ -349,12 +349,14 @@ def test_qf3_strategy_architect_whitelist_sanitization_and_sub_task_audit(
     assert res["auto_deployed"] is False
     assert res["input_payload_bytes"] < 8192
 
-    # Whitelist sanitization must strip both hallucinated factors and record warnings!
+    # Whitelist sanitization must strip both hallucinated factors and normalize alias enums!
     cfg = DeclarativeStrategyConfig.model_validate(res["declarative_config"])
     comb_ids = [f.factor_id for f in cfg.combine_config.factors]
     gate_ids = [g.factor_id for g in cfg.factor_gates]
     assert comb_ids == ["qf3_alpha_rev5", "qf3_flow_turn"]
     assert gate_ids == ["qf3_qual_lowvol"]
+    assert cfg.timing_overlay is not None and cfg.timing_overlay.mode == "vol_rsrs"
+    assert res["backtest_suggestions"]["cash_parking_mode"] == "rf_rate"
     assert len(res["sanitization_warnings"]) == 2
 
     # Verify zero-migration CHECK mapping (`strategy_architect -> 'bl_views_draft'`)
@@ -450,9 +452,10 @@ def test_qf3_postmortem_suggested_config_patch_and_paper_to_factor_one_stop_draf
     patch = pm_res["suggested_config_patch"]
     assert patch["top_n"] == 25
     assert patch["rebalance_freq"] == "biweekly"
-    assert patch["timing_overlay_mode"] == "drawdown_guard"
+    assert patch["timing_overlay_mode"] == "vol_rsrs"
     assert len(patch["factor_adjustments"]) == 2
     assert patch["backtest_risk_patch"]["stock_stop_loss_pct"] == 0.12
+    assert patch["backtest_risk_patch"]["cash_parking_mode"] == "rf_rate"
     assert pm_res["patch_summary"]
 
     # 2. Paper-to-Factor one-stop auto_register_and_dossier + generate_ai_memo (strictly 'draft' status!)

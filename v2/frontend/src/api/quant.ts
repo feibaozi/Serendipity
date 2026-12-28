@@ -2105,11 +2105,11 @@ export interface PostmortemSuggestedConfigPatch {
   max_single_weight?: number;
   max_industry_weight?: number;
   enable_guojiutiao_basic?: boolean;
-  timing_overlay_mode?: string;
+  timing_overlay_mode?: 'none' | 'thermometer' | 'causal_hmm' | 'vol_rsrs' | 'market_breadth' | 'macro_erp';
   factor_adjustments?: PostmortemFactorAdjustment[];
   backtest_risk_patch?: {
     stock_stop_loss_pct?: number;
-    cash_parking_mode?: 'none' | 'money_market' | 'gov_bond_etf';
+    cash_parking_mode?: 'none' | 'rf_rate' | 'etf';
   };
 }
 
@@ -2189,7 +2189,7 @@ export interface CopilotStrategyArchitectResponse {
   backtest_suggestions: {
     oos_split_date: string;
     stock_stop_loss_pct: number;
-    cash_parking_mode: 'none' | 'money_market' | 'gov_bond_etf';
+    cash_parking_mode: 'none' | 'rf_rate' | 'etf';
     notes: string;
   };
   sanitization_warnings: string[];

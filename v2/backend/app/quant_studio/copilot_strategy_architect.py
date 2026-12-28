@@ -61,9 +61,26 @@ _ALLOWED_WEIGHTING_METHODS = {
 _ALLOWED_TIMING_MODES = {
     "none",
     "thermometer",
-    "index_ma",
-    "drawdown_guard",
-    "volatility_target",
+    "causal_hmm",
+    "vol_rsrs",
+    "market_breadth",
+    "macro_erp",
+}
+_TIMING_MODE_ALIASES: dict[str, str] = {
+    "drawdown_guard": "vol_rsrs",
+    "index_ma": "vol_rsrs",
+    "rsrs": "vol_rsrs",
+    "volatility_target": "causal_hmm",
+    "hmm": "causal_hmm",
+    "breadth": "market_breadth",
+    "erp": "macro_erp",
+}
+_ALLOWED_CASH_PARKING_MODES = {"none", "rf_rate", "etf"}
+_CASH_PARKING_ALIASES: dict[str, str] = {
+    "money_market": "rf_rate",
+    "rf": "rf_rate",
+    "gov_bond_etf": "etf",
+    "bond_etf": "etf",
 }
 
 
@@ -217,7 +234,7 @@ def _build_architect_system_prompt() -> str:
         "   - Put `screening_filter` factors (e.g., quality/low-debt) into `declarative_config.factor_gates` to drop worst 15%-30% tails BEFORE scoring.\n"
         "   - Avoid putting `risk_style` factors into alpha scoring unless specifically requested.\n"
         "3. Respect risk_preference:\n"
-        "   - conservative: wider top_n (25-40), max_single_weight <= 0.08, enable_guojiutiao_basic=true, timing_overlay drawdown_guard/thermometer.\n"
+        "   - conservative: wider top_n (25-40), max_single_weight <= 0.08, enable_guojiutiao_basic=true, timing_overlay thermometer/vol_rsrs/macro_erp.\n"
         "   - balanced: top_n 15-30, max_single_weight <= 0.10, max_industry_weight 0.25-0.30.\n"
         "   - aggressive: top_n 10-20, max_single_weight <= 0.12.\n"
         "4. Return STRICT JSON object:\n"
@@ -246,12 +263,12 @@ def _build_architect_system_prompt() -> str:
         '    "max_single_weight": 0.08,\n'
         '    "max_industry_weight": 0.25,\n'
         '    "hard_filters": {"enable_guojiutiao_basic": true, "min_listed_days": 120, "exclude_st": true},\n'
-        '    "timing_overlay": {"mode": "thermometer" | "drawdown_guard" | "index_ma" | "none"}\n'
+        '    "timing_overlay": {"mode": "thermometer" | "vol_rsrs" | "causal_hmm" | "market_breadth" | "macro_erp" | "none"}\n'
         "  },\n"
         '  "backtest_suggestions": {\n'
         '    "oos_split_date": "2024-01-01",\n'
         '    "stock_stop_loss_pct": 0.12,\n'
-        '    "cash_parking_mode": "money_market",\n'
+        '    "cash_parking_mode": "rf_rate" | "etf" | "none",\n'
         '    "notes": "<concise backtest validation advice>"\n'
         "  }\n"
         "}\n"
@@ -430,6 +447,7 @@ def _validate_and_sanitize_strategy_draft(
 
     raw_timing = cfg_in.get("timing_overlay") if isinstance(cfg_in.get("timing_overlay"), dict) else {}
     t_mode = str(raw_timing.get("mode") or ("thermometer" if request.risk_preference != "aggressive" else "none")).strip().lower()
+    t_mode = _TIMING_MODE_ALIASES.get(t_mode, t_mode)
     if t_mode not in _ALLOWED_TIMING_MODES:
         t_mode = "thermometer"
     timing_cfg = TimingOverlayConfig(mode=t_mode)  # type: ignore[arg-type]
@@ -526,9 +544,9 @@ def architect_strategy_from_goal(
             else (0.10 if request.risk_preference == "conservative" else 0.15)
         ),
         "cash_parking_mode": (
-            str(bt_raw.get("cash_parking_mode") or "money_market")
-            if str(bt_raw.get("cash_parking_mode") or "") in {"none", "money_market", "gov_bond_etf"}
-            else "money_market"
+            _CASH_PARKING_ALIASES.get(str(bt_raw.get("cash_parking_mode") or "").strip().lower(), str(bt_raw.get("cash_parking_mode") or "").strip().lower())
+            if _CASH_PARKING_ALIASES.get(str(bt_raw.get("cash_parking_mode") or "").strip().lower(), str(bt_raw.get("cash_parking_mode") or "").strip().lower()) in _ALLOWED_CASH_PARKING_MODES
+            else "rf_rate"
         ),
         "notes": str(bt_raw.get("notes") or "建议先在 Tab 4 执行样本外拆分回测与防过拟合验证。").strip(),
     }

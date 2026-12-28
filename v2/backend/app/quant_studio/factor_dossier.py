@@ -258,11 +258,17 @@ def _compute_verdict_from_diagnostic(diag: Mapping[str, Any]) -> tuple[str, str]
     if abs_ic is None and abs_icir is None and abs_t is None:
         return "insufficient", "核心 IC / 统计检验指标缺失，暂无法给出可靠性判定。"
 
+    # cost_20bps_ls_annualized_return is computed as Q5 - Q1 (long high raw value, short low raw value).
+    # Only enforce ls20_val <= 0 when the factor is empirically positive-oriented (ric >= 0);
+    # for negative-oriented factors (e.g. style_liquidity / style_resvol where Q1 >> Q5), Q5 - Q1 < 0 is expected.
+    is_emp_negative = _is_finite_num(ric) and float(ric) < 0.0
+    ls20_red = (not is_emp_negative) and (ls20_val is not None) and (ls20_val <= 0.0)
+
     reject_hit = (
         (abs_ic is not None and abs_ic < 0.015)
         or (abs_icir is not None and abs_icir < 0.25)
         or (abs_t is not None and abs_t < 1.96)
-        or (ls20_val is not None and ls20_val <= 0.0)
+        or ls20_red
         or skin_swap_red
     )
     usable_hit = (
@@ -360,7 +366,7 @@ def classify_factor_usage_role(
                 "Lite-Barra 基础风格因子，默认用于风格风险暴露控制、中性化与组合归因。",
             )
 
-    # 2. Serendipity thematic categories or low cross-sectional coverage (< 35%) -> thematic_overlay
+    # 2. Serendipity thematic categories -> thematic_overlay
     if cat in _THEMATIC_CATEGORIES or fid.startswith(
         ("graph_", "news_", "chain_", "earnings_surprise", "etf_passive_flow")
     ):
@@ -368,24 +374,54 @@ def classify_factor_usage_role(
             "thematic_overlay",
             f"Serendipity 专题/另类数据因子（category={cat or 'serendipity'}），适合作为主题增强与辅助增量。",
         )
+
+    # 3. Quality / financial soundness factors -> screening_filter (checked BEFORE low-coverage check
+    #    so sparse historical quarterly quality items like classic_roe_deducted stay in screening_filter)
+    if cat == "quality" or fid in _QUALITY_SCREENING_IDS:
+        cov_hint = (
+            f"（历史截面覆盖率 {float(eff_cov) * 100:.1f}%，挂入排雷闸门时建议缺失值策略选保守保留）"
+            if (eff_cov is not None and _is_finite_num(eff_cov) and float(eff_cov) < 0.35)
+            else ""
+        )
+        return (
+            "screening_filter",
+            f"质量/财务稳健类因子，核心优势在于识别并淘汰尾部劣质标的，推荐作为排雷过滤闸门{cov_hint}。",
+        )
+
+    # 4. Other sparse-coverage factors (< 35%) -> thematic_overlay
     if eff_cov is not None and _is_finite_num(eff_cov) and float(eff_cov) < 0.35:
         return (
             "thematic_overlay",
             f"有效截面覆盖率 {float(eff_cov) * 100:.1f}% < 35%，宜作为局部专题增量而非全市场排座次主攻。",
         )
 
-    # 3. Quality / financial soundness OR weak monotonicity with strong worst-quintile (Q1) drag -> screening_filter
-    if cat == "quality" or fid in _QUALITY_SCREENING_IDS:
+    # 5. Protect strong monotonic cross-sectional rankers before checking Q1 tail-drag override
+    ric_p = primary_grp.get("rank_ic_mean")
+    ricir_p = primary_grp.get("rank_icir")
+    mono_p = primary_grp.get("monotonicity_score")
+    c20_p = primary_grp.get("cost_20bps_ls_annualized_return")
+    strong_primary_ranker = (
+        _is_finite_num(ricir_p)
+        and abs(float(ricir_p)) >= 0.45
+        and _is_finite_num(mono_p)
+        and abs(float(mono_p)) >= 0.65
+        and (
+            (_is_finite_num(ric_p) and float(ric_p) < 0.0)
+            or (not _is_finite_num(c20_p))
+            or float(c20_p) > 0.0
+        )
+    )
+    if strong_primary_ranker:
         return (
-            "screening_filter",
-            "质量/财务稳健类因子，核心优势在于识别并淘汰尾部劣质标的，推荐作为排雷过滤闸门。",
+            "ranking_alpha",
+            f"主池具备强截面单调排位能力（|RankICIR|={abs(float(ricir_p)):.2f}，单调性 {abs(float(mono_p)):.2f}），归类为排座次主攻。",
         )
 
+    # 6. Weak monotonicity with strong worst-quintile (Q1) drag -> screening_filter
     q_means = _extract_quantile_means(diag)
     if q_means is not None and len(q_means) == 5:
         emp_dir = diag.get("suggested_direction")
         if emp_dir not in (-1, 1):
-            ric_p = primary_grp.get("rank_ic_mean")
             emp_dir = -1 if (_is_finite_num(ric_p) and float(ric_p) < 0.0) else 1
         # Direction-align so index 0 is the worst 20% tail and index 4 is the best 20% top
         aligned_q = q_means if emp_dir >= 0 else list(reversed(q_means))
@@ -410,12 +446,10 @@ def classify_factor_usage_role(
         ):
             return (
                 "screening_filter",
-                "整体分层单调性偏弱但最差 20% 尾部组显著跑输其余四组均值，更适合作为排雷过滤闸门。",
+                "整体分层单调性偏弱或受换手成本约束，但最差 20% 尾部组显著跑输其余四组均值，更适合作为排雷过滤闸门。",
             )
 
-    # 4. Default: cross-sectional ranking alpha
-    ricir_p = primary_grp.get("rank_icir")
-    mono_p = primary_grp.get("monotonicity_score")
+    # 7. Default: cross-sectional ranking alpha
     if _is_finite_num(ricir_p) and abs(float(ricir_p)) >= 0.25:
         mono_txt = f"，单调性 {float(mono_p):.2f}" if _is_finite_num(mono_p) else ""
         return (

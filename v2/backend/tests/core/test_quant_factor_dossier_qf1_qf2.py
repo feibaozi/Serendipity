@@ -40,6 +40,7 @@ from app.quant_studio.declarative_strategy import (
 from app.quant_studio.factor_combiner import FactorCombineConfig, FactorWeightSpec
 from app.quant_studio.factor_dossier import (
     FACTOR_USAGE_ROLES,
+    _compute_verdict_from_diagnostic,
     batch_refresh_factor_dossiers,
     build_and_persist_factor_dossier,
     classify_factor_usage_role,
@@ -219,8 +220,71 @@ def test_qf1_deterministic_four_role_classifier() -> None:
 
     # 4. Quality / financial soundness & tail-drag pattern -> screening_filter
     for qid in ("classic_roic_quality", "classic_roe_deducted", "classic_gross_margin", "classic_low_debt"):
-        role_q, _ = classify_factor_usage_role({"factor_id": qid, "category": "quality"}, {})
+        role_q, _ = classify_factor_usage_role(
+            {"factor_id": qid, "category": "quality"},
+            {},
+            coverage_ratio=0.23 if qid == "classic_roe_deducted" else 0.95,
+        )
         assert role_q == "screening_filter"
+
+    # Strong monotonic cross-sectional alpha (even with steeper Q1 drop) MUST stay ranking_alpha
+    strong_alpha_with_tail = {
+        "suggested_direction": 1,
+        "groups": [
+            {
+                "group_key": "all_a_neutral",
+                "rank_ic_mean": 0.128,
+                "rank_icir": 1.16,
+                "monotonicity_score": 1.0,
+                "cost_20bps_ls_annualized_return": 2.5,
+            },
+            {
+                "group_key": "hs300_neutral",
+                "rank_ic_mean": 0.04,
+                "rank_icir": 0.40,
+                "monotonicity_score": 0.60,
+            },
+        ],
+        "primary_detail": {
+            "quantiles": {
+                "monotonicity": {
+                    "quantile_mean_returns": {
+                        "Q1": -0.0040,
+                        "Q2": 0.0005,
+                        "Q3": 0.0008,
+                        "Q4": 0.0010,
+                        "Q5": 0.0014,
+                    }
+                }
+            }
+        },
+    }
+    role_strong_alpha, _ = classify_factor_usage_role(
+        {"factor_id": "classic_low_vol_120d", "category": "low_vol"},
+        strong_alpha_with_tail,
+        coverage_ratio=0.98,
+    )
+    assert role_strong_alpha == "ranking_alpha"
+
+    # Negative-oriented strong factor (Q5-Q1 < 0 because Q1 >> Q5) must NOT be falsely rejected!
+    neg_strong_diag = {
+        "trading_days": 1200,
+        "sample_adequacy": "sufficient",
+        "factor_meta": {"is_traditional_baseline": True},
+        "groups": [
+            {
+                "group_key": "all_a_neutral",
+                "valid_days": 1200,
+                "rank_ic_mean": -0.128,
+                "rank_icir": -1.42,
+                "rank_ic_nw_t": -15.0,
+                "monotonicity_score": -1.0,
+                "cost_20bps_ls_annualized_return": -0.9999,
+            }
+        ],
+    }
+    v_neg, _ = _compute_verdict_from_diagnostic(neg_strong_diag)
+    assert v_neg == "usable"
 
     tail_drag_diag = {
         "suggested_direction": 1,

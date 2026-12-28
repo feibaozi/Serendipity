@@ -322,14 +322,26 @@ def _sanitize_suggested_config_patch(raw_patch: Any) -> dict[str, Any]:
             pass
     if isinstance(raw_patch.get("enable_guojiutiao_basic"), bool):
         out["enable_guojiutiao_basic"] = raw_patch["enable_guojiutiao_basic"]
-    if raw_patch.get("timing_overlay_mode") in {
+    raw_tm = str(raw_patch.get("timing_overlay_mode") or "").strip().lower()
+    tm_aliases = {
+        "drawdown_guard": "vol_rsrs",
+        "index_ma": "vol_rsrs",
+        "rsrs": "vol_rsrs",
+        "volatility_target": "causal_hmm",
+        "hmm": "causal_hmm",
+        "breadth": "market_breadth",
+        "erp": "macro_erp",
+    }
+    norm_tm = tm_aliases.get(raw_tm, raw_tm)
+    if norm_tm in {
         "none",
         "thermometer",
-        "index_ma",
-        "drawdown_guard",
-        "volatility_target",
+        "causal_hmm",
+        "vol_rsrs",
+        "market_breadth",
+        "macro_erp",
     }:
-        out["timing_overlay_mode"] = str(raw_patch["timing_overlay_mode"])
+        out["timing_overlay_mode"] = norm_tm
 
     raw_adjs = raw_patch.get("factor_adjustments")
     if isinstance(raw_adjs, list):
@@ -361,8 +373,11 @@ def _sanitize_suggested_config_patch(raw_patch: Any) -> dict[str, Any]:
                     bt_patch["stock_stop_loss_pct"] = round(sl, 4)
             except (TypeError, ValueError):
                 pass
-        if raw_bt_risk.get("cash_parking_mode") in {"none", "money_market", "gov_bond_etf"}:
-            bt_patch["cash_parking_mode"] = str(raw_bt_risk["cash_parking_mode"])
+        raw_cp = str(raw_bt_risk.get("cash_parking_mode") or "").strip().lower()
+        cp_aliases = {"money_market": "rf_rate", "rf": "rf_rate", "gov_bond_etf": "etf", "bond_etf": "etf"}
+        norm_cp = cp_aliases.get(raw_cp, raw_cp)
+        if norm_cp in {"none", "rf_rate", "etf"}:
+            bt_patch["cash_parking_mode"] = norm_cp
         if bt_patch:
             out["backtest_risk_patch"] = bt_patch
 
@@ -394,9 +409,9 @@ def _build_postmortem_system_prompt() -> str:
         '    "max_single_weight": 0.08,\n'
         '    "max_industry_weight": 0.25,\n'
         '    "enable_guojiutiao_basic": true,\n'
-        '    "timing_overlay_mode": "none" | "thermometer" | "index_ma" | "drawdown_guard" | "volatility_target",\n'
+        '    "timing_overlay_mode": "none" | "thermometer" | "causal_hmm" | "vol_rsrs" | "market_breadth" | "macro_erp",\n'
         '    "factor_adjustments": [{"factor_id": "...", "action": "flip_direction"|"remove"|"move_to_gate"|"adjust_weight", "value": 0.2}],\n'
-        '    "backtest_risk_patch": {"stock_stop_loss_pct": 0.12, "cash_parking_mode": "money_market"}\n'
+        '    "backtest_risk_patch": {"stock_stop_loss_pct": 0.12, "cash_parking_mode": "rf_rate" | "etf" | "none"}\n'
         "  },\n"
         '  "patch_summary": "<1 concise Chinese sentence summarizing the config revision>",\n'
         '  "obsidian_markdown": "<concise Markdown section starting with ### 投委会 AI 诊断备忘录>"\n'
