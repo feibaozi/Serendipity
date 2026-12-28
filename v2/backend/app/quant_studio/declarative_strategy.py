@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from datetime import date
 import math
-from typing import Any, Literal, Mapping
+from typing import Any, Literal, Mapping, Sequence
 
 import numpy as np
 import polars as pl
@@ -20,7 +20,27 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.quant_studio.contracts import AssetClass, TargetIntent
 from app.quant_studio.data_provider import QdcDuckDbPanelProvider
 from app.quant_studio.factor_combiner import FactorCombineConfig, combine_factors
+from app.quant_studio.factor_registry import load_factor_values
 from app.quant_studio.timing_overlays import TimingOverlayConfig, compute_timing_exposure_series
+
+
+class FactorGateConfig(BaseModel):
+    """PIT-safe cross-sectional tail-elimination gate (Package QF2).
+
+    Applied strictly after ``hard_filters`` and before ``combine_factors`` on each trade_day t:
+    - ``direction = +1``: smaller values are worse -> drop bottom ``drop_bottom_pct``.
+    - ``direction = -1``: larger values are worse -> drop top ``drop_bottom_pct``.
+    - ``nan_policy = 'keep'``: conservatively keep stocks with missing gate factor (ADR-02);
+      ``'drop'`` strictly eliminates missing rows.
+    """
+
+    model_config = ConfigDict(extra="ignore")
+
+    factor_id: str = Field(..., min_length=1)
+    factor_version: str | None = None
+    direction: Literal[1, -1] = Field(default=1)
+    drop_bottom_pct: float = Field(default=0.20, gt=0.0, le=0.80)
+    nan_policy: Literal["keep", "drop"] = Field(default="keep")
 
 
 class HardFilterConfig(BaseModel):
@@ -89,6 +109,7 @@ class DeclarativeStrategyConfig(BaseModel):
     max_industry_weight: float | None = Field(default=None, gt=0.0, le=1.0)
     max_stocks_per_industry: int | None = Field(default=None, ge=1, le=200)
     hard_filters: HardFilterConfig = Field(default_factory=HardFilterConfig)
+    factor_gates: list[FactorGateConfig] = Field(default_factory=list)
     two_stage_industry: TwoStageIndustryConfig = Field(default_factory=TwoStageIndustryConfig)
     empty_months: list[int] = Field(default_factory=list)
     timing_overlay: TimingOverlayConfig | None = None
@@ -449,6 +470,205 @@ def compute_causal_industry_rankings(
     return out
 
 
+def _apply_tradability_and_hard_filters(
+    df: pl.DataFrame,
+    cfg: DeclarativeStrategyConfig,
+) -> pl.DataFrame:
+    """Strictly <= t cross-sectional tradability + PIT hard filters (single source of truth)."""
+    out = df
+    if cfg.exclude_st and "is_st" in out.columns:
+        out = out.filter(pl.col("is_st").fill_null(0) == 0)
+    if cfg.exclude_suspended and "is_suspended" in out.columns:
+        out = out.filter(pl.col("is_suspended").fill_null(0) == 0)
+    if cfg.exclude_one_word_limit:
+        if "is_one_word_limit_up" in out.columns:
+            out = out.filter(pl.col("is_one_word_limit_up").fill_null(0) == 0)
+        if "is_one_word_limit_down" in out.columns:
+            out = out.filter(pl.col("is_one_word_limit_down").fill_null(0) == 0)
+
+    hf = cfg.hard_filters
+    if hf.min_listed_days > 0 and "listed_days" in out.columns:
+        out = out.filter(pl.col("listed_days").fill_null(0) >= int(hf.min_listed_days))
+    if hf.exclude_star_market:
+        out = out.filter(~pl.col("instrument_id").cast(pl.Utf8).str.starts_with("688"))
+    if hf.exclude_chinext:
+        out = out.filter(
+            ~(
+                pl.col("instrument_id").cast(pl.Utf8).str.starts_with("300")
+                | pl.col("instrument_id").cast(pl.Utf8).str.starts_with("301")
+            )
+        )
+    if hf.exclude_bj_market:
+        out = out.filter(
+            ~(
+                pl.col("instrument_id").cast(pl.Utf8).str.ends_with(".BJ")
+                | pl.col("instrument_id").cast(pl.Utf8).str.starts_with("8")
+                | pl.col("instrument_id").cast(pl.Utf8).str.starts_with("4")
+                | pl.col("instrument_id").cast(pl.Utf8).str.starts_with("920")
+            )
+        )
+    if hf.enable_guojiutiao_basic:
+        if "stmt_total_operate_income" in out.columns:
+            out = out.filter(
+                pl.col("stmt_total_operate_income").is_not_null()
+                & (pl.col("stmt_total_operate_income") > 1e8)
+            )
+        if "stmt_netprofit" in out.columns:
+            out = out.filter(
+                pl.col("stmt_netprofit").is_not_null() & (pl.col("stmt_netprofit") > 0.0)
+            )
+        if "fin_roe_kcjq" in out.columns:
+            out = out.filter(
+                pl.col("fin_roe_kcjq").is_not_null() & (pl.col("fin_roe_kcjq") > 0.0)
+            )
+    if hf.min_pe_ttm is not None and "pe_ttm" in out.columns:
+        out = out.filter(pl.col("pe_ttm").is_not_null() & (pl.col("pe_ttm") >= float(hf.min_pe_ttm)))
+    if hf.max_pe_ttm is not None and "pe_ttm" in out.columns:
+        out = out.filter(pl.col("pe_ttm").is_not_null() & (pl.col("pe_ttm") <= float(hf.max_pe_ttm)))
+    if hf.min_market_cap is not None and "market_cap" in out.columns:
+        out = out.filter(
+            pl.col("market_cap").is_not_null() & (pl.col("market_cap") >= float(hf.min_market_cap))
+        )
+    if hf.max_market_cap is not None and "market_cap" in out.columns:
+        out = out.filter(
+            pl.col("market_cap").is_not_null() & (pl.col("market_cap") <= float(hf.max_market_cap))
+        )
+    return out
+
+
+def apply_factor_gates(
+    panel: pl.DataFrame,
+    gates: Sequence[FactorGateConfig],
+    *,
+    cfg: DeclarativeStrategyConfig | None = None,
+    provider: QdcDuckDbPanelProvider | None = None,
+    factor_frames: Mapping[str, pl.DataFrame] | None = None,
+    start_date: str | None = None,
+    end_date: str | None = None,
+) -> tuple[pl.DataFrame, dict[str, Any]]:
+    """Apply PIT-safe cross-sectional bottom-tail elimination gates strictly per trade_day t.
+
+    Returns ``(surviving_keys_df, gate_report)`` where ``surviving_keys_df`` contains
+    the unique ``(trade_day, instrument_id)`` pairs surviving ``hard_filters`` and all ``gates``.
+    """
+    if panel.is_empty():
+        empty = pl.DataFrame(schema={"trade_day": pl.Utf8, "instrument_id": pl.Utf8})
+        return empty, {"enabled": bool(gates), "gates": []}
+
+    base_df = _apply_tradability_and_hard_filters(panel, cfg) if cfg is not None else panel
+    surviving = base_df.select(["trade_day", "instrument_id"]).unique()
+
+    if not gates or surviving.is_empty():
+        return surviving, {"enabled": bool(gates), "gates": []}
+
+    prov = provider
+    gate_reports: list[dict[str, Any]] = []
+
+    for g in gates:
+        input_rows = surviving.height
+        if input_rows == 0:
+            gate_reports.append(
+                {
+                    "factor_id": g.factor_id,
+                    "factor_version": g.factor_version,
+                    "direction": g.direction,
+                    "drop_bottom_pct": g.drop_bottom_pct,
+                    "nan_policy": g.nan_policy,
+                    "days_evaluated": 0,
+                    "total_input_rows": 0,
+                    "total_dropped_tail": 0,
+                    "total_dropped_nan": 0,
+                    "total_kept_rows": 0,
+                    "avg_drop_ratio": 0.0,
+                }
+            )
+            continue
+
+        if factor_frames is not None and g.factor_id in factor_frames:
+            fdf = factor_frames[g.factor_id]
+        else:
+            if prov is None:
+                prov = QdcDuckDbPanelProvider()
+            fdf = load_factor_values(
+                g.factor_id,
+                version=g.factor_version,
+                config=prov.config,
+                start_date=start_date,
+                end_date=end_date,
+            )
+
+        if fdf is None or fdf.is_empty():
+            raise ValueError(f"Factor gate values unavailable for '{g.factor_id}'")
+
+        val_col = "raw_value" if "raw_value" in fdf.columns else "factor_value"
+        f_clean = (
+            fdf.select(
+                pl.col("trade_day").cast(pl.Utf8),
+                pl.col("instrument_id").cast(pl.Utf8),
+                pl.col(val_col).cast(pl.Float64).alias("_raw_g"),
+            )
+            .unique(subset=["trade_day", "instrument_id"], keep="last")
+            .with_columns(
+                pl.when(pl.col("_raw_g").is_finite())
+                .then(pl.col("_raw_g") * float(g.direction))
+                .otherwise(None)
+                .alias("_g_val")
+            )
+            .select(["trade_day", "instrument_id", "_g_val"])
+        )
+
+        # Purely cross-sectional per trade_day t: zero dependence on any day t' != t (ADR-01/18)
+        joined = (
+            surviving.join(f_clean, on=["trade_day", "instrument_id"], how="left")
+            .with_columns(
+                pl.col("_g_val").count().over("trade_day").alias("_fin_cnt"),
+                pl.col("_g_val").min().over("trade_day").alias("_min_v"),
+                pl.col("_g_val").max().over("trade_day").alias("_max_v"),
+                pl.col("_g_val").rank(method="average").over("trade_day").alias("_rk"),
+            )
+            .with_columns(
+                pl.when(
+                    pl.col("_g_val").is_not_null()
+                    & (pl.col("_fin_cnt") >= 2)
+                    & ((pl.col("_max_v") - pl.col("_min_v")) > 1e-12)
+                    & ((pl.col("_rk") / pl.col("_fin_cnt")) <= (float(g.drop_bottom_pct) + 1e-12))
+                )
+                .then(True)
+                .otherwise(False)
+                .alias("_drop_tail"),
+                (pl.col("_g_val").is_null() & pl.lit(g.nan_policy == "drop")).alias("_drop_nan"),
+            )
+        )
+
+        dropped_tail = int(joined["_drop_tail"].sum())
+        dropped_nan = int(joined["_drop_nan"].sum())
+        days_eval = int(joined["trade_day"].n_unique())
+
+        surviving = joined.filter(~pl.col("_drop_tail") & ~pl.col("_drop_nan")).select(
+            ["trade_day", "instrument_id"]
+        )
+        kept_rows = surviving.height
+        drop_ratio = round(float(dropped_tail + dropped_nan) / float(max(1, input_rows)), 6)
+
+        gate_reports.append(
+            {
+                "factor_id": g.factor_id,
+                "factor_version": g.factor_version,
+                "direction": g.direction,
+                "drop_bottom_pct": g.drop_bottom_pct,
+                "nan_policy": g.nan_policy,
+                "days_evaluated": days_eval,
+                "total_input_rows": input_rows,
+                "total_dropped_tail": dropped_tail,
+                "total_dropped_nan": dropped_nan,
+                "total_kept_rows": kept_rows,
+                "avg_drop_ratio": drop_ratio,
+            }
+        )
+
+    return surviving, {"enabled": True, "gates": gate_reports}
+
+
 class DeclarativeStrategy:
     """Contract #3 implementation: No-Code Declarative Multi-Factor Strategy."""
 
@@ -487,64 +707,9 @@ class DeclarativeStrategy:
         day_df = panel.filter(
             (pl.col("trade_day") == trade_day) & pl.col("composite_score").is_finite()
         )
-        if cfg.exclude_st and "is_st" in day_df.columns:
-            day_df = day_df.filter(pl.col("is_st").fill_null(0) == 0)
-        if cfg.exclude_suspended and "is_suspended" in day_df.columns:
-            day_df = day_df.filter(pl.col("is_suspended").fill_null(0) == 0)
-        if cfg.exclude_one_word_limit:
-            if "is_one_word_limit_up" in day_df.columns:
-                day_df = day_df.filter(pl.col("is_one_word_limit_up").fill_null(0) == 0)
-            if "is_one_word_limit_down" in day_df.columns:
-                day_df = day_df.filter(pl.col("is_one_word_limit_down").fill_null(0) == 0)
-
-        # Package QR3: PIT hard filters & New Nine Articles basic screening
-        hf = cfg.hard_filters
-        if hf.min_listed_days > 0 and "listed_days" in day_df.columns:
-            day_df = day_df.filter(pl.col("listed_days").fill_null(0) >= int(hf.min_listed_days))
-        if hf.exclude_star_market:
-            day_df = day_df.filter(~pl.col("instrument_id").cast(pl.Utf8).str.starts_with("688"))
-        if hf.exclude_chinext:
-            day_df = day_df.filter(
-                ~(
-                    pl.col("instrument_id").cast(pl.Utf8).str.starts_with("300")
-                    | pl.col("instrument_id").cast(pl.Utf8).str.starts_with("301")
-                )
-            )
-        if hf.exclude_bj_market:
-            day_df = day_df.filter(
-                ~(
-                    pl.col("instrument_id").cast(pl.Utf8).str.ends_with(".BJ")
-                    | pl.col("instrument_id").cast(pl.Utf8).str.starts_with("8")
-                    | pl.col("instrument_id").cast(pl.Utf8).str.starts_with("4")
-                    | pl.col("instrument_id").cast(pl.Utf8).str.starts_with("920")
-                )
-            )
-        if hf.enable_guojiutiao_basic:
-            if "stmt_total_operate_income" in day_df.columns:
-                day_df = day_df.filter(
-                    pl.col("stmt_total_operate_income").is_not_null()
-                    & (pl.col("stmt_total_operate_income") > 1e8)
-                )
-            if "stmt_netprofit" in day_df.columns:
-                day_df = day_df.filter(
-                    pl.col("stmt_netprofit").is_not_null() & (pl.col("stmt_netprofit") > 0.0)
-                )
-            if "fin_roe_kcjq" in day_df.columns:
-                day_df = day_df.filter(
-                    pl.col("fin_roe_kcjq").is_not_null() & (pl.col("fin_roe_kcjq") > 0.0)
-                )
-        if hf.min_pe_ttm is not None and "pe_ttm" in day_df.columns:
-            day_df = day_df.filter(pl.col("pe_ttm").is_not_null() & (pl.col("pe_ttm") >= float(hf.min_pe_ttm)))
-        if hf.max_pe_ttm is not None and "pe_ttm" in day_df.columns:
-            day_df = day_df.filter(pl.col("pe_ttm").is_not_null() & (pl.col("pe_ttm") <= float(hf.max_pe_ttm)))
-        if hf.min_market_cap is not None and "market_cap" in day_df.columns:
-            day_df = day_df.filter(
-                pl.col("market_cap").is_not_null() & (pl.col("market_cap") >= float(hf.min_market_cap))
-            )
-        if hf.max_market_cap is not None and "market_cap" in day_df.columns:
-            day_df = day_df.filter(
-                pl.col("market_cap").is_not_null() & (pl.col("market_cap") <= float(hf.max_market_cap))
-            )
+        if "_factor_gate_passed" in day_df.columns:
+            day_df = day_df.filter(pl.col("_factor_gate_passed").fill_null(False))
+        day_df = _apply_tradability_and_hard_filters(day_df, cfg)
 
         if day_df.is_empty():
             return []
@@ -710,16 +875,76 @@ class DeclarativeStrategy:
             )
         )
 
+        # Package QF2: Apply PIT-safe factor_gates strictly after hard_filters and before combine_factors
+        gate_report: dict[str, Any] = {"enabled": False, "gates": []}
+        eff_factor_frames: Mapping[str, pl.DataFrame] | None = factor_frames
+        gate_keys_df: pl.DataFrame | None = None
+        if cfg.factor_gates:
+            gate_keys_df, gate_report = apply_factor_gates(
+                panel,
+                cfg.factor_gates,
+                cfg=cfg,
+                provider=prov,
+                factor_frames=factor_frames,
+                start_date=start_date,
+                end_date=end_date,
+            )
+            if gate_keys_df.is_empty():
+                return [], {
+                    "strategy_id": self.strategy_id,
+                    "version": self.version,
+                    "universe_id": cfg.universe_id,
+                    "rebalance_freq": cfg.rebalance_freq,
+                    "rebalance_days": 0,
+                    "total_intents": 0,
+                    "mean_two_sided_turnover": 0.0,
+                    "buy_rank_limit": cfg.buy_rank_limit,
+                    "hold_rank_limit": cfg.hold_rank_limit,
+                    "weighting_method": cfg.weighting_method,
+                    "use_regime_scaler": cfg.use_regime_scaler,
+                    "exposure_log": [],
+                    "factor_gate_report": gate_report,
+                    "combine_report": {},
+                }
+            masked_frames: dict[str, pl.DataFrame] = {}
+            for fspec in cfg.combine_config.factors:
+                if factor_frames is not None and fspec.factor_id in factor_frames:
+                    raw_f = factor_frames[fspec.factor_id]
+                else:
+                    loader_prov = prov if prov is not None else QdcDuckDbPanelProvider()
+                    raw_f = load_factor_values(
+                        fspec.factor_id,
+                        version=fspec.factor_version,
+                        config=loader_prov.config,
+                        start_date=start_date,
+                        end_date=end_date,
+                    )
+                if raw_f is None or raw_f.is_empty():
+                    masked_frames[fspec.factor_id] = raw_f
+                else:
+                    # Keep only post-gate surviving (trade_day, instrument_id) so eliminated tails
+                    # never enter cross-sectional z-score / orthogonalization / composite ranking.
+                    masked_frames[fspec.factor_id] = raw_f.join(
+                        gate_keys_df, on=["trade_day", "instrument_id"], how="inner"
+                    )
+            eff_factor_frames = masked_frames
+
         comp_df, combine_report = combine_factors(
             cfg.combine_config,
             provider=prov,
             panel=panel,
-            factor_frames=factor_frames,
+            factor_frames=eff_factor_frames,
             start_date=start_date,
             end_date=end_date,
             universe_id=cfg.universe_id,
         )
         scored_panel = panel.join(comp_df, on=["trade_day", "instrument_id"], how="left")
+        if gate_keys_df is not None:
+            scored_panel = scored_panel.join(
+                gate_keys_df.with_columns(pl.lit(True).alias("_factor_gate_passed")),
+                on=["trade_day", "instrument_id"],
+                how="left",
+            ).with_columns(pl.col("_factor_gate_passed").fill_null(False))
 
         trade_days = sorted(scored_panel["trade_day"].unique().to_list())
         rebal_days = select_rebalance_days(trade_days, cfg.rebalance_freq)
@@ -792,6 +1017,7 @@ class DeclarativeStrategy:
             "weighting_method": cfg.weighting_method,
             "use_regime_scaler": cfg.use_regime_scaler,
             "exposure_log": exposure_log,
+            "factor_gate_report": gate_report,
             "combine_report": {
                 "method": combine_report.get("method"),
                 "orthogonalize": combine_report.get("orthogonalize"),

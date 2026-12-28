@@ -102,17 +102,44 @@ def register_declarative_strategy(
     try:
         version = _next_strategy_version(conn, sid)
 
-        # Resolve upstream factor versions (from explicit spec or active_version in quant_factor_v1)
+        # Resolve upstream factor versions (from combine_config.factors + factor_gates)
         upstream_factors: list[dict[str, str]] = []
+        seen_upstream: set[tuple[str, str, str]] = set()
+
+        def _resolve_fver(fid: str, explicit_ver: str | None) -> str:
+            if explicit_ver:
+                return explicit_ver
+            row = conn.execute(
+                "SELECT active_version FROM quant_factor_v1 WHERE factor_id = ?",
+                (fid,),
+            ).fetchone()
+            return str(row["active_version"]) if (row and row["active_version"]) else "v1"
+
         for fspec in cfg_obj.combine_config.factors:
-            fver = fspec.factor_version
-            if not fver:
-                row = conn.execute(
-                    "SELECT active_version FROM quant_factor_v1 WHERE factor_id = ?",
-                    (fspec.factor_id,),
-                ).fetchone()
-                fver = str(row["active_version"]) if (row and row["active_version"]) else "v1"
-            upstream_factors.append({"factor_id": fspec.factor_id, "version": fver})
+            fver = _resolve_fver(fspec.factor_id, fspec.factor_version)
+            key = (fspec.factor_id, fver, "combine")
+            if key not in seen_upstream:
+                seen_upstream.add(key)
+                upstream_factors.append({"factor_id": fspec.factor_id, "version": fver})
+
+        gate_upstream_factors: list[dict[str, Any]] = []
+        for gspec in cfg_obj.factor_gates:
+            gver = _resolve_fver(gspec.factor_id, gspec.factor_version)
+            gate_upstream_factors.append(
+                {
+                    "factor_id": gspec.factor_id,
+                    "version": gver,
+                    "direction": gspec.direction,
+                    "drop_bottom_pct": gspec.drop_bottom_pct,
+                    "nan_policy": gspec.nan_policy,
+                }
+            )
+            key = (gspec.factor_id, gver, "factor_gate")
+            if key not in seen_upstream:
+                seen_upstream.add(key)
+                upstream_factors.append(
+                    {"factor_id": gspec.factor_id, "version": gver, "usage": "factor_gate"}
+                )
 
         conn.execute(
             """
@@ -162,6 +189,8 @@ def register_declarative_strategy(
 
         # Auto-write DAG lineage edges: Data -> Factor -> Strategy and Universe -> Strategy
         for uf in upstream_factors:
+            if uf.get("usage") == "factor_gate":
+                continue
             record_lineage_edge(
                 upstream_kind="data_panel",
                 upstream_id="pit_panels",
@@ -181,6 +210,34 @@ def register_declarative_strategy(
                 downstream_version=version,
                 relation_type="uses_factor",
                 meta={"combine_method": cfg_obj.combine_config.method},
+                conn=conn,
+            )
+
+        for gf in gate_upstream_factors:
+            record_lineage_edge(
+                upstream_kind="data_panel",
+                upstream_id="pit_panels",
+                upstream_version="daily",
+                downstream_kind="factor",
+                downstream_id=gf["factor_id"],
+                downstream_version=gf["version"],
+                relation_type="feeds_factor",
+                conn=conn,
+            )
+            record_lineage_edge(
+                upstream_kind="factor",
+                upstream_id=gf["factor_id"],
+                upstream_version=gf["version"],
+                downstream_kind="strategy",
+                downstream_id=sid,
+                downstream_version=version,
+                relation_type="gates_factor",
+                meta={
+                    "usage": "factor_gate",
+                    "direction": gf["direction"],
+                    "drop_bottom_pct": gf["drop_bottom_pct"],
+                    "nan_policy": gf["nan_policy"],
+                },
                 conn=conn,
             )
 
