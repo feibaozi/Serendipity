@@ -684,7 +684,12 @@ def _load_futures_series(variety: str, qcfg: QuantStudioConfig, start_date: str,
     """Load real main contract mapping + contract settle prices + spot basis from read-only QDCData."""
     bars_dir = qcfg.qdc_root / "cn_futures_1d" / "bars" / "full"
     map_p = qcfg.qdc_root / "cn_futures_1m" / "main_map" / "full" / "all.parquet"
-    files = sorted(bars_dir.glob("2026*.parquet")) or sorted(bars_dir.glob("*.parquet"))[-2:]
+    all_files = sorted(bars_dir.glob("*.parquet"))
+    y0 = int(start_date[:4]) if start_date and start_date[:4].isdigit() else 1990
+    y1 = int(end_date[:4]) if end_date and end_date[:4].isdigit() else 2100
+    files = [p for p in all_files if p.stem[:4].isdigit() and y0 <= int(p.stem[:4]) <= y1]
+    if not files:
+        files = sorted(bars_dir.glob("2026*.parquet")) or all_files[-2:]
     if not files:
         raise FileNotFoundError(f"No futures bars parquet under {bars_dir}")
     glob_list = "[" + ",".join(f"'{p.as_posix()}'" for p in files) + "]"
