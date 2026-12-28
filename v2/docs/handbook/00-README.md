@@ -1,7 +1,7 @@
 # Serendipity V2 系统设计与接手手册（Handbook）
 
 > **状态**：当前权威基线（静动分离版）  
-> **建立与核对日期**：2026-12-09 建立 · **2026-12-28 同步至 `v3.0-serendipity-os` 及盘面总控 M1-P1~P4 / 全站导航历史与保活 `N0–N4` / QDC 深度玻璃箱与外部参考 `E0–E7` + `EG1` / 前端空间排版 `L0–L6` / 研究所级终端 `R1–R6` / 通用多标的对比 `C1–C6` / 专业金融图表体系 `V1–V8` / 多日连续分时与分时多标的叠加 `M1–M4` / 量化工作坊 0-LLM 体检结论卡 `QU1–QU4` / 一键单因子全维度体检与全因子赛马 `QD1–QD4` / 量化机构级评测严谨性与组合升级 `QR1–QR6` / 因子角色分层、入库固化体检档案与 AI 全链路副驾闭环 `QF1–QF6` 基线**  
+> **建立与核对日期**：2026-12-09 建立 · **2026-12-29 同步至 `v3.0-serendipity-os` 及盘面总控 M1-P1~P4 / 全站导航历史与保活 `N0–N4` / QDC 深度玻璃箱与外部参考 `E0–E7` + `EG1` / 前端空间排版 `L0–L6` / 研究所级终端 `R1–R6` / 通用多标的对比 `C1–C6` / 专业金融图表体系 `V1–V8` / 多日连续分时与分时多标的叠加 `M1–M4` / 量化工作坊 0-LLM 体检结论卡 `QU1–QU4` / 一键单因子全维度体检与全因子赛马 `QD1–QD4` / 量化机构级评测严谨性与组合升级 `QR1–QR6` / 因子角色分层、入库固化体检档案与 AI 全链路副驾闭环 `QF1–QF6` / 自适应客观评价体系与 A 股历史剧本档案馆 `AE1–AE5` 基线**  
 > **核对方式**：全仓源码静态审计（`v2/backend/`、`v2/frontend/`、`v2/db/schema_app_core.sql`、`scripts/obsidian_market/`、`config/`）+ 既有权威设计/SOP/合同/进度页交叉核验；**未读取 `.env` 密钥、未修改业务代码/数据库、未发起外部请求或模型调用**。  
 > **适用边界**：本套文档是面向后续接手开发与架构演进的**单一事实清晰视图**；不替代用户的具体授权审批，也不改写 `v2/docs/audits/` 与 `v2/docs/evidence/` 中的原始审计证据。
 
@@ -43,7 +43,7 @@
 |---|---|---|---|
 | 00 | [00-README.md](00-README.md) | 总导航、阅读路径与维护约定 | 仅结构变动时 |
 | 01 | [01-project-overview.md](01-project-overview.md) | 项目设计初衷、解决的问题、预期效果、总架构、数据层总览与九大模块全景 | 架构演进时 |
-| 02 | [02-data-layer-and-apis.md](02-data-layer-and-apis.md) | 数据层架构（D 盘统一双库 `qdc_market.sqlite` 9 域 + `serendipity_app.sqlite` `89` 核心表/`74` 兼容表 + `market_cockpit.sqlite` `6` 表 + `quant_lake/` 5 年 PIT 列式湖/ETF 被动流/微观结构）、铺设标准、默认 `392` 活跃 API 清单与异常处理标准 | Schema/合同/接口变更时 |
+| 02 | [02-data-layer-and-apis.md](02-data-layer-and-apis.md) | 数据层架构（D 盘统一双库 `qdc_market.sqlite` 9 域 + `serendipity_app.sqlite` `89` 核心表/`74` 兼容表 + `market_cockpit.sqlite` `6` 表 + `quant_lake/` 5 年 PIT 列式湖/ETF 被动流/微观结构）、铺设标准、默认 `396` 活跃 API 清单与异常处理标准 | Schema/合同/接口变更时 |
 | 03 | [03-end-to-end-flows.md](03-end-to-end-flows.md) | 7 条跨模块核心端到端业务链路时序/流程图（含 ADR-22 `06 外部参考` 与 4 类主体人工气泡闭环），明确标出当前真实边界 | 链路打通或改道时 |
 | 04 | [04-decisions-and-glossary.md](04-decisions-and-glossary.md) | 已拍板架构决议录（ADR-01~ADR-22）与核心术语表（三时间、局部缺失、评分、权限、统一 LLM 凭证、量化与玻璃箱/外部参考解耦口径） | 新拍板口径时 |
 | 05 | [05-status-and-gaps.md](05-status-and-gaps.md) | **唯一动态台账（精简版）**：全模块实现度矩阵、正式启用边界、真实缺口清单、旧文档冲突修正与黄金里程碑索引 | **每次施工后更新** |
@@ -61,7 +61,7 @@
 | M6 | [modules/06-obsidian-knowledge.md](modules/06-obsidian-knowledge.md) | Obsidian 个人知识主库、动态/固定图表、手动剪藏与前端纯剪贴板卡片（含 4 类主体个人备注与气泡富集） | 模块设计/缺口变动时 |
 | M7 | [modules/07-visual-and-admin.md](modules/07-visual-and-admin.md) | 可视化工作台（3D/2D 图谱与实时流水线）、全站导航历史/Keep-Alive/后台任务中心与系统管理/DPAPI 统一 LLM 凭证 | 模块设计/缺口变动时 |
 | M8 | [modules/08-cloud-and-runtime.md](modules/08-cloud-and-runtime.md) | 本地多运行环境、脚本工具链与个人云端部署规划（C0–C8） | 环境/部署推进时 |
-| M9 | [modules/09-quant-studio.md](modules/09-quant-studio.md) | 独立量化工作坊（`/?view=quant`）：PIT 数据湖、26 开箱 PIT 因子（四类角色分层 + 0-LLM 入库固化体检档案 + PIT 水印过期检测）、微观结构 6 特征蒸馏、183 维防换皮正交照妖镜、极值跳 `1m` 分时、纯前端 0-LLM 四页双层体检结论卡、Tab 3 排座次/排雷闸门（`factor_gates`）双槽分流、因子候选篮与跨 Tab 流水线直通、`04` 个股/多标的对比双联动、双引擎/多资产回测、AI 全链路副驾（档案师/策略架构师/投委会结构化改版补丁/Paper-to-Factor 一条龙）与盘后模拟盘 | 模块设计/缺口变动时 |
+| M9 | [modules/09-quant-studio.md](modules/09-quant-studio.md) | 独立量化工作坊（`/?view=quant`）：PIT 数据湖、26 开箱 PIT 因子（四类角色分层 + 0-LLM 入库固化体检档案 + PIT 水印过期检测）、微观结构 6 特征蒸馏、183 维防换皮正交照妖镜、极值跳 `1m` 分时、纯前端 0-LLM 四页双层体检结论卡（含 `AE1–AE5` Adaptive Verdict v2 核心/卫星双轨动态标尺、A 股 9 主周期 + 3 压力窗历史剧本档案馆、反向剧本选将榜、精选组合互补雷达与一键定向区间回测）、Tab 3 排座次/排雷闸门（`factor_gates`）双槽分流与策略角色徽章、因子候选篮与跨 Tab 流水线直通、`04` 个股/多标的对比双联动、双引擎/多资产回测、AI 全链路副驾与盘后模拟盘 | 模块设计/缺口变动时 |
 | M10 | [modules/10-data-layer-schema-dictionary.md](modules/10-data-layer-schema-dictionary.md) | **数据层架构与全库表字段字典**：四层存储全景、三库 116 张活跃表逐表全字段/主键/索引字典（含 `R4` `user_research_note_v1.thesis_json`、`user_catalyst_event_v1`、`C1` `user_compare_preset_v1` 与 `V1` `user_chart_drawing_v1`）、`quant_lake/` 100 列 PIT 与 69 活跃 QDCData SKU 血缘、74 张兼容表精简索引 | Schema/存储变更时 |
 | M11 | [modules/11-metrics-and-glassbox-handbook.md](modules/11-metrics-and-glassbox-handbook.md) | **全模块数据类型、投研解读与玻璃箱计算方法手册**：6 大主战区核心指标统一五段式卡片（数据源、精确数学公式、高低/背离解读、局限红线、源码路径与真实代入算例） | 指标/算法变更时 |
 

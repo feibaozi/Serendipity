@@ -340,6 +340,18 @@
   - AI 因子档案师（1–10 因子打包写入永久缓存 `ai_memo`）、AI 策略架构师（`< 8 KB` 固化档案压缩 + `DeclarativeStrategyConfig.model_validate` 白名单消毒生成排座次 + `factor_gates` 草案）、投委会 Postmortem 输出结构化 `suggested_config_patch` 一键带入 Tab 3 生成新版策略（绝不覆盖旧策略）。
 - **⑤ 源码位置**：[factor_dossier.py](../../../backend/app/quant_studio/factor_dossier.py) · [declarative_strategy.py](../../../backend/app/quant_studio/declarative_strategy.py) · [copilot_factor_dossier.py](../../../backend/app/quant_studio/copilot_factor_dossier.py) · [copilot_strategy_architect.py](../../../backend/app/quant_studio/copilot_strategy_architect.py) · [CopilotStrategyArchitectDrawer.tsx](../../../frontend/src/features/quant/CopilotStrategyArchitectDrawer.tsx)
 
+### 5.9 自适应客观评价体系（Adaptive Verdict v2）与 A 股历史剧本档案馆（`AE1–AE5`）
+- **① A 股 10 年历史剧本档案馆（`regime_archive.py`）**：
+  - 固化 **9 段连续无重叠主周期剧本（`R01–R09`，`2017-01-03 ~ 2026-12-25`）** 与 **3 段极端压力/脉冲窗（`S01` 2020 疫情休克、`S02` 2024 微盘踩踏、`S03` 2024.924 踏空脉冲）**；只读加载 `QDCData/cn_index_1d/full`（或 `qdc_market.sqlite` `index_daily`）计算四大宽基（`000300 / 000905 / 000852 / 399006`）区间收益、最大回撤、大小盘差 `small_minus_large`、沪深 300 波动率与日均成交额（缺数返 `None` 严守 ADR-02）；
+  - 用户自定义区间与复盘学习笔记原子持久化至 `quant_lake/regime_archive_user.json`（零 DDL 迁移，内置剧本禁止改起止日或删除 `409`）；`rank_strategies_on_regime` 只读扫描全库已完成回测 `equity.parquet` 排出该剧本下的实战选将榜。
+- **② 相对基准动态标尺、双窗切片与精选组合互补雷达（`adaptive_eval.py`）**：
+  - 同期基准对照输出 `drawdown_ratio` $= \frac{|\text{strategy\_max\_dd}|}{\max(|\text{benchmark\_max\_dd}|, 0.01)}$、`sharpe_delta`、`calmar_delta` 与 `positive_year_ratio`；对全库剧本逐一给出客观通关等级（`excel / pass / weak / fail`）；
+  - 双窗切片同步核算 `modern_era_2019_plus`（注册制时代 `R03–R09`）与 `guojiutiao_era_2024_plus`（新国九条时代 `R07–R09`），并强制附带 `full_period_stress`（全周期最大回撤、2019 前最大回撤、最痛年份与最痛剧本）；
+  - 精选组合互补雷达只读比对 `validated / production_paper` 精选旗舰与核心腿的相关系数及 **20% 混仓** `marginal_sharpe_delta` / `marginal_dd_delta`，输出 `high_diversifier / moderate_complement / redundant_overlap / dilutive`。
+- **③ Adaptive Verdict v2 双轨判定（`quantVerdictEngine.ts`）**：
+  - 先查 **4 条不可妥协底线**（`vectorized` 封顶观察、受阻率 `> 25%` 或年化换手 `> 3000%` 红牌、`DSR < 35%` 红牌、OOS `≥ 120` 日且 `oos_sharpe < -0.20 & oos_excess < -5%` 红牌），再按 **`🛡️ 核心压舱石（全周期主考）`** 与 **`🎯 卫星战术（2019+ 现代窗主考 + 全周期回撤 > 30% 强制顶部橙色披露条）`** 双轨动态判定。
+- **⑤ 源码位置**：[regime_archive.py](../../../backend/app/quant_studio/regime_archive.py) · [adaptive_eval.py](../../../backend/app/quant_studio/adaptive_eval.py) · [quantVerdictEngine.ts](../../../frontend/src/features/quant/quantVerdictEngine.ts) · [BacktestAdaptiveEvalCard.tsx](../../../frontend/src/features/quant/BacktestAdaptiveEvalCard.tsx) · [MarketRegimeArchivePanel.tsx](../../../frontend/src/features/quant/MarketRegimeArchivePanel.tsx)
+
 ---
 
 ## 六、06 外部参考与 4 类主体人工备注气泡
