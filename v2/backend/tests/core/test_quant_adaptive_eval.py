@@ -393,7 +393,20 @@ def test_ae2_benchmark_comparison_era_divergence_portrait_and_complementarity(
 
     portrait_sat = build_scenario_portrait(
         historical_regime_scores=hrs_sat,
-        regime_breakdown=[{"label": "主升", "trading_days": 200, "sharpe": 1.4, "annual_return": 0.28}],
+        regime_breakdown=[
+            {
+                "regime_label": "主升环境",
+                "trading_days": 200,
+                "strategy_annual_return": 0.28,
+                "excess_annual_return": 0.14,
+            },
+            {
+                "regime_label": "退潮环境",
+                "trading_days": 120,
+                "strategy_annual_return": -0.18,
+                "excess_annual_return": -0.11,
+            },
+        ],
         era_slices=es_sat,
         benchmark_comparison=bc_sat,
     )
@@ -401,6 +414,8 @@ def test_ae2_benchmark_comparison_era_divergence_portrait_and_complementarity(
     assert portrait_sat["era_divergence_note"] is not None
     assert "2019年前" in portrait_sat["era_divergence_note"]
     assert len(portrait_sat["proven_regime_badges"]) >= 1
+    assert "主升环境" in portrait_sat["best_regimes"]
+    assert "退潮环境" in portrait_sat["weak_regimes"]
 
     # 3. Curated portfolio complementarity radar
     comp_div = compute_portfolio_complementarity(
@@ -416,11 +431,32 @@ def test_ae2_benchmark_comparison_era_divergence_portrait_and_complementarity(
     assert comp_div["marginal_sharpe_delta"] is not None and comp_div["marginal_sharpe_delta"] > 0.0
     assert comp_div["verdict"] in ("high_diversifier", "moderate_complement")
 
+    # 3b. Flagship Multi-Pod inspecting itself against its own child pods -> flagship_self (never redundant_overlap)
+    _insert_strategy_and_run(
+        cfg,
+        strategy_id="strat_child_leg",
+        name="旗舰子腿",
+        status="validated",
+        run_id="bt_child_leg",
+        eq_df=eq_core,
+        strategy_kind="declarative",
+    )
+    comp_self = compute_portfolio_complementarity(
+        eq_core,
+        current_run_id="bt_mp_flagship",
+        current_strategy_id="mp_flagship_core",
+        current_pod_run_ids=["bt_child_leg"],
+        quant_config=cfg,
+    )
+    assert comp_self["verdict"] == "flagship_self"
+    assert "旗舰基准" in comp_self["verdict_label"]
+    assert len(comp_self["peers"]) >= 1
+
     # 4. Reverse strategy leaderboard on R02 (2018 bear): core flagship beats satellite
     lb = rank_strategies_on_regime("R02_2018_tradewar_bear", sort_by="sharpe", quant_config=cfg)
     assert lb["writes_performed"] is False
     assert lb["llm_calls"] == 0
-    assert lb["count"] == 3
+    assert lb["count"] == 4
     ids_ordered = [x["strategy_id"] for x in lb["items"]]
     assert ids_ordered.index("mp_flagship_core") < ids_ordered.index("strat_sat_smallcap")
 

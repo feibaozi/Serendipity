@@ -613,18 +613,41 @@ export function evaluateBacktestVerdict(
 
   const metrics: Record<string, MetricBenchmarkEval> = {};
 
+  const hasAdaptiveBench = bc?.has_real_benchmark === true;
+
   metrics.annual_excess_return = {
     key: 'annual_excess_return',
     label: '年化超额收益',
     formattedValue: fmtSignedPct(annExcess, 2),
     level:
-      annExcess == null ? 'neutral' : annExcess >= 0.08 ? 'good' : annExcess >= 0.02 ? 'warn' : 'bad',
-    referenceRange: '≥ +8% 达标 · +2%~+8% 观察 · < +2% 偏弱',
+      annExcess == null
+        ? 'neutral'
+        : hasAdaptiveBench
+          ? annExcess >= 0.04
+            ? 'good'
+            : annExcess >= 0.0
+              ? 'warn'
+              : 'bad'
+          : annExcess >= 0.08
+            ? 'good'
+            : annExcess >= 0.02
+              ? 'warn'
+              : 'bad',
+    referenceRange: hasAdaptiveBench
+      ? 'A股实战：≥ +4% 达标 · 0%~+4% 观察 · < 0% 跑输基准'
+      : '≥ +8% 达标 · +2%~+8% 观察 · < +2% 偏弱',
     plainHint: '跑赢所选基准指数（如沪深300/中证500）的年化超额幅度',
   };
 
-  const sharpeGood = effectiveProfile === 'multi_asset' ? 1.0 : 1.2;
-  const sharpeWarn = effectiveProfile === 'multi_asset' ? 0.5 : 0.6;
+  const sharpeGood = hasAdaptiveBench ? 0.70 : effectiveProfile === 'multi_asset' ? 1.0 : 1.2;
+  const sharpeWarn = hasAdaptiveBench ? 0.45 : effectiveProfile === 'multi_asset' ? 0.5 : 0.6;
+  const sharpeAdaptiveGood =
+    sharpe != null &&
+    (sharpe >= 0.70 ||
+      (sharpe >= 0.45 && sharpeDelta != null && sharpeDelta >= 0.35) ||
+      (effectiveProfile === 'index_enhancement' && sharpeDelta != null && sharpeDelta >= 0.35));
+  const sharpeAdaptiveWarn =
+    sharpe != null && (sharpe >= 0.25 || (sharpeDelta != null && sharpeDelta >= 0.15));
   metrics.sharpe_annual = {
     key: 'sharpe_annual',
     label: '年化夏普比率（扣 r_f）',
@@ -632,40 +655,98 @@ export function evaluateBacktestVerdict(
     level:
       sharpe == null
         ? 'neutral'
-        : effectiveProfile === 'index_enhancement'
-          ? sharpe >= 0.8
+        : hasAdaptiveBench
+          ? sharpeAdaptiveGood
             ? 'good'
-            : 'warn'
-          : sharpe >= sharpeGood
-            ? 'good'
-            : sharpe >= sharpeWarn
+            : sharpeAdaptiveWarn
               ? 'warn'
-              : 'bad',
-    referenceRange:
-      effectiveProfile === 'index_enhancement'
+              : 'bad'
+          : effectiveProfile === 'index_enhancement'
+            ? sharpe >= 0.8
+              ? 'good'
+              : 'warn'
+            : sharpe >= sharpeGood
+              ? 'good'
+              : sharpe >= sharpeWarn
+                ? 'warn'
+                : 'bad',
+    referenceRange: hasAdaptiveBench
+      ? 'A股实战：≥ 0.45 且相对基准 Δ≥+0.35 达标（≥ 0.70 优秀）'
+      : effectiveProfile === 'index_enhancement'
         ? '指增参考：受大盘贝塔影响，核心看超额与 IR'
         : `≥ ${sharpeGood.toFixed(2)} 达标 · ${sharpeWarn.toFixed(2)}~${sharpeGood.toFixed(2)} 观察 · < ${sharpeWarn.toFixed(2)} 偏低`,
-    plainHint: '扣除无风险利率后的风险调整收益，衡量每单位总波动换取的回报',
+    plainHint: '扣除无风险利率后的风险调整收益，结合同期基准夏普增量综合评估',
   };
 
   metrics.information_ratio = {
     key: 'information_ratio',
     label: '信息比率（IR）',
     formattedValue: fmtNum(ir, 2),
-    level: ir == null ? 'neutral' : ir >= 0.8 ? 'good' : ir >= 0.4 ? 'warn' : 'bad',
-    referenceRange: '≥ 0.80 达标 · 0.40~0.80 观察 · < 0.40 偏弱',
+    level:
+      ir == null
+        ? 'neutral'
+        : hasAdaptiveBench
+          ? ir >= 0.45
+            ? 'good'
+            : ir >= 0.20
+              ? 'warn'
+              : 'bad'
+          : ir >= 0.8
+            ? 'good'
+            : ir >= 0.4
+              ? 'warn'
+              : 'bad',
+    referenceRange: hasAdaptiveBench
+      ? 'A股实战：≥ 0.45 达标 · 0.20~0.45 观察 · < 0.20 偏弱'
+      : '≥ 0.80 达标 · 0.40~0.80 观察 · < 0.40 偏弱',
     plainHint: '超额收益 ÷ 跟踪误差，衡量稳定持续跑赢基准的能力',
   };
 
-  const ddGood = effectiveProfile === 'multi_asset' ? 0.12 : effectiveProfile === 'absolute_return' ? 0.15 : 0.22;
-  const ddWarn = effectiveProfile === 'multi_asset' ? 0.20 : effectiveProfile === 'absolute_return' ? 0.25 : 0.35;
+  const ddGood = hasAdaptiveBench
+    ? effectiveProfile === 'index_enhancement'
+      ? 0.25
+      : 0.20
+    : effectiveProfile === 'multi_asset'
+      ? 0.12
+      : effectiveProfile === 'absolute_return'
+        ? 0.15
+        : 0.22;
+  const ddWarn = hasAdaptiveBench
+    ? 0.35
+    : effectiveProfile === 'multi_asset'
+      ? 0.20
+      : effectiveProfile === 'absolute_return'
+        ? 0.25
+        : 0.35;
+  const ddAdaptiveGood =
+    maxDdAbs != null &&
+    ((ddRatio != null && ddRatio <= (effectiveProfile === 'index_enhancement' ? 0.85 : 0.65)) ||
+      maxDdAbs <= ddGood);
+  const ddAdaptiveWarn =
+    maxDdAbs != null &&
+    ((ddRatio != null && ddRatio <= 0.95) || maxDdAbs <= ddWarn);
   metrics.max_drawdown = {
     key: 'max_drawdown',
     label: '最大回撤',
     formattedValue: maxDdAbs != null ? `-${(maxDdAbs * 100).toFixed(2)}%` : '缺失/待计算',
-    level: maxDdAbs == null ? 'neutral' : maxDdAbs <= ddGood ? 'good' : maxDdAbs <= ddWarn ? 'warn' : 'bad',
-    referenceRange: `≤ ${(ddGood * 100).toFixed(0)}% 优良 · ${(ddGood * 100).toFixed(0)}%~${(ddWarn * 100).toFixed(0)}% 观察 · > ${(ddWarn * 100).toFixed(0)}% 高风险`,
-    plainHint: '历史上从最高点到最低点的最痛跌幅',
+    level:
+      maxDdAbs == null
+        ? 'neutral'
+        : hasAdaptiveBench
+          ? ddAdaptiveGood
+            ? 'good'
+            : ddAdaptiveWarn
+              ? 'warn'
+              : 'bad'
+          : maxDdAbs <= ddGood
+            ? 'good'
+            : maxDdAbs <= ddWarn
+              ? 'warn'
+              : 'bad',
+    referenceRange: hasAdaptiveBench
+      ? `相对基准 ≤ ${effectiveProfile === 'index_enhancement' ? '0.85×' : '0.65×'} 或 ≤ ${(ddGood * 100).toFixed(0)}% 优良 · ≤ 0.95× 观察`
+      : `≤ ${(ddGood * 100).toFixed(0)}% 优良 · ${(ddGood * 100).toFixed(0)}%~${(ddWarn * 100).toFixed(0)}% 观察 · > ${(ddWarn * 100).toFixed(0)}% 高风险`,
+    plainHint: '历史上从最高点到最低点的最痛跌幅，结合同期基准回撤压降比综合评估',
   };
 
   if (excMaxDdAbs != null) {
@@ -773,16 +854,30 @@ export function evaluateBacktestVerdict(
   if (annExcess != null && annExcess <= 0 && effectiveProfile !== 'absolute_return') {
     warnings.push(`年化超额收益 ${fmtSignedPct(annExcess, 2)} ≤ 0%，未能跑赢基准`);
   }
-  if (sharpe != null && sharpe < 0.5 && effectiveProfile !== 'index_enhancement') {
-    warnings.push(`年化夏普 ${sharpe.toFixed(2)} < 0.50，风险收益比偏低`);
+  if (sharpe != null && effectiveProfile !== 'index_enhancement') {
+    if (hasAdaptiveBench) {
+      if (!sharpeAdaptiveGood && sharpe < 0.45) {
+        warnings.push(`年化夏普 ${sharpe.toFixed(2)} < 0.45，风险收益比偏低`);
+      }
+    } else if (sharpe < 0.5) {
+      warnings.push(`年化夏普 ${sharpe.toFixed(2)} < 0.50，风险收益比偏低`);
+    }
   }
-  if (effectiveProfile === 'index_enhancement' && excMaxDdAbs != null && excMaxDdAbs > 0.15) {
-    warnings.push(`超额最大回撤 -${(excMaxDdAbs * 100).toFixed(2)}% > 15%，相对基准阶段性跑输较深`);
+  if (effectiveProfile === 'index_enhancement' && excMaxDdAbs != null && excMaxDdAbs > 0.20) {
+    warnings.push(`超额最大回撤 -${(excMaxDdAbs * 100).toFixed(2)}% > 20%，相对基准阶段性跑输较深`);
   }
-  if (maxDdAbs != null && maxDdAbs > ddWarn && effectiveProfile !== 'index_enhancement') {
-    warnings.push(`最大回撤 -${(maxDdAbs * 100).toFixed(2)}% 超过 ${(ddWarn * 100).toFixed(0)}% 红线，实盘承受压力极大`);
-  } else if (maxDdAbs != null && maxDdAbs > ddGood) {
-    warnings.push(`最大回撤 -${(maxDdAbs * 100).toFixed(2)}% 偏高，建议启用市场温度计仓位缩放或收紧单票上限`);
+  if (maxDdAbs != null && effectiveProfile !== 'index_enhancement') {
+    if (hasAdaptiveBench) {
+      if (!ddAdaptiveGood && maxDdAbs > ddWarn) {
+        warnings.push(`最大回撤 -${(maxDdAbs * 100).toFixed(2)}% 超过 ${(ddWarn * 100).toFixed(0)}% 红线，实盘承受压力极大`);
+      } else if (!ddAdaptiveGood && maxDdAbs > ddGood) {
+        warnings.push(`最大回撤 -${(maxDdAbs * 100).toFixed(2)}% 偏高，建议启用市场温度计仓位缩放或收紧单票上限`);
+      }
+    } else if (maxDdAbs > ddWarn) {
+      warnings.push(`最大回撤 -${(maxDdAbs * 100).toFixed(2)}% 超过 ${(ddWarn * 100).toFixed(0)}% 红线，实盘承受压力极大`);
+    } else if (maxDdAbs > ddGood) {
+      warnings.push(`最大回撤 -${(maxDdAbs * 100).toFixed(2)}% 偏高，建议启用市场温度计仓位缩放或收紧单票上限`);
+    }
   }
   if (dsrProb != null && dsrProb < 0.5) {
     warnings.push(`DSR = ${fmtPct(dsrProb, 1)} < 50%，历史试参次数过多导致显著过拟合风险`);

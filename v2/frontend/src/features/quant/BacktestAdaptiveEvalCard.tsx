@@ -436,11 +436,13 @@ export const BacktestAdaptiveEvalCard: React.FC<BacktestAdaptiveEvalCardProps> =
                   style={{
                     fontSize: 10.5,
                     color:
-                      pc.verdict === 'high_diversifier'
-                        ? '#10b981'
-                        : pc.verdict === 'redundant_overlap'
-                          ? '#d97706'
-                          : 'var(--fg-secondary)',
+                      pc.verdict === 'flagship_self'
+                        ? 'var(--accent)'
+                        : pc.verdict === 'high_diversifier'
+                          ? '#10b981'
+                          : pc.verdict === 'redundant_overlap'
+                            ? '#d97706'
+                            : 'var(--fg-secondary)',
                   }}
                 >
                   {pc.verdict_label}

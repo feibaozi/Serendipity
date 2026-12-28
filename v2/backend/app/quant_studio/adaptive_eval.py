@@ -571,22 +571,46 @@ def build_scenario_portrait(
             x for x in regime_breakdown
             if isinstance(x, dict) and int(x.get("trading_days") or 0) >= 10
         ]
-        sorted_rb = sorted(
-            valid_rb,
-            key=lambda x: float(x.get("sharpe") if x.get("sharpe") is not None else (x.get("annual_return") or 0.0)),
-            reverse=True,
-        )
+
+        def _rb_score(x: dict[str, Any]) -> float:
+            if x.get("sharpe") is not None:
+                return float(x["sharpe"])
+            if x.get("excess_annual_return") is not None:
+                return float(x["excess_annual_return"])
+            if x.get("strategy_annual_return") is not None:
+                return float(x["strategy_annual_return"])
+            return float(x.get("annual_return") or 0.0)
+
+        sorted_rb = sorted(valid_rb, key=_rb_score, reverse=True)
         for item in sorted_rb:
-            label = str(item.get("label") or item.get("regime") or "")
-            sh = float(item.get("sharpe") or 0.0)
-            ar = float(item.get("annual_return") or 0.0)
+            label = str(item.get("regime_label") or item.get("label") or item.get("regime") or "").strip()
+            sh = float(item["sharpe"]) if item.get("sharpe") is not None else None
+            ar_raw = (
+                item.get("strategy_annual_return")
+                if item.get("strategy_annual_return") is not None
+                else item.get("annual_return")
+            )
+            ar = float(ar_raw) if ar_raw is not None else 0.0
+            exc = float(item["excess_annual_return"]) if item.get("excess_annual_return") is not None else 0.0
             if not label:
                 continue
-            if sh >= 0.5 or ar >= 0.08:
-                if len(best_therm) < 2:
+            if (sh is not None and sh >= 0.5) or ar >= 0.08 or exc >= 0.06:
+                if len(best_therm) < 2 and label not in best_therm:
                     best_therm.append(label)
-            elif sh < 0.0 or ar < -0.05:
-                if len(weak_therm) < 2:
+        for item in reversed(sorted_rb):
+            label = str(item.get("regime_label") or item.get("label") or item.get("regime") or "").strip()
+            sh = float(item["sharpe"]) if item.get("sharpe") is not None else None
+            ar_raw = (
+                item.get("strategy_annual_return")
+                if item.get("strategy_annual_return") is not None
+                else item.get("annual_return")
+            )
+            ar = float(ar_raw) if ar_raw is not None else 0.0
+            exc = float(item["excess_annual_return"]) if item.get("excess_annual_return") is not None else 0.0
+            if not label or label in best_therm:
+                continue
+            if (sh is not None and sh < 0.0) or (ar < -0.05 and exc <= 0.0) or exc < -0.08:
+                if len(weak_therm) < 2 and label not in weak_therm:
                     weak_therm.append(label)
 
     # Determine suggested_role
@@ -704,6 +728,7 @@ def compute_portfolio_complementarity(
     *,
     current_run_id: str | None = None,
     current_strategy_id: str | None = None,
+    current_pod_run_ids: list[str] | None = None,
     risk_free_rate: float = 0.02,
     blend_weight: float = 0.20,
     quant_config: QuantStudioConfig | None = None,
@@ -763,6 +788,19 @@ def compute_portfolio_complementarity(
         ).fetchall()
     finally:
         conn.close()
+
+    # Detect whether the inspected strategy is itself the curated flagship Multi-Pod
+    cur_is_flagship_mp = False
+    for row in rows:
+        if (
+            current_strategy_id
+            and str(row["strategy_id"]) == current_strategy_id
+            and str(row["strategy_kind"] or "") == "multi_pod"
+        ):
+            cur_is_flagship_mp = True
+            break
+
+    child_run_set = {str(x) for x in (current_pod_run_ids or []) if x}
 
     # Keep latest run per curated strategy (excluding current strategy)
     peers: list[dict[str, Any]] = []
@@ -877,6 +915,28 @@ def compute_portfolio_complementarity(
 
     valid_corrs = [float(p["correlation"]) for p in peers if p["correlation"] is not None]
     max_corr = round(max(valid_corrs), 4) if valid_corrs else None
+
+    if cur_is_flagship_mp:
+        # Inspecting the curated flagship Multi-Pod itself: do not mislabel as redundant with its own child pods
+        non_child_peers = [p for p in peers if str(p.get("run_id") or "") not in child_run_set]
+        if not non_child_peers:
+            return {
+                "verdict": "flagship_self",
+                "verdict_label": "👑 当前精选旗舰基准",
+                "flagship_strategy_id": current_strategy_id,
+                "flagship_strategy_name": None,
+                "blend_weight": blend_weight,
+                "marginal_sharpe_delta": None,
+                "marginal_dd_delta": None,
+                "max_correlation": max_corr,
+                "peers": peers,
+                "writes_performed": False,
+                "llm_calls": 0,
+            }
+        flagship_blend = non_child_peers[0]
+        nc_corrs = [float(p["correlation"]) for p in non_child_peers if p["correlation"] is not None]
+        max_corr = round(max(nc_corrs), 4) if nc_corrs else None
+
     fg_sh_delta = flagship_blend.get("marginal_sharpe_delta")
     fg_dd_delta = flagship_blend.get("marginal_dd_delta")
 
@@ -971,10 +1031,13 @@ def ensure_adaptive_eval_on_detail(
         )
 
     # Always compute complementarity live (curated validated/production_paper pool evolves)
+    raw_pod_ids = kpis.get("pod_run_ids")
+    pod_ids_list = [str(x) for x in raw_pod_ids] if isinstance(raw_pod_ids, list) else None
     kpis["portfolio_complementarity"] = compute_portfolio_complementarity(
         equity_df,
         current_run_id=str(detail_meta.get("run_id") or "") or None,
         current_strategy_id=str(detail_meta.get("strategy_id") or "") or None,
+        current_pod_run_ids=pod_ids_list,
         risk_free_rate=rf,
         quant_config=cfg,
     )

@@ -1232,7 +1232,14 @@ export interface QuantComplementarityPeer {
 }
 
 export interface QuantPortfolioComplementarity {
-  verdict: 'high_diversifier' | 'moderate_complement' | 'redundant_overlap' | 'dilutive' | 'no_flagship_reference' | 'insufficient_sample';
+  verdict:
+    | 'flagship_self'
+    | 'high_diversifier'
+    | 'moderate_complement'
+    | 'redundant_overlap'
+    | 'dilutive'
+    | 'no_flagship_reference'
+    | 'insufficient_sample';
   verdict_label: string;
   flagship_strategy_id: string | null;
   flagship_strategy_name: string | null;
