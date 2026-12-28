@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Archive,
   ArrowRight,
   Code2,
   Copy,
@@ -11,21 +12,25 @@ import {
   RefreshCw,
   Shield,
   Sparkles,
+  Star,
   Trash2,
   Wand2,
   X,
 } from 'lucide-react';
 import {
+  deleteQuantStrategy,
   dryRunQuantPythonSdk,
   fetchQuantFactors,
   fetchQuantStrategies,
   fetchQuantStrategyDetail,
   registerQuantPythonSdk,
   registerQuantStrategy,
+  updateQuantStrategyStatus,
   type CopilotStrategyArchitectResponse,
   type QuantDeclarativeStrategyConfig,
   type QuantFactorGateConfig,
   type QuantFactorListItem,
+  type QuantFactorStatus,
   type QuantLineageDag,
   type QuantStrategyDetail,
   type QuantStrategyListItem,
@@ -73,6 +78,10 @@ export function StrategyBuilderTab({
   const [loading, setLoading] = useState(true);
   const [selectedStrategyId, setSelectedStrategyId] = useState<string>('');
   const [detail, setDetail] = useState<QuantStrategyDetail | null>(null);
+  const [strategyGroupTab, setStrategyGroupTab] = useState<'curated' | 'experimental' | 'active' | 'archived'>('active');
+  const [strategyKindFilter, setStrategyKindFilter] = useState<'all' | 'declarative' | 'multi_pod' | 'python_event'>('all');
+  const [focusMultipodId, setFocusMultipodId] = useState<string | null>(null);
+  const [mpSyncTick, setMpSyncTick] = useState(0);
   const [sdkDrawerOpen, setSdkDrawerOpen] = useState(false);
   const [mlDrawerOpen, setMlDrawerOpen] = useState(false);
   const [architectDrawerOpen, setArchitectDrawerOpen] = useState(false);
@@ -1413,13 +1422,93 @@ export function StrategyBuilderTab({
 
       {/* Right Canvas: Strategy Library, Lineage DAG Summary, Frontier BL & Multi-Pod */}
       <div className="quant-canvas-stack" data-testid="quant-strategy-canvas">
+        {(() => {
+          const isCuratedStatus = (st: string) => st === 'validated' || st === 'production_paper';
+          const curatedCount = strategies.filter((s) => isCuratedStatus(s.status)).length;
+          const experimentalCount = strategies.filter((s) => s.status === 'testing' || s.status === 'draft').length;
+          const activeCount = strategies.filter((s) => s.status !== 'deprecated').length;
+          const archivedCount = strategies.filter((s) => s.status === 'deprecated').length;
+
+          const filteredStrategies = strategies.filter((s) => {
+            if (strategyGroupTab === 'curated' && !isCuratedStatus(s.status)) return false;
+            if (strategyGroupTab === 'experimental' && s.status !== 'testing' && s.status !== 'draft') return false;
+            if (strategyGroupTab === 'active' && s.status === 'deprecated') return false;
+            if (strategyGroupTab === 'archived' && s.status !== 'deprecated') return false;
+            if (strategyKindFilter !== 'all' && s.strategy_kind !== strategyKindFilter) return false;
+            return true;
+          });
+
+          const handleStatusChange = async (s: QuantStrategyListItem, targetStatus: QuantFactorStatus) => {
+            try {
+              const res = await updateQuantStrategyStatus(s.strategy_id, { status: targetStatus });
+              const labelMap: Record<QuantFactorStatus, string> = {
+                validated: '⭐ 成熟精选',
+                production_paper: '实盘模拟',
+                testing: '🧪 实验打磨中',
+                draft: '草稿',
+                deprecated: '🗄️ 已归档',
+              };
+              toast.success(`策略「${s.name}」已移入 ${labelMap[res.status]}`);
+              void loadList();
+            } catch (err) {
+              toast.error(err instanceof Error ? err.message : '更新策略状态失败');
+            }
+          };
+
+          const handleDeleteStrategy = async (s: QuantStrategyListItem) => {
+            const extra =
+              s.strategy_kind === 'multi_pod'
+                ? '（将同步清理对应 Multi-Pod 组合记录）'
+                : '（将同步清理历史回测运行与磁盘缓存，但永不删防过拟合试错账本）';
+            if (!window.confirm(`确认物理删除策略「${s.name}」(${s.strategy_id}) 吗？\n${extra}`)) {
+              return;
+            }
+            try {
+              await deleteQuantStrategy(s.strategy_id);
+              toast.success(`已删除策略「${s.name}」`);
+              if (selectedStrategyId === s.strategy_id) {
+                setSelectedStrategyId('');
+                setDetail(null);
+              }
+              setMpSyncTick((t) => t + 1);
+              void loadList();
+            } catch (err) {
+              toast.error(err instanceof Error ? err.message : '删除策略失败');
+            }
+          };
+
+          const handleJumpToMultipod = (s: QuantStrategyListItem) => {
+            const mpId =
+              s.multipod_summary?.multipod_id ||
+              (typeof s.source_metadata?.multipod_id === 'string' ? s.source_metadata.multipod_id : null) ||
+              (s.strategy_id.startsWith('mp_') ? s.strategy_id.slice(3) : null);
+            if (mpId) {
+              setFocusMultipodId(mpId);
+            }
+            const el = document.getElementById('quant-multipod-section');
+            el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          };
+
+          return (
         <div className="quant-section-card">
           <div className="quant-card-header">
             <div className="quant-card-title">
               <Cpu size={15} />
-              <span>策略版本库（{strategies.length} 个策略）</span>
+              <span>策略版本库（共 {strategies.length} 个 · 成熟精选 {curatedCount} 个）</span>
             </div>
             <div className="quant-toolbar">
+              <select
+                className="quant-select"
+                style={{ width: 132, height: 28, fontSize: 12 }}
+                value={strategyKindFilter}
+                onChange={(e) => setStrategyKindFilter(e.target.value as typeof strategyKindFilter)}
+                data-testid="quant-strategy-kind-filter"
+              >
+                <option value="all">全部类型</option>
+                <option value="declarative">声明式多因子</option>
+                <option value="multi_pod">Multi-Pod 组合</option>
+                <option value="python_event">Python SDK</option>
+              </select>
               <button type="button" className="quant-btn" onClick={() => void loadList()} disabled={loading}>
                 <RefreshCw size={13} />
                 <span>刷新</span>
@@ -1439,11 +1528,35 @@ export function StrategyBuilderTab({
             </div>
           </div>
 
+          {/* 4 Lifecycle Curation Group Tabs */}
+          <div className="quant-toolbar" style={{ marginBottom: 10, gap: 6, flexWrap: 'wrap' }} data-testid="quant-strategy-group-tabs">
+            {(
+              [
+                { key: 'curated', label: `⭐ 成熟精选 (${curatedCount})` },
+                { key: 'experimental', label: `🧪 实验打磨中 (${experimentalCount})` },
+                { key: 'active', label: `📦 全部活跃 (${activeCount})` },
+                { key: 'archived', label: `🗄️ 已归档 (${archivedCount})` },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                className={`quant-chip-btn ${strategyGroupTab === tab.key ? 'quant-chip-active' : ''}`}
+                onClick={() => setStrategyGroupTab(tab.key)}
+                data-testid={`quant-strategy-tab-${tab.key}`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
           {loading ? (
             <div className="quant-empty">加载策略库中…</div>
-          ) : strategies.length === 0 ? (
+          ) : filteredStrategies.length === 0 ? (
             <div className="quant-empty">
-              尚未注册策略。在左侧编辑器勾选因子并点击「冻结并注册策略版本」即可自动生成血缘 DAG。
+              {strategyGroupTab === 'curated'
+                ? '成熟精选分组暂无策略。可在「全部活跃」中点击任一已打磨成熟策略或 Multi-Pod 组合的「⭐ 精选」移入此分组。'
+                : '当前分组暂无匹配策略。'}
             </div>
           ) : (
             <div className="quant-table-wrap">
@@ -1452,75 +1565,166 @@ export function StrategyBuilderTab({
                   <tr>
                     <th>策略 ID / 名称</th>
                     <th>版本</th>
-                    <th>类型 / 来源</th>
-                    <th>上游因子</th>
-                    <th>状态</th>
+                    <th>类型</th>
+                    <th>上游因子 / 组合构成</th>
+                    <th>分组状态</th>
                     <th>操作</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {strategies.map((s) => (
+                  {filteredStrategies.map((s) => {
+                    const isCurated = isCuratedStatus(s.status);
+                    const isMp = s.strategy_kind === 'multi_pod';
+                    const mpKpis = s.multipod_summary?.kpis;
+                    const mpRunCount = s.multipod_summary?.run_ids?.length;
+                    return (
                     <tr
                       key={s.strategy_id}
                       className={selectedStrategyId === s.strategy_id ? 'quant-row-selected' : ''}
                       onClick={() => setSelectedStrategyId(s.strategy_id)}
                     >
                       <td>
-                        <div style={{ fontWeight: 600 }}>{s.name}</div>
+                        <div style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                          {isCurated && <Star size={12} style={{ color: '#f59e0b', fill: '#f59e0b' }} />}
+                          <span>{s.name}</span>
+                        </div>
                         <div style={{ fontSize: 11.5, color: 'var(--fg-muted)' }}>{s.strategy_id}</div>
                       </td>
                       <td>
                         <span className="quant-badge quant-badge-ok">{s.active_version || 'v1'}</span>
                       </td>
                       <td>
-                        <span style={{ fontSize: 12 }}>{s.strategy_kind} · {s.source_kind}</span>
+                        {isMp ? (
+                          <span
+                            className="quant-badge"
+                            style={{ background: 'rgba(99, 102, 241, 0.14)', color: '#6366f1', fontWeight: 600 }}
+                          >
+                            Multi-Pod 组合
+                          </span>
+                        ) : (
+                          <span style={{ fontSize: 12 }}>
+                            {s.strategy_kind === 'python_event' ? 'Python SDK' : '声明式'} · {s.source_kind}
+                          </span>
+                        )}
                       </td>
                       <td>
-                        <div className="flex flex-wrap gap-1">
-                          {s.upstream_factors.map((f) => (
-                            <span key={`${f.factor_id}@${f.version}`} className="quant-chip">
-                              {f.factor_id}@{f.version}
-                            </span>
-                          ))}
-                        </div>
+                        {isMp ? (
+                          <div style={{ fontSize: 11.5, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                            <div>
+                              <span className="quant-chip">{mpRunCount ?? 2} 子策略</span>{' '}
+                              <span className="quant-chip">{s.multipod_summary?.allocation_method || 'risk_parity'}</span>
+                            </div>
+                            {mpKpis && typeof mpKpis.annual_return === 'number' && typeof mpKpis.max_drawdown === 'number' && (
+                              <div className="font-mono" style={{ fontSize: 11, color: 'var(--fg-secondary)' }}>
+                                年化 {(mpKpis.annual_return * 100).toFixed(2)}% · 夏普{' '}
+                                {typeof mpKpis.sharpe === 'number' ? mpKpis.sharpe.toFixed(2) : '—'} · 回撤{' '}
+                                {(mpKpis.max_drawdown * 100).toFixed(2)}%
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="flex flex-wrap gap-1">
+                            {s.upstream_factors.map((f) => (
+                              <span key={`${f.factor_id}@${f.version}`} className="quant-chip">
+                                {getFactorDisplay(f.factor_id).shortName}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                       </td>
                       <td>
-                        <span className="quant-badge">{s.status}</span>
+                        <span
+                          className={`quant-badge ${
+                            isCurated
+                              ? 'quant-badge-ok'
+                              : s.status === 'deprecated'
+                                ? 'quant-badge-neutral'
+                                : 'quant-badge-warn'
+                          }`}
+                        >
+                          {isCurated ? '⭐ 成熟精选' : s.status === 'deprecated' ? '已归档' : '🧪 实验打磨'}
+                        </span>
                       </td>
                       <td>
-                        <div className="quant-toolbar">
+                        <div className="quant-toolbar" style={{ flexWrap: 'wrap', gap: 4 }}>
                           <button
                             type="button"
                             className="quant-btn"
                             onClick={(e) => {
                               e.stopPropagation();
-                              setSelectedStrategyId(s.strategy_id);
+                              void handleStatusChange(s, isCurated ? 'testing' : 'validated');
                             }}
+                            data-testid={`quant-curate-strategy-${s.strategy_id}`}
+                            title={isCurated ? '移回「实验打磨中」分组' : '晋升至「⭐ 成熟精选」分组（Tab 4 置顶）'}
                           >
-                            <GitBranch size={12} />
-                            <span>血缘</span>
+                            <Star size={12} style={isCurated ? { color: '#f59e0b', fill: '#f59e0b' } : undefined} />
+                            <span>{isCurated ? '退回实验' : '移入精选'}</span>
                           </button>
+                          {isMp ? (
+                            <button
+                              type="button"
+                              className="quant-btn quant-btn-primary"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleJumpToMultipod(s);
+                              }}
+                              data-testid={`quant-view-multipod-${s.strategy_id}`}
+                            >
+                              <Layers size={12} />
+                              <span>查看组合</span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              className="quant-btn quant-btn-primary"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onSendToBacktest(s.strategy_id);
+                              }}
+                              data-testid={`quant-send-backtest-${s.strategy_id}`}
+                            >
+                              <Play size={12} />
+                              <span>去回测</span>
+                            </button>
+                          )}
+                          {s.status !== 'deprecated' && (
+                            <button
+                              type="button"
+                              className="quant-btn"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void handleStatusChange(s, 'deprecated');
+                              }}
+                              title="移入「已归档」分组"
+                            >
+                              <Archive size={12} />
+                            </button>
+                          )}
                           <button
                             type="button"
-                            className="quant-btn quant-btn-primary"
+                            className="quant-btn"
                             onClick={(e) => {
                               e.stopPropagation();
-                              onSendToBacktest(s.strategy_id);
+                              void handleDeleteStrategy(s);
                             }}
-                            data-testid={`quant-send-backtest-${s.strategy_id}`}
+                            data-testid={`quant-delete-strategy-${s.strategy_id}`}
+                            style={{ color: 'var(--color-danger, #ef4444)' }}
+                            title="物理删除策略与回测缓存（活跃模拟盘占用时自动拦截）"
                           >
-                            <Play size={12} />
-                            <span>去回测</span>
+                            <Trash2 size={12} />
                           </button>
                         </div>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           )}
         </div>
+          );
+        })()}
 
         {/* Interactive Lineage DAG & Active Version Detail */}
         {detail && (
@@ -1574,12 +1778,17 @@ export function StrategyBuilderTab({
                   <div key={n.node_key} className="quant-lineage-node quant-lineage-root">
                     <span className="quant-badge quant-badge-ok">{n.kind}</span>
                     <strong>{n.id}@{n.version}</strong>
-                    {detail.versions[0] && (
+                    {detail.versions[0] && detail.strategy_kind !== 'multi_pod' && (
                       <div style={{ fontSize: 11, color: 'var(--fg-muted)', marginTop: 4 }}>
                         宇宙 {detail.versions[0].config.universe_id} · {detail.versions[0].config.rebalance_freq} · Rank Buffer{' '}
                         {detail.versions[0].config.buy_rank_limit}/{detail.versions[0].config.hold_rank_limit} ·{' '}
                         {detail.versions[0].config.weighting_method} · 温度计缩放{' '}
                         {detail.versions[0].config.use_regime_scaler ? '开' : '关'}
+                      </div>
+                    )}
+                    {detail.strategy_kind === 'multi_pod' && detail.description && (
+                      <div style={{ fontSize: 11, color: 'var(--fg-muted)', marginTop: 4 }}>
+                        {detail.description}
                       </div>
                     )}
                   </div>
@@ -1609,7 +1818,14 @@ export function StrategyBuilderTab({
 
         <FrontierNumericalAndBlPanel />
 
-        <MultiPodPanel refreshTick={refreshTick} />
+        <div id="quant-multipod-section">
+          <MultiPodPanel
+            refreshTick={refreshTick + mpSyncTick}
+            focusMultipodId={focusMultipodId}
+            onComposed={() => void loadList()}
+            onDeleted={() => void loadList()}
+          />
+        </div>
       </div>
 
       {/* Python Event-Driven SDK Strategy Drawer */}

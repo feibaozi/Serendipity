@@ -164,10 +164,13 @@ export function BacktestLabTab({
     setLoading(true);
     try {
       const [sRes, bRes] = await Promise.all([fetchQuantStrategies(), fetchQuantBacktests({ limit: 50 })]);
-      setStrategies(sRes.items);
+      // Exclude multi_pod composite records from single-strategy backtest launcher
+      const runnable = sRes.items.filter((s) => s.strategy_kind !== 'multi_pod');
+      setStrategies(runnable);
       setRuns(bRes.items);
-      if (!strategyId && sRes.items.length > 0) {
-        setStrategyId(sRes.items[0].strategy_id);
+      if (!strategyId && runnable.length > 0) {
+        const firstCurated = runnable.find((s) => s.status === 'validated' || s.status === 'production_paper');
+        setStrategyId((firstCurated ?? runnable[0]).strategy_id);
       }
       setCheckedRunIds((prev) => {
         if (prev.length > 0) return prev.filter((id) => bRes.items.some((r) => r.run_id === id));
@@ -532,11 +535,42 @@ export function BacktestLabTab({
               data-testid="quant-bt-strategy-select"
             >
               {strategies.length === 0 && <option value="">请先在 Tab 3 注册策略</option>}
-              {strategies.map((s) => (
-                <option key={s.strategy_id} value={s.strategy_id}>
-                  {s.name} ({s.strategy_id}@{s.active_version || 'v1'})
-                </option>
-              ))}
+              {(() => {
+                const curated = strategies.filter((s) => s.status === 'validated' || s.status === 'production_paper');
+                const experimental = strategies.filter((s) => s.status === 'testing' || s.status === 'draft');
+                const archived = strategies.filter((s) => s.status === 'deprecated');
+                return (
+                  <>
+                    {curated.length > 0 && (
+                      <optgroup label="⭐ 成熟精选策略">
+                        {curated.map((s) => (
+                          <option key={s.strategy_id} value={s.strategy_id}>
+                            ⭐ {s.name} ({s.strategy_id}@{s.active_version || 'v1'})
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    {experimental.length > 0 && (
+                      <optgroup label="🧪 实验打磨中策略">
+                        {experimental.map((s) => (
+                          <option key={s.strategy_id} value={s.strategy_id}>
+                            {s.name} ({s.strategy_id}@{s.active_version || 'v1'})
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    {archived.length > 0 && (
+                      <optgroup label="🗄️ 已归档策略">
+                        {archived.map((s) => (
+                          <option key={s.strategy_id} value={s.strategy_id}>
+                            [归档] {s.name} ({s.strategy_id})
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                  </>
+                );
+              })()}
             </select>
           </label>
 

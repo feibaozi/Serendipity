@@ -167,6 +167,7 @@ export interface QuantFactorListItem {
   lookahead_passed: number | boolean | null;
   code_sha256: string | null;
   parquet_rel_path: string | null;
+  deletable?: boolean;
   latest_rank_icir: number | null;
   latest_rank_ic_mean: number | null;
   usage_role?: FactorUsageRole;
@@ -511,8 +512,19 @@ export interface QuantCorrelationMatrixResponse {
 async function deleteJson<T>(url: string): Promise<T> {
   const response = await fetch(url, { method: 'DELETE' });
   if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(`${url} failed: ${response.status}${detail ? ` · ${detail.slice(0, 300)}` : ''}`);
+    const raw = await response.text();
+    let msg = raw;
+    try {
+      const parsed = JSON.parse(raw) as { detail?: string | { message?: string } };
+      if (typeof parsed.detail === 'string') {
+        msg = parsed.detail;
+      } else if (parsed.detail && typeof parsed.detail.message === 'string') {
+        msg = parsed.detail.message;
+      }
+    } catch {
+      // keep raw
+    }
+    throw new Error(msg || `${url} failed: ${response.status}`);
   }
   return response.json();
 }
@@ -838,6 +850,21 @@ export interface QuantStrategyListItem {
   active_version: string | null;
   config_sha256?: string | null;
   upstream_factors: Array<{ factor_id: string; version: string }>;
+  multipod_summary?: {
+    multipod_id: string;
+    allocation_method: string;
+    rebalance_mode: string;
+    run_ids: string[];
+    weights: Record<string, number>;
+    kpis: {
+      annual_return?: number | null;
+      sharpe?: number | null;
+      max_drawdown?: number | null;
+      avg_exposure?: number | null;
+      trading_days?: number | null;
+      lookahead_free?: boolean | null;
+    };
+  } | null;
   created_at: string;
   updated_at: string;
 }
@@ -1701,6 +1728,7 @@ export interface QuantGpJobItem {
 
 export interface QuantMultiPodItem {
   multipod_id: string;
+  strategy_id?: string;
   name: string;
   allocation_method: 'fixed' | 'inv_volatility' | 'risk_parity' | 'max_diversification' | 'bandit_dynamic';
   rebalance_mode?: 'causal_monthly' | 'static_full_sample';
@@ -2794,4 +2822,43 @@ export function runQuantSingleFactorDiagnostic(payload: QuantSingleFactorDiagnos
 
 export function runQuantFactorTournament(payload: QuantTournamentRequest = {}) {
   return postJson<QuantTournamentResponse>('/api/v2/quant/evaluations/tournament', payload);
+}
+
+export function deleteQuantFactor(factorId: string) {
+  return deleteJson<{ deleted: boolean; factor_id: string; cache_removed: boolean }>(
+    `/api/v2/quant/factors/${encodeURIComponent(factorId)}`,
+  );
+}
+
+export function updateQuantStrategyStatus(
+  strategyId: string,
+  payload: { status: QuantFactorStatus; curated_note?: string },
+) {
+  return postJson<{
+    strategy_id: string;
+    name: string;
+    strategy_kind: string;
+    previous_status: string;
+    status: QuantFactorStatus;
+    source_metadata: Record<string, unknown>;
+    updated_at: string;
+  }>(`/api/v2/quant/strategies/${encodeURIComponent(strategyId)}/status`, payload);
+}
+
+export function deleteQuantStrategy(strategyId: string) {
+  return deleteJson<{
+    deleted: boolean;
+    strategy_id: string;
+    removed_backtest_runs: number;
+    removed_run_cache_dirs: number;
+    deleted_multipod_id: string | null;
+  }>(`/api/v2/quant/strategies/${encodeURIComponent(strategyId)}`);
+}
+
+export function deleteQuantMultiPod(multipodId: string) {
+  return deleteJson<{
+    deleted: boolean;
+    multipod_id: string;
+    strategy_id: string | null;
+  }>(`/api/v2/quant/multipod/${encodeURIComponent(multipodId)}`);
 }

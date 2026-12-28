@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import * as echarts from 'echarts';
-import { Layers, Play, RefreshCw } from 'lucide-react';
+import { Layers, Play, RefreshCw, Trash2 } from 'lucide-react';
 import {
   composeQuantMultiPod,
+  deleteQuantMultiPod,
   fetchQuantBacktests,
   fetchQuantMultiPods,
   type QuantBacktestRunItem,
@@ -65,7 +66,17 @@ function MultiPodWeightHistoryChart({
   return <MultiPodSvgChart option={option} height={220} testId="quant-multipod-weight-history-chart" />;
 }
 
-export function MultiPodPanel({ refreshTick }: { refreshTick: number }) {
+export function MultiPodPanel({
+  refreshTick,
+  focusMultipodId,
+  onComposed,
+  onDeleted,
+}: {
+  refreshTick: number;
+  focusMultipodId?: string | null;
+  onComposed?: () => void;
+  onDeleted?: () => void;
+}) {
   const [runs, setRuns] = useState<QuantBacktestRunItem[]>([]);
   const [pods, setPods] = useState<QuantMultiPodItem[]>([]);
   const [selectedRunIds, setSelectedRunIds] = useState<string[]>([]);
@@ -100,6 +111,22 @@ export function MultiPodPanel({ refreshTick }: { refreshTick: number }) {
     void loadData();
   }, [loadData, refreshTick]);
 
+  useEffect(() => {
+    if (!focusMultipodId) return;
+    const hit = pods.find((p) => p.multipod_id === focusMultipodId);
+    if (hit) {
+      setActivePod(hit);
+    } else {
+      void fetchQuantMultiPods()
+        .then((pRes) => {
+          setPods(pRes.items);
+          const found = pRes.items.find((p) => p.multipod_id === focusMultipodId);
+          if (found) setActivePod(found);
+        })
+        .catch(() => {});
+    }
+  }, [focusMultipodId, pods]);
+
   const toggleRun = (rid: string) => {
     setSelectedRunIds((prev) => (prev.includes(rid) ? prev.filter((x) => x !== rid) : [...prev, rid].slice(0, 10)));
   };
@@ -126,12 +153,36 @@ export function MultiPodPanel({ refreshTick }: { refreshTick: number }) {
         dd_step2_scale: 0.4,
       });
       setActivePod(res);
-      toast.success(`Multi-Pod 合成完成：年化 ${(res.kpis.annual_return * 100).toFixed(2)}%，Sharpe ${res.kpis.sharpe.toFixed(2)}`);
+      toast.success(
+        `Multi-Pod 合成完成并已同步入策略版本库：年化 ${(res.kpis.annual_return * 100).toFixed(2)}%，Sharpe ${res.kpis.sharpe.toFixed(2)}`,
+      );
       void loadData();
+      onComposed?.();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Multi-Pod 合成失败');
     } finally {
       setComposing(false);
+    }
+  };
+
+  const handleDeleteActivePod = async () => {
+    if (!activePod) return;
+    if (
+      !window.confirm(
+        `确认删除 Multi-Pod 组合「${activePod.name}」(${activePod.multipod_id}) 及其在策略版本库中的同步记录吗？`,
+      )
+    ) {
+      return;
+    }
+    try {
+      await deleteQuantMultiPod(activePod.multipod_id);
+      toast.success(`已删除 Multi-Pod 组合「${activePod.name}」`);
+      const nextPods = pods.filter((p) => p.multipod_id !== activePod.multipod_id);
+      setPods(nextPods);
+      setActivePod(nextPods[0] ?? null);
+      onDeleted?.();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '删除 Multi-Pod 组合失败');
     }
   };
 
@@ -316,18 +367,34 @@ export function MultiPodPanel({ refreshTick }: { refreshTick: number }) {
           <span>{composing ? '合成计算中…' : '合成 Multi-Pod 组合'}</span>
         </button>
         {pods.length > 0 && (
-          <select
-            className="quant-select"
-            style={{ width: 240 }}
-            value={activePod?.multipod_id ?? ''}
-            onChange={(e) => setActivePod(pods.find((p) => p.multipod_id === e.target.value) ?? null)}
-          >
-            {pods.map((p) => (
-              <option key={p.multipod_id} value={p.multipod_id}>
-                {p.name} ({p.allocation_method})
-              </option>
-            ))}
-          </select>
+          <>
+            <select
+              className="quant-select"
+              style={{ width: 240 }}
+              value={activePod?.multipod_id ?? ''}
+              onChange={(e) => setActivePod(pods.find((p) => p.multipod_id === e.target.value) ?? null)}
+              data-testid="quant-multipod-saved-select"
+            >
+              {pods.map((p) => (
+                <option key={p.multipod_id} value={p.multipod_id}>
+                  {p.name} ({p.allocation_method})
+                </option>
+              ))}
+            </select>
+            {activePod && (
+              <button
+                type="button"
+                className="quant-btn"
+                onClick={() => void handleDeleteActivePod()}
+                data-testid="quant-multipod-delete-btn"
+                style={{ color: 'var(--color-danger, #ef4444)' }}
+                title="删除当前 Multi-Pod 组合及策略版本库同步记录"
+              >
+                <Trash2 size={12} />
+                <span>删除组合</span>
+              </button>
+            )}
+          </>
         )}
       </div>
 

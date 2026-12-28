@@ -11,6 +11,7 @@ import {
   FileSpreadsheet,
   FlaskConical,
   Layers,
+  Lock,
   Play,
   Plus,
   RefreshCw,
@@ -18,8 +19,10 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  Trash2,
 } from 'lucide-react';
 import {
+  deleteQuantFactor,
   dryRunQuantFactor,
   fetchQuantCopilotStatus,
   fetchQuantDslOperators,
@@ -586,6 +589,27 @@ export function FactorRegistryTab({
     }
   };
 
+  const handleDeleteFactor = async (item: QuantFactorListItem) => {
+    const label = getFactorDisplay(item.factor_id, item.name, item.category, item.direction).fullLabel;
+    if (
+      !window.confirm(
+        `确认物理删除因子「${label}」(${item.factor_id}) 及其缓存 Parquet 吗？\n\n注：不可删防过拟合账本不受影响；若该因子正被现存策略引用将被安全拦截。`,
+      )
+    ) {
+      return;
+    }
+    try {
+      const res = await deleteQuantFactor(item.factor_id);
+      toast.success(
+        `已删除因子 ${res.factor_id}${res.cache_removed ? '（并清理本地缓存）' : ''}`,
+      );
+      if (expandedMemoId === item.factor_id) setExpandedMemoId(null);
+      void loadRegistered();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '删除因子失败');
+    }
+  };
+
   return (
     <section className="quant-card" data-testid="quant-factor-registry-tab">
       <div className="quant-card-header">
@@ -989,6 +1013,28 @@ export function FactorRegistryTab({
                                   onClick={() => handlePromote(item.factor_id)}
                                 >
                                   晋级
+                                </button>
+                              )}
+                              {item.deletable === false ? (
+                                <span
+                                  className="quant-badge quant-badge-neutral"
+                                  title="Lite-Barra 8 大风格底座因子受风险归因依赖保护，禁止删除"
+                                  style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10.5 }}
+                                >
+                                  <Lock size={10} />
+                                  <span>底座</span>
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="quant-btn"
+                                  onClick={() => void handleDeleteFactor(item)}
+                                  data-testid={`quant-delete-factor-${item.factor_id}`}
+                                  title="物理删除因子与本地缓存（被策略引用时自动拦截）"
+                                  style={{ color: 'var(--color-danger, #ef4444)' }}
+                                >
+                                  <Trash2 size={12} />
+                                  <span>删除</span>
                                 </button>
                               )}
                             </div>
