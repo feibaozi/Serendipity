@@ -1,13 +1,25 @@
 import React, { useEffect, useState } from 'react';
-import { Bot, Copy, ShieldAlert, Stethoscope } from 'lucide-react';
+import { ArrowRight, Bot, Copy, ShieldAlert, Sparkles, Stethoscope } from 'lucide-react';
 import {
   fetchQuantCopilotStatus,
   runQuantCopilotPostmortem,
+  type PostmortemSuggestedConfigPatch,
   type QuantCopilotStatusResponse,
+  type QuantDeclarativeStrategyConfig,
   type QuantPostmortemResponse,
 } from '../../api/quant';
 import { toast } from '../../components/ui';
 import { buildPostmortemObsidianMarkdown, copyMarkdownToClipboard } from '../../utils/quantObsidianCard';
+
+export interface AiTuningDraftPayload {
+  nonce: number;
+  sourceStrategyId: string | null;
+  sourceStrategyVersion: string | null;
+  baseConfig: QuantDeclarativeStrategyConfig | null;
+  patch: PostmortemSuggestedConfigPatch;
+  patchSummary: string;
+  verdict: string;
+}
 
 export function CopilotPostmortemCard({
   runId,
@@ -16,6 +28,7 @@ export function CopilotPostmortemCard({
   baseObsidianMarkdown,
   title = '投委会 AI 诊断医生（< 4 KB 精炼摘要 · 纯剪贴板 Obsidian 导出）',
   testIdPrefix = 'quant-postmortem',
+  onApplyPatchToBuilder,
 }: {
   runId?: string | null;
   paperPortfolioId?: string | null;
@@ -23,6 +36,7 @@ export function CopilotPostmortemCard({
   baseObsidianMarkdown?: string;
   title?: string;
   testIdPrefix?: string;
+  onApplyPatchToBuilder?: (draft: AiTuningDraftPayload) => void;
 }) {
   const [status, setStatus] = useState<QuantCopilotStatusResponse | null>(null);
   const [confirmPaid, setConfirmPaid] = useState(false);
@@ -192,6 +206,87 @@ export function CopilotPostmortemCard({
                   ))}
                 </tbody>
               </table>
+            </div>
+          )}
+
+          {/* Package QF5: Structured Config Patch & One-Click Carry to Tab 3 Revision */}
+          {result.suggested_config_patch && Object.keys(result.suggested_config_patch).length > 0 && (
+            <div
+              className="quant-card"
+              style={{
+                padding: '10px 12px',
+                background: 'var(--bg-subtle)',
+                borderColor: 'rgba(99, 102, 241, 0.35)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 8,
+              }}
+              data-testid={`${testIdPrefix}-patch-card`}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                <span style={{ fontSize: 12.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 5, color: '#6366f1' }}>
+                  <Sparkles size={13} />
+                  <span>结构化改版补丁（一键带入 Tab 3 生成新版策略，绝不覆盖旧策略）</span>
+                </span>
+                {onApplyPatchToBuilder && (
+                  <button
+                    type="button"
+                    className="quant-btn quant-btn-primary"
+                    onClick={() =>
+                      onApplyPatchToBuilder({
+                        nonce: Date.now(),
+                        sourceStrategyId: result.strategy_id ?? null,
+                        sourceStrategyVersion: result.strategy_version ?? null,
+                        baseConfig: result.current_strategy_config ?? null,
+                        patch: result.suggested_config_patch ?? {},
+                        patchSummary: result.patch_summary ?? '',
+                        verdict: result.verdict,
+                      })
+                    }
+                    data-testid={`${testIdPrefix}-apply-patch-btn`}
+                  >
+                    <span>按 AI 建议带入 Tab 3 生成新版策略</span>
+                    <ArrowRight size={13} />
+                  </button>
+                )}
+              </div>
+              {result.patch_summary && (
+                <div style={{ fontSize: 12, color: 'var(--fg-secondary)' }}>{result.patch_summary}</div>
+              )}
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, fontSize: 11.5 }}>
+                {result.suggested_config_patch.top_n != null && (
+                  <span className="quant-badge quant-badge-neutral">持股数 → {result.suggested_config_patch.top_n}</span>
+                )}
+                {result.suggested_config_patch.rebalance_freq && (
+                  <span className="quant-badge quant-badge-neutral">调仓 → {result.suggested_config_patch.rebalance_freq}</span>
+                )}
+                {result.suggested_config_patch.max_single_weight != null && (
+                  <span className="quant-badge quant-badge-neutral">
+                    单股上限 → {Math.round(result.suggested_config_patch.max_single_weight * 100)}%
+                  </span>
+                )}
+                {result.suggested_config_patch.max_industry_weight != null && (
+                  <span className="quant-badge quant-badge-neutral">
+                    行业上限 → {Math.round(result.suggested_config_patch.max_industry_weight * 100)}%
+                  </span>
+                )}
+                {result.suggested_config_patch.enable_guojiutiao_basic != null && (
+                  <span className="quant-badge quant-badge-neutral">
+                    新国九条 → {result.suggested_config_patch.enable_guojiutiao_basic ? '开启' : '关闭'}
+                  </span>
+                )}
+                {result.suggested_config_patch.timing_overlay_mode && (
+                  <span className="quant-badge quant-badge-neutral">
+                    择时外挂 → {result.suggested_config_patch.timing_overlay_mode}
+                  </span>
+                )}
+                {(result.suggested_config_patch.factor_adjustments ?? []).map((adj, idx) => (
+                  <span key={`${adj.factor_id}-${adj.action}-${idx}`} className="quant-badge quant-badge-ok">
+                    {adj.factor_id}: {adj.action}
+                    {adj.value != null ? ` (${adj.value})` : ''}
+                  </span>
+                ))}
+              </div>
             </div>
           )}
         </div>

@@ -38,7 +38,7 @@ import { QuantProSvgChart } from './QuantProSvgChart';
 import { toast } from '../../components/ui';
 import { useBackgroundTasks } from '../shell/backgroundTasks';
 import { HedgeAndAssetPanel } from './HedgeAndAssetPanel';
-import { CopilotPostmortemCard } from './CopilotPostmortemCard';
+import { CopilotPostmortemCard, type AiTuningDraftPayload } from './CopilotPostmortemCard';
 import { MetricBenchmarkBadge } from './QuantMetricHint';
 import QuantVerdictBanner from './QuantVerdictBanner';
 import { evaluateBacktestVerdict } from './quantVerdictEngine';
@@ -48,6 +48,7 @@ interface BacktestLabTabProps {
   initialStrategyId?: string;
   refreshTick: number;
   onSendRunToAttribution?: (runId: string) => void;
+  onApplyAiPatchToBuilder?: (draft: AiTuningDraftPayload) => void;
   onOpenStock?: (symbol: string) => void;
   onCarryToCompare?: (ctx: CompareCarryContext) => void;
 }
@@ -90,6 +91,7 @@ export function BacktestLabTab({
   initialStrategyId,
   refreshTick,
   onSendRunToAttribution,
+  onApplyAiPatchToBuilder,
   onOpenStock,
   onCarryToCompare,
 }: BacktestLabTabProps) {
@@ -1167,6 +1169,7 @@ export function BacktestLabTab({
                   ? { breakeven_capacity_yuan: capacity.breakeven_capacity_yuan }
                   : undefined,
               }}
+              onApplyPatchToBuilder={onApplyAiPatchToBuilder}
               testIdPrefix="quant-bt-postmortem"
             />
           </div>

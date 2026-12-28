@@ -26,7 +26,7 @@ import {
 import { QuantProSvgChart } from './QuantProSvgChart';
 import { toast } from '../../components/ui';
 import { useBackgroundTasks } from '../shell/backgroundTasks';
-import { CopilotPostmortemCard } from './CopilotPostmortemCard';
+import { CopilotPostmortemCard, type AiTuningDraftPayload } from './CopilotPostmortemCard';
 import { MetricBenchmarkBadge } from './QuantMetricHint';
 import QuantVerdictBanner from './QuantVerdictBanner';
 import { evaluateAttributionOverfitVerdict } from './quantVerdictEngine';
@@ -36,6 +36,7 @@ interface AttributionAndOverfitTabProps {
   refreshTick: number;
   initialRunId?: string;
   onDeployStrategyToPaper?: (strategyId: string) => void;
+  onApplyAiPatchToBuilder?: (draft: AiTuningDraftPayload) => void;
 }
 
 function fmtPct(v: number | null | undefined, digits = 2): string {
@@ -59,6 +60,7 @@ export function AttributionAndOverfitTab({
   refreshTick,
   initialRunId,
   onDeployStrategyToPaper,
+  onApplyAiPatchToBuilder,
 }: AttributionAndOverfitTabProps) {
   const bgTasks = useBackgroundTasks();
   const [runs, setRuns] = useState<QuantBacktestRunItem[]>([]);
@@ -693,6 +695,7 @@ export function AttributionAndOverfitTab({
                 ? { pbo_probability: cpcv.pbo_probability, median_oos_sharpe: cpcv.median_oos_sharpe }
                 : undefined,
             }}
+            onApplyPatchToBuilder={onApplyAiPatchToBuilder}
             testIdPrefix="quant-attr-postmortem"
           />
         </div>

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   Code2,
@@ -9,7 +9,11 @@ import {
   Play,
   Plus,
   RefreshCw,
+  Shield,
   Sparkles,
+  Trash2,
+  Wand2,
+  X,
 } from 'lucide-react';
 import {
   dryRunQuantPythonSdk,
@@ -18,7 +22,9 @@ import {
   fetchQuantStrategyDetail,
   registerQuantPythonSdk,
   registerQuantStrategy,
+  type CopilotStrategyArchitectResponse,
   type QuantDeclarativeStrategyConfig,
+  type QuantFactorGateConfig,
   type QuantFactorListItem,
   type QuantLineageDag,
   type QuantStrategyDetail,
@@ -30,6 +36,8 @@ import {
   buildStrategyArchiveObsidianMarkdown,
   copyMarkdownToClipboard,
 } from '../../utils/quantObsidianCard';
+import type { AiTuningDraftPayload } from './CopilotPostmortemCard';
+import { CopilotStrategyArchitectDrawer } from './CopilotStrategyArchitectDrawer';
 import { MlModelDrawer } from './MlModelDrawer';
 import { MultiPodPanel } from './MultiPodPanel';
 import { FrontierNumericalAndBlPanel } from './FrontierNumericalAndBlPanel';
@@ -39,7 +47,7 @@ import {
   QUANT_STRATEGY_PRESETS,
   type QuantStrategyPreset,
 } from './quantPresets';
-import { getFactorDisplay } from './factorDisplay';
+import { getFactorDisplay, getFactorRoleMeta } from './factorDisplay';
 
 interface StrategyBuilderTabProps {
   universes: { builtins: QuantUniverseItem[]; customs: QuantUniverseItem[] };
@@ -47,6 +55,8 @@ interface StrategyBuilderTabProps {
   onSendToBacktest: (strategyId: string) => void;
   factorCart?: string[];
   importCartSignal?: number;
+  pendingAiTuningDraft?: AiTuningDraftPayload | null;
+  onConsumeAiTuningDraft?: () => void;
 }
 
 export function StrategyBuilderTab({
@@ -55,6 +65,8 @@ export function StrategyBuilderTab({
   onSendToBacktest,
   factorCart = [],
   importCartSignal = 0,
+  pendingAiTuningDraft = null,
+  onConsumeAiTuningDraft,
 }: StrategyBuilderTabProps) {
   const [strategies, setStrategies] = useState<QuantStrategyListItem[]>([]);
   const [factors, setFactors] = useState<QuantFactorListItem[]>([]);
@@ -63,8 +75,18 @@ export function StrategyBuilderTab({
   const [detail, setDetail] = useState<QuantStrategyDetail | null>(null);
   const [sdkDrawerOpen, setSdkDrawerOpen] = useState(false);
   const [mlDrawerOpen, setMlDrawerOpen] = useState(false);
+  const [architectDrawerOpen, setArchitectDrawerOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [sdkSubmitting, setSdkSubmitting] = useState(false);
+
+  // Package QF5: Factor bottom-tail screening gates & AI tuning change-diff banner
+  const [factorGates, setFactorGates] = useState<QuantFactorGateConfig[]>([]);
+  const [gateCandidateId, setGateCandidateId] = useState<string>('');
+  const [aiTuningBanner, setAiTuningBanner] = useState<{
+    sourceStrategyId: string | null;
+    summary: string;
+    changes: string[];
+  } | null>(null);
 
   // Python SDK form state
   const [sdkId, setSdkId] = useState('sdk_momentum_q3');
@@ -211,6 +233,9 @@ export function StrategyBuilderTab({
         return factorDirOverrides[fid];
       }
       const f = factors.find((x) => x.factor_id === fid);
+      if (f?.intake_dossier?.empirical_direction === 1 || f?.intake_dossier?.empirical_direction === -1) {
+        return f.intake_dossier.empirical_direction;
+      }
       return getFactorDisplay(fid, f?.name, f?.category, f?.direction).direction;
     },
     [factorDirOverrides, factors],
@@ -220,6 +245,226 @@ export function StrategyBuilderTab({
     const cur = getEffectiveFactorDir(fid);
     setFactorDirOverrides((prev) => ({ ...prev, [fid]: cur === 1 ? -1 : 1 }));
   };
+
+  const addFactorGate = useCallback(
+    (fid: string, dropPct = 0.2) => {
+      const clean = fid.trim();
+      if (!clean) return;
+      setFactorGates((prev) => {
+        if (prev.some((g) => g.factor_id === clean)) return prev;
+        return [
+          ...prev,
+          {
+            factor_id: clean,
+            direction: getEffectiveFactorDir(clean),
+            drop_bottom_pct: dropPct,
+            nan_policy: 'keep',
+          },
+        ];
+      });
+    },
+    [getEffectiveFactorDir],
+  );
+
+  const updateFactorGate = (fid: string, patch: Partial<QuantFactorGateConfig>) => {
+    setFactorGates((prev) => prev.map((g) => (g.factor_id === fid ? { ...g, ...patch } : g)));
+  };
+
+  const removeFactorGate = (fid: string) => {
+    setFactorGates((prev) => prev.filter((g) => g.factor_id !== fid));
+  };
+
+  const misplacedScreeningFactors = useMemo(
+    () =>
+      selectedFactorIds.filter((fid) => {
+        const f = factors.find((x) => x.factor_id === fid);
+        return f?.usage_role === 'screening_filter';
+      }),
+    [selectedFactorIds, factors],
+  );
+
+  const moveScreeningFactorsToGates = () => {
+    if (misplacedScreeningFactors.length === 0) return;
+    for (const fid of misplacedScreeningFactors) {
+      addFactorGate(fid, 0.2);
+    }
+    setSelectedFactorIds((prev) => {
+      const remaining = prev.filter((id) => !misplacedScreeningFactors.includes(id));
+      return remaining.length > 0 ? remaining : prev;
+    });
+    toast.success(`已将 ${misplacedScreeningFactors.length} 个排雷过滤因子移入排雷闸门槽`);
+  };
+
+  const applyDeclarativeConfigToForm = useCallback(
+    (cfg: QuantDeclarativeStrategyConfig) => {
+      setUniverseId(cfg.universe_id || 'HS300');
+      const fList = cfg.combine_config?.factors ?? [];
+      if (fList.length > 0) {
+        setSelectedFactorIds(fList.map((f) => f.factor_id));
+        const dirs: Record<string, 1 | -1> = {};
+        for (const f of fList) {
+          dirs[f.factor_id] = (f.direction ?? 1) < 0 ? -1 : 1;
+        }
+        setFactorDirOverrides(dirs);
+      }
+      setFactorGates(cfg.factor_gates ?? []);
+      const cm = cfg.combine_config?.method;
+      if (cm === 'equal' || cm === 'rolling_ic' || cm === 'rolling_icir' || cm === 'half_life_icir') {
+        setCombineMethod(cm);
+      } else {
+        setCombineMethod('equal');
+      }
+      if (cfg.combine_config?.orthogonalize) {
+        setOrthogonalize(cfg.combine_config.orthogonalize);
+      }
+      if (cfg.rebalance_freq) setRebalanceFreq(cfg.rebalance_freq);
+      if (cfg.top_n) {
+        setTopN(cfg.top_n);
+        setBuyRankLimit(cfg.buy_rank_limit || cfg.top_n);
+        setHoldRankLimit(cfg.hold_rank_limit || Math.round(cfg.top_n * 1.6));
+      }
+      if (cfg.weighting_method) setWeightingMethod(cfg.weighting_method);
+      if (cfg.max_single_weight) setMaxSingleWeightPct(Math.round(cfg.max_single_weight * 100));
+      setMaxIndustryWeightPct(
+        cfg.max_industry_weight != null ? String(Math.round(cfg.max_industry_weight * 100)) : '',
+      );
+      setMaxStocksPerInd(cfg.max_stocks_per_industry != null ? String(cfg.max_stocks_per_industry) : '');
+      if (cfg.hard_filters) {
+        setEnableGuojiutiao(Boolean(cfg.hard_filters.enable_guojiutiao_basic));
+        setExcludeStar(Boolean(cfg.hard_filters.exclude_star_market));
+        setExcludeChinext(Boolean(cfg.hard_filters.exclude_chinext));
+        setExcludeBj(cfg.hard_filters.exclude_bj_market ?? true);
+        if (cfg.hard_filters.min_listed_days != null) setMinListedDays(cfg.hard_filters.min_listed_days);
+        setMinPeTtm(cfg.hard_filters.min_pe_ttm != null ? String(cfg.hard_filters.min_pe_ttm) : '');
+        setMaxPeTtm(cfg.hard_filters.max_pe_ttm != null ? String(cfg.hard_filters.max_pe_ttm) : '');
+      }
+      if (cfg.timing_overlay?.mode) {
+        const tm = cfg.timing_overlay.mode;
+        if (
+          tm === 'none' ||
+          tm === 'thermometer' ||
+          tm === 'causal_hmm' ||
+          tm === 'vol_rsrs' ||
+          tm === 'market_breadth' ||
+          tm === 'macro_erp'
+        ) {
+          setTimingMode(tm);
+          setUseRegimeScaler(tm !== 'none');
+        } else {
+          setTimingMode('thermometer');
+          setUseRegimeScaler(true);
+        }
+      }
+    },
+    [],
+  );
+
+  const handleApplyArchitectDraft = (draft: CopilotStrategyArchitectResponse) => {
+    setStrategyId(buildAutoStrategyId('strat_ai'));
+    setStrategyName(draft.strategy_name_suggestion);
+    setDescription(draft.rationale_markdown.slice(0, 180));
+    applyDeclarativeConfigToForm(draft.declarative_config);
+    setAiTuningBanner({
+      sourceStrategyId: null,
+      summary: `已载入 AI 策略架构师草案「${draft.strategy_name_suggestion}」`,
+      changes: [
+        `排座次因子 ${draft.declarative_config.combine_config.factors.length} 个`,
+        `排雷闸门 ${(draft.declarative_config.factor_gates ?? []).length} 个`,
+        `持股 Top ${draft.declarative_config.top_n} · ${draft.declarative_config.rebalance_freq} 调仓`,
+      ],
+    });
+    toast.success(`已将 AI 策略架构师草案载入表单（已生成全新策略 ID，请审阅后注册）`);
+  };
+
+  useEffect(() => {
+    if (!pendingAiTuningDraft) return;
+    const { sourceStrategyId, baseConfig, patch, patchSummary } = pendingAiTuningDraft;
+    const changes: string[] = [];
+
+    if (baseConfig) {
+      applyDeclarativeConfigToForm(baseConfig);
+    }
+
+    // Always generate a brand-new revision strategy_id — NEVER overwrite old strategy!
+    const prefix = sourceStrategyId ? `${sourceStrategyId.slice(0, 24)}_rev` : 'strat_ai_rev';
+    setStrategyId(buildAutoStrategyId(prefix));
+    setStrategyName(
+      sourceStrategyId ? `${sourceStrategyId} · AI 诊断改版` : 'AI 投委会诊断改版策略',
+    );
+    if (patchSummary) {
+      setDescription(`AI 诊断改版：${patchSummary}`);
+    }
+
+    if (patch.top_n != null) {
+      setTopN(patch.top_n);
+      setBuyRankLimit(patch.top_n);
+      setHoldRankLimit(Math.max(patch.top_n, Math.round(patch.top_n * 1.5)));
+      changes.push(`目标持股 → ${patch.top_n} 只`);
+    }
+    if (patch.rebalance_freq) {
+      setRebalanceFreq(patch.rebalance_freq);
+      changes.push(`调仓频率 → ${patch.rebalance_freq}`);
+    }
+    if (patch.max_single_weight != null) {
+      const pct = Math.round(patch.max_single_weight * 100);
+      setMaxSingleWeightPct(pct);
+      changes.push(`单股权重上限 → ${pct}%`);
+    }
+    if (patch.max_industry_weight != null) {
+      const pct = Math.round(patch.max_industry_weight * 100);
+      setMaxIndustryWeightPct(String(pct));
+      changes.push(`单行业权重上限 → ${pct}%`);
+    }
+    if (patch.enable_guojiutiao_basic != null) {
+      setEnableGuojiutiao(patch.enable_guojiutiao_basic);
+      changes.push(`新国九条排雷 → ${patch.enable_guojiutiao_basic ? '开启' : '关闭'}`);
+    }
+    if (patch.timing_overlay_mode) {
+      const tm = patch.timing_overlay_mode;
+      if (tm === 'none') {
+        setTimingMode('none');
+        setUseRegimeScaler(false);
+      } else {
+        setTimingMode(
+          tm === 'thermometer' ||
+            tm === 'causal_hmm' ||
+            tm === 'vol_rsrs' ||
+            tm === 'market_breadth' ||
+            tm === 'macro_erp'
+            ? tm
+            : 'thermometer',
+        );
+        setUseRegimeScaler(true);
+      }
+      changes.push(`择时外挂 → ${tm}`);
+    }
+    if (patch.factor_adjustments && patch.factor_adjustments.length > 0) {
+      for (const adj of patch.factor_adjustments) {
+        if (adj.action === 'flip_direction') {
+          setFactorDirOverrides((prev) => ({
+            ...prev,
+            [adj.factor_id]: (prev[adj.factor_id] ?? 1) === 1 ? -1 : 1,
+          }));
+          changes.push(`因子 ${adj.factor_id} 翻转方向`);
+        } else if (adj.action === 'remove') {
+          setSelectedFactorIds((prev) => (prev.length > 1 ? prev.filter((x) => x !== adj.factor_id) : prev));
+          changes.push(`移除因子 ${adj.factor_id}`);
+        } else if (adj.action === 'move_to_gate') {
+          addFactorGate(adj.factor_id, adj.value && adj.value > 0 && adj.value <= 0.5 ? adj.value : 0.2);
+          setSelectedFactorIds((prev) => (prev.length > 1 ? prev.filter((x) => x !== adj.factor_id) : prev));
+          changes.push(`因子 ${adj.factor_id} 移至排雷闸门`);
+        }
+      }
+    }
+
+    setAiTuningBanner({
+      sourceStrategyId,
+      summary: patchSummary || '已按投委会 AI 诊断建议预填改版参数（已生成新策略 ID，绝不覆盖旧策略）',
+      changes,
+    });
+    toast.success('已按 AI 诊断建议预填 Tab 3 表单并生成全新改版策略 ID');
+    onConsumeAiTuningDraft?.();
+  }, [pendingAiTuningDraft, applyDeclarativeConfigToForm, addFactorGate, onConsumeAiTuningDraft]);
 
   const handleRegisterStrategy = async () => {
     if (!strategyId.trim() || !strategyName.trim()) {
@@ -261,6 +506,7 @@ export function StrategyBuilderTab({
           min_pe_ttm: minPeTtm.trim() ? Number(minPeTtm) : null,
           max_pe_ttm: maxPeTtm.trim() ? Number(maxPeTtm) : null,
         },
+        factor_gates: factorGates,
         empty_months: emptyMonths,
         two_stage_industry: {
           enabled: twoStageEnabled,
@@ -337,6 +583,55 @@ export function StrategyBuilderTab({
             <span>声明式策略配比 / 风控编辑器</span>
           </div>
         </div>
+
+        {/* Package QF5: Prominent AI Strategy Architect Entry */}
+        <button
+          type="button"
+          className="quant-btn quant-btn-primary quant-btn-block"
+          onClick={() => setArchitectDrawerOpen(true)}
+          data-testid="quant-open-architect-btn"
+          style={{ justifyContent: 'center' }}
+        >
+          <Wand2 size={13} />
+          <span>✨ AI 策略架构师：一句话生成策略草案</span>
+        </button>
+
+        {/* Package QF5: Change-Diff Banner when loaded from Tab 4/5 Postmortem or AI Architect */}
+        {aiTuningBanner && (
+          <div
+            className="rounded-lg border p-2.5 text-xs space-y-1.5"
+            style={{
+              borderColor: 'rgba(99, 102, 241, 0.38)',
+              background: 'rgba(99, 102, 241, 0.08)',
+            }}
+            data-testid="quant-ai-tuning-diff-banner"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <strong style={{ color: '#6366f1' }}>
+                ✨ {aiTuningBanner.sourceStrategyId ? `来自 ${aiTuningBanner.sourceStrategyId} 的 AI 改版预填` : 'AI 草案已载入'}
+              </strong>
+              <button
+                type="button"
+                className="border-0 bg-transparent p-0 cursor-pointer"
+                style={{ color: 'var(--fg-muted)' }}
+                onClick={() => setAiTuningBanner(null)}
+                aria-label="关闭改版提示"
+              >
+                <X size={12} />
+              </button>
+            </div>
+            <div style={{ color: 'var(--fg-secondary)' }}>{aiTuningBanner.summary}</div>
+            {aiTuningBanner.changes.length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                {aiTuningBanner.changes.map((ch, idx) => (
+                  <span key={idx} className="quant-badge quant-badge-ok" style={{ fontSize: 10.5 }}>
+                    {ch}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* 3 Zero-LLM Scenario Presets */}
         <div className="space-y-1.5" data-testid="quant-strategy-presets">
@@ -438,12 +733,12 @@ export function StrategyBuilderTab({
             </label>
           </div>
 
-          {/* Factor Multi-Select */}
+          {/* Factor Multi-Select (Ranking Alpha Slot with Role Badges) */}
           <div className="quant-field">
             <div className="flex items-center justify-between gap-2">
               <span>
                 <Layers size={12} style={{ display: 'inline', marginRight: 4 }} />
-                选择合成因子（已选 {selectedFactorIds.length} 个）
+                排座次主攻槽（已选 {selectedFactorIds.length} 个）
               </span>
               {factorCart.length > 0 && (
                 <button
@@ -457,10 +752,36 @@ export function StrategyBuilderTab({
                 </button>
               )}
             </div>
-            <div className="quant-factor-picker" style={{ maxHeight: 156 }}>
+            {misplacedScreeningFactors.length > 0 && (
+              <div
+                className="rounded-lg border px-2 py-1.5 text-[11px] flex items-center justify-between gap-2"
+                style={{
+                  borderColor: 'rgba(245, 158, 11, 0.38)',
+                  background: 'rgba(245, 158, 11, 0.10)',
+                  color: '#d97706',
+                }}
+                data-testid="quant-misplaced-screening-hint"
+              >
+                <span>
+                  检测到 {misplacedScreeningFactors.length} 个「排雷过滤」因子放入了打分槽，建议移入下方排雷闸门
+                </span>
+                <button
+                  type="button"
+                  className="quant-btn"
+                  style={{ fontSize: 10.5, padding: '2px 6px', flexShrink: 0 }}
+                  onClick={moveScreeningFactorsToGates}
+                  data-testid="quant-move-screening-to-gate-btn"
+                >
+                  一键移至排雷闸门 →
+                </button>
+              </div>
+            )}
+            <div className="quant-factor-picker" style={{ maxHeight: 172 }}>
               {factors.map((f) => {
                 const active = selectedFactorIds.includes(f.factor_id);
+                const inGate = factorGates.some((g) => g.factor_id === f.factor_id);
                 const disp = getFactorDisplay(f.factor_id, f.name, f.category, f.direction);
+                const roleMeta = getFactorRoleMeta(f.usage_role);
                 const effDir = getEffectiveFactorDir(f.factor_id);
                 return (
                   <div
@@ -471,9 +792,19 @@ export function StrategyBuilderTab({
                       type="button"
                       className={`quant-chip-btn ${active ? 'quant-chip-active' : ''}`}
                       onClick={() => toggleFactorSelection(f.factor_id)}
-                      title={`${disp.fullLabel} (${f.factor_id}) · ${disp.directionHint}`}
+                      title={`${disp.fullLabel} (${f.factor_id}) · 角色：${roleMeta.label} · ${disp.directionHint}`}
                     >
-                      {disp.fullLabel}
+                      <span
+                        style={{
+                          fontSize: 9.5,
+                          marginRight: 3,
+                          color: active ? 'inherit' : roleMeta.badgeStyle.fg,
+                          fontWeight: 700,
+                        }}
+                      >
+                        [{roleMeta.shortLabel}]
+                      </span>
+                      {disp.shortName}
                     </button>
                     {active && (
                       <button
@@ -484,16 +815,162 @@ export function StrategyBuilderTab({
                           fontSize: 10,
                           color: effDir > 0 ? '#10b981' : '#d97706',
                         }}
-                        title="点击切换该因子在多因子合成中的买入方向（↑越大越买 / ↓越小越买）"
+                        title="点击切换该因子在多因子合成中的买入方向（默认优先采用固化实测方向）"
                         onClick={() => flipFactorDirection(f.factor_id)}
                       >
                         {effDir > 0 ? '↑大' : '↓小'}
+                      </button>
+                    )}
+                    {!inGate && (
+                      <button
+                        type="button"
+                        className="quant-chip-btn"
+                        style={{ padding: '2px 4px', fontSize: 9.5, color: '#10b981' }}
+                        title="挂入下方 PIT 因子底部淘汰排雷闸门"
+                        onClick={() => addFactorGate(f.factor_id, 0.2)}
+                        data-testid={`quant-quick-gate-${f.factor_id}`}
+                      >
+                        +闸门
                       </button>
                     )}
                   </div>
                 );
               })}
             </div>
+          </div>
+
+          {/* Package QF5: Independent Factor Bottom-Tail Screening Gates Slot (factor_gates) */}
+          <div
+            className="quant-field"
+            style={{
+              border: '1px solid rgba(16, 185, 129, 0.32)',
+              borderRadius: 8,
+              padding: '8px 9px',
+              background: 'rgba(16, 185, 129, 0.04)',
+            }}
+            data-testid="quant-factor-gates-section"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span style={{ fontWeight: 700, fontSize: 12, color: '#10b981', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <Shield size={12} />
+                <span>🛡️ 因子底部淘汰排雷闸门（{factorGates.length}）</span>
+              </span>
+              <span style={{ fontSize: 10.5, color: 'var(--fg-muted)' }}>先排雷、后打分 (≤t)</span>
+            </div>
+
+            <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
+              <select
+                className="quant-select"
+                style={{ flex: 1, fontSize: 11.5 }}
+                value={gateCandidateId}
+                onChange={(e) => setGateCandidateId(e.target.value)}
+                data-testid="quant-gate-candidate-select"
+              >
+                <option value="">选择因子挂入排雷闸门（优先推荐排雷过滤类）…</option>
+                {factors.map((f) => {
+                  const disp = getFactorDisplay(f.factor_id, f.name, f.category, f.direction);
+                  const roleMeta = getFactorRoleMeta(f.usage_role);
+                  return (
+                    <option key={f.factor_id} value={f.factor_id}>
+                      [{roleMeta.shortLabel}] {disp.fullLabel}
+                    </option>
+                  );
+                })}
+              </select>
+              <button
+                type="button"
+                className="quant-btn"
+                style={{ fontSize: 11.5, padding: '3px 8px' }}
+                disabled={!gateCandidateId}
+                onClick={() => {
+                  if (!gateCandidateId) return;
+                  addFactorGate(gateCandidateId, 0.2);
+                  setGateCandidateId('');
+                }}
+                data-testid="quant-add-factor-gate-btn"
+              >
+                + 挂入
+              </button>
+            </div>
+
+            {factorGates.length === 0 ? (
+              <div style={{ fontSize: 11, color: 'var(--fg-muted)', marginTop: 4 }}>
+                尚未挂入因子排雷闸门。可将质量/低负债等因子挂入此处，每期先剔除最差 10%–40% 标的再进入多因子排序。
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 6 }}>
+                {factorGates.map((g) => {
+                  const f = factors.find((x) => x.factor_id === g.factor_id);
+                  const disp = getFactorDisplay(g.factor_id, f?.name, f?.category, f?.direction);
+                  return (
+                    <div
+                      key={g.factor_id}
+                      className="rounded-md border px-2 py-1.5 text-[11px]"
+                      style={{
+                        borderColor: 'var(--border-subtle)',
+                        background: 'var(--bg-surface, var(--surface-1))',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 4,
+                      }}
+                      data-testid={`quant-factor-gate-row-${g.factor_id}`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <strong>{disp.fullLabel}</strong>
+                        <button
+                          type="button"
+                          className="border-0 bg-transparent p-0 cursor-pointer"
+                          style={{ color: 'var(--fg-muted)' }}
+                          onClick={() => removeFactorGate(g.factor_id)}
+                          aria-label={`移除闸门 ${g.factor_id}`}
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <select
+                          className="quant-select"
+                          style={{ fontSize: 11, padding: '2px 5px' }}
+                          value={String(g.drop_bottom_pct)}
+                          onChange={(e) =>
+                            updateFactorGate(g.factor_id, { drop_bottom_pct: Number(e.target.value) })
+                          }
+                        >
+                          <option value="0.1">剔尾 10%</option>
+                          <option value="0.2">剔尾 20%</option>
+                          <option value="0.3">剔尾 30%</option>
+                          <option value="0.4">剔尾 40%</option>
+                        </select>
+                        <select
+                          className="quant-select"
+                          style={{ fontSize: 11, padding: '2px 5px' }}
+                          value={String(g.direction)}
+                          onChange={(e) =>
+                            updateFactorGate(g.factor_id, { direction: Number(e.target.value) < 0 ? -1 : 1 })
+                          }
+                        >
+                          <option value="1">+1 剔最小</option>
+                          <option value="-1">-1 剔最大</option>
+                        </select>
+                        <select
+                          className="quant-select"
+                          style={{ fontSize: 11, padding: '2px 5px' }}
+                          value={g.nan_policy}
+                          onChange={(e) =>
+                            updateFactorGate(g.factor_id, {
+                              nan_policy: e.target.value === 'drop' ? 'drop' : 'keep',
+                            })
+                          }
+                        >
+                          <option value="keep">缺值保留</option>
+                          <option value="drop">缺值剔除</option>
+                        </select>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           <div className="quant-rail-row-2">
@@ -1239,6 +1716,13 @@ export function StrategyBuilderTab({
         onClose={() => setMlDrawerOpen(false)}
         factors={factors}
         universes={universes}
+      />
+
+      <CopilotStrategyArchitectDrawer
+        open={architectDrawerOpen}
+        onClose={() => setArchitectDrawerOpen(false)}
+        universes={universes}
+        onApplyDraft={handleApplyArchitectDraft}
       />
     </div>
   );

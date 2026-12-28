@@ -28,6 +28,7 @@ import { FluidTabs, KeepAlivePane, toast } from '../../components/ui';
 import { useBackgroundTasks } from '../shell/backgroundTasks';
 import { AttributionAndOverfitTab } from './AttributionAndOverfitTab';
 import { BacktestLabTab } from './BacktestLabTab';
+import type { AiTuningDraftPayload } from './CopilotPostmortemCard';
 import { FactorRegistryTab } from './FactorRegistryTab';
 import { PaperTradingTab } from './PaperTradingTab';
 import { getFactorDisplay } from './factorDisplay';
@@ -153,6 +154,7 @@ export default function QuantStudioView({
   const [selectedStrategyForPaper, setSelectedStrategyForPaper] = useState<string>('');
   const [factorCart, setFactorCart] = useState<string[]>(() => loadInitialFactorCart());
   const [importCartSignal, setImportCartSignal] = useState(0);
+  const [pendingAiTuningDraft, setPendingAiTuningDraft] = useState<AiTuningDraftPayload | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
 
   useEffect(() => {
@@ -210,6 +212,14 @@ export default function QuantStudioView({
       if (!strategyId) return;
       setSelectedStrategyForPaper(strategyId);
       handleSelectTab('paper');
+    },
+    [handleSelectTab],
+  );
+
+  const handleApplyAiPatchToBuilder = useCallback(
+    (draft: AiTuningDraftPayload) => {
+      setPendingAiTuningDraft(draft);
+      handleSelectTab('strategies');
     },
     [handleSelectTab],
   );
@@ -479,6 +489,8 @@ export default function QuantStudioView({
           onSendToBacktest={handleSendStrategyToBacktest}
           factorCart={factorCart}
           importCartSignal={importCartSignal}
+          pendingAiTuningDraft={pendingAiTuningDraft}
+          onConsumeAiTuningDraft={() => setPendingAiTuningDraft(null)}
         />
       </KeepAlivePane>
 
@@ -487,6 +499,7 @@ export default function QuantStudioView({
           initialStrategyId={selectedStrategyForBacktest}
           refreshTick={refreshTick}
           onSendRunToAttribution={handleSendRunToAttribution}
+          onApplyAiPatchToBuilder={handleApplyAiPatchToBuilder}
           onOpenStock={onOpenStock ? handleOpenStockNormalized : undefined}
           onCarryToCompare={onCarryToCompare ? handleCarryToCompareNormalized : undefined}
         />
@@ -497,6 +510,7 @@ export default function QuantStudioView({
           refreshTick={refreshTick}
           initialRunId={selectedRunForAttribution}
           onDeployStrategyToPaper={handleDeployStrategyToPaper}
+          onApplyAiPatchToBuilder={handleApplyAiPatchToBuilder}
         />
       </KeepAlivePane>
 
