@@ -251,6 +251,124 @@ def extract_compact_postmortem_payload(
     return payload, len(encoded)
 
 
+def _load_strategy_snapshot_for_postmortem(
+    compact_payload: dict[str, Any],
+) -> tuple[str | None, str | None, dict[str, Any] | None]:
+    """Read associated declarative strategy config snapshot (if any) without breaking <4KB payload."""
+    bt = compact_payload.get("backtest_run") if isinstance(compact_payload.get("backtest_run"), dict) else None
+    pp = compact_payload.get("paper_portfolio") if isinstance(compact_payload.get("paper_portfolio"), dict) else None
+    strategy_id = (bt or pp or {}).get("strategy_id")
+    strategy_version = (bt or pp or {}).get("strategy_version")
+    if not strategy_id:
+        return None, None, None
+
+    conn = get_conn()
+    try:
+        if strategy_version:
+            row = conn.execute(
+                "SELECT version, config_json FROM quant_strategy_version_v1 WHERE strategy_id = ? AND version = ?",
+                (str(strategy_id), str(strategy_version)),
+            ).fetchone()
+        else:
+            row = conn.execute(
+                """
+                SELECT v.version, v.config_json
+                FROM quant_strategy_v1 s
+                JOIN quant_strategy_version_v1 v
+                  ON s.strategy_id = v.strategy_id AND s.active_version = v.version
+                WHERE s.strategy_id = ?
+                """,
+                (str(strategy_id),),
+            ).fetchone()
+        if row is None:
+            return str(strategy_id), str(strategy_version) if strategy_version else None, None
+        cfg = json.loads(row["config_json"] or "{}")
+        return (
+            str(strategy_id),
+            str(row["version"]),
+            cfg if isinstance(cfg, dict) else None,
+        )
+    except Exception:
+        return str(strategy_id), str(strategy_version) if strategy_version else None, None
+    finally:
+        conn.close()
+
+
+def _sanitize_suggested_config_patch(raw_patch: Any) -> dict[str, Any]:
+    """Validate and clamp LLM suggested_config_patch fields for safe Tab 3 one-click tuning."""
+    if not isinstance(raw_patch, dict):
+        return {}
+    out: dict[str, Any] = {}
+    if "top_n" in raw_patch and raw_patch["top_n"] is not None:
+        try:
+            out["top_n"] = max(5, min(200, int(round(float(raw_patch["top_n"])))))
+        except (TypeError, ValueError):
+            pass
+    if raw_patch.get("rebalance_freq") in {"daily", "weekly", "biweekly", "monthly"}:
+        out["rebalance_freq"] = str(raw_patch["rebalance_freq"])
+    if "max_single_weight" in raw_patch and raw_patch["max_single_weight"] is not None:
+        try:
+            v = float(raw_patch["max_single_weight"])
+            if 0.01 <= v <= 1.0:
+                out["max_single_weight"] = round(v, 4)
+        except (TypeError, ValueError):
+            pass
+    if "max_industry_weight" in raw_patch and raw_patch["max_industry_weight"] is not None:
+        try:
+            v = float(raw_patch["max_industry_weight"])
+            if 0.05 <= v <= 1.0:
+                out["max_industry_weight"] = round(v, 4)
+        except (TypeError, ValueError):
+            pass
+    if isinstance(raw_patch.get("enable_guojiutiao_basic"), bool):
+        out["enable_guojiutiao_basic"] = raw_patch["enable_guojiutiao_basic"]
+    if raw_patch.get("timing_overlay_mode") in {
+        "none",
+        "thermometer",
+        "index_ma",
+        "drawdown_guard",
+        "volatility_target",
+    }:
+        out["timing_overlay_mode"] = str(raw_patch["timing_overlay_mode"])
+
+    raw_adjs = raw_patch.get("factor_adjustments")
+    if isinstance(raw_adjs, list):
+        clean_adjs: list[dict[str, Any]] = []
+        for adj in raw_adjs[:10]:
+            if not isinstance(adj, dict):
+                continue
+            fid = str(adj.get("factor_id") or "").strip()
+            act = str(adj.get("action") or "").strip()
+            if not fid or act not in {"flip_direction", "remove", "move_to_gate", "adjust_weight"}:
+                continue
+            entry: dict[str, Any] = {"factor_id": fid, "action": act}
+            if "value" in adj and adj["value"] is not None:
+                try:
+                    entry["value"] = round(float(adj["value"]), 4)
+                except (TypeError, ValueError):
+                    pass
+            clean_adjs.append(entry)
+        if clean_adjs:
+            out["factor_adjustments"] = clean_adjs
+
+    raw_bt_risk = raw_patch.get("backtest_risk_patch")
+    if isinstance(raw_bt_risk, dict):
+        bt_patch: dict[str, Any] = {}
+        if raw_bt_risk.get("stock_stop_loss_pct") is not None:
+            try:
+                sl = float(raw_bt_risk["stock_stop_loss_pct"])
+                if 0.02 <= sl <= 0.50:
+                    bt_patch["stock_stop_loss_pct"] = round(sl, 4)
+            except (TypeError, ValueError):
+                pass
+        if raw_bt_risk.get("cash_parking_mode") in {"none", "money_market", "gov_bond_etf"}:
+            bt_patch["cash_parking_mode"] = str(raw_bt_risk["cash_parking_mode"])
+        if bt_patch:
+            out["backtest_risk_patch"] = bt_patch
+
+    return out
+
+
 def _build_postmortem_system_prompt() -> str:
     return (
         "You are an institutional Investment Committee (投委会) Quantitative Risk & Attribution Doctor.\n"
@@ -259,7 +377,7 @@ def _build_postmortem_system_prompt() -> str:
         "1. Style bets (e.g., excessive small-cap style_size exposure, beta tilt).\n"
         "2. Execution & liquidity friction (blocked orders, limit-up/down, Implementation Shortfall bps, turnover).\n"
         "3. Overfitting & sample adequacy (low DSR, high trial count, short_sample_prototype < 250 days).\n"
-        "4. Concrete, actionable parameter tuning recommendations (e.g., tighten style_size cap, widen rank_buffer).\n"
+        "4. Concrete, actionable parameter tuning recommendations AND an optional structured `suggested_config_patch` for one-click Tab 3 revision.\n"
         "Return STRICT JSON object:\n"
         "{\n"
         '  "verdict": "approve_prototype" | "tighten_constraints" | "hold_for_more_data" | "reject",\n'
@@ -270,6 +388,17 @@ def _build_postmortem_system_prompt() -> str:
         '  "tuning_recommendations": [\n'
         '    {"parameter": "...", "current_signal": "...", "suggested_action": "...", "expected_impact": "..."}\n'
         "  ],\n"
+        '  "suggested_config_patch": {\n'
+        '    "top_n": 25,\n'
+        '    "rebalance_freq": "weekly" | "biweekly" | "monthly",\n'
+        '    "max_single_weight": 0.08,\n'
+        '    "max_industry_weight": 0.25,\n'
+        '    "enable_guojiutiao_basic": true,\n'
+        '    "timing_overlay_mode": "none" | "thermometer" | "index_ma" | "drawdown_guard" | "volatility_target",\n'
+        '    "factor_adjustments": [{"factor_id": "...", "action": "flip_direction"|"remove"|"move_to_gate"|"adjust_weight", "value": 0.2}],\n'
+        '    "backtest_risk_patch": {"stock_stop_loss_pct": 0.12, "cash_parking_mode": "money_market"}\n'
+        "  },\n"
+        '  "patch_summary": "<1 concise Chinese sentence summarizing the config revision>",\n'
         '  "obsidian_markdown": "<concise Markdown section starting with ### 投委会 AI 诊断备忘录>"\n'
         "}\n"
     )
@@ -317,6 +446,36 @@ def run_copilot_postmortem(
         paper_portfolio_id=request.paper_portfolio_id,
         extra_context=request.extra_context,
     )
+    strategy_id, strategy_version, current_strategy_config = _load_strategy_snapshot_for_postmortem(
+        compact_payload
+    )
+
+    # Inject compact current strategy parameters into LLM prompt if budget permits (< 4 KB)
+    prompt_payload = dict(compact_payload)
+    if isinstance(current_strategy_config, dict) and current_strategy_config.get("combine_config"):
+        cc = current_strategy_config.get("combine_config") or {}
+        strat_brief = {
+            "top_n": current_strategy_config.get("top_n"),
+            "rebalance_freq": current_strategy_config.get("rebalance_freq"),
+            "max_single_weight": current_strategy_config.get("max_single_weight"),
+            "max_industry_weight": current_strategy_config.get("max_industry_weight"),
+            "factors": [
+                {"id": f.get("factor_id"), "dir": f.get("direction", 1)}
+                for f in (cc.get("factors") or [])[:8]
+                if isinstance(f, dict)
+            ],
+            "gates": [
+                {"id": g.get("factor_id"), "drop": g.get("drop_bottom_pct", 0.2)}
+                for g in (current_strategy_config.get("factor_gates") or [])[:4]
+                if isinstance(g, dict)
+            ],
+        }
+        cand = dict(prompt_payload)
+        cand["strategy_config_brief"] = strat_brief
+        cand_bytes = len(json.dumps(cand, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+        if cand_bytes < MAX_POSTMORTEM_INPUT_BYTES:
+            prompt_payload = cand
+            payload_bytes = cand_bytes
 
     gateway = CopilotGateway(
         provider=request.provider,
@@ -326,7 +485,7 @@ def run_copilot_postmortem(
     call_res = gateway.invoke_json(
         task_type="postmortem",
         system_prompt=_build_postmortem_system_prompt(),
-        user_prompt=json.dumps(compact_payload, ensure_ascii=False, separators=(",", ":")),
+        user_prompt=json.dumps(prompt_payload, ensure_ascii=False, separators=(",", ":")),
         confirm_paid_llm=request.confirm_paid_llm,
         temperature=0.0,
         max_tokens=2048,
@@ -365,6 +524,11 @@ def run_copilot_postmortem(
                 }
             )
 
+    suggested_config_patch = _sanitize_suggested_config_patch(raw.get("suggested_config_patch"))
+    patch_summary = str(raw.get("patch_summary") or "").strip()
+    if not patch_summary and suggested_config_patch:
+        patch_summary = f"建议调整 {len(suggested_config_patch)} 项策略参数以降低风险并改善费后表现。"
+
     target_label = request.run_id or request.paper_portfolio_id or "quant_target"
     obsidian_md = str(raw.get("obsidian_markdown") or "").strip()
     if not obsidian_md:
@@ -390,12 +554,14 @@ def run_copilot_postmortem(
         request_summary={
             "run_id": request.run_id,
             "paper_portfolio_id": request.paper_portfolio_id,
+            "strategy_id": strategy_id,
             "input_payload_bytes": payload_bytes,
         },
         response_summary={
             "verdict": verdict,
             "risk_flag_count": len(risk_flags),
             "recommendation_count": len(tuning_recs),
+            "has_config_patch": bool(suggested_config_patch),
         },
         attempts=call_res.attempts,
     )
@@ -404,12 +570,17 @@ def run_copilot_postmortem(
         "copilot_run_id": copilot_run_id,
         "run_id": request.run_id,
         "paper_portfolio_id": request.paper_portfolio_id,
+        "strategy_id": strategy_id,
+        "strategy_version": strategy_version,
+        "current_strategy_config": current_strategy_config,
         "input_payload_bytes": payload_bytes,
         "input_budget_bytes": MAX_POSTMORTEM_INPUT_BYTES,
         "verdict": verdict,
         "executive_summary": executive_summary,
         "risk_flags": risk_flags,
         "tuning_recommendations": tuning_recs,
+        "suggested_config_patch": suggested_config_patch,
+        "patch_summary": patch_summary,
         "obsidian_markdown": obsidian_md,
         "obsidian_export_mode": "clipboard_only",
         "execution": {

@@ -22,6 +22,7 @@ from __future__ import annotations
 import json
 import re
 from typing import Any, Callable, Literal
+import uuid
 
 import polars as pl
 from pydantic import BaseModel, ConfigDict, Field
@@ -93,6 +94,17 @@ class PaperToFactorRequest(BaseModel):
     max_repair_rounds: int = Field(default=2, ge=0, le=MAX_REPAIR_ROUNDS_HARD_CAP)
     start_date: str | None = None
     end_date: str | None = None
+    auto_register_and_dossier: bool = False
+    generate_ai_memo: bool = False
+    factor_id_hint: str | None = Field(default=None, max_length=96)
+
+
+def _derive_safe_factor_id(hint: str | None, draft_name: str) -> str:
+    raw = (hint or "").strip() or (draft_name or "").strip()
+    slug = re.sub(r"[^a-zA-Z0-9_]+", "_", raw).strip("_").lower()
+    if not slug or not slug[0].isalpha():
+        slug = f"paper_{slug}" if slug else f"paper_factor_{uuid.uuid4().hex[:8]}"
+    return slug[:64]
 
 
 def build_compiler_dictionary_context(
@@ -302,8 +314,8 @@ def compile_paper_to_factor(
         )
 
     cfg = config or get_quant_config()
+    provider = QdcDuckDbPanelProvider(cfg)
     if panel is None:
-        provider = QdcDuckDbPanelProvider(cfg)
         panel = provider.get_panel(start_date=request.start_date, end_date=request.end_date)
     if panel.is_empty():
         raise ValueError("PIT panel is empty; refresh PIT panels before compiling factors.")
@@ -452,6 +464,58 @@ def compile_paper_to_factor(
         # Deterministic gate completed (either passed or lookahead-blocked)
         lookahead_ok = bool(gate["lookahead_passed"])
         run_status = "succeeded" if lookahead_ok else "blocked"
+
+        registered_factor: dict[str, Any] | None = None
+        ai_memo_result: dict[str, Any] | None = None
+        auto_register_warning: str | None = None
+
+        if lookahead_ok and request.auto_register_and_dossier:
+            from app.quant_studio.factor_registry import register_factor
+
+            target_fid = _derive_safe_factor_id(request.factor_id_hint, draft["name"])
+            try:
+                # Strict ADR-20: NEVER auto-promote to validated; always register as 'draft'
+                registered_factor = register_factor(
+                    factor_id=target_fid,
+                    name=draft["name"],
+                    compute_mode=draft["registry_compute_mode"],
+                    code_or_expr=draft["code_or_expr"],
+                    category=draft["category"],
+                    source_kind=request.source_kind,
+                    source_metadata={"provenance": draft["provenance"], "compiled_by": "paper_to_factor"},
+                    hypothesis=draft["hypothesis"],
+                    direction=draft["direction"],
+                    provider=provider,
+                    start_date=request.start_date,
+                    end_date=request.end_date,
+                    auto_promote_if_passed=False,
+                    auto_build_dossier=True,
+                    force_draft_status=True,
+                )
+                if request.generate_ai_memo and registered_factor.get("factor_id"):
+                    from app.quant_studio.copilot_factor_dossier import (
+                        CopilotFactorDossierMemoRequest,
+                        generate_factor_dossier_memos,
+                    )
+
+                    memo_resp = generate_factor_dossier_memos(
+                        CopilotFactorDossierMemoRequest(
+                            factor_ids=[str(registered_factor["factor_id"])],
+                            provider=request.provider,
+                            model=request.model,
+                            confirm_paid_llm=True,
+                            force_regenerate=True,
+                            auto_build_missing_dossier=False,
+                        ),
+                        mock_transport=mock_transport,
+                        provider=provider,
+                    )
+                    if memo_resp.get("items"):
+                        ai_memo_result = memo_resp["items"][0].get("ai_memo")
+                        registered_factor["ai_memo"] = ai_memo_result
+            except Exception as exc:
+                auto_register_warning = f"auto_register_and_dossier degraded: {exc}"
+
         run_id = record_copilot_run(
             task_type="paper_to_factor",
             provider=call_res.provider,
@@ -469,6 +533,8 @@ def compile_paper_to_factor(
                 "source_kind": request.source_kind,
                 "preferred_mode": request.preferred_mode,
                 "paper_text_chars": len(request.paper_text),
+                "auto_register_and_dossier": bool(request.auto_register_and_dossier),
+                "generate_ai_memo": bool(request.generate_ai_memo),
             },
             response_summary={
                 "name": draft["name"],
@@ -476,6 +542,7 @@ def compile_paper_to_factor(
                 "code_or_expr": draft["code_or_expr"],
                 "lookahead_passed": lookahead_ok,
                 "audit_status": gate["audit_status"],
+                "registered_factor_id": registered_factor.get("factor_id") if registered_factor else None,
             },
             attempts=all_attempts,
             error_message=None if lookahead_ok else str(gate["audit_report"].get("lookahead", {}).get("reason") or "lookahead_blocked"),
@@ -493,6 +560,9 @@ def compile_paper_to_factor(
             "draft": draft,
             "audit_report": gate["audit_report"],
             "preview_rows": gate["preview_rows"],
+            "registered_factor": registered_factor,
+            "ai_memo": ai_memo_result,
+            "auto_register_warning": auto_register_warning,
             "dictionary_meta": {
                 "dsl_operator_count": dict_ctx["dsl_operator_count"],
                 "pit_panel_column_count": len(dict_ctx["pit_panel_columns"]),

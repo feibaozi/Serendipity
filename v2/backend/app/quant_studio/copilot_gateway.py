@@ -30,6 +30,11 @@ from app.quant_studio.config import utc_now_iso
 
 ALLOWED_PROVIDERS = ("deepseek", "qwen", "volcengine_ark", "zhipu", "custom")
 ALLOWED_TASK_TYPES = ("paper_to_factor", "postmortem", "bl_views_draft", "alpha_evolve")
+SUB_TASK_TO_DB_TASK_TYPE: dict[str, str] = {
+    "factor_dossier_memo": "postmortem",
+    "strategy_architect": "bl_views_draft",
+}
+ALL_LOGICAL_TASK_TYPES = ALLOWED_TASK_TYPES + tuple(SUB_TASK_TO_DB_TASK_TYPE.keys())
 
 _PROVIDER_CONFIG: dict[str, dict[str, Any]] = {
     "deepseek": {
@@ -242,7 +247,7 @@ class CopilotGateway:
         extra_messages: list[dict[str, str]] | None = None,
     ) -> CopilotCallResult:
         """Invoke LLM with strict confirm_paid_llm gate, 402 failover & slot_health reporting."""
-        if task_type not in ALLOWED_TASK_TYPES:
+        if task_type not in ALL_LOGICAL_TASK_TYPES:
             raise ValueError(f"Unknown copilot task_type: {task_type}")
         if confirm_paid_llm is not True:
             raise CopilotPermissionError(
@@ -519,6 +524,7 @@ class CopilotGateway:
 def record_copilot_run(
     *,
     task_type: str,
+    sub_task: str | None = None,
     provider: str,
     model: str,
     slot_index: int | None,
@@ -535,9 +541,24 @@ def record_copilot_run(
     error_message: str | None = None,
     run_id: str | None = None,
 ) -> str:
-    """Persist a sanitized copilot execution audit record into quant_copilot_run_v1."""
+    """Persist a sanitized copilot execution audit record into quant_copilot_run_v1.
+
+    Zero-migration CHECK compatibility: maps new logical sub-tasks
+    (``factor_dossier_memo -> 'postmortem'``, ``strategy_architect -> 'bl_views_draft'``)
+    into existing CHECK-valid ``task_type`` while persisting the real ``sub_task`` in
+    ``request_summary_json`` and ``response_summary_json``.
+    """
     rid = run_id or f"qcop_{uuid.uuid4().hex[:14]}"
     now_iso = utc_now_iso()
+
+    if task_type in SUB_TASK_TO_DB_TASK_TYPE:
+        db_task_type = SUB_TASK_TO_DB_TASK_TYPE[task_type]
+        eff_sub_task: str | None = sub_task or task_type
+    else:
+        if task_type not in ALLOWED_TASK_TYPES:
+            raise ValueError(f"Unsupported copilot task_type: {task_type}")
+        db_task_type = task_type
+        eff_sub_task = sub_task
 
     # Collect configured secret values solely for redaction (never stored or returned)
     cfg_map = settings()
@@ -546,8 +567,14 @@ def record_copilot_run(
         for _, val in _discover_numbered_slots(cfg_map, base):
             secret_vals.append(val)
 
-    safe_req = sanitize_copilot_obj(request_summary or {}, secret_vals)
-    safe_resp = sanitize_copilot_obj(response_summary or {}, secret_vals)
+    req_dict = dict(request_summary or {})
+    resp_dict = dict(response_summary or {})
+    if eff_sub_task:
+        req_dict["sub_task"] = eff_sub_task
+        resp_dict["sub_task"] = eff_sub_task
+
+    safe_req = sanitize_copilot_obj(req_dict, secret_vals)
+    safe_resp = sanitize_copilot_obj(resp_dict, secret_vals)
     safe_attempts = sanitize_copilot_obj(attempts or [], secret_vals)
     safe_err = sanitize_copilot_text(error_message, secret_vals) if error_message else None
 
@@ -565,7 +592,7 @@ def record_copilot_run(
             """,
             (
                 rid,
-                task_type,
+                db_task_type,
                 provider,
                 model,
                 slot_index,
@@ -594,10 +621,20 @@ def list_copilot_runs(
     limit: int = 50,
     task_type: str | None = None,
 ) -> list[dict[str, Any]]:
-    """List recent sanitized copilot audit runs from quant_copilot_run_v1."""
+    """List recent sanitized copilot audit runs from quant_copilot_run_v1 with display_task_type."""
     conn = get_conn()
     try:
+        filter_sub_task: str | None = None
+        db_filter: str | None = None
         if task_type:
+            if task_type in SUB_TASK_TO_DB_TASK_TYPE:
+                db_filter = SUB_TASK_TO_DB_TASK_TYPE[task_type]
+                filter_sub_task = task_type
+            else:
+                db_filter = task_type
+
+        fetch_limit = int(limit) * 4 if filter_sub_task else int(limit)
+        if db_filter:
             rows = conn.execute(
                 """
                 SELECT * FROM quant_copilot_run_v1
@@ -605,7 +642,7 @@ def list_copilot_runs(
                 ORDER BY created_at DESC
                 LIMIT ?
                 """,
-                (task_type, int(limit)),
+                (db_filter, fetch_limit),
             ).fetchall()
         else:
             rows = conn.execute(
@@ -614,14 +651,22 @@ def list_copilot_runs(
                 ORDER BY created_at DESC
                 LIMIT ?
                 """,
-                (int(limit),),
+                (fetch_limit,),
             ).fetchall()
         items: list[dict[str, Any]] = []
         for r in rows:
+            req_sum = json.loads(r["request_summary_json"] or "{}")
+            resp_sum = json.loads(r["response_summary_json"] or "{}")
+            sub_t = req_sum.get("sub_task") or resp_sum.get("sub_task")
+            display_t = str(sub_t) if sub_t else str(r["task_type"])
+            if filter_sub_task and sub_t != filter_sub_task:
+                continue
             items.append(
                 {
                     "run_id": r["run_id"],
                     "task_type": r["task_type"],
+                    "sub_task": sub_t,
+                    "display_task_type": display_t,
                     "provider": r["provider"],
                     "model": r["model"],
                     "slot_index": r["slot_index"],
@@ -632,13 +677,15 @@ def list_copilot_runs(
                     "prompt_tokens": int(r["prompt_tokens"]),
                     "completion_tokens": int(r["completion_tokens"]),
                     "latency_ms": float(r["latency_ms"]),
-                    "request_summary": json.loads(r["request_summary_json"] or "{}"),
-                    "response_summary": json.loads(r["response_summary_json"] or "{}"),
+                    "request_summary": req_sum,
+                    "response_summary": resp_sum,
                     "attempts": json.loads(r["attempts_json"] or "[]"),
                     "error_message": r["error_message"],
                     "created_at": r["created_at"],
                 }
             )
+            if len(items) >= int(limit):
+                break
         return items
     finally:
         conn.close()

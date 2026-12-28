@@ -166,6 +166,14 @@ from app.quant_studio.copilot_bl_views import (
     CopilotBlViewsDraftRequest,
     draft_bl_views_from_frozen_intelligence,
 )
+from app.quant_studio.copilot_factor_dossier import (
+    CopilotFactorDossierMemoRequest,
+    generate_factor_dossier_memos,
+)
+from app.quant_studio.copilot_strategy_architect import (
+    CopilotStrategyArchitectRequest,
+    architect_strategy_from_goal,
+)
 from app.quant_studio.alpha_evolve import (
     AlphaEvolveAdoptRequest,
     AlphaEvolveAdoptionError,
@@ -1913,7 +1921,15 @@ def api_copilot_status() -> dict[str, Any]:
 @router.get("/copilot/runs")
 def api_copilot_runs(
     limit: int = Query(default=50, ge=1, le=200),
-    task_type: Literal["paper_to_factor", "postmortem", "bl_views_draft", "alpha_evolve"] | None = Query(default=None),
+    task_type: Literal[
+        "paper_to_factor",
+        "postmortem",
+        "bl_views_draft",
+        "alpha_evolve",
+        "factor_dossier_memo",
+        "strategy_architect",
+    ]
+    | None = Query(default=None),
 ) -> dict[str, Any]:
     items = list_copilot_runs(limit=limit, task_type=task_type)
     return {"count": len(items), "items": items}
@@ -1955,6 +1971,40 @@ def api_copilot_postmortem(payload: CopilotPostmortemRequest) -> dict[str, Any]:
 def api_copilot_bl_views_draft(payload: CopilotBlViewsDraftRequest) -> dict[str, Any]:
     try:
         return draft_bl_views_from_frozen_intelligence(payload)
+    except CopilotPermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except CopilotTransportError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+# ---------------------------------------------------------------------------
+# Package QF3: AI Factor Dossier Archivist & AI Strategy Architect (+2 routes)
+# ---------------------------------------------------------------------------
+
+@router.post("/copilot/factor-dossier-memo")
+def api_copilot_factor_dossier_memo(payload: CopilotFactorDossierMemoRequest) -> dict[str, Any]:
+    """Package QF3: Single or 5-10 batched AI factor plain-Chinese dossier memo (requires confirm_paid_llm=true)."""
+    try:
+        return generate_factor_dossier_memos(payload)
+    except CopilotPermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except CopilotTransportError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/copilot/strategy-architect")
+def api_copilot_strategy_architect(payload: CopilotStrategyArchitectRequest) -> dict[str, Any]:
+    """Package QF3: AI Strategy Architect producing whitelist-validated Tab 3 draft (requires confirm_paid_llm=true)."""
+    try:
+        return architect_strategy_from_goal(payload)
     except CopilotPermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except CopilotTransportError as exc:

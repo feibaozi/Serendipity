@@ -359,6 +359,7 @@ def register_factor(
     max_memory_mb: int = 2048,
     auto_promote_if_passed: bool = False,
     auto_build_dossier: bool = True,
+    force_draft_status: bool = False,
 ) -> dict[str, Any]:
     """Compute, audit via 4-gate security/lookahead checks, freeze version, and persist factor."""
     prov = provider or QdcDuckDbPanelProvider()
@@ -407,11 +408,14 @@ def register_factor(
             parquet_rel_path = _write_factor_parquet(prov.config, norm_fid, version, df)
 
     now = utc_now_iso()
-    initial_status = (
-        FactorLifecycleStatus.VALIDATED.value
-        if (auto_promote_if_passed and audit["lookahead_passed"] and audit["audit_status"] != "blocked")
-        else (FactorLifecycleStatus.TESTING.value if audit["lookahead_passed"] else FactorLifecycleStatus.DRAFT.value)
-    )
+    if force_draft_status:
+        initial_status = FactorLifecycleStatus.DRAFT.value
+    else:
+        initial_status = (
+            FactorLifecycleStatus.VALIDATED.value
+            if (auto_promote_if_passed and audit["lookahead_passed"] and audit["audit_status"] != "blocked")
+            else (FactorLifecycleStatus.TESTING.value if audit["lookahead_passed"] else FactorLifecycleStatus.DRAFT.value)
+        )
 
     conn = get_conn()
     try:
