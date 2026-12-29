@@ -57,8 +57,9 @@ class StockCompareRequest(BaseModel):
     end_date: str | None = Field(default=None, max_length=10)
     freq: str = Field(default="1d", max_length=8)
     intraday_date: str | None = Field(default=None, max_length=10)
+    intraday_days: int = Field(default=1, ge=1, le=20)
     benchmark: str = Field(default="000300.XSHG")
-    adjust: str = Field(default="hfq")
+    adjust: str = Field(default="qfq")
     as_of_date: str | None = Field(default=None, max_length=10)
     metrics: list[str] | None = Field(default=None)
     include_radar: bool = Field(default=True)
@@ -375,7 +376,7 @@ def stock_compare_presets_delete(preset_id: int) -> StockProfileResponse:
 
 @router.post("/compare", response_model=StockProfileResponse)
 def stock_compare(payload: StockCompareRequest) -> StockProfileResponse:
-    """Read-only universal multi-asset compare (unlimited stocks/indices/ETFs, 1d/1w/1M/1m/5m, 7-module metrics, 0 LLM)."""
+    """Read-only universal multi-asset compare (unlimited stocks/indices/ETFs, 1m-1M K-lines & multi-day intraday, 7-module metrics, 0 LLM)."""
     try:
         data = compare_stocks(
             payload.symbols,
@@ -385,6 +386,7 @@ def stock_compare(payload: StockCompareRequest) -> StockProfileResponse:
             end_date=payload.end_date,
             freq=payload.freq,
             intraday_date=payload.intraday_date,
+            intraday_days=payload.intraday_days,
             benchmark=payload.benchmark,
             adjust=payload.adjust,
             as_of_date=payload.as_of_date,

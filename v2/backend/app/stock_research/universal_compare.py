@@ -39,6 +39,7 @@ from app.market_cockpit.queries import (
     NAME_BY_SYMBOL,
     SHANGHAI_TZ,
     _resolve_intraday_parquet_files,
+    _resolve_minute_kline_parquet_files,
     _resolve_series_parquet_files,
     normalize_qdc_symbol,
 )
@@ -50,10 +51,11 @@ from app.quant_studio.etf_passive_flow import _etf_bucket, _load_split_exclusion
 from app.stock_research.heat_and_cb import KNOWN_STOCK_TO_CB_MAP
 
 _CODE6_RE = re.compile(r"(\d{6})")
-VALID_FREQS: tuple[str, ...] = ("1d", "1w", "1M", "1m", "5m")
-VALID_PRESET_WINDOWS: tuple[str, ...] = ("ytd", "1y", "3y")
-VALID_ADJUSTS: tuple[str, ...] = ("hfq", "raw")
+VALID_FREQS: tuple[str, ...] = ("1d", "1w", "1M", "1m", "5m", "15m", "30m", "60m")
+VALID_PRESET_WINDOWS: tuple[str, ...] = ("6m", "1y", "3y", "5y", "all", "ytd")
+VALID_ADJUSTS: tuple[str, ...] = ("qfq", "hfq", "raw")
 DEFAULT_WINDOW_OPTIONS: tuple[int, ...] = (5, 20, 60, 120, 250)
+_MINUTE_RESAMPLE_STEPS: dict[str, int] = {"15m": 15, "30m": 30, "60m": 60}
 
 
 # ---------------------------------------------------------------------------
@@ -1171,6 +1173,82 @@ def _compute_correlation_matrix(
     }
 
 
+def _compute_cutoff_day(
+    anchor_dt: date,
+    clean_start: str | None,
+    pwin: str | None,
+    freq_clean: str,
+    win: int,
+) -> str:
+    if clean_start:
+        return clean_start
+    if pwin == "ytd":
+        return f"{anchor_dt.year:04d}-01-01"
+    if pwin == "6m":
+        return (anchor_dt - timedelta(days=190)).isoformat()
+    if pwin == "1y":
+        return (anchor_dt - timedelta(days=370)).isoformat()
+    if pwin == "3y":
+        return (anchor_dt - timedelta(days=3 * 366 + 15)).isoformat()
+    if pwin == "5y":
+        return (anchor_dt - timedelta(days=5 * 366 + 20)).isoformat()
+    if pwin == "all":
+        return "1990-01-01"
+    if freq_clean == "1w":
+        return (anchor_dt - timedelta(days=win * 7 + 30)).isoformat()
+    if freq_clean == "1M":
+        return (anchor_dt - timedelta(days=win * 31 + 45)).isoformat()
+    return (anchor_dt - timedelta(days=int(win * 1.65) + 30)).isoformat()
+
+
+def _minute_bucket_label(trade_day: str, hhmm: str, step_min: int) -> str:
+    """Align a 5m bar timestamp to standard A-share 15m/30m/60m session end labels."""
+    parts = hhmm.split(":")
+    hh = int(parts[0])
+    mm = int(parts[1])
+    total = hh * 60 + mm
+    if total <= 11 * 60 + 30:
+        offset = max(0, total - (9 * 60 + 30))
+        bucket_idx = 0 if offset == 0 else (offset - 1) // step_min
+        end_total = min(11 * 60 + 30, 9 * 60 + 30 + (bucket_idx + 1) * step_min)
+    else:
+        offset = max(0, total - 13 * 60)
+        bucket_idx = 0 if offset == 0 else (offset - 1) // step_min
+        end_total = min(15 * 60, 13 * 60 + (bucket_idx + 1) * step_min)
+    return f"{trade_day} {end_total // 60:02d}:{end_total % 60:02d}"
+
+
+def _resample_minute_bars(
+    bars_5m: dict[str, dict[str, float]],
+    freq: str,
+) -> dict[str, dict[str, float]]:
+    """In-memory resample of aligned 5m bars (keyed by 'YYYY-MM-DD HH:MM') to 15m/30m/60m."""
+    step_min = _MINUTE_RESAMPLE_STEPS.get(freq)
+    if step_min is None or not bars_5m:
+        return bars_5m
+
+    buckets: dict[str, list[dict[str, float]]] = {}
+    for axis_key in sorted(bars_5m.keys()):
+        if " " not in axis_key:
+            continue
+        tday, hhmm = axis_key.split(" ", 1)
+        b_key = _minute_bucket_label(tday, hhmm, step_min)
+        buckets.setdefault(b_key, []).append(bars_5m[axis_key])
+
+    out: dict[str, dict[str, float]] = {}
+    for b_key in sorted(buckets.keys()):
+        items = buckets[b_key]
+        out[b_key] = {
+            "open": items[0]["open"],
+            "high": max(x["high"] for x in items),
+            "low": min(x["low"] for x in items),
+            "close": items[-1]["close"],
+            "volume": sum(x.get("volume", 0.0) for x in items),
+            "amount": sum(x.get("amount", 0.0) for x in items),
+        }
+    return out
+
+
 def _periods_per_year(freq: str) -> float:
     if freq == "1w":
         return 52.0
@@ -1180,6 +1258,12 @@ def _periods_per_year(freq: str) -> float:
         return 252.0 * 240.0
     if freq == "5m":
         return 252.0 * 48.0
+    if freq == "15m":
+        return 252.0 * 16.0
+    if freq == "30m":
+        return 252.0 * 8.0
+    if freq == "60m":
+        return 252.0 * 4.0
     return 252.0
 
 
@@ -1195,6 +1279,7 @@ def get_compare_catalog() -> dict[str, Any]:
         "builtin_presets": list(BUILTIN_COMPARE_PRESETS),
         "index_packs": list(BUILTIN_INDEX_PACKS.values()),
         "supported_freqs": list(VALID_FREQS),
+        "supported_adjusts": list(VALID_ADJUSTS),
         "supported_windows": list(DEFAULT_WINDOW_OPTIONS),
         "supported_preset_windows": list(VALID_PRESET_WINDOWS),
         "contract": {
@@ -2098,8 +2183,9 @@ def compare_assets(
     end_date: str | None = None,
     freq: str = "1d",
     intraday_date: str | None = None,
+    intraday_days: int = 1,
     benchmark: str = "000300.XSHG",
-    adjust: str = "hfq",
+    adjust: str = "qfq",
     as_of_date: str | None = None,
     metrics: Sequence[str] | None = None,
     include_radar: bool = True,
@@ -2116,9 +2202,13 @@ def compare_assets(
     if freq_clean not in VALID_FREQS:
         raise ValueError(f"freq must be one of {VALID_FREQS}")
 
-    adj = str(adjust or "hfq").strip().lower()
+    adj = str(adjust or "qfq").strip().lower()
     if adj not in VALID_ADJUSTS:
         raise ValueError(f"adjust must be one of {VALID_ADJUSTS}")
+
+    clean_intraday_days = int(intraday_days)
+    if clean_intraday_days < 1 or clean_intraday_days > 20:
+        raise ValueError("intraday_days must be between 1 and 20")
 
     win = int(window_days)
     if win < 2 or win > 2500:
@@ -2222,7 +2312,9 @@ def compare_assets(
     sources: list[str] = []
     scanned_modules: list[str] = ["price_bars"]
 
-    is_intraday = freq_clean in ("1m", "5m")
+    is_minute_kline = freq_clean in ("5m", "15m", "30m", "60m")
+    is_intraday = freq_clean == "1m" or is_minute_kline
+    adj_by_inst: dict[str, list[tuple[str, float]]] = {}
 
     # Determine anchor_day
     anchor_day = clean_end or (as_of_date[:10] if as_of_date else None) or clean_intraday
@@ -2292,53 +2384,25 @@ def compare_assets(
 
             # Compute cutoff_day for daily/weekly/monthly queries
             anchor_dt = date.fromisoformat(anchor_day)
-            if clean_start:
-                cutoff_day = clean_start
-            elif pwin == "ytd":
-                cutoff_day = f"{anchor_dt.year:04d}-01-01"
-            elif pwin == "1y":
-                cutoff_day = (anchor_dt - timedelta(days=370)).isoformat()
-            elif pwin == "3y":
-                cutoff_day = (anchor_dt - timedelta(days=3 * 366 + 15)).isoformat()
-            elif freq_clean == "1w":
-                cutoff_day = (anchor_dt - timedelta(days=win * 7 + 30)).isoformat()
-            elif freq_clean == "1M":
-                cutoff_day = (anchor_dt - timedelta(days=win * 31 + 45)).isoformat()
-            else:
-                cutoff_day = (anchor_dt - timedelta(days=int(win * 1.65) + 30)).isoformat()
+            cutoff_day = _compute_cutoff_day(anchor_dt, clean_start, pwin, freq_clean, win)
 
-            # Load stock daily bars (for daily/weekly/monthly, or pre_close for intraday)
+            # Load stock daily bars (for daily/weekly/monthly, or pre_close for single-day 1m intraday)
             if stock_ids:
                 ph_st = ",".join("?" for _ in stock_ids)
+                if adj in ("qfq", "hfq") and (not is_intraday or is_minute_kline):
+                    for r in con.execute(
+                        f"""
+                        SELECT instrument_id, effective_day, hfq_factor
+                        FROM stock_adj_factor
+                        WHERE instrument_id IN ({ph_st}) AND effective_day <= ?
+                        ORDER BY effective_day ASC, publication_id ASC
+                        """,
+                        [*stock_ids, anchor_day],
+                    ).fetchall():
+                        if r[2] is not None and math.isfinite(float(r[2])) and float(r[2]) > 0:
+                            adj_by_inst.setdefault(str(r[0]), []).append((str(r[1]), float(r[2])))
+
                 if not is_intraday:
-                    adj_by_inst: dict[str, list[tuple[str, float]]] = {}
-                    if adj == "hfq":
-                        for r in con.execute(
-                            f"""
-                            SELECT instrument_id, effective_day, hfq_factor
-                            FROM stock_adj_factor
-                            WHERE instrument_id IN ({ph_st}) AND effective_day <= ?
-                            ORDER BY effective_day ASC, publication_id ASC
-                            """,
-                            [*stock_ids, anchor_day],
-                        ).fetchall():
-                            if r[2] is not None and float(r[2]) > 0:
-                                adj_by_inst.setdefault(str(r[0]), []).append((str(r[1]), float(r[2])))
-
-                    def _factor(iid: str, tday: str) -> float:
-                        if adj != "hfq":
-                            return 1.0
-                        pairs = adj_by_inst.get(iid)
-                        if not pairs:
-                            return 1.0
-                        fac = 1.0
-                        for eff, val in pairs:
-                            if eff <= tday:
-                                fac = val
-                            else:
-                                break
-                        return fac
-
                     for r in con.execute(
                         f"""
                         SELECT instrument_id, trade_day, open, high, low, close, volume_shares, amount_yuan
@@ -2352,18 +2416,17 @@ def compare_assets(
                             continue
                         iid = str(r[0])
                         tday = str(r[1])
-                        fac = _factor(iid, tday)
                         bars_by_inst.setdefault(iid, {})[tday] = {
-                            "open": float(r[2] or r[5]) * fac,
-                            "high": float(r[3] or r[5]) * fac,
-                            "low": float(r[4] or r[5]) * fac,
-                            "close": float(r[5]) * fac,
+                            "open": float(r[2] or r[5]),
+                            "high": float(r[3] or r[5]),
+                            "low": float(r[4] or r[5]),
+                            "close": float(r[5]),
                             "raw_close": float(r[5]),
                             "volume": float(r[6] or 0.0),
                             "amount": float(r[7] or 0.0),
                         }
-                else:
-                    # Intraday pre_close lookup from stock_daily (< target_day)
+                elif freq_clean == "1m" and clean_intraday_days == 1:
+                    # Single-day 1m intraday pre_close lookup from stock_daily (< target_day)
                     for r in con.execute(
                         f"""
                         SELECT instrument_id, trade_day, close
@@ -2511,7 +2574,7 @@ def compare_assets(
                             bars_by_inst.setdefault(icode, {})[tday] = bar
                         if icode == bench_sym and not bench_is_member:
                             bench_closes_by_axis[tday] = float(r[5])
-                else:
+                elif freq_clean == "1m" and clean_intraday_days == 1:
                     for r in con.execute(
                         f"""
                         SELECT index_code, trade_day, close
@@ -2533,16 +2596,7 @@ def compare_assets(
         if not anchor_day:
             anchor_day = datetime.now(timezone.utc).date().isoformat()
         anchor_dt = date.fromisoformat(anchor_day)
-        if clean_start:
-            cutoff_day = clean_start
-        elif pwin == "ytd":
-            cutoff_day = f"{anchor_dt.year:04d}-01-01"
-        elif pwin == "1y":
-            cutoff_day = (anchor_dt - timedelta(days=370)).isoformat()
-        elif pwin == "3y":
-            cutoff_day = (anchor_dt - timedelta(days=3 * 366 + 15)).isoformat()
-        else:
-            cutoff_day = (anchor_dt - timedelta(days=int(win * 1.65) + 30)).isoformat()
+        cutoff_day = _compute_cutoff_day(anchor_dt, clean_start, pwin, freq_clean, win)
 
     # ------------------------------------------------------------------
     # Step 2: DuckDB batch queries for ETF/missing daily bars OR intraday 1m/5m
@@ -2622,6 +2676,39 @@ def compare_assets(
                 elif bench_type == "stock":
                     _load_duckdb_daily_batch("cn_daily_full", [bench_sym], is_bench_only=True)
 
+            # Apply qfq / hfq adjustment to A-share stocks (indices & ETFs stay raw)
+            if stock_ids and adj in ("qfq", "hfq"):
+                def _hfq_factor(iid: str, tday: str) -> float:
+                    pairs = adj_by_inst.get(iid)
+                    if not pairs:
+                        return 1.0
+                    fac = 1.0
+                    for eff, val in pairs:
+                        if eff <= tday:
+                            fac = val
+                        else:
+                            break
+                    return fac
+
+                for sid in stock_ids:
+                    dmap = bars_by_inst.get(sid)
+                    if not dmap:
+                        continue
+                    sorted_days = sorted(dmap.keys())
+                    latest_hfq = _hfq_factor(sid, sorted_days[-1]) if sorted_days else 1.0
+                    if latest_hfq <= 0:
+                        latest_hfq = 1.0
+                    for tday in sorted_days:
+                        b = dmap[tday]
+                        b.setdefault("raw_close", b["close"])
+                        hf = _hfq_factor(sid, tday)
+                        mult = (hf / latest_hfq) if adj == "qfq" else hf
+                        if abs(mult - 1.0) > 1e-9:
+                            b["open"] = b["open"] * mult
+                            b["high"] = b["high"] * mult
+                            b["low"] = b["low"] * mult
+                            b["close"] = b["close"] * mult
+
             # Resample to 1w / 1M if requested
             if freq_clean in ("1w", "1M"):
                 for sym in list(bars_by_inst.keys()):
@@ -2634,18 +2721,65 @@ def compare_assets(
                     b_res = _resample_bars(b_pseudo, freq_clean)
                     bench_closes_by_axis = {d: b["close"] for d, b in b_res.items()}
         else:
-            # Intraday 1m / 5m single-day batch alignment (Shanghai UTC+8 HH:MM)
-            target_day = clean_intraday or anchor_day
-            day_start = datetime.fromisoformat(f"{target_day}T00:00:00+08:00")
-            day_end = day_start + timedelta(days=1)
-            ts_min = int(day_start.timestamp() * 1000)
-            ts_max = int(day_end.timestamp() * 1000)
+            # Intraday 1m (single/multi-day) OR minute K-lines 5m/15m/30m/60m (batch 5m -> in-memory resample)
+            target_day = clean_end or clean_intraday or anchor_day
+            use_datetime_axis = is_minute_kline or clean_intraday_days > 1
+            base_min_freq = "1m" if freq_clean == "1m" else "5m"
+
+            max_days_keep: int | None = None
+            if freq_clean == "1m" and clean_intraday_days == 1:
+                day_start = datetime.fromisoformat(f"{target_day}T00:00:00+08:00")
+                day_end = day_start + timedelta(days=1)
+                ts_min = int(day_start.timestamp() * 1000)
+                ts_max = int(day_end.timestamp() * 1000)
+                min_cal_day = target_day
+                max_files = 3
+            elif freq_clean == "1m":
+                max_days_keep = clean_intraday_days
+                pad_cal = clean_intraday_days * 2 + 12
+                min_cal_day = (date.fromisoformat(target_day) - timedelta(days=pad_cal)).isoformat()
+                day_start = datetime.fromisoformat(f"{min_cal_day}T00:00:00+08:00")
+                day_end = datetime.fromisoformat(f"{target_day}T00:00:00+08:00") + timedelta(days=1)
+                ts_min = int(day_start.timestamp() * 1000)
+                ts_max = int(day_end.timestamp() * 1000)
+                max_files = max(clean_intraday_days + 10, 15)
+            else:
+                # 5m / 15m / 30m / 60m minute K-lines
+                if clean_start:
+                    min_cal_day = clean_start
+                    max_days_keep = None
+                    span_days = max(1, (date.fromisoformat(target_day) - date.fromisoformat(clean_start)).days + 1)
+                    max_files = min(max(span_days + 5, 10), 65)
+                elif clean_intraday_days > 1:
+                    max_days_keep = clean_intraday_days
+                    pad_cal = clean_intraday_days * 2 + 12
+                    min_cal_day = (date.fromisoformat(target_day) - timedelta(days=pad_cal)).isoformat()
+                    max_files = max(clean_intraday_days + 10, 15)
+                elif clean_intraday and not pwin:
+                    max_days_keep = 1
+                    min_cal_day = target_day
+                    max_files = 3
+                else:
+                    default_min_days = {"5m": 10, "15m": 20, "30m": 30, "60m": 45}.get(freq_clean, 15)
+                    max_days_keep = min(win, default_min_days)
+                    pad_cal = int(max_days_keep * 1.8) + 15
+                    min_cal_day = (date.fromisoformat(target_day) - timedelta(days=pad_cal)).isoformat()
+                    max_files = min(max(max_days_keep + 12, 15), 65)
+                day_start = datetime.fromisoformat(f"{min_cal_day}T00:00:00+08:00")
+                day_end = datetime.fromisoformat(f"{target_day}T00:00:00+08:00") + timedelta(days=1)
+                ts_min = int(day_start.timestamp() * 1000)
+                ts_max = int(day_end.timestamp() * 1000)
 
             def _load_intraday_batch(asset_grp: str, syms_batch: list[str], is_bench_only: bool = False) -> None:
                 if not syms_batch:
                     return
-                ds = f"stocks_{freq_clean}" if asset_grp == "stock" else f"cn_{asset_grp}_{freq_clean}"
-                files = _resolve_intraday_parquet_files(root, ds, target_day)
+                ds = f"stocks_{base_min_freq}" if asset_grp == "stock" else f"cn_{asset_grp}_{base_min_freq}"
+                if not use_datetime_axis:
+                    files = _resolve_intraday_parquet_files(root, ds, target_day)
+                else:
+                    files = _resolve_minute_kline_parquet_files(
+                        root, ds, target_day, max_files=max_files, start_date=min_cal_day
+                    )
                 if not files:
                     return
                 rows = dcon.execute(
@@ -2673,7 +2807,8 @@ def compare_assets(
                     if c is None or float(c) <= 0:
                         continue
                     s = str(sym)
-                    hhmm = datetime.fromtimestamp(int(ts_ms) / 1000.0, SHANGHAI_TZ).strftime("%H:%M")
+                    dt_sh = datetime.fromtimestamp(int(ts_ms) / 1000.0, SHANGHAI_TZ)
+                    axis_key = dt_sh.strftime("%Y-%m-%d %H:%M") if use_datetime_axis else dt_sh.strftime("%H:%M")
                     bar = {
                         "open": float(o or c),
                         "high": float(h or c),
@@ -2683,9 +2818,9 @@ def compare_assets(
                         "amount": float(amt or 0.0),
                     }
                     if not is_bench_only and s in seen_syms:
-                        bars_by_inst.setdefault(s, {})[hhmm] = bar
+                        bars_by_inst.setdefault(s, {})[axis_key] = bar
                     if s == bench_sym and not bench_is_member:
-                        bench_closes_by_axis[hhmm] = float(c)
+                        bench_closes_by_axis[axis_key] = float(c)
 
             if stock_ids:
                 _load_intraday_batch("stock", stock_ids)
@@ -2693,34 +2828,89 @@ def compare_assets(
                 _load_intraday_batch("index", index_ids)
             if etf_ids:
                 _load_intraday_batch("etf", etf_ids)
-                # Batch pre_close for ETFs from cn_etf_1d
-                etf_d_files = _resolve_series_parquet_files(root, "cn_etf_1d", target_day, lookback_years=1)
-                if etf_d_files:
-                    try:
-                        prows = dcon.execute(
-                            """
-                            WITH ranked AS (
-                                SELECT
-                                    CAST(symbol AS VARCHAR) AS sym,
-                                    CAST(close AS DOUBLE) AS c,
-                                    ROW_NUMBER() OVER (PARTITION BY CAST(symbol AS VARCHAR) ORDER BY ts DESC) AS rn
-                                FROM read_parquet($files, union_by_name=true)
-                                WHERE CAST(symbol AS VARCHAR) = ANY($syms)
-                                  AND strftime((to_timestamp(ts / 1000.0) AT TIME ZONE 'UTC') + INTERVAL 8 HOUR, '%Y-%m-%d') < $td
-                                  AND close IS NOT NULL
-                            )
-                            SELECT sym, c FROM ranked WHERE rn = 1
-                            """,
-                            {"files": etf_d_files, "syms": etf_ids, "td": target_day},
-                        ).fetchall()
-                        for sym, c in prows:
-                            if c is not None and float(c) > 0:
-                                pre_close_by_inst[str(sym)] = float(c)
-                    except Exception:
-                        pass
+                if freq_clean == "1m" and clean_intraday_days == 1:
+                    # Batch pre_close for ETFs from cn_etf_1d
+                    etf_d_files = _resolve_series_parquet_files(root, "cn_etf_1d", target_day, lookback_years=1)
+                    if etf_d_files:
+                        try:
+                            prows = dcon.execute(
+                                """
+                                WITH ranked AS (
+                                    SELECT
+                                        CAST(symbol AS VARCHAR) AS sym,
+                                        CAST(close AS DOUBLE) AS c,
+                                        ROW_NUMBER() OVER (PARTITION BY CAST(symbol AS VARCHAR) ORDER BY ts DESC) AS rn
+                                    FROM read_parquet($files, union_by_name=true)
+                                    WHERE CAST(symbol AS VARCHAR) = ANY($syms)
+                                      AND strftime((to_timestamp(ts / 1000.0) AT TIME ZONE 'UTC') + INTERVAL 8 HOUR, '%Y-%m-%d') < $td
+                                      AND close IS NOT NULL
+                                )
+                                SELECT sym, c FROM ranked WHERE rn = 1
+                                """,
+                                {"files": etf_d_files, "syms": etf_ids, "td": target_day},
+                            ).fetchall()
+                            for sym, c in prows:
+                                if c is not None and float(c) > 0:
+                                    pre_close_by_inst[str(sym)] = float(c)
+                        except Exception:
+                            pass
 
             if bench_sym != "none" and not bench_is_member:
                 _load_intraday_batch(bench_type if bench_type in ("stock", "index", "etf") else "index", [bench_sym], is_bench_only=True)
+
+            # Trim multi-day intraday / minute K-lines to last max_days_keep trading days
+            if use_datetime_axis and max_days_keep is not None:
+                distinct_days = sorted({k[:10] for dmap in bars_by_inst.values() for k in dmap})
+                if len(distinct_days) > max_days_keep:
+                    keep_days = set(distinct_days[-max_days_keep:])
+                    for sym in list(bars_by_inst.keys()):
+                        bars_by_inst[sym] = {k: v for k, v in bars_by_inst[sym].items() if k[:10] in keep_days}
+                    if bench_closes_by_axis:
+                        bench_closes_by_axis = {k: v for k, v in bench_closes_by_axis.items() if k[:10] in keep_days}
+
+            # Apply qfq / hfq adjustment to A-share stock minute K-lines before resampling
+            if is_minute_kline and stock_ids and adj in ("qfq", "hfq"):
+                def _hfq_factor_min(iid: str, tday: str) -> float:
+                    pairs = adj_by_inst.get(iid)
+                    if not pairs:
+                        return 1.0
+                    fac = 1.0
+                    for eff, val in pairs:
+                        if eff <= tday:
+                            fac = val
+                        else:
+                            break
+                    return fac
+
+                for sid in stock_ids:
+                    dmap = bars_by_inst.get(sid)
+                    if not dmap:
+                        continue
+                    sorted_keys = sorted(dmap.keys())
+                    latest_hfq = _hfq_factor_min(sid, sorted_keys[-1][:10]) if sorted_keys else 1.0
+                    if latest_hfq <= 0:
+                        latest_hfq = 1.0
+                    for k in sorted_keys:
+                        b = dmap[k]
+                        hf = _hfq_factor_min(sid, k[:10])
+                        mult = (hf / latest_hfq) if adj == "qfq" else hf
+                        if abs(mult - 1.0) > 1e-9:
+                            b["open"] = b["open"] * mult
+                            b["high"] = b["high"] * mult
+                            b["low"] = b["low"] * mult
+                            b["close"] = b["close"] * mult
+
+            # In-memory resample 5m -> 15m / 30m / 60m (zero extra disk reads)
+            if freq_clean in _MINUTE_RESAMPLE_STEPS:
+                for sym in list(bars_by_inst.keys()):
+                    bars_by_inst[sym] = _resample_minute_bars(bars_by_inst[sym], freq_clean)
+                if bench_closes_by_axis and not bench_is_member:
+                    b_pseudo = {
+                        k: {"open": c, "high": c, "low": c, "close": c, "volume": 0.0, "amount": 0.0}
+                        for k, c in bench_closes_by_axis.items()
+                    }
+                    b_res = _resample_minute_bars(b_pseudo, freq_clean)
+                    bench_closes_by_axis = {k: b["close"] for k, b in b_res.items()}
 
         # ------------------------------------------------------------------
         # Step 3: Align X-axis (`aligned_axis`: dates or HH:MM)
@@ -2944,10 +3134,16 @@ def compare_assets(
         nav_series: list[float | None] = []
         excess_series: list[float | None] = []
         drawdown_series: list[float | None] = []
+        open_series: list[float | None] = []
+        high_series: list[float | None] = []
+        low_series: list[float | None] = []
+        volume_series: list[float | None] = []
+        amount_series: list[float | None] = []
         close_series: list[float | None] = []
 
         pre_c = pre_close_by_inst.get(qsym)
-        base_close: float | None = pre_c if (is_intraday and pre_c and pre_c > 0) else None
+        use_pre_close_base = freq_clean == "1m" and clean_intraday_days == 1
+        base_close: float | None = pre_c if (use_pre_close_base and pre_c and pre_c > 0) else None
         last_close: float | None = None
         running_peak: float | None = None
 
@@ -2956,6 +3152,18 @@ def compare_assets(
             if b is not None:
                 ordered_bars.append(b)
                 last_close = b["close"]
+                open_series.append(_clean_float(b["open"], 4))
+                high_series.append(_clean_float(b["high"], 4))
+                low_series.append(_clean_float(b["low"], 4))
+                volume_series.append(_clean_float(b.get("volume"), 2) if b.get("volume") is not None else None)
+                amount_series.append(_clean_float(b.get("amount"), 2) if b.get("amount") is not None else None)
+            else:
+                # ADR-02: strict None on missing bar (never zero-fill or invent phantom OHLC)
+                open_series.append(None)
+                high_series.append(None)
+                low_series.append(None)
+                volume_series.append(None)
+                amount_series.append(None)
             if last_close is not None:
                 if base_close is None:
                     base_close = last_close
@@ -3349,7 +3557,12 @@ def compare_assets(
                 "nav_series": nav_series,
                 "excess_series": excess_series,
                 "drawdown_series": drawdown_series,
+                "open_series": open_series,
+                "high_series": high_series,
+                "low_series": low_series,
                 "close_series": close_series,
+                "volume_series": volume_series,
+                "amount_series": amount_series,
                 "ohlc_summary": ohlc_summary,
                 "risk": risk_stats,
                 "chip": chip_summary,
@@ -3382,8 +3595,9 @@ def compare_assets(
         "window_days": win,
         "preset_window": pwin,
         "freq": freq_clean,
-        "start_date": eff_start if not is_intraday else (clean_intraday or anchor_day),
-        "end_date": eff_end if not is_intraday else (clean_intraday or anchor_day),
+        "intraday_days": clean_intraday_days,
+        "start_date": eff_start if not is_intraday else (aligned_axis[0][:10] if (aligned_axis and " " in aligned_axis[0]) else (clean_intraday or anchor_day)),
+        "end_date": eff_end if not is_intraday else (aligned_axis[-1][:10] if (aligned_axis and " " in aligned_axis[-1]) else (clean_intraday or anchor_day)),
         "intraday_date": (clean_intraday or anchor_day) if is_intraday else None,
         "benchmark": bench_sym,
         "benchmark_is_member": bench_is_member,
