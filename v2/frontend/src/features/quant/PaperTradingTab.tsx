@@ -248,6 +248,14 @@ export function PaperTradingTab({
 
   const lastNav = detail && detail.nav_curve.length > 0 ? detail.nav_curve[detail.nav_curve.length - 1] : null;
   const verdict = useMemo(() => (detail ? evaluatePaperTradingVerdict(detail) : null), [detail]);
+  const detailIsMultiPod = Boolean(
+    detail &&
+      (detail.universe_id === 'MULTI_POD' ||
+        detail.config?.strategy_kind === 'multi_pod' ||
+        detail.strategy_id.startsWith('mp_')),
+  );
+  const lastPodAlloc = detail?.config?.last_pod_allocation ?? null;
+  const selectedDeployStrategy = strategies.find((s) => s.strategy_id === strategyId) ?? null;
 
   return (
     <div
@@ -303,6 +311,51 @@ export function PaperTradingTab({
                 <div className="quant-empty">点击右侧「手动推进今日记账 (EOD)」生成首日净值与对比曲线。</div>
               )}
             </div>
+
+            {/* Multi-Pod Live Pod Allocation & Drawdown Control Strip */}
+            {detailIsMultiPod && (
+              <div
+                className="quant-section-card"
+                style={{
+                  borderColor: 'rgba(99, 102, 241, 0.32)',
+                  background: 'rgba(99, 102, 241, 0.05)',
+                  padding: '10px 14px',
+                }}
+                data-testid="quant-paper-multipod-strip"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className="quant-badge"
+                      style={{ background: 'rgba(99, 102, 241, 0.16)', color: '#6366f1', fontWeight: 600 }}
+                    >
+                      Multi-Pod 组合模拟盘
+                    </span>
+                    <span style={{ color: 'var(--fg-secondary)' }}>
+                      按动态子策略权重与组合级回撤控仓拆解生成个股 + ETF 联合调仓单（ETF 0% 印花税）
+                    </span>
+                  </div>
+                  {lastPodAlloc && (
+                    <span className="font-mono" style={{ color: 'var(--fg-muted)' }}>
+                      当前回撤 {((lastPodAlloc.current_drawdown ?? 0) * 100).toFixed(2)}% · 控仓系数{' '}
+                      <strong>{(lastPodAlloc.dd_scale ?? 1).toFixed(2)}×</strong> · 总目标仓位{' '}
+                      <strong>{((lastPodAlloc.total_target_weight ?? 0) * 100).toFixed(1)}%</strong>
+                    </span>
+                  )}
+                </div>
+                {lastPodAlloc?.legs && lastPodAlloc.legs.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2 mt-2 text-xs">
+                    {lastPodAlloc.legs.map((leg) => (
+                      <span key={leg.run_id} className="quant-chip font-mono">
+                        {leg.kind === 'multi_asset_etf' ? 'ETF轮动' : '选股腿'} · {leg.strategy_id} · 权重{' '}
+                        {(leg.pod_weight * 100).toFixed(1)}%（实配 {(leg.effective_weight * 100).toFixed(1)}%，
+                        {leg.instrument_count} 标的）
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Orders / Positions Penetration */}
             <div className="quant-section-card">
@@ -695,10 +748,16 @@ export function PaperTradingTab({
                 {strategies.length === 0 && <option value="">请先在 Tab 3 注册策略</option>}
                 {strategies.map((s) => (
                   <option key={s.strategy_id} value={s.strategy_id}>
+                    {s.strategy_kind === 'multi_pod' ? '[Multi-Pod] ' : ''}
                     {s.name} ({s.strategy_id}@{s.active_version || 'v1'})
                   </option>
                 ))}
               </select>
+              {selectedDeployStrategy?.strategy_kind === 'multi_pod' && (
+                <span style={{ fontSize: 11, color: '#6366f1', marginTop: 2 }}>
+                  已原生适配 Multi-Pod：盘后推进将按子策略动态权重与回撤控仓联合拆解生成个股 + ETF 明日调仓单。
+                </span>
+              )}
             </label>
             <div className="quant-rail-row-2">
               <label className="quant-field">

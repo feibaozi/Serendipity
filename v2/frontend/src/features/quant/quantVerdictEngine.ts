@@ -809,7 +809,12 @@ export function evaluateBacktestVerdict(
   metrics.breakeven_capacity = {
     key: 'breakeven_capacity',
     label: '盈亏平衡资金容量',
-    formattedValue: fmtYuanCompact(breakevenCap),
+    formattedValue:
+      breakevenCap != null
+        ? fmtYuanCompact(breakevenCap)
+        : isMultiAssetPod
+          ? '组合层按子策略考察'
+          : fmtYuanCompact(breakevenCap),
     level:
       breakevenCap == null
         ? 'neutral'
@@ -818,8 +823,12 @@ export function evaluateBacktestVerdict(
           : breakevenCap >= 1e7
             ? 'warn'
             : 'bad',
-    referenceRange: '≥ 5,000万 充裕 · 1,000万~5,000万 观察 · < 1,000万 偏小',
-    plainHint: '考虑市场冲击后策略能容纳的理论资金上限，过小易实盘失真',
+    referenceRange: isMultiAssetPod
+      ? 'Multi-Pod / ETF 组合请分别核查各子策略容量'
+      : '≥ 5,000万 充裕 · 1,000万~5,000万 观察 · < 1,000万 偏小',
+    plainHint: isMultiAssetPod
+      ? '组合由底层子策略或 ETF 加权合成，资金容量瓶颈取决于最小容量的单条股票子策略'
+      : '考虑市场冲击后策略能容纳的理论资金上限，过小易实盘失真',
   };
 
   const highlights: string[] = [];

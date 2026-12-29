@@ -1711,6 +1711,32 @@ export interface QuantParamSweepResponse {
   trials_recorded: number;
 }
 
+export interface QuantPaperPodLegSummary {
+  run_id: string;
+  strategy_id: string;
+  kind: string;
+  pod_weight: number;
+  effective_weight: number;
+  instrument_count: number;
+}
+
+export interface QuantPaperPortfolioConfig {
+  strategy_kind?: string;
+  multipod_id?: string;
+  allocation_method?: string;
+  pod_run_ids?: string[];
+  pod_weights?: Record<string, number>;
+  last_pod_allocation?: {
+    multipod_id?: string;
+    trade_day?: string;
+    current_drawdown?: number;
+    dd_scale?: number;
+    dd_control_enabled?: boolean;
+    total_target_weight?: number;
+    legs?: QuantPaperPodLegSummary[];
+  };
+}
+
 export interface QuantPaperPortfolioItem {
   portfolio_id: string;
   name: string;
@@ -1725,6 +1751,7 @@ export interface QuantPaperPortfolioItem {
   latest_trade_day: string | null;
   execution_price_mode: string;
   status: string;
+  config?: QuantPaperPortfolioConfig;
   created_at: string;
   updated_at?: string;
 }

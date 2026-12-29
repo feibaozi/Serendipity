@@ -166,3 +166,143 @@ def test_subjective_bridge_read_only_and_zero_score_mutation(tmp_path: Path, mon
         "/api/v2/quant/subjective-bridge/workspace",
     }
     assert expected.issubset(paths)
+
+
+def test_multipod_paper_trading_deploy_mixed_stock_etf_and_postmortem(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Multi-Pod deploys cleanly into Paper Trading, executes mixed A-share + ETF orders (ETF 0% stamp duty),
+    and produces a < 4 KB AI postmortem payload with strategy_kind='multi_pod'."""
+    from datetime import date, timedelta
+    import numpy as np
+    from app.quant_studio.config import get_quant_config
+    from app.quant_studio.copilot_postmortem import extract_compact_postmortem_payload
+    from app.quant_studio.multi_pod import MultiPodConfig, compose_multipod_portfolio
+
+    init_db()
+    monkeypatch.setenv("SERENDIPITY_QUANT_LAKE_ROOT", str(tmp_path / "lake"))
+    qcfg = get_quant_config()
+    qcfg.ensure_lake_dirs()
+
+    days = [(date(2026, 3, 2) + timedelta(days=i)).isoformat() for i in range(45)]
+    rng = np.random.default_rng(321)
+    r1 = rng.normal(0.0007, 0.01, size=len(days))
+    r2 = rng.normal(0.0004, 0.006, size=len(days))
+    curves = {
+        "mp_leg_stock": pl.DataFrame(
+            {"trade_day": days, "nav": np.cumprod(1.0 + r1), "bench_nav": np.ones(len(days)), "ret": r1, "excess_ret": r1}
+        ),
+        "mp_leg_etf": pl.DataFrame(
+            {"trade_day": days, "nav": np.cumprod(1.0 + r2), "bench_nav": np.ones(len(days)), "ret": r2, "excess_ret": r2}
+        ),
+    }
+    composed = compose_multipod_portfolio(
+        MultiPodConfig(
+            name="黄金双轨模拟测试",
+            run_ids=["mp_leg_stock", "mp_leg_etf"],
+            allocation_method="risk_parity",
+            rebalance_mode="causal_monthly",
+            cov_lookback_days=25,
+            benchmark_code="000905.XSHG",
+            persist_backtest_run=False,
+        ),
+        quant_config=qcfg,
+        run_curves_override=curves,
+    )
+    mp_sid = f"mp_{composed['multipod_id']}"
+
+    deployed = deploy_paper_portfolio(
+        name="黄金双轨模拟盘",
+        strategy_id=mp_sid,
+        initial_capital=1_000_000.0,
+    )
+    assert deployed["universe_id"] == "MULTI_POD"
+    assert deployed["benchmark_code"] == "000905.XSHG"
+    assert deployed["config"]["strategy_kind"] == "multi_pod"
+    pid = deployed["portfolio_id"]
+
+    # Build a synthetic mixed panel containing both an A-share stock and an ETF
+    mixed_rows = []
+    for d, s_px, e_px in [("2026-04-10", 20.0, 4.0), ("2026-04-13", 20.5, 4.1), ("2026-04-14", 21.0, 4.2)]:
+        for inst, px in [("600519.XSHG", s_px), ("510300.XSHG", e_px)]:
+            mixed_rows.append(
+                {
+                    "trade_day": d,
+                    "instrument_id": inst,
+                    "open": px,
+                    "high": px * 1.02,
+                    "low": px * 0.98,
+                    "close": px,
+                    "hfq_close": px,
+                    "volume_shares": 5_000_000.0,
+                    "amount_yuan": 5_000_000.0 * px,
+                    "ret_1d": 0.01,
+                    "up_limit": px * 1.1,
+                    "down_limit": px * 0.9,
+                    "is_st": False,
+                    "is_suspended": False,
+                    "is_limit_up": False,
+                    "is_limit_down": False,
+                    "is_one_word_limit_up": False,
+                    "is_one_word_limit_down": False,
+                    "is_tradable": True,
+                }
+            )
+    mixed_panel = pl.DataFrame(mixed_rows)
+
+    # Day 1: queue mixed stock + ETF intents
+    d1 = advance_paper_portfolio_eod(
+        pid,
+        trade_day="2026-04-10",
+        panel=mixed_panel,
+        next_day_intents=[
+            TargetIntent(trade_day="2026-04-10", instrument_id="600519.XSHG", target_weight=0.60, reason="multipod:stock"),
+            TargetIntent(trade_day="2026-04-10", instrument_id="510300.XSHG", target_weight=0.35, reason="multipod:etf"),
+        ],
+        benchmark_return=0.0,
+        quant_config=qcfg,
+    )
+    assert d1["queued_tomorrow_orders"] == 2
+
+    # Day 2: execute both stock + ETF buys, then queue partial sell of both to verify ETF 0% stamp duty
+    d2 = advance_paper_portfolio_eod(
+        pid,
+        trade_day="2026-04-13",
+        panel=mixed_panel,
+        next_day_intents=[
+            TargetIntent(trade_day="2026-04-13", instrument_id="600519.XSHG", target_weight=0.30, reason="multipod:trim_stock"),
+            TargetIntent(trade_day="2026-04-13", instrument_id="510300.XSHG", target_weight=0.10, reason="multipod:trim_etf"),
+        ],
+        benchmark_return=0.005,
+        quant_config=qcfg,
+    )
+    assert d2["orders_executed"] == 2
+    assert d2["holding_count"] == 2
+
+    # Day 3: sell trims execute — ETF sell stamp duty MUST be strictly 0.0 while A-share sell has stamp duty > 0
+    d3 = advance_paper_portfolio_eod(
+        pid,
+        trade_day="2026-04-14",
+        panel=mixed_panel,
+        next_day_intents=[],
+        benchmark_return=0.002,
+        quant_config=qcfg,
+    )
+    assert d3["orders_executed"] == 2
+    detail = get_paper_portfolio_detail(pid)
+    assert detail is not None
+    etf_sells = [o for o in detail["recent_orders"] if o["instrument_id"] == "510300.XSHG" and o["side"] == "sell"]
+    stk_sells = [o for o in detail["recent_orders"] if o["instrument_id"] == "600519.XSHG" and o["side"] == "sell"]
+    assert len(etf_sells) == 1 and float(etf_sells[0]["stamp_duty"]) == 0.0
+    assert len(stk_sells) == 1 and float(stk_sells[0]["stamp_duty"]) > 0.0
+
+    # Strict idempotency on repeat Day 3
+    d3_dup = advance_paper_portfolio_eod(
+        pid, trade_day="2026-04-14", panel=mixed_panel, next_day_intents=[], benchmark_return=0.0, quant_config=qcfg
+    )
+    assert d3_dup["already_processed"] is True
+
+    # AI Postmortem compact payload stays < 4 KB and reports strategy_kind='multi_pod'
+    pm_payload, pm_bytes = extract_compact_postmortem_payload(paper_portfolio_id=pid)
+    assert pm_bytes <= 4096
+    assert pm_payload["paper_portfolio"]["strategy_kind"] == "multi_pod"

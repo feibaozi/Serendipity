@@ -380,3 +380,30 @@ def test_param_sweep_multipod_causal_grid_and_guards(tmp_path, monkeypatch: pyte
             ),
             quant_config=qcfg,
         )
+
+    # 5) Multi-Pod Walk-Forward rolling & expanding strictly chronological & non-overlapping
+    for mode in ("rolling", "expanding"):
+        wf_mp = run_walk_forward(
+            WalkForwardConfig(
+                strategy_id=mp_sid,
+                mode=mode,
+                train_days=30,
+                test_days=15,
+                step_days=15,
+                candidate_params=[{"dd_step1_threshold": -0.05}, {"dd_step1_threshold": -0.08}],
+            ),
+            run_curves_override=curves,
+            benchmark_returns=bench_zero,
+            quant_config=qcfg,
+        )
+        assert wf_mp["strategy_kind"] == "multi_pod"
+        assert wf_mp["fold_count"] >= 2
+        for f in wf_mp["folds"]:
+            assert f["train_end"] < f["test_start"]
+
+    # 6) Unsupported python_event strategy in Walk-Forward raises clean ValueError
+    with pytest.raises(ValueError, match="暂不支持 Walk-Forward 滚动验证"):
+        run_walk_forward(
+            WalkForwardConfig(strategy_id="sdk_no_sweep_q3b", train_days=20, test_days=10),
+            quant_config=qcfg,
+        )

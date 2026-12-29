@@ -105,8 +105,17 @@ def extract_compact_postmortem_payload(
                     "information_ratio",
                     "dsr_probability",
                     "pbo_probability",
+                    "pod_track_type",
+                    "allocation_method",
+                    "rebalance_mode",
+                    "dd_step1_threshold",
+                    "dd_step2_threshold",
+                    "avg_exposure",
+                    "dd_scaling_days",
                 ),
             )
+            if kpi.get("pod_track_type") == "multi_pod" and isinstance(kpi.get("weights"), dict):
+                compact_kpi["pod_weights"] = {str(k): _round_num(v, 4) for k, v in kpi["weights"].items()}
             # Latest trial ledger / DSR info for this run or strategy family
             trial_row = conn.execute(
                 """
@@ -191,15 +200,18 @@ def extract_compact_postmortem_payload(
                 (paper_portfolio_id, prow["latest_trade_day"] or ""),
             ).fetchall()
 
+            p_cfg = json.loads(prow["config_json"] or "{}") if prow["config_json"] else {}
             payload["paper_portfolio"] = {
                 "portfolio_id": prow["portfolio_id"],
                 "name": prow["name"],
                 "strategy_id": prow["strategy_id"],
                 "strategy_version": prow["strategy_version"],
+                "strategy_kind": str(p_cfg.get("strategy_kind") or ("multi_pod" if str(prow["universe_id"] or "") == "MULTI_POD" else "declarative")),
                 "universe_id": prow["universe_id"],
                 "execution_price_mode": prow["execution_price_mode"],
                 "latest_trade_day": prow["latest_trade_day"],
                 "latest_nav": _round_num(prow["latest_nav"]),
+                "last_pod_allocation": p_cfg.get("last_pod_allocation"),
                 "cash_ratio": _round_num(
                     float(prow["cash"] or 0.0) / max(float(prow["latest_equity"] or 1.0), 1.0)
                 ),
