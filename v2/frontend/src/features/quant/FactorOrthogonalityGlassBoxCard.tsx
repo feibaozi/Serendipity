@@ -8,6 +8,7 @@ import {
 import { GlassBoxExplainCard, toast } from '../../components/ui';
 import { MetricBenchmarkBadge } from './QuantMetricHint';
 import type { MetricBenchmarkEval } from './quantVerdictEngine';
+import { useRequestGuard } from './useLatestAsync';
 
 export interface FactorOrthogonalityGlassBoxCardProps {
   factorId: string;
@@ -48,9 +49,11 @@ export default function FactorOrthogonalityGlassBoxCard({
   const [data, setData] = useState<QuantFactorOrthogonalityResponse | null>(precomputedResult ?? null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const checkGuard = useRequestGuard();
 
   const runCheck = useCallback(async () => {
     if (!factorId) return;
+    const token = checkGuard.nextToken();
     setLoading(true);
     setError(null);
     onResultChange?.(null);
@@ -64,20 +67,23 @@ export default function FactorOrthogonalityGlassBoxCard({
         top_k: 5,
         orthogonalize_top_n: 3,
       });
+      if (!checkGuard.isCurrent(token)) return;
       setData(res);
       onResultChange?.(res);
     } catch (err: unknown) {
+      if (!checkGuard.isCurrent(token)) return;
       const msg = err instanceof Error ? err.message : '183 维正交照妖镜计算失败';
       setError(msg);
       onResultChange?.(null);
       toast.error(msg);
     } finally {
-      setLoading(false);
+      if (checkGuard.isCurrent(token)) setLoading(false);
     }
-  }, [factorId, startDate, endDate, primaryHorizon, onResultChange]);
+  }, [factorId, startDate, endDate, primaryHorizon, onResultChange, checkGuard]);
 
   useEffect(() => {
     if (precomputedResult !== undefined) {
+      checkGuard.invalidate();
       setData(precomputedResult);
       setError(null);
       setLoading(false);
@@ -86,7 +92,7 @@ export default function FactorOrthogonalityGlassBoxCard({
     }
     if (!factorId || !evalRunId) return;
     void runCheck();
-  }, [factorId, evalRunId, precomputedResult, runCheck, onResultChange]);
+  }, [factorId, evalRunId, precomputedResult, runCheck, onResultChange, checkGuard]);
 
   const topSamples = extremeSamples.filter((s) => s.side === 'top');
   const botSamples = extremeSamples.filter((s) => s.side === 'bottom');

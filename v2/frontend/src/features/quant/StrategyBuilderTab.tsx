@@ -53,6 +53,7 @@ import {
   QUANT_STRATEGY_PRESETS,
   type QuantStrategyPreset,
 } from './quantPresets';
+import { useRequestGuard } from './useLatestAsync';
 import { getFactorDisplay, getFactorRoleMeta } from './factorDisplay';
 
 interface StrategyBuilderTabProps {
@@ -193,43 +194,48 @@ export function StrategyBuilderTab({
     toast.success(`已套用预设「${preset.title}」并生成防重名策略 ID`);
   };
 
+  const listGuard = useRequestGuard();
+  const detailGuard = useRequestGuard();
+
   const loadList = useCallback(async () => {
+    const token = listGuard.nextToken();
     setLoading(true);
     try {
       const [sRes, fRes] = await Promise.all([fetchQuantStrategies(), fetchQuantFactors()]);
+      if (!listGuard.isCurrent(token)) return;
       setStrategies(sRes.items);
       setFactors(fRes.items);
-      if (sRes.items.length > 0 && !selectedStrategyId) {
-        setSelectedStrategyId(sRes.items[0].strategy_id);
+      if (sRes.items.length > 0) {
+        setSelectedStrategyId((prev) => prev || sRes.items[0].strategy_id);
       }
     } catch (err) {
+      if (!listGuard.isCurrent(token)) return;
       toast.error(err instanceof Error ? err.message : '加载策略列表失败');
     } finally {
-      setLoading(false);
+      if (listGuard.isCurrent(token)) setLoading(false);
     }
-  }, [selectedStrategyId]);
+  }, [listGuard]);
 
   useEffect(() => {
     void loadList();
   }, [loadList, refreshTick]);
 
   useEffect(() => {
+    const token = detailGuard.nextToken();
     if (!selectedStrategyId) {
       setDetail(null);
       return;
     }
-    let cancelled = false;
     fetchQuantStrategyDetail(selectedStrategyId)
       .then((res) => {
-        if (!cancelled) setDetail(res);
+        if (detailGuard.isCurrent(token)) setDetail(res);
       })
-      .catch(() => {
-        if (!cancelled) setDetail(null);
+      .catch((err: unknown) => {
+        if (!detailGuard.isCurrent(token)) return;
+        setDetail(null);
+        toast.error(err instanceof Error ? err.message : '加载策略详情失败');
       });
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedStrategyId, strategies]);
+  }, [selectedStrategyId, strategies, detailGuard]);
 
   const toggleFactorSelection = (fid: string) => {
     setSelectedFactorIds((prev) =>
@@ -1642,11 +1648,18 @@ export function StrategyBuilderTab({
                             className="quant-badge"
                             style={{ background: 'rgba(99, 102, 241, 0.14)', color: '#6366f1', fontWeight: 600 }}
                           >
-                            Multi-Pod 组合
+                            {s.capabilities?.mode_label || 'Multi-Pod 组合'}
+                          </span>
+                        ) : s.capabilities?.execution_mode === 'multi_asset_etf' || s.asset_scope === 'cn_etf' ? (
+                          <span
+                            className="quant-badge"
+                            style={{ background: 'rgba(2, 132, 199, 0.14)', color: '#0284c7', fontWeight: 600 }}
+                          >
+                            {s.capabilities?.mode_label || 'ETF 动量轮动'}
                           </span>
                         ) : (
                           <span style={{ fontSize: 12 }}>
-                            {s.strategy_kind === 'python_event' ? 'Python SDK' : '声明式'} · {s.source_kind}
+                            {s.capabilities?.mode_label || (s.strategy_kind === 'python_event' ? 'Python SDK' : '声明式')} · {s.source_kind}
                           </span>
                         )}
                       </td>

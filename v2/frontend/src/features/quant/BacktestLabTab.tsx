@@ -47,6 +47,7 @@ import { evaluateBacktestVerdict, type BacktestEvalTrack } from './quantVerdictE
 import { BacktestRigorPanels } from './BacktestRigorPanels';
 import { BacktestAdaptiveEvalCard } from './BacktestAdaptiveEvalCard';
 import { MarketRegimeArchivePanel } from './MarketRegimeArchivePanel';
+import { useRequestGuard } from './useLatestAsync';
 
 interface BacktestLabTabProps {
   initialStrategyId?: string;
@@ -70,6 +71,7 @@ function fmtNum(v: number | null | undefined, digits = 2): string {
 }
 
 function getRunTrackLabel(run: QuantBacktestRunItem): string {
+  if (run.capabilities?.mode_label) return run.capabilities.mode_label;
   const track = run.kpis?.pod_track_type;
   if (track === 'multi_pod' || run.universe_id === 'MULTI_POD') return 'Multi-Pod';
   if (track === 'multi_asset_etf') return 'ETF 轮动';
@@ -80,6 +82,7 @@ function getRunTrackLabel(run: QuantBacktestRunItem): string {
 
 function isCompositeOrNonStockRun(run: QuantBacktestRunItem | undefined): boolean {
   if (!run) return false;
+  if (run.capabilities) return !run.capabilities.can_stock_attribution;
   const track = run.kpis?.pod_track_type;
   return (
     track === 'multi_pod' ||
@@ -160,7 +163,25 @@ export function BacktestLabTab({
     () => strategies.find((s) => s.strategy_id === strategyId),
     [strategies, strategyId],
   );
-  const isSelectedMultiPod = selectedStrategy?.strategy_kind === 'multi_pod';
+  const selectedExecutionMode =
+    selectedStrategy?.capabilities?.execution_mode ??
+    (selectedStrategy?.strategy_kind === 'multi_pod'
+      ? 'multi_pod'
+      : selectedStrategy?.asset_scope === 'cn_etf' || selectedStrategy?.strategy_id === 'sys_multi_asset_etf'
+        ? 'multi_asset_etf'
+        : selectedStrategy?.strategy_kind === 'python_event'
+          ? 'python_event'
+          : 'declarative_stock');
+  const isSelectedMultiPod = selectedExecutionMode === 'multi_pod';
+  const isSelectedMultiAssetEtf = selectedExecutionMode === 'multi_asset_etf';
+  const canRunSelectedBacktest =
+    selectedStrategy?.capabilities?.can_run_backtest ??
+    (selectedExecutionMode !== 'python_event' && selectedExecutionMode !== 'futures_hedge');
+
+  const baseGuard = useRequestGuard();
+  const regimeGuard = useRequestGuard();
+  const detailGuard = useRequestGuard();
+  const analyticsGuard = useRequestGuard();
 
   // Multi-run overlay selection (up to 5 runs)
   const [checkedRunIds, setCheckedRunIds] = useState<string[]>([]);
@@ -211,14 +232,16 @@ export function BacktestLabTab({
   }, [initialStrategyId, runs]);
 
   const loadBase = useCallback(async () => {
+    const token = baseGuard.nextToken();
     setLoading(true);
     try {
       const [sRes, bRes] = await Promise.all([fetchQuantStrategies(), fetchQuantBacktests({ limit: 60 })]);
+      if (!baseGuard.isCurrent(token)) return;
       setStrategies(sRes.items);
       setRuns(bRes.items);
-      if (!strategyId && sRes.items.length > 0) {
+      if (sRes.items.length > 0) {
         const firstCurated = sRes.items.find((s) => s.status === 'validated' || s.status === 'production_paper');
-        setStrategyId((firstCurated ?? sRes.items[0]).strategy_id);
+        setStrategyId((prev) => prev || (firstCurated ?? sRes.items[0]).strategy_id);
       }
       setCheckedRunIds((prev) => {
         if (prev.length > 0) return prev.filter((id) => bRes.items.some((r) => r.run_id === id));
@@ -232,52 +255,61 @@ export function BacktestLabTab({
         return bRes.items.slice(0, 2).map((r) => r.run_id);
       });
     } catch (err) {
+      if (!baseGuard.isCurrent(token)) return;
       toast.error(err instanceof Error ? err.message : '加载回测列表失败');
     } finally {
-      setLoading(false);
+      if (baseGuard.isCurrent(token)) setLoading(false);
     }
-  }, [strategyId, initialStrategyId]);
+  }, [initialStrategyId, baseGuard]);
 
   useEffect(() => {
     void loadBase();
   }, [loadBase, refreshTick]);
 
   useEffect(() => {
+    const token = regimeGuard.nextToken();
     fetchQuantRegimeArchive(false)
-      .then((res) => setRegimeOptions(res.items))
-      .catch(() => {});
-  }, [refreshTick]);
+      .then((res) => {
+        if (regimeGuard.isCurrent(token)) setRegimeOptions(res.items);
+      })
+      .catch((err: unknown) => {
+        if (regimeGuard.isCurrent(token)) {
+          toast.error(err instanceof Error ? err.message : '加载 A 股历史剧本区间列表失败');
+        }
+      });
+  }, [refreshTick, regimeGuard]);
 
   // Fetch equity curves for all checked runs
   useEffect(() => {
-    let cancelled = false;
     const missing = checkedRunIds.filter((id) => !runDetailsMap[id]?.equity_curve);
     if (missing.length === 0) return;
+    const token = detailGuard.nextToken();
     Promise.all(missing.map((id) => fetchQuantBacktestDetail(id)))
       .then((fetched) => {
-        if (cancelled) return;
+        if (!detailGuard.isCurrent(token)) return;
         setRunDetailsMap((prev) => {
           const next = { ...prev };
           for (const item of fetched) next[item.run_id] = item;
           return next;
         });
       })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [checkedRunIds, runDetailsMap]);
+      .catch((err: unknown) => {
+        if (detailGuard.isCurrent(token)) {
+          toast.error(err instanceof Error ? err.message : '加载回测净值曲线详情失败');
+        }
+      });
+  }, [checkedRunIds, runDetailsMap, detailGuard]);
 
   // Fetch deep analytics (Trial Counter, Brinson, Capacity, Blocked Orders, Trades, Positions) for primary run
   const primaryIsComposite = isCompositeOrNonStockRun(primaryRun);
   useEffect(() => {
+    const token = analyticsGuard.nextToken();
     if (!primaryRunId || !primaryRun) {
       setTrialLedger(null);
       setBrinson(null);
       setCapacity(null);
       return;
     }
-    let cancelled = false;
     if (primaryIsComposite) {
       setBrinson(null);
       setCapacity(null);
@@ -286,12 +318,14 @@ export function BacktestLabTab({
       setPositionsData({ trade_day: null, total: 0, items: [] });
       fetchQuantTrialLedger(primaryRun.strategy_id, primaryRunId)
         .then((tRes) => {
-          if (!cancelled) setTrialLedger(tRes);
+          if (analyticsGuard.isCurrent(token)) setTrialLedger(tRes);
         })
-        .catch(() => {});
-      return () => {
-        cancelled = true;
-      };
+        .catch((err: unknown) => {
+          if (analyticsGuard.isCurrent(token)) {
+            toast.error(err instanceof Error ? err.message : '加载多重检验账本失败');
+          }
+        });
+      return;
     }
     Promise.allSettled([
       fetchQuantTrialLedger(primaryRun.strategy_id, primaryRunId),
@@ -301,7 +335,7 @@ export function BacktestLabTab({
       fetchQuantBacktestTrades(primaryRunId, { limit: 100 }),
       fetchQuantBacktestPositions(primaryRunId, { limit: 100 }),
     ]).then(([tRes, brRes, capRes, blkRes, trRes, posRes]) => {
-      if (cancelled) return;
+      if (!analyticsGuard.isCurrent(token)) return;
       if (tRes.status === 'fulfilled') setTrialLedger(tRes.value);
       if (brRes.status === 'fulfilled') setBrinson(brRes.value);
       if (capRes.status === 'fulfilled') setCapacity(capRes.value);
@@ -309,22 +343,30 @@ export function BacktestLabTab({
       if (trRes.status === 'fulfilled') setTradesData(trRes.value);
       if (posRes.status === 'fulfilled') setPositionsData(posRes.value);
     });
-    return () => {
-      cancelled = true;
-    };
-  }, [primaryRunId, primaryRun?.strategy_id, primaryIsComposite]);
+  }, [primaryRunId, primaryRun?.strategy_id, primaryIsComposite, analyticsGuard]);
 
   const handleRunBacktest = async () => {
     if (!strategyId) {
       toast.error('请先在 Tab 3 创建或选择一个策略');
       return;
     }
+    if (!canRunSelectedBacktest) {
+      toast.error(
+        selectedStrategy?.capabilities?.unsupported_reasons?.run_backtest ||
+          '当前策略形态暂不支持经统一回测控台直接运行',
+      );
+      return;
+    }
     setRunning(true);
     const taskId = bgTasks.registerTask({
       id: `quant_bt:${strategyId}:${Date.now()}`,
       kind: 'quant_job',
-      title: `回测：${strategyId} (${isSelectedMultiPod ? 'Multi-Pod 组合' : engineType === 'event_astock' ? '高保真' : '向量化'})`,
-      stageText: isSelectedMultiPod ? '正在执行 Multi-Pod 组合滚动配权与回撤控仓回测…' : '正在执行回测撮合与归因统计…',
+      title: `回测：${strategyId} (${isSelectedMultiPod ? 'Multi-Pod 组合' : isSelectedMultiAssetEtf ? 'ETF 动量轮动' : engineType === 'event_astock' ? '高保真' : '向量化'})`,
+      stageText: isSelectedMultiPod
+        ? '正在执行 Multi-Pod 组合滚动配权与回撤控仓回测…'
+        : isSelectedMultiAssetEtf
+          ? '正在执行 ETF 动量轮动零前视回测（0% 印花税）…'
+          : '正在执行回测撮合与归因统计…',
       targetView: 'quant',
     });
     try {
@@ -649,9 +691,16 @@ export function BacktestLabTab({
             setSubView('backtest');
           }}
           onArchiveMutated={() => {
+            const token = regimeGuard.nextToken();
             fetchQuantRegimeArchive(false)
-              .then((res) => setRegimeOptions(res.items))
-              .catch(() => {});
+              .then((res) => {
+                if (regimeGuard.isCurrent(token)) setRegimeOptions(res.items);
+              })
+              .catch((err: unknown) => {
+                if (regimeGuard.isCurrent(token)) {
+                  toast.error(err instanceof Error ? err.message : '刷新历史剧本列表失败');
+                }
+              });
           }}
         />
       ) : (
@@ -839,6 +888,43 @@ export function BacktestLabTab({
                   )}
                 </div>
               </details>
+            </>
+          ) : isSelectedMultiAssetEtf ? (
+            <>
+              <div
+                style={{
+                  fontSize: 11.5,
+                  padding: '8px 10px',
+                  borderRadius: 8,
+                  border: '1px solid rgba(2, 132, 199, 0.35)',
+                  background: 'rgba(2, 132, 199, 0.08)',
+                  color: 'var(--fg-secondary)',
+                  lineHeight: 1.5,
+                }}
+                data-testid="quant-bt-etf-mode-hint"
+              >
+                <strong style={{ color: '#0284c7' }}>ETF 动量轮动引擎（零前视 · 0% 印花税）</strong>：已自动绑定原生 ETF 轮动引擎，支持直接套用下方任意历史剧本区间或自定义起止日一键重跑。
+              </div>
+              <div className="quant-rail-row-2">
+                <label className="quant-field">
+                  <span>基准指数</span>
+                  <select className="quant-select" value={benchmarkCode} onChange={(e) => setBenchmarkCode(e.target.value)}>
+                    <option value="000300.XSHG">沪深300</option>
+                    <option value="000905.XSHG">中证500</option>
+                    <option value="000852.XSHG">中证1000</option>
+                  </select>
+                </label>
+                <label className="quant-field">
+                  <span>初始资金（元）</span>
+                  <input
+                    type="number"
+                    className="quant-input"
+                    step={100000}
+                    value={initialCapital}
+                    onChange={(e) => setInitialCapital(Number(e.target.value) || 1_000_000)}
+                  />
+                </label>
+              </div>
             </>
           ) : (
             <>
@@ -1144,6 +1230,29 @@ export function BacktestLabTab({
                 ) : undefined
               }
             />
+            {(() => {
+              const dw = primaryRun?.degraded_warnings?.length
+                ? primaryRun.degraded_warnings
+                : kpis?.degraded_warnings ?? [];
+              if (dw.length === 0) return null;
+              return (
+                <div
+                  className="quant-section-card"
+                  data-testid="quant-bt-degraded-warnings"
+                  style={{
+                    marginTop: 8,
+                    borderLeft: '3px solid #f59e0b',
+                    background: 'rgba(245, 158, 11, 0.08)',
+                    padding: '8px 12px',
+                    fontSize: 12,
+                    color: 'var(--fg-primary)',
+                  }}
+                >
+                  <strong style={{ color: '#d97706' }}>降级透明提示：</strong>
+                  {dw.join('；')}
+                </div>
+              );
+            })()}
           </div>
         )}
 

@@ -31,6 +31,7 @@ import { CopilotPostmortemCard } from './CopilotPostmortemCard';
 import { MetricBenchmarkBadge } from './QuantMetricHint';
 import QuantVerdictBanner from './QuantVerdictBanner';
 import { evaluatePaperTradingVerdict } from './quantVerdictEngine';
+import { useRequestGuard } from './useLatestAsync';
 
 interface PaperTradingTabProps {
   refreshTick: number;
@@ -69,6 +70,9 @@ export function PaperTradingTab({
   const [deploying, setDeploying] = useState(false);
   const [advancing, setAdvancing] = useState(false);
   const [subTab, setSubTab] = useState<'pending' | 'positions' | 'orders'>('pending');
+  const [advanceWarnings, setAdvanceWarnings] = useState<string[]>([]);
+  const baseGuard = useRequestGuard();
+  const detailGuard = useRequestGuard();
 
   // Deploy form
   const [name, setName] = useState('多因子盘后模拟组合 #1');
@@ -113,33 +117,47 @@ export function PaperTradingTab({
   };
 
   const loadBase = useCallback(async () => {
+    const token = baseGuard.nextToken();
     try {
       const [sRes, pRes] = await Promise.all([fetchQuantStrategies(), fetchQuantPaperPortfolios()]);
+      if (!baseGuard.isCurrent(token)) return;
       setStrategies(sRes.items);
       setPortfolios(pRes.items);
-      if (!strategyId && sRes.items.length > 0) setStrategyId(sRes.items[0].strategy_id);
-      if (!selectedId && pRes.items.length > 0) setSelectedId(pRes.items[0].portfolio_id);
+      if (sRes.items.length > 0) {
+        setStrategyId((prev) => prev || sRes.items[0].strategy_id);
+      }
+      if (pRes.items.length > 0) {
+        setSelectedId((prev) => prev || pRes.items[0].portfolio_id);
+      }
     } catch (err) {
+      if (!baseGuard.isCurrent(token)) return;
       toast.error(err instanceof Error ? err.message : '加载模拟盘列表失败');
     }
-  }, [strategyId, selectedId]);
+  }, [baseGuard]);
 
   useEffect(() => {
     void loadBase();
   }, [loadBase, refreshTick]);
 
-  const loadDetail = useCallback(async (pid: string) => {
-    if (!pid) {
-      setDetail(null);
-      return;
-    }
-    try {
-      const res = await fetchQuantPaperPortfolioDetail(pid);
-      setDetail(res);
-    } catch {
-      setDetail(null);
-    }
-  }, []);
+  const loadDetail = useCallback(
+    async (pid: string) => {
+      const token = detailGuard.nextToken();
+      if (!pid) {
+        setDetail(null);
+        return;
+      }
+      try {
+        const res = await fetchQuantPaperPortfolioDetail(pid);
+        if (!detailGuard.isCurrent(token)) return;
+        setDetail(res);
+      } catch (err) {
+        if (!detailGuard.isCurrent(token)) return;
+        setDetail(null);
+        toast.error(err instanceof Error ? err.message : '加载模拟盘详情失败');
+      }
+    },
+    [detailGuard],
+  );
 
   useEffect(() => {
     if (selectedId) void loadDetail(selectedId);
@@ -172,8 +190,12 @@ export function PaperTradingTab({
   const handleAdvance = async () => {
     if (!selectedId) return;
     setAdvancing(true);
+    setAdvanceWarnings([]);
     try {
       const res = await advanceQuantPaperPortfolio(selectedId);
+      if (Array.isArray(res.degraded_warnings) && res.degraded_warnings.length > 0) {
+        setAdvanceWarnings(res.degraded_warnings);
+      }
       if (res.already_processed) {
         toast.info(`交易日 ${res.trade_day} 已记账（严格幂等，0 重复记录）`);
       } else {
@@ -248,14 +270,36 @@ export function PaperTradingTab({
 
   const lastNav = detail && detail.nav_curve.length > 0 ? detail.nav_curve[detail.nav_curve.length - 1] : null;
   const verdict = useMemo(() => (detail ? evaluatePaperTradingVerdict(detail) : null), [detail]);
+  const detailStrategyMeta = useMemo(
+    () => (detail ? strategies.find((s) => s.strategy_id === detail.strategy_id) ?? null : null),
+    [detail, strategies],
+  );
   const detailIsMultiPod = Boolean(
     detail &&
-      (detail.universe_id === 'MULTI_POD' ||
+      (detailStrategyMeta?.capabilities?.execution_mode === 'multi_pod' ||
+        detail.universe_id === 'MULTI_POD' ||
         detail.config?.strategy_kind === 'multi_pod' ||
         detail.strategy_id.startsWith('mp_')),
   );
   const lastPodAlloc = detail?.config?.last_pod_allocation ?? null;
+  const mergedPaperWarnings = useMemo(() => {
+    const out: string[] = [...advanceWarnings];
+    for (const w of lastPodAlloc?.degraded_warnings ?? []) {
+      if (w && !out.includes(w)) out.push(w);
+    }
+    return out;
+  }, [advanceWarnings, lastPodAlloc]);
   const selectedDeployStrategy = strategies.find((s) => s.strategy_id === strategyId) ?? null;
+  const selectedDeployMode =
+    selectedDeployStrategy?.capabilities?.execution_mode ??
+    (selectedDeployStrategy?.strategy_kind === 'multi_pod'
+      ? 'multi_pod'
+      : selectedDeployStrategy?.asset_scope === 'cn_etf' || selectedDeployStrategy?.strategy_id === 'sys_multi_asset_etf'
+        ? 'multi_asset_etf'
+        : selectedDeployStrategy?.strategy_kind === 'python_event'
+          ? 'python_event'
+          : 'declarative_stock');
+  const canDeploySelected = selectedDeployStrategy?.capabilities?.can_paper_trade ?? selectedDeployMode !== 'python_event';
 
   return (
     <div
@@ -269,6 +313,23 @@ export function PaperTradingTab({
           <>
             {verdict && (
               <QuantVerdictBanner report={verdict} testId="quant-paper-verdict-banner" />
+            )}
+
+            {mergedPaperWarnings.length > 0 && (
+              <div
+                className="quant-section-card"
+                data-testid="quant-paper-degraded-warnings"
+                style={{
+                  borderLeft: '3px solid #f59e0b',
+                  background: 'rgba(245, 158, 11, 0.08)',
+                  padding: '8px 12px',
+                  fontSize: 12,
+                  color: 'var(--fg-primary)',
+                }}
+              >
+                <strong style={{ color: '#d97706' }}>降级提示：</strong>
+                {mergedPaperWarnings.join('；')}
+              </div>
             )}
 
             {/* Account KPI Strip */}
@@ -748,14 +809,25 @@ export function PaperTradingTab({
                 {strategies.length === 0 && <option value="">请先在 Tab 3 注册策略</option>}
                 {strategies.map((s) => (
                   <option key={s.strategy_id} value={s.strategy_id}>
-                    {s.strategy_kind === 'multi_pod' ? '[Multi-Pod] ' : ''}
+                    {s.capabilities?.mode_label ? `[${s.capabilities.mode_label}] ` : s.strategy_kind === 'multi_pod' ? '[Multi-Pod] ' : ''}
                     {s.name} ({s.strategy_id}@{s.active_version || 'v1'})
                   </option>
                 ))}
               </select>
-              {selectedDeployStrategy?.strategy_kind === 'multi_pod' && (
+              {selectedDeployMode === 'multi_pod' && (
                 <span style={{ fontSize: 11, color: '#6366f1', marginTop: 2 }}>
                   已原生适配 Multi-Pod：盘后推进将按子策略动态权重与回撤控仓联合拆解生成个股 + ETF 明日调仓单。
+                </span>
+              )}
+              {selectedDeployMode === 'multi_asset_etf' && (
+                <span style={{ fontSize: 11, color: '#0284c7', marginTop: 2 }}>
+                  已原生适配 ETF 动量轮动（0% 印花税、100 份一手）：盘后推进自动生成最新 ETF 轮动调仓单。
+                </span>
+              )}
+              {!canDeploySelected && selectedDeployStrategy && (
+                <span style={{ fontSize: 11, color: '#d97706', marginTop: 2 }}>
+                  {selectedDeployStrategy.capabilities?.unsupported_reasons?.paper_trade ||
+                    '当前策略形态暂不支持直接部署现货盘后模拟盘。'}
                 </span>
               )}
             </label>
@@ -790,7 +862,7 @@ export function PaperTradingTab({
               type="button"
               className="quant-btn quant-btn-primary quant-btn-block"
               onClick={handleDeploy}
-              disabled={deploying || !strategyId}
+              disabled={deploying || !strategyId || !canDeploySelected}
               data-testid="quant-paper-deploy-btn"
             >
               <Plus size={13} />

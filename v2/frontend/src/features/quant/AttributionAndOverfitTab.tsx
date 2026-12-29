@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import * as echarts from 'echarts';
 import {
   Activity,
@@ -35,6 +35,7 @@ import {
   QUANT_SWEEP_AXIS_OPTIONS,
   QUANT_SWEEP_METRIC_OPTIONS,
 } from './quantPresets';
+import { useRequestGuard } from './useLatestAsync';
 
 interface AttributionAndOverfitTabProps {
   refreshTick: number;
@@ -62,6 +63,7 @@ function QuantSvgChart({
 
 function isRunMultiPod(r?: QuantBacktestRunItem | null): boolean {
   if (!r) return false;
+  if (r.capabilities) return r.capabilities.execution_mode === 'multi_pod';
   return (
     r.universe_id === 'MULTI_POD' ||
     r.kpis?.pod_track_type === 'multi_pod' ||
@@ -71,6 +73,7 @@ function isRunMultiPod(r?: QuantBacktestRunItem | null): boolean {
 
 function isRunNonStockPortfolio(r?: QuantBacktestRunItem | null): boolean {
   if (!r || isRunMultiPod(r)) return false;
+  if (r.capabilities) return !r.capabilities.can_param_sweep;
   return (
     r.engine_type === 'multi_asset_etf' ||
     r.engine_type === 'futures_hedge' ||
@@ -79,6 +82,12 @@ function isRunNonStockPortfolio(r?: QuantBacktestRunItem | null): boolean {
     r.universe_id === 'ETF_POOL' ||
     r.universe_id.startsWith('ETF_')
   );
+}
+
+function shouldSkipStockAttribution(r?: QuantBacktestRunItem | null): boolean {
+  if (!r) return false;
+  if (r.capabilities) return !r.capabilities.can_stock_attribution;
+  return isRunMultiPod(r) || isRunNonStockPortfolio(r);
 }
 
 export function AttributionAndOverfitTab({
@@ -100,8 +109,9 @@ export function AttributionAndOverfitTab({
   const [sweepParamX, setSweepParamX] = useState<string>('top_n');
   const [sweepParamY, setSweepParamY] = useState<string>('hold_rank_limit');
   const [sweepMetric, setSweepMetric] = useState<string>('sharpe_annual');
-  const analyzeSeqRef = useRef(0);
-  const sweepSeqRef = useRef(0);
+  const runsGuard = useRequestGuard();
+  const analyzeGuard = useRequestGuard();
+  const sweepGuard = useRequestGuard();
 
   useEffect(() => {
     if (initialRunId) {
@@ -110,16 +120,19 @@ export function AttributionAndOverfitTab({
   }, [initialRunId]);
 
   const loadRuns = useCallback(async () => {
+    const token = runsGuard.nextToken();
     try {
       const res = await fetchQuantBacktests({ limit: 40 });
+      if (!runsGuard.isCurrent(token)) return;
       setRuns(res.items);
       if (res.items.length > 0) {
         setSelectedRunId((prev) => prev || res.items[0].run_id);
       }
     } catch (err) {
+      if (!runsGuard.isCurrent(token)) return;
       toast.error(err instanceof Error ? err.message : '加载回测运行失败');
     }
-  }, []);
+  }, [runsGuard]);
 
   useEffect(() => {
     void loadRuns();
@@ -128,11 +141,14 @@ export function AttributionAndOverfitTab({
   const activeRun = runs.find((r) => r.run_id === selectedRunId);
   const isMultiPodRun = isRunMultiPod(activeRun);
   const isUnsupportedSweepRun = isRunNonStockPortfolio(activeRun);
-  const activeAxisOptions = isMultiPodRun ? QUANT_MULTIPOD_SWEEP_AXIS_OPTIONS : QUANT_SWEEP_AXIS_OPTIONS;
+  const activeAxisOptions =
+    (activeRun?.capabilities?.sweep_axis_profile === 'multi_pod' || isMultiPodRun)
+      ? QUANT_MULTIPOD_SWEEP_AXIS_OPTIONS
+      : QUANT_SWEEP_AXIS_OPTIONS;
 
   // Keep sweep axes synced with active run type & invalidate any in-flight sweep from previous run
   useEffect(() => {
-    sweepSeqRef.current += 1;
+    sweepGuard.invalidate();
     setSweep(null);
     setSweeping(false);
     const validNames = new Set(activeAxisOptions.map((o) => o.paramName));
@@ -140,7 +156,7 @@ export function AttributionAndOverfitTab({
       setSweepParamX(activeAxisOptions[0].paramName);
       setSweepParamY(activeAxisOptions[1].paramName);
     }
-  }, [selectedRunId, isMultiPodRun, activeAxisOptions]);
+  }, [selectedRunId, isMultiPodRun, activeAxisOptions, sweepGuard]);
 
   const verdict = useMemo(
     () =>
@@ -162,7 +178,7 @@ export function AttributionAndOverfitTab({
   const handleAnalyzeRun = useCallback(
     async (rid: string, allRuns: QuantBacktestRunItem[], trackInTray = false) => {
       if (!rid) return;
-      const reqSeq = ++analyzeSeqRef.current;
+      const token = analyzeGuard.nextToken();
       setLoading(true);
       const taskId = trackInTray
         ? bgTasks.registerTask({
@@ -175,7 +191,7 @@ export function AttributionAndOverfitTab({
         : null;
       try {
         const target = allRuns.find((r) => r.run_id === rid);
-        const skipStockAttr = isRunMultiPod(target) || isRunNonStockPortfolio(target);
+        const skipStockAttr = shouldSkipStockAttribution(target);
         const siblingIds = target
           ? allRuns
               .filter((r) => r.strategy_id === target.strategy_id)
@@ -193,7 +209,7 @@ export function AttributionAndOverfitTab({
           fetchQuantBacktestStressTest(rid),
         ]);
         // Drop stale responses if user already switched to another run while this request was in flight
-        if (reqSeq !== analyzeSeqRef.current) {
+        if (!analyzeGuard.isCurrent(token)) {
           if (taskId) bgTasks.completeTask(taskId, { stageText: '已切换至新策略，旧请求结果已忽略' });
           return;
         }
@@ -205,12 +221,12 @@ export function AttributionAndOverfitTab({
       } catch (err) {
         if (taskId) bgTasks.failTask(taskId, err instanceof Error ? err.message : '归因计算失败');
       } finally {
-        if (reqSeq === analyzeSeqRef.current) {
+        if (analyzeGuard.isCurrent(token)) {
           setLoading(false);
         }
       }
     },
-    [bgTasks],
+    [bgTasks, analyzeGuard],
   );
 
   useEffect(() => {
@@ -229,12 +245,15 @@ export function AttributionAndOverfitTab({
       return;
     }
     if (isUnsupportedSweepRun) {
-      toast.error('当前多资产/对冲策略暂不支持选股 2D 参数网格扫描');
+      toast.error(
+        activeRun.capabilities?.unsupported_reasons?.param_sweep ||
+          '当前多资产/对冲策略暂不支持选股 2D 参数热力图扫描',
+      );
       return;
     }
     const xOpt = activeAxisOptions.find((a) => a.paramName === sweepParamX) ?? activeAxisOptions[0];
     const yOpt = activeAxisOptions.find((a) => a.paramName === sweepParamY) ?? activeAxisOptions[1];
-    const sweepSeq = ++sweepSeqRef.current;
+    const sweepToken = sweepGuard.nextToken();
     setSweeping(true);
     const taskId = bgTasks.registerTask({
       id: `quant_sweep:${activeRun.strategy_id}:${Date.now()}`,
@@ -255,7 +274,7 @@ export function AttributionAndOverfitTab({
         start_date: activeRun.start_date,
         end_date: activeRun.end_date,
       });
-      if (sweepSeq !== sweepSeqRef.current) {
+      if (!sweepGuard.isCurrent(sweepToken)) {
         bgTasks.completeTask(taskId, { stageText: '已切换策略，忽略过期扫描结果' });
         return;
       }
@@ -267,11 +286,11 @@ export function AttributionAndOverfitTab({
     } catch (err) {
       const msg = err instanceof Error ? err.message : '参数扫描失败';
       bgTasks.failTask(taskId, msg);
-      if (sweepSeq === sweepSeqRef.current) {
+      if (sweepGuard.isCurrent(sweepToken)) {
         toast.error(msg);
       }
     } finally {
-      if (sweepSeq === sweepSeqRef.current) {
+      if (sweepGuard.isCurrent(sweepToken)) {
         setSweeping(false);
       }
     }

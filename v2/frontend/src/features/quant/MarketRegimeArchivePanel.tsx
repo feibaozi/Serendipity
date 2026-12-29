@@ -17,6 +17,7 @@ import {
   type QuantRegimeLeaderboardRow,
 } from '../../api/quant';
 import { toast } from '../../components/ui';
+import { useRequestGuard } from './useLatestAsync';
 
 type SortKey =
   | 'sharpe'
@@ -104,22 +105,27 @@ export const MarketRegimeArchivePanel: React.FC<MarketRegimeArchivePanelProps> =
   const [newSummary, setNewSummary] = useState('');
   const [newNote, setNewNote] = useState('');
   const [creating, setCreating] = useState(false);
+  const archiveGuard = useRequestGuard();
+  const lbGuard = useRequestGuard();
 
   const loadArchive = useCallback(async () => {
+    const token = archiveGuard.nextToken();
     setLoadingArchive(true);
     try {
       const res = await fetchQuantRegimeArchive(true);
+      if (!archiveGuard.isCurrent(token)) return;
       setItems(res.items);
       setSelectedId((prev) => {
         if (prev && res.items.some((x) => x.regime_id === prev)) return prev;
         return res.items[0]?.regime_id ?? '';
       });
     } catch (err) {
+      if (!archiveGuard.isCurrent(token)) return;
       toast.error(err instanceof Error ? err.message : '加载 A 股历史剧本库失败');
     } finally {
-      setLoadingArchive(false);
+      if (archiveGuard.isCurrent(token)) setLoadingArchive(false);
     }
-  }, []);
+  }, [archiveGuard]);
 
   useEffect(() => {
     void loadArchive();
@@ -137,21 +143,27 @@ export const MarketRegimeArchivePanel: React.FC<MarketRegimeArchivePanelProps> =
     setNoteDraft(selected?.user_note ?? '');
   }, [selected?.regime_id, selected?.user_note]);
 
-  const loadLeaderboard = useCallback(async (rid: string, sort: SortKey) => {
-    if (!rid) return;
-    setLoadingLb(true);
-    try {
-      const res = await fetchQuantRegimeLeaderboard(rid, { sort_by: sort, limit: 50 });
-      setLbRows(res.items);
-      setLbTotal(res.total_matched);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : '加载剧本选将榜失败');
-      setLbRows([]);
-      setLbTotal(0);
-    } finally {
-      setLoadingLb(false);
-    }
-  }, []);
+  const loadLeaderboard = useCallback(
+    async (rid: string, sort: SortKey) => {
+      if (!rid) return;
+      const token = lbGuard.nextToken();
+      setLoadingLb(true);
+      try {
+        const res = await fetchQuantRegimeLeaderboard(rid, { sort_by: sort, limit: 50 });
+        if (!lbGuard.isCurrent(token)) return;
+        setLbRows(res.items);
+        setLbTotal(res.total_matched);
+      } catch (err) {
+        if (!lbGuard.isCurrent(token)) return;
+        toast.error(err instanceof Error ? err.message : '加载剧本选将榜失败');
+        setLbRows([]);
+        setLbTotal(0);
+      } finally {
+        if (lbGuard.isCurrent(token)) setLoadingLb(false);
+      }
+    },
+    [lbGuard],
+  );
 
   useEffect(() => {
     if (selected?.regime_id) {

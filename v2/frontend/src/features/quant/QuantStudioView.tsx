@@ -34,6 +34,7 @@ import { PaperTradingTab } from './PaperTradingTab';
 import { getFactorDisplay } from './factorDisplay';
 import { SingleFactorLabTab } from './SingleFactorLabTab';
 import { StrategyBuilderTab } from './StrategyBuilderTab';
+import { useRequestGuard } from './useLatestAsync';
 
 type QuantTabKey =
   | 'factors'
@@ -224,21 +225,27 @@ export default function QuantStudioView({
     [handleSelectTab],
   );
 
+  const headerGuard = useRequestGuard();
+
   const loadHeaderData = useCallback(async () => {
+    const token = headerGuard.nextToken();
     setPitLoading(true);
     try {
       const [status, univ] = await Promise.all([
         fetchQuantPitStatus(),
         fetchQuantUniverses(),
       ]);
+      if (!headerGuard.isCurrent(token)) return;
       setPitStatus(status);
       setUniverses(univ);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '加载量化工作坊 PIT 水位失败');
+      if (headerGuard.isCurrent(token)) {
+        toast.error(err instanceof Error ? err.message : '加载量化工作坊 PIT 水位失败');
+      }
     } finally {
-      setPitLoading(false);
+      if (headerGuard.isCurrent(token)) setPitLoading(false);
     }
-  }, []);
+  }, [headerGuard]);
 
   useEffect(() => {
     void loadHeaderData();

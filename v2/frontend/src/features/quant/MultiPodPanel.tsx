@@ -11,6 +11,7 @@ import {
 } from '../../api/quant';
 import { QuantProSvgChart } from './QuantProSvgChart';
 import { toast } from '../../components/ui';
+import { useRequestGuard } from './useLatestAsync';
 
 function MultiPodSvgChart({
   option,
@@ -99,24 +100,34 @@ export function MultiPodPanel({
   const [composing, setComposing] = useState(false);
   const [activePod, setActivePod] = useState<QuantMultiPodItem | null>(null);
   const appliedFocusRef = useRef<string | null>(null);
+  const loadGuard = useRequestGuard();
+  const focusGuard = useRequestGuard();
 
   const loadData = useCallback(async () => {
+    const token = loadGuard.nextToken();
     try {
       const [rRes, pRes] = await Promise.all([fetchQuantBacktests({ limit: 50 }), fetchQuantMultiPods()]);
+      if (!loadGuard.isCurrent(token)) return;
       // Exclude nested multi_pod composite runs from base pod picker
-      const baseRuns = rRes.items.filter((r) => r.kpis?.pod_track_type !== 'multi_pod' && r.universe_id !== 'MULTI_POD');
+      const baseRuns = rRes.items.filter(
+        (r) =>
+          r.capabilities?.execution_mode !== 'multi_pod' &&
+          r.kpis?.pod_track_type !== 'multi_pod' &&
+          r.universe_id !== 'MULTI_POD',
+      );
       setRuns(baseRuns);
       setPods(pRes.items);
-      if (pRes.items.length > 0 && !activePod) {
-        setActivePod(pRes.items[0]);
+      if (pRes.items.length > 0) {
+        setActivePod((prev) => prev ?? pRes.items[0]);
       }
-      if (selectedRunIds.length === 0 && baseRuns.length >= 2) {
-        setSelectedRunIds(baseRuns.slice(0, 2).map((r) => r.run_id));
+      if (baseRuns.length >= 2) {
+        setSelectedRunIds((prev) => (prev.length > 0 ? prev : baseRuns.slice(0, 2).map((r) => r.run_id)));
       }
-    } catch {
-      // ignore
+    } catch (err) {
+      if (!loadGuard.isCurrent(token)) return;
+      toast.error(err instanceof Error ? err.message : '加载 Multi-Pod 列表失败');
     }
-  }, [activePod, selectedRunIds.length]);
+  }, [loadGuard]);
 
   useEffect(() => {
     void loadData();
@@ -129,8 +140,10 @@ export function MultiPodPanel({
       appliedFocusRef.current = focusMultipodId;
       setActivePod(hit);
     } else {
+      const token = focusGuard.nextToken();
       void fetchQuantMultiPods()
         .then((pRes) => {
+          if (!focusGuard.isCurrent(token)) return;
           setPods(pRes.items);
           const found = pRes.items.find((p) => p.multipod_id === focusMultipodId);
           if (found) {
@@ -138,9 +151,12 @@ export function MultiPodPanel({
             setActivePod(found);
           }
         })
-        .catch(() => {});
+        .catch((err: unknown) => {
+          if (!focusGuard.isCurrent(token)) return;
+          toast.error(err instanceof Error ? err.message : '定位目标 Multi-Pod 失败');
+        });
     }
-  }, [focusMultipodId, pods]);
+  }, [focusMultipodId, pods, focusGuard]);
 
   const toggleRun = (rid: string) => {
     setSelectedRunIds((prev) => (prev.includes(rid) ? prev.filter((x) => x !== rid) : [...prev, rid].slice(0, 10)));

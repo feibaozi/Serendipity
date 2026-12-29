@@ -11,6 +11,7 @@ import {
   type QuantUniverseItem,
 } from '../../api/quant';
 import { toast } from '../../components/ui';
+import { useRequestGuard } from './useLatestAsync';
 
 export function AlphaEvolvePanel({
   universes,
@@ -34,19 +35,23 @@ export function AlphaEvolvePanel({
   const [creating, setCreating] = useState(false);
   const [stepping, setStepping] = useState(false);
   const [adoptingId, setAdoptingId] = useState<string | null>(null);
+  const loadGuard = useRequestGuard();
 
   const loadData = useCallback(async () => {
+    const token = loadGuard.nextToken();
     try {
       const [sRes, stRes] = await Promise.all([fetchQuantAlphaEvolveSessions(20), fetchQuantCopilotStatus()]);
+      if (!loadGuard.isCurrent(token)) return;
       setSessions(sRes.items);
       setStatus(stRes);
-      if (sRes.items.length > 0 && !selectedId) {
-        setSelectedId(sRes.items[0].session_id);
+      if (sRes.items.length > 0) {
+        setSelectedId((prev) => prev || sRes.items[0].session_id);
       }
-    } catch {
-      // ignore
+    } catch (err) {
+      if (!loadGuard.isCurrent(token)) return;
+      toast.error(err instanceof Error ? err.message : '加载 Alpha-Evolve 会话失败');
     }
-  }, [selectedId]);
+  }, [loadGuard]);
 
   useEffect(() => {
     void loadData();

@@ -838,6 +838,29 @@ export interface QuantDeclarativeStrategyConfig {
   bl_views?: Array<Record<string, unknown>>;
 }
 
+export type QuantExecutionMode =
+  | 'declarative_stock'
+  | 'multi_pod'
+  | 'multi_asset_etf'
+  | 'futures_hedge'
+  | 'python_event';
+
+export type QuantSweepAxisProfile = 'stock' | 'multi_pod' | 'none';
+
+export interface QuantStrategyCapabilities {
+  execution_mode: QuantExecutionMode;
+  mode_label: string;
+  is_portfolio_or_multi_asset: boolean;
+  can_run_backtest: boolean;
+  can_preview_intents: boolean;
+  can_param_sweep: boolean;
+  sweep_axis_profile: QuantSweepAxisProfile;
+  can_walk_forward: boolean;
+  can_stock_attribution: boolean;
+  can_paper_trade: boolean;
+  unsupported_reasons: Record<string, string>;
+}
+
 export interface QuantStrategyListItem {
   strategy_id: string;
   name: string;
@@ -850,6 +873,7 @@ export interface QuantStrategyListItem {
   active_version: string | null;
   config_sha256?: string | null;
   upstream_factors: Array<{ factor_id: string; version: string }>;
+  capabilities?: QuantStrategyCapabilities;
   multipod_summary?: {
     multipod_id: string;
     allocation_method: string;
@@ -1319,6 +1343,7 @@ export interface QuantBacktestKpis {
   era_slices?: QuantEraSlices;
   scenario_portrait?: QuantScenarioPortrait;
   portfolio_complementarity?: QuantPortfolioComplementarity;
+  degraded_warnings?: string[];
 }
 
 export interface QuantEquityPoint {
@@ -1349,6 +1374,8 @@ export interface QuantBacktestRunItem {
   sample_adequacy: string;
   status: string;
   kpis: QuantBacktestKpis;
+  capabilities?: QuantStrategyCapabilities;
+  degraded_warnings?: string[];
   created_at: string;
   finished_at?: string | null;
   equity_curve?: QuantEquityPoint[];
@@ -1735,6 +1762,7 @@ export interface QuantPaperPortfolioConfig {
     dd_control_enabled?: boolean;
     total_target_weight?: number;
     legs?: QuantPaperPodLegSummary[];
+    degraded_warnings?: string[];
   };
 }
 
@@ -1933,6 +1961,7 @@ export function advanceQuantPaperPortfolio(portfolioId: string, tradeDay?: strin
     nav: number;
     equity: number;
     implementation_shortfall_bps: number;
+    degraded_warnings?: string[];
   }>(`/api/v2/quant/paper/portfolios/${encodeURIComponent(portfolioId)}/advance`, {
     trade_day: tradeDay ?? null,
   });

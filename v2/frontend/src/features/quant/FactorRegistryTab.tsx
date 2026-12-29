@@ -62,6 +62,7 @@ import {
   getUniverseShortLabel,
 } from './factorDisplay';
 import { SerendipityBuiltinFactorsCard } from './SerendipityBuiltinFactorsCard';
+import { useRequestGuard } from './useLatestAsync';
 
 interface FactorRegistryTabProps {
   universes: { builtins: QuantUniverseItem[]; customs: QuantUniverseItem[] };
@@ -278,8 +279,12 @@ export function FactorRegistryTab({
   const [dryRunResult, setDryRunResult] = useState<QuantFactorDryRunResponse | null>(null);
   const [lastAudit, setLastAudit] = useState<QuantAuditReport | null>(null);
   const [drawerError, setDrawerError] = useState<string | null>(null);
+  const regGuard = useRequestGuard();
+  const qdcGuard = useRequestGuard();
+  const copilotGuard = useRequestGuard();
 
   const loadRegistered = useCallback(async () => {
+    const token = regGuard.nextToken();
     setLoading(true);
     try {
       const resp = await fetchQuantFactors({
@@ -287,19 +292,22 @@ export function FactorRegistryTab({
         source_kind: sourceFilter || undefined,
         status: statusFilter || undefined,
       });
+      if (!regGuard.isCurrent(token)) return;
       setFactors(resp.items);
     } catch (err) {
+      if (!regGuard.isCurrent(token)) return;
       toast.error(err instanceof Error ? err.message : '加载因子库失败');
     } finally {
-      setLoading(false);
+      if (regGuard.isCurrent(token)) setLoading(false);
     }
-  }, [catFilter, sourceFilter, statusFilter]);
+  }, [catFilter, sourceFilter, statusFilter, regGuard]);
 
   useEffect(() => {
     void loadRegistered();
   }, [loadRegistered, refreshTick]);
 
   const loadQdcCatalog = useCallback(async () => {
+    const token = qdcGuard.nextToken();
     setQdcLoading(true);
     try {
       const resp = await fetchQuantQdcCatalog({
@@ -307,14 +315,16 @@ export function FactorRegistryTab({
         q: qdcQuery || undefined,
         limit: 120,
       });
+      if (!qdcGuard.isCurrent(token)) return;
       setQdcItems(resp.items);
       setQdcTotal(resp.total);
     } catch (err) {
+      if (!qdcGuard.isCurrent(token)) return;
       toast.error(err instanceof Error ? err.message : '加载 QDC 原生基准目录失败');
     } finally {
-      setQdcLoading(false);
+      if (qdcGuard.isCurrent(token)) setQdcLoading(false);
     }
-  }, [qdcSku, qdcQuery]);
+  }, [qdcSku, qdcQuery, qdcGuard]);
 
   useEffect(() => {
     if (subView === 'qdc_catalog') {
@@ -325,10 +335,14 @@ export function FactorRegistryTab({
   useEffect(() => {
     if (!drawerOpen) return;
     if (dslOperators.length === 0) {
-      fetchQuantDslOperators().then((r) => setDslOperators(r.operators)).catch(() => {});
+      fetchQuantDslOperators()
+        .then((r) => setDslOperators(r.operators))
+        .catch((err: unknown) => toast.error(err instanceof Error ? err.message : '加载 DSL 算子表失败'));
     }
     if (serTemplates.length === 0) {
-      fetchQuantSerendipityTemplates().then((r) => setSerTemplates(r.templates)).catch(() => {});
+      fetchQuantSerendipityTemplates()
+        .then((r) => setSerTemplates(r.templates))
+        .catch((err: unknown) => toast.error(err instanceof Error ? err.message : '加载预置因子模板失败'));
     }
   }, [drawerOpen, dslOperators.length, serTemplates.length]);
 
@@ -368,10 +382,17 @@ export function FactorRegistryTab({
 
   useEffect(() => {
     if (!memoDrawerOpen) return;
+    const token = copilotGuard.nextToken();
     fetchQuantCopilotStatus()
-      .then((s) => setCopilotStatus(s))
-      .catch(() => {});
-  }, [memoDrawerOpen]);
+      .then((s) => {
+        if (copilotGuard.isCurrent(token)) setCopilotStatus(s);
+      })
+      .catch((err: unknown) => {
+        if (copilotGuard.isCurrent(token)) {
+          toast.error(err instanceof Error ? err.message : '加载 AI 副驾状态失败');
+        }
+      });
+  }, [memoDrawerOpen, copilotGuard]);
 
   const handleRefreshDossiers = async (forceAll: boolean) => {
     setRefreshingDossiers(true);

@@ -62,6 +62,7 @@ import { MetricBenchmarkBadge } from './QuantMetricHint';
 import QuantVerdictBanner from './QuantVerdictBanner';
 import SingleFactorDiagnosticPanel from './SingleFactorDiagnosticPanel';
 import { evaluateSingleFactorVerdict } from './quantVerdictEngine';
+import { useRequestGuard } from './useLatestAsync';
 
 const FactorOrthogonalityGlassBoxCard = lazy(() => import('./FactorOrthogonalityGlassBoxCard'));
 
@@ -233,6 +234,9 @@ export function SingleFactorLabTab({
   const isDark = theme === 'dark';
   const palette = useMemo(() => getPalette(isDark), [isDark]);
   const bgTasks = useBackgroundTasks();
+  const metaGuard = useRequestGuard();
+  const evalGuard = useRequestGuard();
+  const diagGuard = useRequestGuard();
 
   const [labMode, setLabMode] = useState<'diagnostic' | 'tournament' | 'factor' | 'corr_event'>('diagnostic');
   const [factors, setFactors] = useState<QuantFactorListItem[]>([]);
@@ -285,33 +289,41 @@ export function SingleFactorLabTab({
   }, [initialFactorId]);
 
   const loadMeta = useCallback(async () => {
+    const token = metaGuard.nextToken();
     try {
       const [fResp, tResp] = await Promise.all([
         fetchQuantFactors(),
         fetchQuantPreprocessTemplates(),
       ]);
+      if (!metaGuard.isCurrent(token)) return;
       const usable = fResp.items.filter((f) => Boolean(f.parquet_rel_path));
       setFactors(usable);
       setTemplates(tResp.items);
       if (usable.length > 0) {
-        if (!usable.some((u) => u.factor_id === factorId)) {
-          setFactorId(usable[0].factor_id);
-        }
+        setFactorId((prev) => (usable.some((u) => u.factor_id === prev) ? prev : usable[0].factor_id));
         setCorrSelected((prev) => (prev.length >= 2 ? prev : usable.slice(0, Math.min(5, usable.length)).map((u) => u.factor_id)));
       }
-    } catch {
-      // handled in UI
+    } catch (err) {
+      if (!metaGuard.isCurrent(token)) return;
+      toast.error(err instanceof Error ? err.message : '加载因子与预处理模板失败');
     }
-  }, [factorId]);
+  }, [metaGuard]);
 
   useEffect(() => {
     void loadMeta();
   }, [loadMeta, refreshTick]);
 
+  // Invalidate in-flight eval/diagnostic requests when switching factor or sub-mode
+  useEffect(() => {
+    evalGuard.invalidate();
+    diagGuard.invalidate();
+  }, [factorId, labMode, evalGuard, diagGuard]);
+
   const handleRunEval = useCallback(
     async (targetFid?: string) => {
       const fid = targetFid || factorId;
       if (!fid) return;
+      const token = evalGuard.nextToken();
       setRunning(true);
       setEvalError(null);
       setOrthoResult(null);
@@ -325,23 +337,26 @@ export function SingleFactorLabTab({
           cost_bps_list: [0, 10, 20, 30],
           persist_run: true,
         });
+        if (!evalGuard.isCurrent(token)) return;
         setEvalResult(res);
         toast.success(`单因子检验完成（${res.elapsed_seconds}s · RankIC=${fmt(res.ic_summary.rank_ic_mean, 4)}）`);
       } catch (err) {
+        if (!evalGuard.isCurrent(token)) return;
         const msg = err instanceof Error ? err.message : String(err);
         setEvalError(msg);
         toast.error(msg);
       } finally {
-        setRunning(false);
+        if (evalGuard.isCurrent(token)) setRunning(false);
       }
     },
-    [factorId, pp, primaryHorizon, nQuantiles],
+    [factorId, pp, primaryHorizon, nQuantiles, evalGuard],
   );
 
   const handleRunDiagnostic = useCallback(
     async (targetFid?: string) => {
       const fid = targetFid || factorId;
       if (!fid) return;
+      const token = diagGuard.nextToken();
       setDiagRunning(true);
       setDiagError(null);
       const taskId = bgTasks.registerTask({
@@ -358,6 +373,10 @@ export function SingleFactorLabTab({
           include_orthogonality: diagIncludeOrtho,
           start_date: diagWindowMode === '5y' ? '2022-01-01' : undefined,
         });
+        if (!diagGuard.isCurrent(token)) {
+          bgTasks.completeTask(taskId, { stageText: '已切换因子，忽略过期体检结果' });
+          return;
+        }
         setDiagResult(res);
         bgTasks.completeTask(taskId, {
           stageText: `体检完成（T+${res.best_horizon} · ${res.elapsed_seconds}s）`,
@@ -367,14 +386,16 @@ export function SingleFactorLabTab({
         );
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
-        setDiagError(msg);
         bgTasks.failTask(taskId, msg);
-        toast.error(msg);
+        if (diagGuard.isCurrent(token)) {
+          setDiagError(msg);
+          toast.error(msg);
+        }
       } finally {
-        setDiagRunning(false);
+        if (diagGuard.isCurrent(token)) setDiagRunning(false);
       }
     },
-    [factorId, diagIncludeOrtho, diagWindowMode, bgTasks],
+    [factorId, diagIncludeOrtho, diagWindowMode, bgTasks, diagGuard],
   );
 
   const handleDrillDownDiagnostic = useCallback(

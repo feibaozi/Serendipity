@@ -12,6 +12,7 @@ import {
 } from '../../api/quant';
 import { QuantProSvgChart } from './QuantProSvgChart';
 import { toast } from '../../components/ui';
+import { useRequestGuard } from './useLatestAsync';
 
 function MultiAssetSvgChart({
   option,
@@ -58,23 +59,27 @@ export function HedgeAndAssetPanel({ runs, selectedRunId }: HedgeAndAssetPanelPr
 
   // Options IV timing state
   const [ivTiming, setIvTiming] = useState<QuantOptionsIvTimingResponse | null>(null);
+  const ivGuard = useRequestGuard();
 
   useEffect(() => {
     if (selectedRunId) {
       setHedgeRunId(selectedRunId);
-    } else if (runs.length > 0 && !hedgeRunId) {
-      setHedgeRunId(runs[0].run_id);
+    } else if (runs.length > 0) {
+      setHedgeRunId((prev) => prev || runs[0].run_id);
     }
-  }, [selectedRunId, runs, hedgeRunId]);
+  }, [selectedRunId, runs]);
 
   const loadIv = useCallback(async () => {
+    const token = ivGuard.nextToken();
     try {
       const res = await fetchQuantOptionsIvTiming('index');
-      setIvTiming(res);
-    } catch {
-      // ignore
+      if (ivGuard.isCurrent(token)) setIvTiming(res);
+    } catch (err) {
+      if (ivGuard.isCurrent(token)) {
+        toast.error(err instanceof Error ? err.message : '加载期权 IV 择时指标失败');
+      }
     }
-  }, []);
+  }, [ivGuard]);
 
   useEffect(() => {
     void loadIv();
