@@ -1177,7 +1177,7 @@ def _compute_cached_causal_hmm(
 
     try:
         res = fit_causal_regime_hmm(
-            HmmFitRequest(n_states=3, end_date=trade_date),
+            HmmFitRequest(n_states=3, end_date=trade_date, latest_only=True),
             quant_config=qcfg,
         )
         labels: list[str] = list(res.get("state_labels") or [])

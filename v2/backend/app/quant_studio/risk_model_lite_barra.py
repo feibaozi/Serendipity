@@ -17,7 +17,6 @@ from typing import Any, Mapping, Sequence
 
 import numpy as np
 import polars as pl
-from sklearn.covariance import LedoitWolf
 
 from app.quant_studio.config import QuantStudioConfig, get_quant_config, utc_now_iso
 from app.quant_studio.data_provider import QdcDuckDbPanelProvider
@@ -35,6 +34,8 @@ def estimate_ledoit_wolf_cov(returns_matrix: np.ndarray, *, annualize: bool = Tr
     col_means = np.nanmean(arr, axis=0)
     col_means = np.where(np.isfinite(col_means), col_means, 0.0)
     clean = np.where(np.isfinite(arr), arr, col_means[None, :])
+    from sklearn.covariance import LedoitWolf
+
     lw = LedoitWolf(assume_centered=False).fit(clean)
     cov = lw.covariance_ * (252.0 if annualize else 1.0)
     cov = 0.5 * (cov + cov.T)

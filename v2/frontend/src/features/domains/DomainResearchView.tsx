@@ -57,6 +57,7 @@ const ObjectGraphExplorerTab = lazy(() =>
 export function useDomainWorkspaceState({
   preferredDomainId,
   dailyBriefDate,
+  loadDetails = true,
   setResearchFilters,
   onBootComplete,
   onDomainLoadingChange,
@@ -65,6 +66,7 @@ export function useDomainWorkspaceState({
 }: {
   preferredDomainId: string;
   dailyBriefDate: string;
+  loadDetails?: boolean;
   setResearchFilters: React.Dispatch<React.SetStateAction<ResearchFilterState>>;
   onBootComplete: () => void;
   onDomainLoadingChange: (loading: boolean) => void;
@@ -179,8 +181,34 @@ export function useDomainWorkspaceState({
     };
   }, []);
 
+  const loadedDomainDetailsForRef = useRef<string>('');
+  const loadedThemeDetailsForRef = useRef<string>('');
+
   useEffect(() => {
+    if (!selectedDomain) {
+      loadedDomainDetailsForRef.current = '';
+      setOverview(null);
+      setThemes([]);
+      setSelectedTheme('');
+      setChainOpportunities([]);
+      setChainHeatmap(null);
+      setSelectedChainNode('');
+      setDomainError(null);
+      setChainOpportunityError(null);
+      setChainHeatmapError(null);
+      onDomainLoadingChange(false);
+      setChainOpportunityLoading(false);
+      setChainHeatmapLoading(false);
+      return;
+    }
+    if (!loadDetails) {
+      return;
+    }
+    if (loadedDomainDetailsForRef.current === selectedDomain) {
+      return;
+    }
     const requestSeq = ++domainOverviewRequestSeq.current;
+    loadedDomainDetailsForRef.current = selectedDomain;
     setOverview(null);
     setThemes([]);
     setSelectedTheme('');
@@ -190,12 +218,6 @@ export function useDomainWorkspaceState({
     setDomainError(null);
     setChainOpportunityError(null);
     setChainHeatmapError(null);
-    if (!selectedDomain) {
-      onDomainLoadingChange(false);
-      setChainOpportunityLoading(false);
-      setChainHeatmapLoading(false);
-      return;
-    }
     onDomainLoadingChange(true);
     setChainOpportunityLoading(true);
     setChainHeatmapLoading(true);
@@ -241,6 +263,7 @@ export function useDomainWorkspaceState({
       })
       .catch((err: Error) => {
         if (requestSeq !== domainOverviewRequestSeq.current) return;
+        loadedDomainDetailsForRef.current = '';
         setDomainError(err.message);
         setChainOpportunityError(err.message);
         setChainHeatmapError(err.message);
@@ -255,17 +278,26 @@ export function useDomainWorkspaceState({
     return () => {
       domainOverviewRequestSeq.current++;
     };
-  }, [selectedDomain]);
+  }, [selectedDomain, loadDetails]);
 
   useEffect(() => {
-    const requestSeq = ++themeDetailRequestSeq.current;
     if (!selectedDomain || !selectedTheme) {
+      loadedThemeDetailsForRef.current = '';
       setThemeDetail(null);
       setThemeEvidence(null);
       setThemeEvidenceDetail(null);
       setThemeError(null);
       return;
     }
+    if (!loadDetails) {
+      return;
+    }
+    const themeKey = `${selectedDomain}|${selectedTheme}|${dailyBriefDate}|${historyReloadTick}`;
+    if (loadedThemeDetailsForRef.current === themeKey) {
+      return;
+    }
+    const requestSeq = ++themeDetailRequestSeq.current;
+    loadedThemeDetailsForRef.current = themeKey;
     onThemeLoadingChange(true);
     setThemeError(null);
     setThemeDetail(null);
@@ -287,12 +319,15 @@ export function useDomainWorkspaceState({
         setThemeStageHistory(stageResult.data);
       })
       .catch((err: Error) => {
-        if (requestSeq === themeDetailRequestSeq.current) onGlobalError(err.message);
+        if (requestSeq === themeDetailRequestSeq.current) {
+          loadedThemeDetailsForRef.current = '';
+          onGlobalError(err.message);
+        }
       })
       .finally(() => {
         if (requestSeq === themeDetailRequestSeq.current) onThemeLoadingChange(false);
       });
-  }, [selectedDomain, selectedTheme, dailyBriefDate, historyReloadTick]);
+  }, [selectedDomain, selectedTheme, dailyBriefDate, historyReloadTick, loadDetails]);
 
   async function refreshSnapshots(lookbackDays = 1) {
     if (!selectedDomain || refreshingSnapshots) return;

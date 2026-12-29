@@ -1,4 +1,4 @@
-import { lazy, useEffect, useState } from 'react';
+import React, { lazy, useEffect, useState } from 'react';
 import { toast } from '../../components/ui';
 import {
   evaluateBacktestOrderFacts,
@@ -37,7 +37,7 @@ const BacktestPanel = lazy(() =>
   })),
 );
 
-export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null) {
+export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null, enabled = true) {
   const bgTasks = useBackgroundTasks();
   const [backtestReadiness, setBacktestReadiness] = useState<BacktestReadiness | null>(null);
   const [backtestReadinessLoading, setBacktestReadinessLoading] = useState(false);
@@ -103,9 +103,12 @@ export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null) {
       .finally(() => setBacktestHistoricalRunsLoading(false));
   }
 
+  const historyLoadedOnceRef = React.useRef(false);
   useEffect(() => {
+    if (!enabled || historyLoadedOnceRef.current) return;
+    historyLoadedOnceRef.current = true;
     refreshBacktestHistory();
-  }, []);
+  }, [enabled]);
 
   function parsedBacktestSymbols(): string[] | undefined {
     const items = backtestSymbolsText

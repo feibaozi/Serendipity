@@ -75,6 +75,18 @@ def test_regime_hmm_and_factor_timer_strict_causal_truncation_proof() -> None:
     max_w_diff = float(np.max(np.abs(w_full[:t_cut] - w_trunc)))
     assert max_w_diff < 1e-9
 
+    # Verify latest_only=True matches full run bit-for-bit on the final day (< 1e-12)
+    fast_res = run_causal_hmm_filter(
+        feats_full,
+        n_states=3,
+        min_warmup_days=30,
+        refit_interval_days=10,
+        max_em_iter=15,
+        latest_only=True,
+    )
+    assert len(fast_res["refit_indices"]) == 1
+    assert float(np.max(np.abs(full_res["filtered_probs"][-1] - fast_res["filtered_probs"][-1]))) < 1e-12
+
     # Verify API wrapper marks short sample properly (< 250 days)
     days = [f"2026-{(i // 28) + 1:02d}-{(i % 28) + 1:02d}" for i in range(t_full)]
     api_out = fit_causal_regime_hmm(

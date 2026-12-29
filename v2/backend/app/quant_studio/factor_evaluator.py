@@ -22,7 +22,6 @@ import uuid
 import numpy as np
 import polars as pl
 from scipy import stats as sp_stats
-import statsmodels.api as sm
 
 from app.db.connection import get_conn
 from app.quant_studio.config import utc_now_iso
@@ -49,6 +48,8 @@ def _newey_west_t_p(series: np.ndarray, maxlags: int | None = None) -> tuple[flo
         maxlags = max(1, min(n - 2, int(math.floor(4.0 * ((n / 100.0) ** (2.0 / 9.0))))))
     else:
         maxlags = max(0, min(n - 2, int(maxlags)))
+    import statsmodels.api as sm
+
     X = np.ones((n, 1), dtype=np.float64)
     model = sm.OLS(clean, X).fit(cov_type="HAC", cov_kwds={"maxlags": maxlags})
     t_val = float(model.tvalues[0])

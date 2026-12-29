@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import copy
 from datetime import date
 import json
 from pathlib import Path
 import sqlite3
+from threading import Lock
 from typing import Any
 
 from app.platform_data.market_store import DOMAINS, connect_ro
@@ -226,6 +228,27 @@ def get_market_cross_section(
 
 
 
+_breadth_cache_lock = Lock()
+_breadth_series_cache: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
+
+
+def _db_file_sig(db_path: Path) -> tuple[str, int, int, int, int]:
+    """Cheap mtime+size signature covering main SQLite file and optional WAL file."""
+    resolved = db_path.resolve()
+    try:
+        st = resolved.stat()
+        m1, s1 = st.st_mtime_ns, st.st_size
+    except OSError:
+        m1, s1 = 0, 0
+    wal = Path(f"{resolved}-wal")
+    try:
+        wst = wal.stat()
+        m2, s2 = wst.st_mtime_ns, wst.st_size
+    except OSError:
+        m2, s2 = 0, 0
+    return (str(resolved), m1, s1, m2, s2)
+
+
 def get_market_breadth_series(
     end_date: str,
     *,
@@ -239,7 +262,13 @@ def get_market_breadth_series(
     """
     date.fromisoformat(end_date)
     limit = max(1, min(int(lookback_days), 500))
-    conn = connect_ro(_resolve_store(store_path))
+    resolved_store = _resolve_store(store_path)
+    cache_key = (_db_file_sig(resolved_store), end_date, limit)
+    with _breadth_cache_lock:
+        cached = _breadth_series_cache.get(cache_key)
+        if cached is not None:
+            return copy.deepcopy(cached)
+    conn = connect_ro(resolved_store)
     try:
         day_rows = conn.execute(
             """
@@ -377,7 +406,11 @@ def get_market_breadth_series(
                     },
                 }
             )
-        return result
+        with _breadth_cache_lock:
+            if len(_breadth_series_cache) > 64:
+                _breadth_series_cache.clear()
+            _breadth_series_cache[cache_key] = result
+        return copy.deepcopy(result)
     finally:
         conn.close()
 

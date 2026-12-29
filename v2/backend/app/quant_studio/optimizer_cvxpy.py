@@ -17,7 +17,6 @@ from __future__ import annotations
 import math
 from typing import Any, Mapping, Sequence
 
-import cvxpy as cp
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -168,6 +167,7 @@ def solve_mvo_cvxpy(
         X_sty = np.where(np.isfinite(X_sty), X_sty, 0.0)
 
     def _build_and_solve(relax: bool) -> tuple[str, str | None, np.ndarray | None]:
+        import cvxpy as cp
         w = cp.Variable(n)
         diff_b = w - wb
         obj_expr = alpha_vec @ w

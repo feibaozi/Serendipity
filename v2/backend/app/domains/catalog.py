@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import copy
 import json
 import sys
 from collections import Counter
 from datetime import date
 from statistics import median
 from pathlib import Path
+from threading import Lock
 from typing import Any
 
 import yaml
@@ -27,9 +29,28 @@ def _chains_dir() -> Path:
     return get_project_root() / "config" / "chains"
 
 
+_yaml_cache_lock = Lock()
+_yaml_cache: dict[tuple[str, int, int], dict[str, Any]] = {}
+
+
 def _read_yaml(path: Path) -> dict[str, Any]:
+    try:
+        st = path.stat()
+        key = (str(path.resolve()), st.st_mtime_ns, st.st_size)
+    except OSError:
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        return data if isinstance(data, dict) else {}
+    with _yaml_cache_lock:
+        cached = _yaml_cache.get(key)
+        if cached is not None:
+            return copy.deepcopy(cached)
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    return data if isinstance(data, dict) else {}
+    parsed = data if isinstance(data, dict) else {}
+    with _yaml_cache_lock:
+        if len(_yaml_cache) > 128:
+            _yaml_cache.clear()
+        _yaml_cache[key] = parsed
+    return copy.deepcopy(parsed)
 
 
 def _domain_file(domain_id: str) -> Path:

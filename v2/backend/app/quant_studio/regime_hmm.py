@@ -39,6 +39,7 @@ class HmmFitRequest(BaseModel):
     start_date: str | None = None
     end_date: str | None = None
     factor_ids: list[str] = Field(default_factory=list, max_length=12)
+    latest_only: bool = False
 
 
 def _logsumexp_1d(a: np.ndarray) -> float:
@@ -145,17 +146,19 @@ def _fit_diag_gaussian_hmm_em(
         m_g = np.max(log_gamma, axis=1, keepdims=True)
         gamma = np.exp(log_gamma - (m_g + np.log(np.sum(np.exp(log_gamma - m_g), axis=1, keepdims=True))))
 
-        # Expected transitions xi_sum (K, K)
-        xi_sum = np.zeros((k, k), dtype=np.float64)
-        for t in range(t_h - 1):
+        # Expected transitions xi_sum (K, K) — vectorized over all t in 0..t_h-2
+        if t_h > 1:
             log_xi = (
-                log_alpha[t][:, None]
-                + log_a
-                + (log_b[t + 1] + log_beta[t + 1])[None, :]
-            )
-            m_x = float(np.max(log_xi))
-            xi_t = np.exp(log_xi - (m_x + math.log(float(np.sum(np.exp(log_xi - m_x))))))
-            xi_sum += xi_t
+                log_alpha[:-1, :, None]
+                + log_a[None, :, :]
+                + (log_b[1:] + log_beta[1:])[:, None, :]
+            )  # (T_h-1, K, K)
+            m_x = np.max(log_xi, axis=(1, 2), keepdims=True)
+            exp_xi = np.exp(log_xi - m_x)
+            xi_norm = exp_xi / np.maximum(np.sum(exp_xi, axis=(1, 2), keepdims=True), 1e-300)
+            xi_sum = np.sum(xi_norm, axis=0)
+        else:
+            xi_sum = np.zeros((k, k), dtype=np.float64)
 
         # M-step with Dirichlet/variance floor regularization for numerical stability
         pi = (gamma[0] + 1e-3) / float(np.sum(gamma[0]) + k * 1e-3)
@@ -209,11 +212,18 @@ def run_causal_hmm_filter(
     min_warmup_days: int = 40,
     refit_interval_days: int = 10,
     max_em_iter: int = 25,
+    latest_only: bool = False,
 ) -> dict[str, Any]:
     """Run strictly causal expanding-window Gaussian HMM Forward filter.
 
     Guarantees ZERO future information leakage:
     ``probs[t] = P(S_t | x_{1:t})`` depends ONLY on ``features[0 : t+1]``.
+
+    When ``latest_only=True``, exploits the exact mathematical equivalence that
+    each refit resets the forward pass from ``0..t_fit``: only the final refit
+    at ``t_fit <= T-1`` and subsequent forward steps ``t_fit+1..T-1`` are run,
+    producing bit-for-bit identical ``probs[-1]`` and ``last_params`` in O(T)
+    instead of O(T^2).
     """
     arr = np.asarray(features, dtype=np.float64)
     if arr.ndim != 2 or arr.shape[0] < 2:
@@ -234,32 +244,53 @@ def run_causal_hmm_filter(
     warmup = max(10, min(int(min_warmup_days), t_len))
     interval = max(1, int(refit_interval_days))
 
-    for t in range(t_len):
-        if t < warmup - 1:
-            probs[t] = np.full(k, 1.0 / k, dtype=np.float64)
-            continue
-
-        need_refit = (pi is None) or ((t - (warmup - 1)) % interval == 0)
-        if need_refit:
-            # Fit strictly on z_all[:t+1] (NO future data!)
-            pi, trans, means, variances = _fit_diag_gaussian_hmm_em(
-                z_all[: t + 1],
-                n_states=k,
-                max_iter=max_em_iter,
-            )
-            refit_days.append(t)
-            # Re-run purely causal Forward recursion up to t under the newly fitted <=t model
-            log_b_prefix = _log_gaussian_diag(z_all[: t + 1], means, variances)
-            cur = pi * np.exp(log_b_prefix[0] - _logsumexp_1d(log_b_prefix[0]))
-            cur = cur / max(float(np.sum(cur)), 1e-12)
-            for s in range(1, t + 1):
-                pred = cur @ trans
-                log_post = np.log(np.maximum(pred, 1e-15)) + log_b_prefix[s]
-                post = np.exp(log_post - _logsumexp_1d(log_post))
-                cur = post / max(float(np.sum(post)), 1e-12)
-            probs[t] = cur
-        else:
+    if latest_only and t_len >= warmup:
+        last_t = t_len - 1
+        t_fit = (warmup - 1) + ((last_t - (warmup - 1)) // interval) * interval
+        pi, trans, means, variances = _fit_diag_gaussian_hmm_em(
+            z_all[: t_fit + 1],
+            n_states=k,
+            max_iter=max_em_iter,
+        )
+        refit_days.append(t_fit)
+        log_b_prefix = _log_gaussian_diag(z_all[: t_fit + 1], means, variances)
+        cur = pi * np.exp(log_b_prefix[0] - _logsumexp_1d(log_b_prefix[0]))
+        cur = cur / max(float(np.sum(cur)), 1e-12)
+        for s in range(1, t_fit + 1):
+            pred = cur @ trans
+            log_post = np.log(np.maximum(pred, 1e-15)) + log_b_prefix[s]
+            post = np.exp(log_post - _logsumexp_1d(log_post))
+            cur = post / max(float(np.sum(post)), 1e-12)
+        probs[t_fit] = cur
+        for t in range(t_fit + 1, t_len):
             probs[t] = _forward_filter_step(probs[t - 1], z_all[t], trans, means, variances)
+    else:
+        for t in range(t_len):
+            if t < warmup - 1:
+                probs[t] = np.full(k, 1.0 / k, dtype=np.float64)
+                continue
+
+            need_refit = (pi is None) or ((t - (warmup - 1)) % interval == 0)
+            if need_refit:
+                # Fit strictly on z_all[:t+1] (NO future data!)
+                pi, trans, means, variances = _fit_diag_gaussian_hmm_em(
+                    z_all[: t + 1],
+                    n_states=k,
+                    max_iter=max_em_iter,
+                )
+                refit_days.append(t)
+                # Re-run purely causal Forward recursion up to t under the newly fitted <=t model
+                log_b_prefix = _log_gaussian_diag(z_all[: t + 1], means, variances)
+                cur = pi * np.exp(log_b_prefix[0] - _logsumexp_1d(log_b_prefix[0]))
+                cur = cur / max(float(np.sum(cur)), 1e-12)
+                for s in range(1, t + 1):
+                    pred = cur @ trans
+                    log_post = np.log(np.maximum(pred, 1e-15)) + log_b_prefix[s]
+                    post = np.exp(log_post - _logsumexp_1d(log_post))
+                    cur = post / max(float(np.sum(post)), 1e-12)
+                probs[t] = cur
+            else:
+                probs[t] = _forward_filter_step(probs[t - 1], z_all[t], trans, means, variances)
 
     states = np.argmax(probs, axis=1).astype(int)
     labels = DEFAULT_STATE_LABELS.get(k, [f"state_{i}" for i in range(k)])
@@ -354,6 +385,65 @@ def _extract_market_features_from_panel(panel: pl.DataFrame) -> tuple[list[str],
     return days, feats
 
 
+def _extract_market_features_fast(
+    qcfg: QuantStudioConfig,
+    *,
+    start_date: str | None = None,
+    end_date: str | None = None,
+) -> tuple[list[str], np.ndarray]:
+    """Push-down Parquet daily aggregation without materializing 10M+ panel rows in memory."""
+    pit_dir = qcfg.pit_panels_dir
+    pit_files = sorted(pit_dir.glob("*.parquet")) if pit_dir.is_dir() else []
+    if not pit_files:
+        return [], np.empty((0, 4), dtype=np.float64)
+
+    lf = pl.scan_parquet([str(p) for p in pit_files])
+    schema_names = set(lf.collect_schema().names())
+    if "trade_day" not in schema_names or "ret_1d" not in schema_names:
+        return [], np.empty((0, 4), dtype=np.float64)
+
+    amt_col = "amount_yuan" if "amount_yuan" in schema_names else ("amount" if "amount" in schema_names else None)
+    select_cols = ["trade_day", "ret_1d"] + ([amt_col] if amt_col else [])
+    lf = lf.select(select_cols)
+    if start_date:
+        lf = lf.filter(pl.col("trade_day") >= start_date)
+    if end_date:
+        lf = lf.filter(pl.col("trade_day") <= end_date)
+
+    amt_expr = pl.col(amt_col).sum().alias("tot_amt") if amt_col else pl.lit(0.0).alias("tot_amt")
+    daily = (
+        lf.group_by("trade_day")
+        .agg(
+            pl.col("ret_1d").mean().alias("mkt_ret"),
+            amt_expr,
+            (pl.col("ret_1d") > 0).mean().alias("breadth"),
+        )
+        .sort("trade_day")
+        .collect()
+    )
+    if daily.is_empty():
+        return [], np.empty((0, 4), dtype=np.float64)
+
+    days = [str(d) for d in daily["trade_day"].to_list()]
+    mkt_ret = daily["mkt_ret"].fill_null(0.0).to_numpy().astype(np.float64)
+    tot_amt = daily["tot_amt"].fill_null(0.0).to_numpy().astype(np.float64)
+    breadth = daily["breadth"].fill_null(0.5).to_numpy().astype(np.float64)
+
+    t_len = len(days)
+    realized_vol = np.zeros(t_len, dtype=np.float64)
+    amt_chg = np.zeros(t_len, dtype=np.float64)
+    for t in range(t_len):
+        win = mkt_ret[max(0, t - 9) : t + 1]
+        realized_vol[t] = float(np.std(win, ddof=1)) if len(win) >= 2 else 0.01
+        if t > 0 and tot_amt[t - 1] > 1e-6:
+            amt_chg[t] = math.log(max(tot_amt[t], 1e-6) / tot_amt[t - 1])
+        else:
+            amt_chg[t] = 0.0
+
+    feats = np.column_stack([mkt_ret, realized_vol, amt_chg, breadth])
+    return days, feats
+
+
 def fit_causal_regime_hmm(
     request: HmmFitRequest,
     *,
@@ -365,15 +455,13 @@ def fit_causal_regime_hmm(
         days, feats = features_override
     else:
         qcfg = quant_config or get_quant_config()
-        provider = QdcDuckDbPanelProvider(qcfg)
-        panel = provider.get_panel(
+        days, feats = _extract_market_features_fast(
+            qcfg,
             start_date=request.start_date,
             end_date=request.end_date,
-            columns=["trade_day", "instrument_id", "ret_1d", "amount_yuan", "amount"],
         )
-        if panel.is_empty():
+        if not days:
             raise ValueError("PIT panel is empty; refresh PIT panels before fitting causal HMM.")
-        days, feats = _extract_market_features_from_panel(panel)
 
     t_len = len(days)
     if t_len < 15:
@@ -385,6 +473,7 @@ def fit_causal_regime_hmm(
         min_warmup_days=min(request.min_warmup_days, max(10, t_len // 3)),
         refit_interval_days=request.refit_interval_days,
         max_em_iter=request.max_em_iter,
+        latest_only=request.latest_only,
     )
     probs = res["filtered_probs"]
     states = res["dominant_states"]

@@ -16,12 +16,8 @@ import {
   type SchedulerRuntime,
   type StockSearchItem,
 } from './api/client';
-import { StandardObjectResearch } from './components/StandardObjectResearch';
 import { KeepAlivePane, SpotlightBackdrop, ToastProvider, toast } from './components/ui';
-import { AdminPage } from './pages/AdminPage';
-import { DataSourcesPanel } from './features/admin/DataSourcesPanel';
 import { BacktestView, useBacktestWorkspaceState } from './features/backtests/BacktestView';
-import { MarketDiscoveryView } from './features/discovery/MarketDiscoveryView';
 import { DomainSelector } from './features/domains/DomainPanels';
 import { DomainResearchView, useDomainWorkspaceState } from './features/domains/DomainResearchView';
 import type { CompareCarryContext } from './api/stocks';
@@ -70,6 +66,24 @@ const NewsIntelligencePage = lazy(() =>
 const QuantStudioView = lazy(() => import('./features/quant/QuantStudioView'));
 const GlobalRefPage = lazy(() => import('./features/globalRef/GlobalRefPage'));
 const CoverLanding = lazy(() => import('./features/shell/CoverLanding'));
+const AdminPage = lazy(() =>
+  import('./pages/AdminPage').then(({ AdminPage: Component }) => ({ default: Component })),
+);
+const DataSourcesPanel = lazy(() =>
+  import('./features/admin/DataSourcesPanel').then(({ DataSourcesPanel: Component }) => ({
+    default: Component,
+  })),
+);
+const MarketDiscoveryView = lazy(() =>
+  import('./features/discovery/MarketDiscoveryView').then(({ MarketDiscoveryView: Component }) => ({
+    default: Component,
+  })),
+);
+const StandardObjectResearch = lazy(() =>
+  import('./components/StandardObjectResearch').then(({ StandardObjectResearch: Component }) => ({
+    default: Component,
+  })),
+);
 
 function shouldShowCoverInitially(): boolean {
   const params = new URLSearchParams(window.location.search);
@@ -135,7 +149,7 @@ function App() {
   const handleThemeLoadingChange = useCallback((next: boolean) => setLoading((prev) => ({ ...prev, theme: next })), []);
   const handleStockLoadingChange = useCallback((next: boolean) => setLoading((prev) => ({ ...prev, stock: next })), []);
 
-  const backtest = useBacktestWorkspaceState(pipelineRun);
+  const backtest = useBacktestWorkspaceState(pipelineRun, view === 'backtest');
   const { backtestEndDate } = backtest;
 
   const [dailyBriefDateMirror, setDailyBriefDateMirror] = useState('');
@@ -143,6 +157,7 @@ function App() {
   const domainState = useDomainWorkspaceState({
     preferredDomainId: researchFilters.domainId,
     dailyBriefDate: dailyBriefDateMirror,
+    loadDetails: view === 'domain' || view === 'research' || view === 'stock',
     setResearchFilters,
     onBootComplete: handleBootComplete,
     onDomainLoadingChange: handleDomainLoadingChange,
@@ -995,7 +1010,9 @@ function App() {
 
           <DataState loading={loading.boot} error={error && !health ? error : null}>
             {isObjectResearch && objectResearch.id && (
-              <StandardObjectResearch objectId={objectResearch.id} asOf={objectResearch.asOf} />
+              <React.Suspense fallback={<div className="panel-loading">加载标准对象研究…</div>}>
+                <StandardObjectResearch objectId={objectResearch.id} asOf={objectResearch.asOf} />
+              </React.Suspense>
             )}
 
             <KeepAlivePane active={view === 'workspace' && !isObjectResearch} paneId="view-workspace">
@@ -1072,7 +1089,9 @@ function App() {
             </KeepAlivePane>
 
             <KeepAlivePane active={view === 'discovery' && !isObjectResearch} paneId="view-discovery">
-              <MarketDiscoveryView section={section} onPickStock={(code) => pickStock(code)} />
+              <React.Suspense fallback={<div className="panel-loading">加载市场发现雷达…</div>}>
+                <MarketDiscoveryView section={section} onPickStock={(code) => pickStock(code)} />
+              </React.Suspense>
             </KeepAlivePane>
 
             <KeepAlivePane active={view === 'backtest' && !isObjectResearch} paneId="view-backtest">
@@ -1136,21 +1155,23 @@ function App() {
             </KeepAlivePane>
 
             <KeepAlivePane active={view === 'admin' && !isObjectResearch} paneId="view-admin">
-              <AdminPage>
-                <DataSourcesPanel
-                  isActive={view === 'admin' && !isObjectResearch}
-                  externalAdminSync={adminPageSync}
-                  onAdminPageNavigate={(page) => {
-                    navHistory.commitNavigation({ view: 'admin', section: 'overview', filters: researchFilters, adminPage: page }, 'push');
-                  }}
-                  pipelineRun={pipelineRun}
-                  pipelineLoading={pipelineLoading}
-                  runtime={schedulerRuntime}
-                  onStartPipeline={startPipelineRun}
-                  onStartQdcSync={startQdcSync}
-                  onStartQdcEodUpdate={startQdcEod}
-                />
-              </AdminPage>
+              <React.Suspense fallback={<div className="panel-loading">加载系统管理工作台…</div>}>
+                <AdminPage>
+                  <DataSourcesPanel
+                    isActive={view === 'admin' && !isObjectResearch}
+                    externalAdminSync={adminPageSync}
+                    onAdminPageNavigate={(page) => {
+                      navHistory.commitNavigation({ view: 'admin', section: 'overview', filters: researchFilters, adminPage: page }, 'push');
+                    }}
+                    pipelineRun={pipelineRun}
+                    pipelineLoading={pipelineLoading}
+                    runtime={schedulerRuntime}
+                    onStartPipeline={startPipelineRun}
+                    onStartQdcSync={startQdcSync}
+                    onStartQdcEodUpdate={startQdcEod}
+                  />
+                </AdminPage>
+              </React.Suspense>
             </KeepAlivePane>
           </DataState>
         </section>

@@ -23,7 +23,6 @@ import numpy as np
 import polars as pl
 from pydantic import BaseModel, ConfigDict, Field
 from scipy.stats import spearmanr
-from sklearn.linear_model import ElasticNet, Lasso, Ridge
 
 from app.db.connection import get_conn
 from app.quant_studio.config import QuantStudioConfig, get_quant_config, utc_now_iso
@@ -136,6 +135,8 @@ def _fit_and_predict_model(
     d_va: np.ndarray,
 ) -> tuple[Any, np.ndarray]:
     fam = cfg.model_family
+    if fam in {"ridge", "lasso", "elasticnet"}:
+        from sklearn.linear_model import ElasticNet, Lasso, Ridge
     if fam == "ridge":
         mdl = Ridge(alpha=cfg.alpha, random_state=cfg.seed)
         mdl.fit(X_tr, y_tr)
