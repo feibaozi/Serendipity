@@ -65,6 +65,7 @@ class LlmProfileCreateRequest(StrictModel):
     api_key: str = Field(min_length=1, max_length=512)
     thinking_enabled: bool = False
     max_tokens: int = Field(default=16384, ge=1)
+    context_window: int | None = Field(default=None, ge=4096, le=2000000)
     activate: bool = True
     notes: str = Field(default='', max_length=240)
 
@@ -77,6 +78,7 @@ class LlmProfileUpdateRequest(StrictModel):
     api_key: str | None = Field(default=None, max_length=512)
     thinking_enabled: bool | None = None
     max_tokens: int | None = Field(default=None, ge=1)
+    context_window: int | None = Field(default=None, ge=4096, le=2000000)
     notes: str | None = Field(default=None, max_length=240)
 
 

@@ -9,6 +9,7 @@ export interface LlmProviderPreset {
   default_model: string;
   default_thinking: boolean;
   default_max_tokens: number;
+  default_context_window: number;
 }
 
 export interface LlmProfileItem {
@@ -21,6 +22,7 @@ export interface LlmProfileItem {
   encryption: 'dpapi' | 'b64' | 'none';
   thinking_enabled: boolean;
   max_tokens: number;
+  context_window: number;
   is_active: boolean;
   notes: string;
   created_at: string;
@@ -85,6 +87,7 @@ export function createLlmProfile(payload: {
   api_key: string;
   thinking_enabled?: boolean;
   max_tokens?: number;
+  context_window?: number;
   activate?: boolean;
   notes?: string;
 }): Promise<LlmProfileMutationResponse> {
@@ -101,6 +104,7 @@ export function updateLlmProfile(
     api_key?: string;
     thinking_enabled?: boolean;
     max_tokens?: number;
+    context_window?: number;
     notes?: string;
   },
 ): Promise<LlmProfileMutationResponse> {

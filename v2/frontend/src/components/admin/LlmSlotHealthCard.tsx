@@ -60,6 +60,7 @@ interface ProfileFormState {
   api_key: string;
   thinking_enabled: boolean;
   max_tokens: number;
+  context_window: number;
   activate: boolean;
   notes: string;
 }
@@ -73,6 +74,7 @@ const DEFAULT_FORM: ProfileFormState = {
   api_key: '',
   thinking_enabled: true,
   max_tokens: 32768,
+  context_window: 65536,
   activate: true,
   notes: '',
 };
@@ -115,6 +117,7 @@ export function LlmSlotHealthCard({ onProfilesChanged }: { onProfilesChanged?: (
       model_name: preset?.default_model || prev.model_name,
       thinking_enabled: preset ? preset.default_thinking : prev.thinking_enabled,
       max_tokens: preset ? preset.default_max_tokens : prev.max_tokens,
+      context_window: preset ? preset.default_context_window : prev.context_window,
     }));
   };
 
@@ -133,6 +136,7 @@ export function LlmSlotHealthCard({ onProfilesChanged }: { onProfilesChanged?: (
       api_key: '',
       thinking_enabled: item.thinking_enabled,
       max_tokens: item.max_tokens,
+      context_window: item.context_window || 65536,
       activate: item.is_active,
       notes: item.notes,
     });
@@ -153,6 +157,7 @@ export function LlmSlotHealthCard({ onProfilesChanged }: { onProfilesChanged?: (
           api_key: form.api_key.trim() ? form.api_key.trim() : undefined,
           thinking_enabled: form.thinking_enabled,
           max_tokens: Number(form.max_tokens) || 16384,
+          context_window: Math.max(4096, Number(form.context_window) || 65536),
           notes: form.notes,
         });
         setStore(res.store);
@@ -166,6 +171,7 @@ export function LlmSlotHealthCard({ onProfilesChanged }: { onProfilesChanged?: (
           api_key: form.api_key.trim(),
           thinking_enabled: form.thinking_enabled,
           max_tokens: Number(form.max_tokens) || 16384,
+          context_window: Math.max(4096, Number(form.context_window) || 65536),
           activate: form.activate,
           notes: form.notes,
         });
@@ -401,6 +407,31 @@ export function LlmSlotHealthCard({ onProfilesChanged }: { onProfilesChanged?: (
             </label>
 
             <label className="space-y-1">
+              <span
+                style={{ color: 'var(--fg-muted)' }}
+                title="模型总上下文窗口（例如 65536 / 131072）；图谱初筛常规合批维持轻快节奏，遇到超长单条画像时自动在窗口内直通放行"
+              >
+                上下文窗口上限 (context_window)
+              </span>
+              <input
+                type="number"
+                min={4096}
+                max={2000000}
+                step={1024}
+                value={form.context_window}
+                onChange={(e) =>
+                  setForm((p) => ({
+                    ...p,
+                    context_window: Math.max(4096, Number(e.target.value) || 65536),
+                  }))
+                }
+                className="w-full rounded-lg border px-2.5 py-1.5 font-mono"
+                style={{ background: 'var(--surface-1-solid)', borderColor: 'var(--border-subtle)', color: 'var(--fg-primary)' }}
+                data-testid="llm-profile-context-window-input"
+              />
+            </label>
+
+            <label className="space-y-1">
               <span style={{ color: 'var(--fg-muted)' }}>备注（可选）</span>
               <input
                 type="text"
@@ -517,7 +548,9 @@ export function LlmSlotHealthCard({ onProfilesChanged }: { onProfilesChanged?: (
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 text-[11px]" style={{ color: 'var(--fg-muted)' }}>
-                      <span>max_tokens: {item.max_tokens}</span>
+                      <span>输出上限: {item.max_tokens}</span>
+                      <span>·</span>
+                      <span>上下文窗口: {Math.round((item.context_window || 65536) / 1024)}K ({item.context_window || 65536})</span>
                       <span>·</span>
                       <span>Thinking: {item.thinking_enabled ? '开' : '关'}</span>
                       {item.notes && (

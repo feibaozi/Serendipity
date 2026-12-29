@@ -34,6 +34,18 @@ def validate_response(body, labels):
 class DeepSeekScreening(JevScreening):
     contract = DEEPSEEK_CONTRACT
     validate = staticmethod(validate_response)
+    # Multi-task comfort batch stays at CONTEXT_BUDGET (28k) for fast, accurate batching,
+    # while isolated single oversized tasks (e.g. long company profiles) can use the
+    # active credential's context_window (default 60k fallback for .env DeepSeek 64k+).
+    single_task_context_budget = 60000
+
+    def _single_task_context_budget(self) -> int:
+        resolver = getattr(self.client, 'effective_input_budget', None)
+        if callable(resolver):
+            resolved = resolver()
+            if isinstance(resolved, int) and resolved > 0:
+                return resolved
+        return int(self.single_task_context_budget)
 
     def _groups(self, items):
         # Only reorder this ready frontier; never combine across traversal rounds.
@@ -81,6 +93,21 @@ class DeepSeekScreeningClient:
             return False
         with self.lock:
             return len(self.disabled) == len(self.keys)
+
+    def effective_input_budget(self) -> int:
+        """Compute safe single-task input token ceiling from the active screening UI profile."""
+        if self._use_ui_store:
+            from app.llm.profile_store import resolve_runtime_candidates
+
+            ui_candidates = resolve_runtime_candidates(task_id='screening', provider_hint='deepseek')
+            if ui_candidates:
+                primary = ui_candidates[0]
+                ctx_window = int(primary.get('context_window') or 65536)
+                # Screening replies are compact JSON maps ({"q0":"include",...}); reserve up to 4096
+                # tokens for output while honoring smaller max_tokens if configured.
+                output_reserve = min(max(256, int(primary.get('max_tokens') or 4096)), 4096)
+                return max(4096, ctx_window - output_reserve)
+        return int(DeepSeekScreening.single_task_context_budget)
 
     def post(self, body):
         from openai import OpenAI

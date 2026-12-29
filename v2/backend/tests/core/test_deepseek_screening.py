@@ -242,3 +242,74 @@ def test_deepseek_screening_client_raises_when_all_slots_402_and_does_not_retry_
         client2.post(body)
     assert calls_500 == ['k1']
     assert not client2.disabled
+
+
+def test_deepseek_two_track_context_budget_and_cjk_calibration(world, tmp_path, monkeypatch):
+    """Two-track rule: normal batches respect 28k comfort budget while oversized single items
+    pass through an isolated express lane bounded by the active profile's context_window."""
+    from app.llm.profile_store import clear_profile_store_cache, create_profile, set_task_route
+    from app.news_policy.model_transport import RateGate
+
+    # 1. CJK calibration: ASCII keeps exact 0.5 token/char, Chinese uses ~0.9 instead of 1.5
+    ascii_est = RateGate.estimate({'state': 'x' * 20000})
+    cjk_est = RateGate.estimate({'state': '光' * 20000})
+    assert ascii_est == 11006
+    assert 18500 <= cjk_est <= 20000  # previously ~31007 with raw UTF-8 bytes * 0.5
+
+    # 2. Configure isolated UI screening profile with 65536 context_window
+    store_file = tmp_path / '.secrets' / 'llm_profiles.dpapi.json'
+    monkeypatch.setenv('SERENDIPITY_LLM_PROFILES_PATH', str(store_file))
+    clear_profile_store_cache()
+    prof = create_profile(
+        name='Screening 64K',
+        provider='deepseek',
+        base_url='https://api.deepseek.com/v1',
+        model_name='deepseek-flash',
+        api_key='sk-test-screening-64k',
+        thinking_enabled=False,
+        max_tokens=16384,
+        context_window=65536,
+        activate=True,
+    )
+    set_task_route('screening', profile_id=prof['profile_id'])
+
+    # 3. Single oversized CJK profile (~34k CJK chars -> ~32k calibrated tokens > 28k comfort, < 61k express)
+    profiles = deepcopy(world.profiles)
+    profiles['a']['identity']['definition'] = '光' * 34000
+    net = Network(world.graph, profiles, world.source, world.events, contract=DEEPSEEK_CONTRACT)
+    conn = connection.get_conn()
+    try:
+        client = Client()
+        # Wire client.effective_input_budget to the real DeepSeekScreeningClient resolver
+        real_client = DeepSeekScreeningClient()
+        assert real_client.effective_input_budget() == 65536 - 4096
+        client.effective_input_budget = real_client.effective_input_budget
+
+        engine = DeepSeekScreening(Index(), client=client)
+        assert engine._batch_context_budget() == 28000
+        assert engine._single_task_context_budget() == 65536 - 4096
+        res = run_screening(conn, network=net, recall=recall(net), batch_executor=engine)
+        assert res['status'] == 'complete'
+        assert 'a' in res['candidates']
+        assert len(client.calls) >= 1
+
+        # 4. If profile context_window is shrunk to 16384, that same 34k CJK item MUST be blocked safely
+        from app.llm.profile_store import update_profile
+        update_profile(prof['profile_id'], context_window=16384)
+        assert real_client.effective_input_budget() == 16384 - 4096
+
+        net2 = Network(
+            world.graph,
+            {**profiles, 'a': {**profiles['a'], 'identity': {'name': 'a', 'definition': '网' * 34000}}},
+            world.source,
+            world.events,
+            contract=DEEPSEEK_CONTRACT,
+        )
+        client2 = Client()
+        client2.effective_input_budget = real_client.effective_input_budget
+        res2 = run_screening(conn, network=net2, recall=recall(net2), batch_executor=DeepSeekScreening(Index(), client=client2))
+        assert res2['status'] == 'pending'
+        assert not client2.calls
+    finally:
+        conn.close()
+        clear_profile_store_cache()

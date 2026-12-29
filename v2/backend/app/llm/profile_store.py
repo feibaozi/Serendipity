@@ -34,6 +34,7 @@ PROVIDER_PRESETS: dict[str, dict[str, Any]] = {
         "default_model": "deepseek-chat",
         "default_thinking": True,
         "default_max_tokens": 32768,
+        "default_context_window": 65536,
     },
     "qwen": {
         "provider": "qwen",
@@ -42,6 +43,7 @@ PROVIDER_PRESETS: dict[str, dict[str, Any]] = {
         "default_model": "qwen-plus",
         "default_thinking": False,
         "default_max_tokens": 8192,
+        "default_context_window": 131072,
     },
     "volcengine_ark": {
         "provider": "volcengine_ark",
@@ -50,6 +52,7 @@ PROVIDER_PRESETS: dict[str, dict[str, Any]] = {
         "default_model": "deepseek-v3",
         "default_thinking": False,
         "default_max_tokens": 16384,
+        "default_context_window": 65536,
     },
     "zhipu": {
         "provider": "zhipu",
@@ -58,6 +61,7 @@ PROVIDER_PRESETS: dict[str, dict[str, Any]] = {
         "default_model": "glm-4.7-flash",
         "default_thinking": False,
         "default_max_tokens": 8192,
+        "default_context_window": 131072,
     },
     "custom": {
         "provider": "custom",
@@ -66,8 +70,25 @@ PROVIDER_PRESETS: dict[str, dict[str, Any]] = {
         "default_model": "",
         "default_thinking": False,
         "default_max_tokens": 16384,
+        "default_context_window": 65536,
     },
 }
+
+DEFAULT_CONTEXT_WINDOW_FALLBACK = 65536
+MIN_CONTEXT_WINDOW = 4096
+MAX_CONTEXT_WINDOW = 2_000_000
+
+
+def _default_context_window_for_provider(provider: str) -> int:
+    preset = PROVIDER_PRESETS.get(str(provider or "").strip().lower())
+    if preset and preset.get("default_context_window"):
+        return int(preset["default_context_window"])
+    return DEFAULT_CONTEXT_WINDOW_FALLBACK
+
+
+def _clamp_context_window(value: int | None, provider: str) -> int:
+    raw = int(value) if value is not None else _default_context_window_for_provider(provider)
+    return max(MIN_CONTEXT_WINDOW, min(MAX_CONTEXT_WINDOW, raw))
 
 ALLOWED_PROVIDERS = frozenset(PROVIDER_PRESETS.keys())
 
@@ -349,16 +370,18 @@ def clear_profile_store_cache() -> None:
 def _sanitize_profile(p: dict[str, Any]) -> dict[str, Any]:
     enc = str(p.get("api_key_encrypted") or "").strip()
     encryption_mode = "dpapi" if enc.startswith("dpapi:") else ("b64" if enc.startswith("b64:") else "none")
+    prov = str(p.get("provider") or "custom")
     return {
         "profile_id": str(p.get("profile_id") or ""),
         "name": str(p.get("name") or ""),
-        "provider": str(p.get("provider") or "custom"),
+        "provider": prov,
         "base_url": str(p.get("base_url") or ""),
         "model_name": str(p.get("model_name") or ""),
         "configured": bool(enc),
         "encryption": encryption_mode,
         "thinking_enabled": bool(p.get("thinking_enabled", False)),
         "max_tokens": int(p.get("max_tokens") or 16384),
+        "context_window": _clamp_context_window(p.get("context_window"), prov),
         "is_active": bool(p.get("is_active", False)),
         "notes": str(p.get("notes") or ""),
         "created_at": str(p.get("created_at") or ""),
@@ -406,6 +429,7 @@ def create_profile(
     api_key: str,
     thinking_enabled: bool = False,
     max_tokens: int = 16384,
+    context_window: int | None = None,
     activate: bool = True,
     notes: str = "",
 ) -> dict[str, Any]:
@@ -421,6 +445,7 @@ def create_profile(
     if not clean_key:
         raise ValueError("api_key is required when creating a profile")
     clamped_tokens = max(1, int(max_tokens or 16384))
+    clamped_ctx = _clamp_context_window(context_window, prov)
     now_iso = datetime.now(timezone.utc).isoformat()
     profile_id = f"prof_{uuid.uuid4().hex[:10]}"
 
@@ -433,6 +458,7 @@ def create_profile(
         "api_key_encrypted": _dpapi_protect(clean_key),
         "thinking_enabled": bool(thinking_enabled),
         "max_tokens": clamped_tokens,
+        "context_window": clamped_ctx,
         "is_active": bool(activate),
         "notes": str(notes or "").strip()[:240],
         "created_at": now_iso,
@@ -461,6 +487,7 @@ def update_profile(
     api_key: str | None = None,
     thinking_enabled: bool | None = None,
     max_tokens: int | None = None,
+    context_window: int | None = None,
     notes: str | None = None,
 ) -> dict[str, Any]:
     with _store_lock:
@@ -489,6 +516,10 @@ def update_profile(
             target["thinking_enabled"] = bool(thinking_enabled)
         if max_tokens is not None:
             target["max_tokens"] = max(1, int(max_tokens))
+        if context_window is not None:
+            target["context_window"] = _clamp_context_window(
+                context_window, str(target.get("provider") or "custom")
+            )
         if notes is not None:
             target["notes"] = str(notes).strip()[:240]
         target["updated_at"] = datetime.now(timezone.utc).isoformat()
@@ -617,15 +648,17 @@ def _decrypt_profile_entry(
         if cfg.get("max_tokens_override") is not None
         else int(chosen.get("max_tokens") or 16384)
     )
+    prov = str(chosen.get("provider") or "custom")
     return {
         "profile_id": str(chosen.get("profile_id") or ""),
         "profile_name": str(chosen.get("name") or ""),
-        "provider": str(chosen.get("provider") or "custom"),
+        "provider": prov,
         "base_url": str(chosen.get("base_url") or ""),
         "model_name": str(chosen.get("model_name") or ""),
         "api_key": api_key,
         "thinking_enabled": bool(thinking),
         "max_tokens": max_tokens,
+        "context_window": _clamp_context_window(chosen.get("context_window"), prov),
         "source": source,
     }
 

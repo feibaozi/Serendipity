@@ -39,11 +39,17 @@ class ModelTransportError(RuntimeError):
 
 
 class RateGate:
-    """Conservative packet estimate shared by context packing and account budgets."""
+    """Conservative packet estimate shared by context packing and account budgets.
+
+    Preserves exact ASCII 0.5 token/char behavior while calibrating UTF-8 multi-byte
+    (CJK) characters to 0.9 token/char instead of 1.5 token/char (3 bytes * 0.5).
+    """
     @staticmethod
     def estimate(body):
-        size = len(json.dumps(body, ensure_ascii=False, separators=(',', ':')).encode())
-        return math.ceil(size * .5) + 1000
+        text = json.dumps(body, ensure_ascii=False, separators=(',', ':'))
+        ascii_count = len(text.encode('ascii', 'ignore'))
+        non_ascii_count = len(text) - ascii_count
+        return math.ceil(ascii_count * 0.5 + non_ascii_count * 0.9) + 1000
 
 ARK_CAPACITY = 8
 ARK_SLOTS = threading.BoundedSemaphore(ARK_CAPACITY)

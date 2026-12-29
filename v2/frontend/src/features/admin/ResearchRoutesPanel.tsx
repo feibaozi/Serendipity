@@ -159,7 +159,8 @@ type NodeDraft = {
 
 function formatProfileOption(p: LlmProfileItem): string {
   const thinkLabel = p.thinking_enabled ? '思考开' : '思考关';
-  return `${p.name} (${p.model_name} · ${thinkLabel} · ${p.max_tokens})`;
+  const ctxK = Math.round((p.context_window || 65536) / 1024);
+  return `${p.name} (${p.model_name} · ${thinkLabel} · 输出${p.max_tokens} · 窗口${ctxK}K)`;
 }
 
 export function ResearchRoutesPanel() {

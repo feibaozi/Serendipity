@@ -59,13 +59,22 @@ class JevScreening:
         return make_body({f'q{i}':packet for i,(_,packet,_) in enumerate(items)},
                          {f'q{i}':evidence for i,(_,_,evidence) in enumerate(items)})
 
+    def _single_task_context_budget(self) -> int:
+        """Maximum input token budget for an isolated single-task packet (express lane)."""
+        return int(self.context_budget)
+
+    def _batch_context_budget(self) -> int:
+        """Target input token budget for multi-task batch packing (comfort lane)."""
+        return min(int(self.context_budget), self._single_task_context_budget())
+
     def _groups(self, items):
+        batch_budget = self._batch_context_budget()
         group = []
         for item in items:
             try:
                 candidate = self._body(group + [item])
                 kind = lambda entry: entry[1].get('edge',{}).get('kind','entry')
-                fits = (len(group) < 32 and RateGate.estimate(candidate) <= self.context_budget
+                fits = (len(group) < 32 and RateGate.estimate(candidate) <= batch_budget
                         and (not group or kind(group[0])==kind(item)))
             except ValueError:
                 fits = False
@@ -129,7 +138,12 @@ class JevScreening:
             if not active: return None
             try:
                 body = self._body(active)
-                if RateGate.estimate(body) > self.context_budget:
+                budget = (
+                    self._single_task_context_budget()
+                    if len(active) == 1
+                    else self._batch_context_budget()
+                )
+                if RateGate.estimate(body) > budget:
                     raise ValueError('jev_single_task_exceeds_context_capacity_no_truncation')
             except ValueError as error:
                 for key,owner in owned.items(): store.finish(key,owner,error=str(error))

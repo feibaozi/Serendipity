@@ -62,10 +62,12 @@ def test_dpapi_profile_crud_write_only_secret_and_routing_precedence(
         api_key=secret_1,
         thinking_enabled=True,
         max_tokens=32768,
+        context_window=131072,
         activate=True,
     )
     assert p1["configured"] is True
     assert p1["is_active"] is True
+    assert p1["context_window"] == 131072
     assert secret_1 not in json.dumps(p1, ensure_ascii=False)
     assert "987654321" not in json.dumps(p1, ensure_ascii=False)
 
