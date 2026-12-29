@@ -16,7 +16,7 @@ import {
   type SchedulerRuntime,
   type StockSearchItem,
 } from './api/client';
-import { KeepAlivePane, SpotlightBackdrop, ToastProvider, toast } from './components/ui';
+import { ErrorBoundary, KeepAlivePane, SpotlightBackdrop, ToastProvider, toast } from './components/ui';
 import { BacktestView, useBacktestWorkspaceState } from './features/backtests/BacktestView';
 import { DomainSelector } from './features/domains/DomainPanels';
 import { DomainResearchView, useDomainWorkspaceState } from './features/domains/DomainResearchView';
@@ -1010,168 +1010,227 @@ function App() {
 
           <DataState loading={loading.boot} error={error && !health ? error : null}>
             {isObjectResearch && objectResearch.id && (
-              <React.Suspense fallback={<div className="panel-loading">加载标准对象研究…</div>}>
-                <StandardObjectResearch objectId={objectResearch.id} asOf={objectResearch.asOf} />
-              </React.Suspense>
+              <ErrorBoundary
+                scope="标准对象研究"
+                resetKey={`obj:${objectResearch.id}:${objectResearch.asOf || ''}`}
+                onGoHome={() => changeView('workspace')}
+              >
+                <React.Suspense fallback={<div className="panel-loading">加载标准对象研究…</div>}>
+                  <StandardObjectResearch objectId={objectResearch.id} asOf={objectResearch.asOf} />
+                </React.Suspense>
+              </ErrorBoundary>
             )}
 
             <KeepAlivePane active={view === 'workspace' && !isObjectResearch} paneId="view-workspace">
-              <DailyBriefView
-                context={{
-                  section,
-                  ...domainState,
-                  ...briefState,
-                  researchSaving: researchState.researchSaving,
-                  pickStock,
-                  openBriefTheme,
-                  openBriefChainNode,
-                  openBriefCatalyst,
-                  openResearch,
-                  openBriefExplanationAction,
-                  createResearchFromDailyBrief,
-                  openResearchEvent,
-                  setView,
-                  setSection,
-                  syncResearchUrl,
-                  researchFilters,
-                  onNavigateTo: navigateTo,
-                  terminalSync,
-                }}
-              />
+              <ErrorBoundary
+                scope="01 市场总览与行情深度"
+                resetKey={`workspace:${section}:${selectedDomain}`}
+              >
+                <DailyBriefView
+                  context={{
+                    section,
+                    ...domainState,
+                    ...briefState,
+                    researchSaving: researchState.researchSaving,
+                    pickStock,
+                    openBriefTheme,
+                    openBriefChainNode,
+                    openBriefCatalyst,
+                    openResearch,
+                    openBriefExplanationAction,
+                    createResearchFromDailyBrief,
+                    openResearchEvent,
+                    setView,
+                    setSection,
+                    syncResearchUrl,
+                    researchFilters,
+                    onNavigateTo: navigateTo,
+                    terminalSync,
+                  }}
+                />
+              </ErrorBoundary>
             </KeepAlivePane>
 
             <KeepAlivePane active={view === 'domain' && !isObjectResearch} paneId="view-domain">
-              <DomainResearchView
-                context={{
-                  section,
-                  ...domainState,
-                  dailyBrief: briefState.dailyBrief,
-                  loading,
-                  researchSaving: researchState.researchSaving,
-                  researchEventDate: researchState.researchEventDate,
-                  setResearchEventDate: researchState.setResearchEventDate,
-                  pickStock,
-                  pushThemeToResearch,
-                  openResearch,
-                  openResearchEvent,
-                }}
-              />
+              <ErrorBoundary
+                scope="02 产业链与领域图谱"
+                resetKey={`domain:${section}:${selectedDomain}`}
+                onGoHome={() => changeView('workspace')}
+              >
+                <DomainResearchView
+                  context={{
+                    section,
+                    ...domainState,
+                    dailyBrief: briefState.dailyBrief,
+                    loading,
+                    researchSaving: researchState.researchSaving,
+                    researchEventDate: researchState.researchEventDate,
+                    setResearchEventDate: researchState.setResearchEventDate,
+                    pickStock,
+                    pushThemeToResearch,
+                    openResearch,
+                    openResearchEvent,
+                  }}
+                />
+              </ErrorBoundary>
             </KeepAlivePane>
 
             <KeepAlivePane active={view === 'news' && !isObjectResearch} paneId="view-news">
-              <React.Suspense fallback={<div className="panel-loading">加载新闻情报中心…</div>}>
-                <NewsIntelligencePage />
-              </React.Suspense>
+              <ErrorBoundary
+                scope="03 新闻情报中心"
+                resetKey={`news:${section}`}
+                onGoHome={() => changeView('workspace')}
+              >
+                <React.Suspense fallback={<div className="panel-loading">加载新闻情报中心…</div>}>
+                  <NewsIntelligencePage />
+                </React.Suspense>
+              </ErrorBoundary>
             </KeepAlivePane>
 
             <KeepAlivePane
               active={(view === 'stock' || view === 'research') && !isObjectResearch}
               paneId="view-stock-research"
             >
-              <StockResearchView
-                context={{
-                  section: view === 'stock' && section !== 'signals' && section !== 'compare' ? 'profile' : section,
-                  domains,
-                  themes: domainState.themes,
-                  chainOpportunities: domainState.chainOpportunities,
-                  researchFilters,
-                  changeResearchFilters,
-                  openDomainWorkspace,
-                  pickStock,
-                  selectStockCandidate,
-                  backToResearch,
-                  compareContext: compareCarryState,
-                  loading,
-                  ...researchState,
-                  ...stockState,
-                }}
-              />
+              <ErrorBoundary
+                scope="04 个股研究与对比"
+                resetKey={`stock:${view}:${section}:${stockState.stockSymbol}`}
+                onGoHome={() => changeView('workspace')}
+              >
+                <StockResearchView
+                  context={{
+                    section: view === 'stock' && section !== 'signals' && section !== 'compare' ? 'profile' : section,
+                    domains,
+                    themes: domainState.themes,
+                    chainOpportunities: domainState.chainOpportunities,
+                    researchFilters,
+                    changeResearchFilters,
+                    openDomainWorkspace,
+                    pickStock,
+                    selectStockCandidate,
+                    backToResearch,
+                    compareContext: compareCarryState,
+                    loading,
+                    ...researchState,
+                    ...stockState,
+                  }}
+                />
+              </ErrorBoundary>
             </KeepAlivePane>
 
             <KeepAlivePane active={view === 'discovery' && !isObjectResearch} paneId="view-discovery">
-              <React.Suspense fallback={<div className="panel-loading">加载市场发现雷达…</div>}>
-                <MarketDiscoveryView section={section} onPickStock={(code) => pickStock(code)} />
-              </React.Suspense>
+              <ErrorBoundary
+                scope="市场发现雷达"
+                resetKey={`discovery:${section}`}
+                onGoHome={() => changeView('workspace')}
+              >
+                <React.Suspense fallback={<div className="panel-loading">加载市场发现雷达…</div>}>
+                  <MarketDiscoveryView section={section} onPickStock={(code) => pickStock(code)} />
+                </React.Suspense>
+              </ErrorBoundary>
             </KeepAlivePane>
 
             <KeepAlivePane active={view === 'backtest' && !isObjectResearch} paneId="view-backtest">
-              <BacktestView section={section} panelProps={backtest.panelProps} />
+              <ErrorBoundary
+                scope="主观信号回测"
+                resetKey={`backtest:${section}`}
+                onGoHome={() => changeView('workspace')}
+              >
+                <BacktestView section={section} panelProps={backtest.panelProps} />
+              </ErrorBoundary>
             </KeepAlivePane>
 
             <KeepAlivePane active={view === 'quant' && !isObjectResearch} paneId="view-quant">
-              <React.Suspense fallback={<div className="panel-loading">加载量化工作坊…</div>}>
-                <QuantStudioView
-                  externalTab={quantTabExternal}
-                  onTabChange={(tab) => {
-                    setQuantTabExternal(tab);
-                    navHistory.commitNavigation({ view: 'quant', section: 'overview', filters: researchFilters, quantTab: tab }, 'push');
-                  }}
-                  onOpenStock={(code) => {
-                    recordFootprint({ id: code, kind: 'stock', label: code, target: code });
-                    pickStock(code);
-                  }}
-                  onCarryToCompare={(ctx) => {
-                    navigateTo('stock', 'compare', { compareContext: ctx });
-                  }}
-                  onOpenTerminal1m={(symbol, tradeDate) => {
-                    setView('workspace');
-                    setSection('terminal');
-                    setTerminalSync((prev) => ({
-                      symbol,
-                      mode: '1m',
-                      intradayDate: tradeDate,
-                      seq: prev.seq + 1,
-                    }));
-                    navHistory.commitNavigation(
-                      {
-                        view: 'workspace',
-                        section: 'terminal',
-                        filters: researchFilters,
+              <ErrorBoundary
+                scope="05 量化工作坊"
+                resetKey={`quant:${quantTabExternal || ''}`}
+                onGoHome={() => changeView('workspace')}
+              >
+                <React.Suspense fallback={<div className="panel-loading">加载量化工作坊…</div>}>
+                  <QuantStudioView
+                    externalTab={quantTabExternal}
+                    onTabChange={(tab) => {
+                      setQuantTabExternal(tab);
+                      navHistory.commitNavigation({ view: 'quant', section: 'overview', filters: researchFilters, quantTab: tab }, 'push');
+                    }}
+                    onOpenStock={(code) => {
+                      recordFootprint({ id: code, kind: 'stock', label: code, target: code });
+                      pickStock(code);
+                    }}
+                    onCarryToCompare={(ctx) => {
+                      navigateTo('stock', 'compare', { compareContext: ctx });
+                    }}
+                    onOpenTerminal1m={(symbol, tradeDate) => {
+                      setView('workspace');
+                      setSection('terminal');
+                      setTerminalSync((prev) => ({
                         symbol,
-                        terminalSymbol: symbol,
-                        terminalMode: '1m',
-                        terminalIntradayDate: tradeDate,
-                        terminalDetail: `${symbol} · ${tradeDate} 1m 分时`,
-                      },
-                      'push',
-                    );
-                  }}
-                />
-              </React.Suspense>
+                        mode: '1m',
+                        intradayDate: tradeDate,
+                        seq: prev.seq + 1,
+                      }));
+                      navHistory.commitNavigation(
+                        {
+                          view: 'workspace',
+                          section: 'terminal',
+                          filters: researchFilters,
+                          symbol,
+                          terminalSymbol: symbol,
+                          terminalMode: '1m',
+                          terminalIntradayDate: tradeDate,
+                          terminalDetail: `${symbol} · ${tradeDate} 1m 分时`,
+                        },
+                        'push',
+                      );
+                    }}
+                  />
+                </React.Suspense>
+              </ErrorBoundary>
             </KeepAlivePane>
 
             <KeepAlivePane active={view === 'global_ref' && !isObjectResearch} paneId="view-global-ref">
-              <React.Suspense fallback={<div className="panel-loading">加载 06 外部参考…</div>}>
-                <GlobalRefPage
-                  externalSync={globalRefSync}
-                  onNavigateTab={(tab, key) => {
-                    navHistory.commitNavigation(
-                      { view: 'global_ref', section: 'overview', filters: researchFilters, globalRefTab: tab, globalRefKey: key },
-                      'push',
-                    );
-                  }}
-                />
-              </React.Suspense>
+              <ErrorBoundary
+                scope="06 外部参考"
+                resetKey={`global_ref:${globalRefSync?.seq ?? 0}`}
+                onGoHome={() => changeView('workspace')}
+              >
+                <React.Suspense fallback={<div className="panel-loading">加载 06 外部参考…</div>}>
+                  <GlobalRefPage
+                    externalSync={globalRefSync}
+                    onNavigateTab={(tab, key) => {
+                      navHistory.commitNavigation(
+                        { view: 'global_ref', section: 'overview', filters: researchFilters, globalRefTab: tab, globalRefKey: key },
+                        'push',
+                      );
+                    }}
+                  />
+                </React.Suspense>
+              </ErrorBoundary>
             </KeepAlivePane>
 
             <KeepAlivePane active={view === 'admin' && !isObjectResearch} paneId="view-admin">
-              <React.Suspense fallback={<div className="panel-loading">加载系统管理工作台…</div>}>
-                <AdminPage>
-                  <DataSourcesPanel
-                    isActive={view === 'admin' && !isObjectResearch}
-                    externalAdminSync={adminPageSync}
-                    onAdminPageNavigate={(page) => {
-                      navHistory.commitNavigation({ view: 'admin', section: 'overview', filters: researchFilters, adminPage: page }, 'push');
-                    }}
-                    pipelineRun={pipelineRun}
-                    pipelineLoading={pipelineLoading}
-                    runtime={schedulerRuntime}
-                    onStartPipeline={startPipelineRun}
-                    onStartQdcSync={startQdcSync}
-                    onStartQdcEodUpdate={startQdcEod}
-                  />
-                </AdminPage>
-              </React.Suspense>
+              <ErrorBoundary
+                scope="07 系统与数据管理"
+                resetKey={`admin:${adminPageSync?.seq ?? 0}`}
+                onGoHome={() => changeView('workspace')}
+              >
+                <React.Suspense fallback={<div className="panel-loading">加载系统管理工作台…</div>}>
+                  <AdminPage>
+                    <DataSourcesPanel
+                      isActive={view === 'admin' && !isObjectResearch}
+                      externalAdminSync={adminPageSync}
+                      onAdminPageNavigate={(page) => {
+                        navHistory.commitNavigation({ view: 'admin', section: 'overview', filters: researchFilters, adminPage: page }, 'push');
+                      }}
+                      pipelineRun={pipelineRun}
+                      pipelineLoading={pipelineLoading}
+                      runtime={schedulerRuntime}
+                      onStartPipeline={startPipelineRun}
+                      onStartQdcSync={startQdcSync}
+                      onStartQdcEodUpdate={startQdcEod}
+                    />
+                  </AdminPage>
+                </React.Suspense>
+              </ErrorBoundary>
             </KeepAlivePane>
           </DataState>
         </section>
@@ -1202,15 +1261,17 @@ const activeTool = new URLSearchParams(window.location.search).get('tool');
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>
     <ThemeProvider>
-      {activeTool === 'visual-workbench' ? (
-        <React.Suspense fallback={<p>加载工作台…</p>}><VisualWorkbench /></React.Suspense>
-      ) : activeTool === 'research-lab' ? (
-        <React.Suspense fallback={<p>加载实验室…</p>}><ResearchLab /></React.Suspense>
-      ) : (
-        <BackgroundTasksProvider>
-          <RootRouter />
-        </BackgroundTasksProvider>
-      )}
+      <ErrorBoundary scope="Serendipity 主工作台" variant="root">
+        {activeTool === 'visual-workbench' ? (
+          <React.Suspense fallback={<p>加载工作台…</p>}><VisualWorkbench /></React.Suspense>
+        ) : activeTool === 'research-lab' ? (
+          <React.Suspense fallback={<p>加载实验室…</p>}><ResearchLab /></React.Suspense>
+        ) : (
+          <BackgroundTasksProvider>
+            <RootRouter />
+          </BackgroundTasksProvider>
+        )}
+      </ErrorBoundary>
       <ToastProvider />
     </ThemeProvider>
   </React.StrictMode>,

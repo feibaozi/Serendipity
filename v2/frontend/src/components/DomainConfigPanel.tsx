@@ -791,7 +791,7 @@ export function DomainConfigPanel({ selectedDomain, onSaved, mode = 'direct', in
                 {result.saved && result.matching_network_initialization?.status === 'failed' && <small className="quality-error">配置已保存，但新闻匹配网络初始化任务未能创建。</small>}
               </div>
               <div className="domain-config-metrics">
-                {Object.entries(result.metrics).filter(([key]) => metricLabels[key]).map(([key, value]) => (
+                {Object.entries(result.metrics ?? {}).filter(([key]) => metricLabels[key]).map(([key, value]) => (
                   <span key={key}><strong>{metricLabels[key]}</strong>{metricValue(key, value)}</span>
                 ))}
               </div>

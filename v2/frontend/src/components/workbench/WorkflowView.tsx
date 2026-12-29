@@ -51,7 +51,7 @@ export default function WorkflowView({runKey,onObject,offset,setOffset,onTask,gr
     <header><h2>{data.news?.title || '原文未保留'}</h2><p>发布 {time(data.news?.published_at)} · 抓取 {time(data.news?.fetched_at)}</p>
       <p>历史记录快照 · 读取于 {time(data.observed_at)}（北京时间）</p></header>
     <ol className="wf-stages" aria-label="历史阶段快照">{data.stages.map(s=><li key={s.key}>
-      <h3>{s.title}</h3><strong>{label(s.status)}</strong>{Object.entries(s.counts).map(([k,v])=><span key={k}>{counts[k]||k}：{v}</span>)}
+      <h3>{s.title}</h3><strong>{label(s.status)}</strong>{Object.entries(s.counts ?? {}).map(([k,v])=><span key={k}>{counts[k]||k}：{v}</span>)}
       <small>登记 {time(s.created_at)}</small><small>完成/决定 {time(s.decided_at)}</small>
     </li>)}</ol>
     <details className="wf-section"><summary>阶段依据与缺失字段</summary>{data.stages.filter(s=>s.note).map(s=><p key={s.key}>{s.title}：{s.note}</p>)}
@@ -64,7 +64,7 @@ export default function WorkflowView({runKey,onObject,offset,setOffset,onTask,gr
       <details><summary>资格尝试与共享解释回执</summary><Attempts rows={data.shared.attempts}/>{data.shared.drivers.map(d=><div key={d.driver_key}><h4>{d.driver_key} · {label(d.status)}</h4><p>决定 {time(d.decided_at)}</p><Attempts rows={d.attempts}/></div>)}</details>
     </section>
     <section className="wf-section"><h3>筛选判断项</h3><p>声明 {data.tasks.declared} · 回执 {data.tasks.total} · 缺失 {data.tasks.missing} · 同范围调用包记录 {data.screening_packet_records ?? '未记录'} · 跨范围包 {data.mixed_scope_packets}（不分摊）</p>
-      <p>{Object.entries(data.tasks.operations).map(([k,v])=>`${label(k)} ${v}`).join(' · ')}；按登记时间排列，不表示传播轮次。</p>
+      <p>{Object.entries(data.tasks?.operations ?? {}).map(([k,v])=>`${label(k)} ${v}`).join(' · ')}；按登记时间排列，不表示传播轮次。</p>
       <div className="wf-table-scroll"><table><thead><tr><th>阶段 / 事件</th><th>判断路径</th><th>结果</th><th>任务回执</th></tr></thead><tbody>{data.tasks.items.map(t=><tr key={t.task_key}>
         <td>{label(t.edge_kind||t.operation)}<details><summary>{t.event_id}</summary>{data.events.find(e=>e.event_id===t.event_id)?.claim || '事件材料未记录'}</details></td>
         <td>{t.source_name && <>{t.source_name} → </>}<button className="wf-target" onClick={()=>onObject(t.target_id)}>{t.target_name||t.target_id}</button></td>
@@ -76,7 +76,7 @@ export default function WorkflowView({runKey,onObject,offset,setOffset,onTask,gr
         <button aria-label="下一页判断项" disabled={offset+data.tasks.limit>=data.tasks.total} onClick={()=>setOffset(offset+data.tasks.limit)}><ChevronRight size={18}/></button></div>
     </section>
     <section className="wf-section"><h3>轻量解读任务</h3>{!data.navigation_jobs.length && <p>未记录任务</p>}{data.navigation_jobs.map(j=><details key={j.job_id}><summary>{label(j.status)} · {j.object_count}个当前范围对象 · {j.referenced_from_other_scope?'引用其他范围任务':'本范围任务'}</summary><p>{j.job_id}</p><p>登记 {time(j.created_at)} · 决定 {time(j.decided_at)} · {j.attempt_records}条尝试记录（非请求数）</p></details>)}</section>
-    <section className="wf-section"><h3>消费回执历史</h3>{!data.consumption_receipts.length && <p>未记录</p>}{data.consumption_receipts.map(r=><p key={r.receipt_id}>#{r.receipt_id} · {label(r.status)} · {time(r.created_at)} · {Object.entries(r.object_counts).map(([k,v])=>`${label(k)} ${v}`).join(' · ')}</p>)}</section>
+    <section className="wf-section"><h3>消费回执历史</h3>{!data.consumption_receipts.length && <p>未记录</p>}{data.consumption_receipts.map(r=><p key={r.receipt_id}>#{r.receipt_id} · {label(r.status)} · {time(r.created_at)} · {Object.entries(r.object_counts ?? {}).map(([k,v])=>`${label(k)} ${v}`).join(' · ')}</p>)}</section>
     <section className="wf-section"><h3>最终结果与消费映射</h3>{!currentGraph?.article ? <p>该范围结果未加载</p> : currentGraph.article.objects.map(o=><details key={o.object_id}><summary>{o.object_name} · {label(o.status)}</summary>
       <p>最近消费回执：{label(data.consumption_receipts[data.consumption_receipts.length-1]?.objects?.find(c=>c.object_id===o.object_id)?.status||null)}</p>
       {o.groups.map((g,i)=><p key={i}>{({positive:'正向',negative:'负向',neutral:'中性',uncertain:'不确定'} as Record<string,string>)[g.direction]||g.direction} · {g.path}{g.condition && `；条件：${g.condition}`}</p>)}

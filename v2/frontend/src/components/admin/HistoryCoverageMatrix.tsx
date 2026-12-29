@@ -204,7 +204,7 @@ export function HistoryCoverageMatrix({
                 </div>
                 {row.key === 'stock_daily_v2' && row.data?.quality_counts && (
                   <small className='coverage-gap-list'>
-                    质量分布：{Object.entries(row.data.quality_counts).map(([status, count]) => `${status} ${count}`).join(' · ')}
+                    质量分布：{Object.entries(row.data?.quality_counts ?? {}).map(([status, count]) => `${status} ${count}`).join(' · ')}
                   </small>
                 )}
                 {row.key === 'stock_daily_v2' && (qualityReview?.quality_review_row_count ?? 0) > 0 && (

@@ -405,7 +405,7 @@ export default function ProChartToolbarAndDrawings({
     (overlayToggles.showChipAvgCost ? 1 : 0) +
     (overlayToggles.showPeMedian ? 1 : 0) +
     (overlayToggles.showUserAnchors ? 1 : 0) +
-    Object.values(overlayToggles.eventCategories).filter(Boolean).length;
+    Object.values(overlayToggles.eventCategories ?? {}).filter(Boolean).length;
 
   return (
     <div

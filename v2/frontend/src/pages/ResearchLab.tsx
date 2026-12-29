@@ -649,7 +649,7 @@ export default function ResearchLab() {
                       </p>
                       <div className="flex flex-wrap items-center gap-1.5 mt-2">
                         <span className="text-xs mr-1" style={{ color: 'var(--fg-muted)' }}>标准列与单位：</span>
-                        {Object.entries(prod.columns).map(([col, unit]) => (
+                        {Object.entries(prod.columns ?? {}).map(([col, unit]) => (
                           <code key={col} className="rl-col-pill">
                             {col} ({unit})
                           </code>

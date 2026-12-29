@@ -82,7 +82,7 @@ export const BacktestRigorPanels: React.FC<BacktestRigorPanelsProps> = ({ kpis }
     return null;
   }
 
-  const topReasonEntries = blocked ? Object.entries(blocked.by_reason).slice(0, 4) : [];
+  const topReasonEntries = blocked ? Object.entries(blocked.by_reason ?? {}).slice(0, 4) : [];
 
   return (
     <>

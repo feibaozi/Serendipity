@@ -24,9 +24,11 @@ function valueText(value: unknown) {
 
 function layerSummary(layer: FactEvidenceLayer) {
   if (layer.status === 'not_applicable') return layer.note || '当日没有公司行动记录。';
-  if (layer.missing_fields.length) return `缺失字段：${layer.missing_fields.join('、')}`;
-  if (layer.truncated) return `展示前 ${layer.row_count} 行，实际结果超过当前样本上限。`;
-  return `${layer.row_count} 行 · ${layer.source_ids.join('、') || '来源未标注'}`;
+  const missingFields = Array.isArray(layer.missing_fields) ? layer.missing_fields : [];
+  const sourceIds = Array.isArray(layer.source_ids) ? layer.source_ids : [];
+  if (missingFields.length) return `缺失字段：${missingFields.join('、')}`;
+  if (layer.truncated) return `展示前 ${layer.row_count ?? 0} 行，实际结果超过当前样本上限。`;
+  return `${layer.row_count ?? 0} 行 · ${sourceIds.join('、') || '来源未标注'}`;
 }
 
 function previewRow(row: Record<string, unknown>) {
@@ -101,30 +103,37 @@ export function FactEvidencePanel({
       </div>
       {loading && <p className="muted">正在读取指定交易日的事实数据…</p>}
       {error && <p className="fact-evidence-error"><AlertTriangle size={14} />{error}</p>}
-      {data && (
-        <>
-          <div className="fact-evidence-meta">
-            <span>事实日 {data.trade_date}</span>
-            <span>范围 {data.stock_code || '市场样本'}</span>
-            <strong className={statusClass(data.status)}>整体{statusLabel(data.status)}</strong>
-          </div>
-          <div className="fact-evidence-grid">
-            {Object.values(data.facts).map((layer) => (
-              <details className="fact-evidence-layer" key={layer.key}>
-                <summary>
-                  <span>{layer.label}</span>
-                  <em className={statusClass(layer.status)}>{statusLabel(layer.status)}</em>
-                </summary>
-                <small>{layerSummary(layer)}</small>
-                {layer.rows.slice(0, 3).map((row, index) => (
-                  <p key={`${layer.key}-${index}`}>{previewRow(row) || '已记录，但没有可展示字段'}</p>
+      {data && (() => {
+        const factLayers = Object.values(data.facts ?? {});
+        return (
+          <>
+            <div className="fact-evidence-meta">
+              <span>事实日 {data.trade_date || '—'}</span>
+              <span>范围 {data.stock_code || '市场样本'}</span>
+              <strong className={statusClass(data.status)}>整体{statusLabel(data.status)}</strong>
+            </div>
+            {factLayers.length === 0 ? (
+              <p className="muted">当前交易日暂无可展示的事实层记录。</p>
+            ) : (
+              <div className="fact-evidence-grid">
+                {factLayers.map((layer) => (
+                  <details className="fact-evidence-layer" key={layer.key}>
+                    <summary>
+                      <span>{layer.label}</span>
+                      <em className={statusClass(layer.status)}>{statusLabel(layer.status)}</em>
+                    </summary>
+                    <small>{layerSummary(layer)}</small>
+                    {(Array.isArray(layer.rows) ? layer.rows : []).slice(0, 3).map((row, index) => (
+                      <p key={`${layer.key}-${index}`}>{previewRow(row) || '已记录，但没有可展示字段'}</p>
+                    ))}
+                  </details>
                 ))}
-              </details>
-            ))}
-          </div>
-          <small className="fact-evidence-policy">{data.source_policy}</small>
-        </>
-      )}
+              </div>
+            )}
+            {data.source_policy && <small className="fact-evidence-policy">{data.source_policy}</small>}
+          </>
+        );
+      })()}
     </article>
   );
 }

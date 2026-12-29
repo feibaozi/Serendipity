@@ -1586,9 +1586,9 @@ export function BacktestLabTab({
 
             {detailTab === 'blocked' && (
               <>
-                {Object.keys(blockedData.reason_counts).length > 0 && (
+                {Object.keys(blockedData.reason_counts ?? {}).length > 0 && (
                   <div className="flex flex-wrap gap-2 mb-2">
-                    {Object.entries(blockedData.reason_counts).map(([reason, cnt]) => (
+                    {Object.entries(blockedData.reason_counts ?? {}).map(([reason, cnt]) => (
                       <span key={reason} className="quant-badge quant-badge-warn">
                         {reason}: {cnt}
                       </span>

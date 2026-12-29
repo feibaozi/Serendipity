@@ -15,7 +15,7 @@ export function SharedImpactList({ data }: { data: SharedImpacts }) {
       <small>期限：{impact.horizon} · 发布于 {impact.published_at}</small>
       {impact.limitations.length > 0 && <p>限制：{impact.limitations.join('；')}</p>}
       <details><summary>原文依据</summary>
-        {Object.entries(impact.citations).map(([id, text]) => <blockquote key={id}>{text}</blockquote>)}
+        {Object.entries(impact.citations ?? {}).map(([id, text]) => <blockquote key={id}>{text}</blockquote>)}
         <small>新闻 ID：{impact.news_id} · 权重对象：{impact.driver_object_id}</small>
       </details>
       </details>

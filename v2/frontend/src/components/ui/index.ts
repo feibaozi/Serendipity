@@ -41,3 +41,7 @@ export {
   DataAuditBadge,
   type DataAuditBadgeProps,
 } from './DataAuditBadge';
+export {
+  ErrorBoundary,
+  type ErrorBoundaryProps,
+} from './ErrorBoundary';

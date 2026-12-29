@@ -306,7 +306,7 @@ export function AttributionAndOverfitTab({
     const entries: Array<[string, number]> = [
       ['市场 Beta', barra.market_beta_effect * 100],
       ['申万行业合计', barra.industry_effect * 100],
-      ...Object.entries(barra.style_effects).map(([k, v]): [string, number] => [k.replace('style_', '风格:'), v * 100]),
+      ...Object.entries(barra.style_effects ?? {}).map(([k, v]): [string, number] => [k.replace('style_', '风格:'), v * 100]),
       ['特质选股 Alpha', barra.specific_alpha_effect * 100],
     ];
     return {

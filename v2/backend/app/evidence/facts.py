@@ -320,13 +320,17 @@ def get_fact_evidence(
         if not resolved_date:
             return {
                 "trade_date": "",
+                "stock_code": normalized_code,
                 "status": "unavailable",
+                "available_layer_count": 0,
+                "layer_count": 0,
                 "stock_count": 0,
                 "total_mapped_count": 1 if stock_code else 0,
                 "complete_stock_count": 0,
                 "coverage_pct": 0.0,
                 "truncated": False,
                 "layers": [],
+                "facts": {},
                 "incomplete_layers": [layer["key"] for layer in _STOCK_LAYERS],
                 "source_policy": "事实表暂无交易日记录，暂不能判断关联个股覆盖。",
             }

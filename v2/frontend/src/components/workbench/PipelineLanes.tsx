@@ -96,7 +96,7 @@ function CurveLayout({articles,moving,batchActivities={},topology,stream,motions
   const paths=new Map<string,string>();
   const stageNodes:Record<string,StageNodes>=Object.fromEntries(edges.map(e=>{const [sx,sy]=xy(e.source),[tx,ty]=xy(e.target);return [e.stage,{start:[sx+NODE/2,sy],end:[tx+NODE/2,ty]}];}));
   const held=stream?.issues||[];
-  const pools=Object.entries(topology.resources);
+  const pools=Object.entries(topology?.resources ?? {});
   return <section className="curve-layout" aria-label="新闻曲线流水线">
     <div className="curve-toolbar"><div className="curve-pools">{pools.map(([id,r])=><span key={id} data-resource-id={id}>{r.provider==='deepseek'?'DeepSeek':r.provider==='volcengine_ark'?'方舟回退':r.provider} <b>{r.capacity_status==='known'?`${r.capacity} 槽`:'容量未知'}</b></span>)}</div>
       <button className="exception-jump" onClick={()=>{if(scroll.current){scroll.current.scrollTop=0;scroll.current.scrollLeft=(baseWidth-700)*scale;}}}>异常区 {held.length}</button>

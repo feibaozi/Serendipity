@@ -1102,7 +1102,7 @@ export function MarketDiscoveryPanel({
         {readinessMessage && <p className="quality-error">{readinessMessage}</p>}
         {readiness && <>
           <div className="market-discovery-readiness-summary"><span>核心输入 <b>{statusLabel(readiness.core_status)}</b></span><span>基础异动 <b>{readiness.can_compute_base_anomaly ? '可计算' : '不可用'}</b></span><span>资金评分 <b>{readiness.can_compute_capital_score ? '可计算' : '缺直连数据'}</b></span><span>板块数 <b>{readiness.sector_scope.sector_count}</b></span></div>
-          <div className="market-discovery-readiness-layers">{Object.entries(readiness.layers).map(([key, layer]) => <span key={key}><i className={`coverage-status coverage-status-${layer.status}`}>{statusLabel(layer.status)}</i>{key}</span>)}</div>
+          <div className="market-discovery-readiness-layers">{Object.entries(readiness.layers ?? {}).map(([key, layer]) => <span key={key}><i className={`coverage-status coverage-status-${layer.status}`}>{statusLabel(layer.status)}</i>{key}</span>)}</div>
           {(readiness.blocking_reasons.length > 0 || readiness.warnings.length > 0) && <div className="market-discovery-readiness-notes">{readiness.blocking_reasons.length > 0 && <span className="is-blocked">阻断：{readiness.blocking_reasons.join('、')}</span>}{readiness.warnings.length > 0 && <span>提示：{readiness.warnings.join('、')}</span>}</div>}
         </>}
       </section>}

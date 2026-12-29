@@ -241,9 +241,9 @@ export function EventStudyPanel() {
               <EventSvgChart option={carChartOption} height={270} testId="quant-event-car-chart" />
             )}
 
-            {Object.keys(result.sub_type_slices).length > 0 && (
+            {Object.keys(result.sub_type_slices ?? {}).length > 0 && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {Object.entries(result.sub_type_slices).map(([k, v]) => (
+                {Object.entries(result.sub_type_slices ?? {}).map(([k, v]) => (
                   <span key={k} className="quant-chip">
                     {k}: n={v.n_events}, CAR={(v.final_car * 100).toFixed(2)}% (t={v.t_stat.toFixed(2)})
                   </span>

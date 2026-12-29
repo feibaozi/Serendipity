@@ -66,7 +66,7 @@ export default function QuantVerdictBanner({
   const [expanded, setExpanded] = useState(false);
   const theme = OVERALL_THEME[report.level];
   const StatusIcon = theme.Icon;
-  const metricList = Object.values(report.metrics);
+  const metricList = Object.values(report.metrics ?? {});
 
   return (
     <section
