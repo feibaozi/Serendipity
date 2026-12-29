@@ -6,7 +6,7 @@
  *   configurable MA / BOLL / VWAP overlays, visible-range High/Low SVG callout flags,
  *   proprietary research price anchor lines, PIT event markers, persistent drawings (hline /
  *   trendline / price_note), Shift+Drag range measurement box, and pixel-aligned ChipProfileStrip.
- * - Pane 1..3 (up to 3 simultaneous linked sub-panes): Volume+MA5/10, MACD, KDJ, RSI,
+ * - Pane 1..N (unlimited simultaneous linked sub-panes): Volume+MA5/10, MACD, KDJ, RSI,
  *   Main/Mega Capital Flow (stocks), ETF Passive Flow (stocks), Macro Reference Anchor.
  * - Zero-occlusion dynamic colored HUD strips pinned to the top-left of every pane.
  */
@@ -181,15 +181,26 @@ function toLineStyle(style?: string): LineStyle {
   return LineStyle.Solid;
 }
 
+const KLINE_SUB_PANE_TARGET_PX = 110;
+const KLINE_MAIN_MIN_PX = 240;
+
 function calcPaneHeights(totalHeight: number, subCount: number): number[] {
   if (subCount <= 0) return [totalHeight];
-  const mainRatio = subCount === 1 ? 0.72 : subCount === 2 ? 0.60 : 0.52;
-  const mainH = Math.round(totalHeight * mainRatio);
-  const rem = Math.max(80, totalHeight - mainH);
-  const eachSub = Math.floor(rem / subCount);
+  const idealSubTotal = subCount * KLINE_SUB_PANE_TARGET_PX;
+  let mainH: number;
+  let eachSub: number;
+  if (totalHeight - idealSubTotal >= KLINE_MAIN_MIN_PX) {
+    mainH = totalHeight - idealSubTotal;
+    eachSub = KLINE_SUB_PANE_TARGET_PX;
+  } else {
+    mainH = Math.max(180, Math.round(totalHeight * 0.48));
+    eachSub = Math.max(60, Math.floor((totalHeight - mainH) / subCount));
+  }
   const heights = [mainH];
   for (let i = 0; i < subCount; i++) {
-    heights.push(i === subCount - 1 ? totalHeight - mainH - eachSub * (subCount - 1) : eachSub);
+    heights.push(
+      i === subCount - 1 ? Math.max(60, totalHeight - mainH - eachSub * (subCount - 1)) : eachSub,
+    );
   }
   return heights;
 }
@@ -240,7 +251,11 @@ const ProKlineCanvas = forwardRef<ProKlineCanvasHandle, ProKlineCanvasProps>(fun
   const [measureDrag, setMeasureDrag] = useState<MeasureDragState | null>(null);
   const isDraggingMeasureRef = useRef(false);
 
-  const effectiveSubPanes = useMemo(() => subPanes.slice(0, 3), [subPanes]);
+  const effectiveSubPanes = useMemo(() => Array.from(new Set(subPanes)), [subPanes]);
+
+  useEffect(() => {
+    setPaneHeights(calcPaneHeights(height, effectiveSubPanes.length));
+  }, [height, effectiveSubPanes.length]);
 
   // Pre-compute technical indicators deterministically
   const indicators = useMemo(() => {
@@ -467,22 +482,15 @@ const ProKlineCanvas = forwardRef<ProKlineCanvasHandle, ProKlineCanvasProps>(fun
       addMainLine(indicators.vwap, pal.warning, 2);
     }
 
-    // Sub-panes (Pane 1..3)
-    const desiredStretch =
-      effectiveSubPanes.length === 0
-        ? [1]
-        : effectiveSubPanes.length === 1
-          ? [0.72, 0.28]
-          : effectiveSubPanes.length === 2
-            ? [0.58, 0.21, 0.21]
-            : [0.50, 0.17, 0.17, 0.16];
-
+    // Sub-panes (Pane 1..N, unlimited linked panes with locked-main stretch ratio)
+    const targetHeights = calcPaneHeights(height, effectiveSubPanes.length);
+    const totalTargetH = targetHeights.reduce((acc, v) => acc + v, 0) || 1;
     const pane0 = chart.panes()[0];
-    if (pane0) pane0.setStretchFactor(desiredStretch[0]);
+    if (pane0) pane0.setStretchFactor(targetHeights[0] / totalTargetH);
 
     effectiveSubPanes.forEach((subId, subIdx) => {
       const pane = chart.addPane();
-      pane.setStretchFactor(desiredStretch[subIdx + 1] ?? 0.2);
+      pane.setStretchFactor((targetHeights[subIdx + 1] ?? KLINE_SUB_PANE_TARGET_PX) / totalTargetH);
 
       if (subId === 'volume') {
         const volSeries = pane.addSeries(HistogramSeries, {
@@ -1152,7 +1160,7 @@ const ProKlineCanvas = forwardRef<ProKlineCanvasHandle, ProKlineCanvasProps>(fun
           </div>
         )}
 
-        {/* Sub-pane dynamic HUDs (Pane 1..3) */}
+        {/* Sub-pane dynamic HUDs (Pane 1..N) */}
         {effectiveSubPanes.map((subId, idx) => {
           const topPx = subPaneTops[idx] ?? pane0H + 4;
           return (

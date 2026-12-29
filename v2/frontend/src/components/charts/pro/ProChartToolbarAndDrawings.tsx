@@ -142,8 +142,10 @@ export interface ProChartToolbarProps {
   onToggleMaPeriod: (p: number) => void;
   intradayOverlay: IntradayOverlayMode;
   onIntradayOverlayChange: (m: IntradayOverlayMode) => void;
-  intradaySub: IntradaySubMode;
-  onIntradaySubChange: (m: IntradaySubMode) => void;
+  intradaySub?: IntradaySubMode;
+  onIntradaySubChange?: (m: IntradaySubMode) => void;
+  intradaySubModes?: IntradaySubMode[];
+  onToggleIntradaySubMode?: (m: IntradaySubMode) => void;
   hasIntradayFlow: boolean;
   subPanes: ProSubPaneId[];
   onToggleSubPane: (id: ProSubPaneId) => void;
@@ -218,6 +220,8 @@ export default function ProChartToolbarAndDrawings({
   onIntradayOverlayChange,
   intradaySub,
   onIntradaySubChange,
+  intradaySubModes,
+  onToggleIntradaySubMode,
   hasIntradayFlow,
   subPanes,
   onToggleSubPane,
@@ -1394,90 +1398,117 @@ export default function ProChartToolbarAndDrawings({
 
       {/* Row 2: Sub-pane multi-selector + Measure & 3-Piece Drawing Toolbox */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        {/* Sub-pane selector */}
+        {/* Sub-pane selector (unlimited multi-select for both K-line and Intraday) */}
         <div className="flex flex-wrap items-center gap-1">
-          <span className="text-[10.5px] mr-0.5" style={{ color: pal.textMuted }}>
-            {isIntraday ? '分时副图:' : '副图(≤3):'}
-          </span>
-          {isIntraday ? (
-            <>
-              {(
-                [
-                  { id: 'volume', label: '成交额', show: true, disabled: false },
-                  {
-                    id: 'intraday_flow',
-                    label: '主力/ETF流',
-                    show: hasIntradayFlow || intradayFlowDisabledReason === 'flow_days_limit_exceeded',
-                    disabled: intradayFlowDisabledReason === 'flow_days_limit_exceeded',
-                  },
-                  { id: 'macd', label: 'MACD', show: true, disabled: false },
-                  { id: 'kdj', label: 'KDJ', show: true, disabled: false },
-                  { id: 'rsi', label: 'RSI', show: true, disabled: false },
-                ] as const
-              )
-                .filter((o) => o.show)
-                .map((o) => (
-                  <button
-                    key={o.id}
-                    type="button"
-                    disabled={o.disabled}
-                    onClick={() => onIntradaySubChange(o.id)}
-                    title={
-                      o.disabled
-                        ? '逐笔主动资金流仅支持 ≤5 个交易日，超过 5 日已自动切换为成交额副图'
-                        : undefined
-                    }
-                    className={`${pillCls} disabled:opacity-45 disabled:cursor-not-allowed`}
-                    style={pillStyle(intradaySub === o.id && !o.disabled)}
-                    data-testid={`pro-intraday-sub-${o.id}`}
-                  >
-                    {o.label}
-                  </button>
-                ))}
-              {(intradayFlowNotice || intradayFlowDisabledReason === 'flow_days_limit_exceeded') && (
+          {(() => {
+            const activeIntradaySubs: IntradaySubMode[] =
+              intradaySubModes ?? (intradaySub ? [intradaySub] : []);
+            return (
+              <>
                 <span
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[10px]"
-                  style={{
-                    borderColor: 'rgba(245, 158, 11, 0.4)',
-                    background: 'rgba(245, 158, 11, 0.10)',
-                    color: pal.warning,
-                  }}
-                  data-testid="pro-intraday-flow-notice"
+                  className="text-[10.5px] mr-0.5"
+                  style={{ color: pal.textMuted }}
+                  data-testid="pro-subpane-count-label"
                 >
-                  <span>
-                    {intradayFlowNotice || '逐笔资金流仅支持 ≤5 交易日，超 5 日已自动切回成交额'}
-                  </span>
-                  {onDismissIntradayFlowNotice && intradayFlowNotice && (
-                    <button
-                      type="button"
-                      onClick={onDismissIntradayFlowNotice}
-                      className="cursor-pointer hover:opacity-75"
-                    >
-                      <X className="w-2.5 h-2.5" />
-                    </button>
-                  )}
+                  {isIntraday
+                    ? `分时副图(已选${activeIntradaySubs.length}):`
+                    : `副图(已选${subPanes.length}):`}
                 </span>
-              )}
-            </>
-          ) : (
-            subPaneOptions
-              .filter((o) => o.show)
-              .map((o) => {
-                const active = subPanes.includes(o.id);
-                return (
-                  <button
-                    key={o.id}
-                    type="button"
-                    onClick={() => onToggleSubPane(o.id)}
-                    className={pillCls}
-                    style={pillStyle(active)}
-                    data-testid={`pro-subpane-${o.id}`}
-                  >
-                    {o.label}
-                  </button>
-                );
-              })
-          )}
+                {isIntraday ? (
+                  <>
+                    {(
+                      [
+                        { id: 'volume', label: '成交额', show: true, disabled: false },
+                        {
+                          id: 'intraday_flow',
+                          label: '主力/ETF流',
+                          show:
+                            hasIntradayFlow ||
+                            intradayFlowDisabledReason === 'flow_days_limit_exceeded',
+                          disabled: intradayFlowDisabledReason === 'flow_days_limit_exceeded',
+                        },
+                        { id: 'macd', label: 'MACD', show: true, disabled: false },
+                        { id: 'kdj', label: 'KDJ', show: true, disabled: false },
+                        { id: 'rsi', label: 'RSI', show: true, disabled: false },
+                      ] as const
+                    )
+                      .filter((o) => o.show)
+                      .map((o) => {
+                        const active = activeIntradaySubs.includes(o.id) && !o.disabled;
+                        return (
+                          <button
+                            key={o.id}
+                            type="button"
+                            disabled={o.disabled}
+                            onClick={() => {
+                              if (onToggleIntradaySubMode) {
+                                onToggleIntradaySubMode(o.id);
+                              } else {
+                                onIntradaySubChange?.(o.id);
+                              }
+                            }}
+                            title={
+                              o.disabled
+                                ? '逐笔主动资金流仅支持 ≤5 个交易日，超过 5 日已自动移出主力流并保留其余副图'
+                                : undefined
+                            }
+                            className={`${pillCls} disabled:opacity-45 disabled:cursor-not-allowed`}
+                            style={pillStyle(active)}
+                            data-testid={`pro-intraday-sub-${o.id}`}
+                          >
+                            {o.label}
+                          </button>
+                        );
+                      })}
+                    {(intradayFlowNotice ||
+                      intradayFlowDisabledReason === 'flow_days_limit_exceeded') && (
+                      <span
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[10px]"
+                        style={{
+                          borderColor: 'rgba(245, 158, 11, 0.4)',
+                          background: 'rgba(245, 158, 11, 0.10)',
+                          color: pal.warning,
+                        }}
+                        data-testid="pro-intraday-flow-notice"
+                      >
+                        <span>
+                          {intradayFlowNotice ||
+                            '逐笔资金流仅支持 ≤5 交易日，超 5 日已自动移出主力流'}
+                        </span>
+                        {onDismissIntradayFlowNotice && intradayFlowNotice && (
+                          <button
+                            type="button"
+                            onClick={onDismissIntradayFlowNotice}
+                            className="cursor-pointer hover:opacity-75"
+                          >
+                            <X className="w-2.5 h-2.5" />
+                          </button>
+                        )}
+                      </span>
+                    )}
+                  </>
+                ) : (
+                  subPaneOptions
+                    .filter((o) => o.show)
+                    .map((o) => {
+                      const active = subPanes.includes(o.id);
+                      return (
+                        <button
+                          key={o.id}
+                          type="button"
+                          onClick={() => onToggleSubPane(o.id)}
+                          className={pillCls}
+                          style={pillStyle(active)}
+                          data-testid={`pro-subpane-${o.id}`}
+                        >
+                          {o.label}
+                        </button>
+                      );
+                    })
+                )}
+              </>
+            );
+          })()}
         </div>
 
         {/* Right: Measure + 3-piece drawings + Drawings Manager */}

@@ -103,7 +103,7 @@ export interface ProMarketChartProps {
   /** Optional external research overlays; if omitted and autoFetchOverlays=true for stock, fetches automatically */
   overlays?: StockChartOverlaysData | null;
   autoFetchOverlays?: boolean;
-  /** Default sub-panes (max 3) */
+  /** Default sub-panes (unlimited) */
   defaultSubPanes?: ProSubPaneId[];
   macroOverlayLabel?: string;
   /** Normal (non-fullscreen) chart height in px */
@@ -182,7 +182,7 @@ export default function ProMarketChart({
   const [maPeriods, setMaPeriods] = useState<number[]>([5, 10, 20, 60]);
   const [intradayOverlay, setIntradayOverlay] = useState<IntradayOverlayMode>('avg');
   const [intradayVwapMode, setIntradayVwapMode] = useState<IntradayVwapMode>('daily');
-  const [intradaySub, setIntradaySub] = useState<IntradaySubMode>('volume');
+  const [intradaySubModes, setIntradaySubModes] = useState<IntradaySubMode[]>(['volume']);
   const [intradayFlowNotice, setIntradayFlowNotice] = useState<string | null>(null);
 
   const [subPanes, setSubPanes] = useState<ProSubPaneId[]>(
@@ -302,9 +302,15 @@ export default function ProMarketChart({
     [onPeriodChange, onIntradayRangeKeyChange],
   );
 
-  const handleAutoFallbackSubMode = useCallback((next: IntradaySubMode, reason: string) => {
-    setIntradaySub(next);
+  const handleAutoRemoveFlowSubMode = useCallback((nextModes: IntradaySubMode[], reason: string) => {
+    setIntradaySubModes(nextModes);
     setIntradayFlowNotice(reason);
+  }, []);
+
+  const handleToggleIntradaySubMode = useCallback((mode: IntradaySubMode) => {
+    setIntradaySubModes((prev) =>
+      prev.includes(mode) ? prev.filter((x) => x !== mode) : [...prev, mode],
+    );
   }, []);
 
   const intradayOverlayNames = useMemo<Record<string, string>>(() => {
@@ -336,11 +342,7 @@ export default function ProMarketChart({
   }, []);
 
   const handleToggleSubPane = useCallback((id: ProSubPaneId) => {
-    setSubPanes((prev) => {
-      if (prev.includes(id)) return prev.filter((x) => x !== id);
-      if (prev.length >= 3) return [...prev.slice(1), id];
-      return [...prev, id];
-    });
+    setSubPanes((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   }, []);
 
   const handleCreateDrawing = useCallback(
@@ -499,9 +501,13 @@ export default function ProMarketChart({
       testId={testId}
     >
       {({ isFullscreen }) => {
-        const effHeight = isFullscreen
+        const baseHeight = isFullscreen
           ? Math.max(560, typeof window !== 'undefined' ? window.innerHeight - 165 : 700)
           : height;
+        const activeSubCount = isIntraday ? intradaySubModes.length : subPanes.length;
+        const multiDayExtra =
+          isIntraday && (intradayData?.days_count ?? 1) > 1 ? 28 : 0;
+        const effHeight = Math.max(baseHeight, 360 + activeSubCount * 110 + multiDayExtra);
 
         return (
           <div
@@ -524,8 +530,8 @@ export default function ProMarketChart({
               onToggleMaPeriod={handleToggleMaPeriod}
               intradayOverlay={intradayOverlay}
               onIntradayOverlayChange={setIntradayOverlay}
-              intradaySub={intradaySub}
-              onIntradaySubChange={setIntradaySub}
+              intradaySubModes={intradaySubModes}
+              onToggleIntradaySubMode={handleToggleIntradaySubMode}
               hasIntradayFlow={Boolean(intradayData?.intraday_flow?.ready)}
               subPanes={subPanes}
               onToggleSubPane={handleToggleSubPane}
@@ -607,8 +613,8 @@ export default function ProMarketChart({
                     height={effHeight}
                     overlayMode={intradayOverlay}
                     vwapMode={intradayVwapMode}
-                    subMode={intradaySub}
-                    onAutoFallbackSubMode={handleAutoFallbackSubMode}
+                    subModes={intradaySubModes}
+                    onAutoRemoveFlowSubMode={handleAutoRemoveFlowSubMode}
                   />
                 )
               ) : adjustedBars.length === 0 ? (
