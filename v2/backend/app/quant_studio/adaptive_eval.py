@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from datetime import date
 import json
+import logging
 import math
 from typing import Any
 
@@ -33,6 +34,8 @@ from app.quant_studio.regime_archive import (
     list_regime_archive,
     load_benchmark_returns_readonly,
 )
+
+logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
@@ -819,7 +822,12 @@ def compute_portfolio_complementarity(
             continue
         try:
             pdf = pl.read_parquet(eq_path).sort("trade_day")
-        except Exception:
+        except Exception as exc:
+            logger.warning(
+                "[quant_studio.adaptive_eval] failed to read peer equity parquet %s: %s",
+                eq_path,
+                exc,
+            )
             continue
         if pdf.height < 30 or "trade_day" not in pdf.columns:
             continue
@@ -873,7 +881,12 @@ def compute_portfolio_complementarity(
             parsed = json.loads(row["source_metadata_json"] or "{}")
             if isinstance(parsed, dict):
                 meta = parsed
-        except Exception:
+        except Exception as exc:
+            logger.warning(
+                "[quant_studio.adaptive_eval] malformed source_metadata_json for strategy %s: %s",
+                sid,
+                exc,
+            )
             meta = {}
 
         peer_entry = {
@@ -982,6 +995,54 @@ def compute_portfolio_complementarity(
 # 6. On-The-Fly Read-Only Backtest Detail Enrichment (SOP AE2)
 # ---------------------------------------------------------------------------
 
+def _compute_readonly_regime_breakdown(
+    equity_df: pl.DataFrame,
+    *,
+    benchmark_code: str = "000300.XSHG",
+    quant_config: QuantStudioConfig,
+    degraded_warnings: list[str] | None = None,
+) -> list[dict[str, Any]]:
+    """Read-only backfill of 5-tier thermometer regime_breakdown from equity.parquet."""
+    if equity_df.is_empty() or "trade_day" not in equity_df.columns:
+        return []
+    df_sorted, _ = _ensure_benchmark_columns(
+        equity_df.sort("trade_day"),
+        benchmark_code=benchmark_code,
+        quant_config=quant_config,
+    )
+    if "daily_return" not in df_sorted.columns:
+        if "nav" not in df_sorted.columns:
+            return []
+        nav = df_sorted["nav"].to_numpy().astype(np.float64)
+        dret = np.concatenate([[0.0], np.diff(nav) / np.maximum(nav[:-1], 1e-12)])
+        df_sorted = df_sorted.with_columns(pl.Series("daily_return", dret))
+    if "benchmark_return" not in df_sorted.columns:
+        df_sorted = df_sorted.with_columns(pl.lit(0.0).alias("benchmark_return"))
+
+    tds = [str(d) for d in df_sorted["trade_day"].to_list()]
+    if not tds:
+        return []
+    try:
+        from app.quant_studio.backtest_vectorized import _compute_regime_breakdown
+        from app.quant_studio.data_provider import QdcDuckDbPanelProvider
+
+        prov = QdcDuckDbPanelProvider(quant_config)
+        rdf = prov.get_market_regime_series(start_date=tds[0], end_date=tds[-1])
+        if rdf is None or rdf.is_empty():
+            return []
+        return _compute_regime_breakdown(df_sorted, rdf)
+    except Exception as exc:
+        logger.warning(
+            "[quant_studio.adaptive_eval] readonly regime_breakdown backfill failed (%s..%s): %s",
+            tds[0],
+            tds[-1],
+            exc,
+        )
+        if degraded_warnings is not None:
+            degraded_warnings.append(f"五档市场温度计只读补算降级（{exc}）")
+        return []
+
+
 def ensure_adaptive_eval_on_detail(
     detail_meta: dict[str, Any],
     equity_df: pl.DataFrame | None,
@@ -997,6 +1058,12 @@ def ensure_adaptive_eval_on_detail(
     if not isinstance(kpis, dict):
         kpis = {}
         detail_meta["kpis"] = kpis
+
+    warnings_out: list[str] = list(detail_meta.get("degraded_warnings") or [])
+    if isinstance(kpis.get("degraded_warnings"), list):
+        for w in kpis["degraded_warnings"]:
+            if str(w) not in warnings_out:
+                warnings_out.append(str(w))
 
     rf = float(kpis.get("risk_free_rate") if kpis.get("risk_free_rate") is not None else 0.02)
     bcode = str(detail_meta.get("benchmark_code") or "000300.XSHG")
@@ -1021,7 +1088,30 @@ def ensure_adaptive_eval_on_detail(
             quant_config=cfg,
         )
 
-    if not kpis.get("scenario_portrait"):
+    # Read-only backfill of 5-tier thermometer regime_breakdown for legacy/historical runs (writes_performed = False)
+    regime_backfilled = False
+    if not kpis.get("regime_breakdown"):
+        computed_rb = _compute_readonly_regime_breakdown(
+            equity_df,
+            benchmark_code=bcode,
+            quant_config=cfg,
+            degraded_warnings=warnings_out,
+        )
+        if computed_rb:
+            kpis["regime_breakdown"] = computed_rb
+            regime_backfilled = True
+
+    existing_sp = kpis.get("scenario_portrait")
+    needs_sp_rebuild = (
+        not existing_sp
+        or (
+            regime_backfilled
+            and isinstance(existing_sp, dict)
+            and not existing_sp.get("best_regimes")
+            and not existing_sp.get("weak_regimes")
+        )
+    )
+    if needs_sp_rebuild:
         kpis["scenario_portrait"] = build_scenario_portrait(
             historical_regime_scores=kpis.get("historical_regime_scores") or [],
             regime_breakdown=kpis.get("regime_breakdown") or [],
@@ -1041,4 +1131,5 @@ def ensure_adaptive_eval_on_detail(
         risk_free_rate=rf,
         quant_config=cfg,
     )
+    detail_meta["degraded_warnings"] = warnings_out
     return detail_meta

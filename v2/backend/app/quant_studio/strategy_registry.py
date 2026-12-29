@@ -12,6 +12,7 @@ import uuid
 from app.db.connection import get_conn
 from app.quant_studio.config import QuantStudioConfig, get_quant_config, utc_now_iso
 from app.quant_studio.declarative_strategy import DeclarativeStrategy, DeclarativeStrategyConfig
+from app.quant_studio.strategy_capabilities import resolve_strategy_capabilities
 
 
 def _next_strategy_version(conn: Any, strategy_id: str) -> str:
@@ -406,11 +407,25 @@ def list_strategies(
             item["source_metadata"] = meta
             item["upstream_factors"] = json.loads(item.pop("upstream_factors_json", "[]") or "[]")
             raw_cfg = item.pop("config_json", None)
-            if item.get("strategy_kind") == "multi_pod" and raw_cfg:
+            parsed_cfg: dict[str, Any] = {}
+            if raw_cfg:
                 try:
-                    item["multipod_summary"] = json.loads(raw_cfg)
+                    tmp = json.loads(raw_cfg)
+                    if isinstance(tmp, dict):
+                        parsed_cfg = tmp
                 except Exception:
-                    item["multipod_summary"] = None
+                    parsed_cfg = {}
+            if item.get("strategy_kind") == "multi_pod" and raw_cfg:
+                item["multipod_summary"] = parsed_cfg or None
+            has_decl_ver = bool(parsed_cfg and (parsed_cfg.get("combine_config") or parsed_cfg.get("universe_id")))
+            item["capabilities"] = resolve_strategy_capabilities(
+                strategy_kind=item.get("strategy_kind"),
+                asset_scope=item.get("asset_scope"),
+                strategy_id=item.get("strategy_id"),
+                universe_id=str(parsed_cfg.get("universe_id") or "") or None,
+                source_metadata=meta,
+                has_declarative_version=has_decl_ver,
+            )
             out.append(item)
         return out
     finally:
@@ -747,6 +762,22 @@ def get_strategy_detail(strategy_id: str) -> dict[str, Any] | None:
             vd["upstream_factors"] = json.loads(vd.pop("upstream_factors_json", "[]") or "[]")
             ver_list.append(vd)
         item["versions"] = ver_list
+        active_ver_obj = next(
+            (v for v in ver_list if v.get("version") == item.get("active_version")),
+            ver_list[0] if ver_list else None,
+        )
+        active_cfg = active_ver_obj.get("config") if isinstance(active_ver_obj, dict) else {}
+        if not isinstance(active_cfg, dict):
+            active_cfg = {}
+        has_decl_ver = bool(active_cfg and (active_cfg.get("combine_config") or active_cfg.get("universe_id")))
+        item["capabilities"] = resolve_strategy_capabilities(
+            strategy_kind=item.get("strategy_kind"),
+            asset_scope=item.get("asset_scope"),
+            strategy_id=item.get("strategy_id"),
+            universe_id=str(active_cfg.get("universe_id") or "") or None,
+            source_metadata=item["source_metadata"],
+            has_declarative_version=has_decl_ver,
+        )
         return item
     finally:
         conn.close()

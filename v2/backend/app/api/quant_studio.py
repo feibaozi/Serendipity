@@ -1169,7 +1169,88 @@ def api_preview_strategy_intents(
     strategy_id: str,
     payload: StrategyPreviewIntentsRequest,
 ) -> dict[str, Any]:
+    from app.quant_studio.paper_trading import (
+        _generate_etf_rotation_intents,
+        _generate_multipod_paper_intents,
+    )
+    from app.quant_studio.strategy_capabilities import (
+        resolve_etf_rotation_params,
+        resolve_strategy_capabilities_from_db,
+    )
+
     try:
+        detail = get_strategy_detail(strategy_id)
+        if detail is None:
+            raise KeyError(f"Strategy not found: {strategy_id}")
+        caps = resolve_strategy_capabilities_from_db(strategy_id)
+        if not caps["can_preview_intents"]:
+            reason = caps["unsupported_reasons"].get("preview_intents") or (
+                f"策略 {strategy_id}（形态：{caps['mode_label']}）暂不支持信号预览"
+            )
+            raise ValueError(reason)
+
+        exec_mode = str(caps["execution_mode"])
+        if exec_mode == "multi_asset_etf":
+            qcfg = get_quant_config()
+            prov = QdcDuckDbPanelProvider(qcfg)
+            target_day = payload.end_date
+            if not target_day:
+                all_days = prov.get_trade_days()
+                target_day = all_days[-1] if all_days else utc_now_iso()[:10]
+            etf_params = resolve_etf_rotation_params(
+                strategy_id,
+                source_metadata=detail.get("source_metadata"),
+            )
+            intents = _generate_etf_rotation_intents(
+                trade_day=target_day,
+                qcfg=qcfg,
+                top_k=int(etf_params["top_k"]),
+                lookback_days=int(etf_params["lookback_days"]),
+                symbols=etf_params["symbols"],
+                reason_prefix=f"etf_rot:{strategy_id}",
+            )
+            return {
+                "summary": {
+                    "strategy_id": strategy_id,
+                    "execution_mode": "multi_asset_etf",
+                    "trade_day": target_day,
+                    "total_intents": len(intents),
+                    "top_k": int(etf_params["top_k"]),
+                    "lookback_days": int(etf_params["lookback_days"]),
+                    "universe_id": etf_params["universe_id"],
+                },
+                "sample_intents": [it.model_dump() for it in intents[: payload.sample_limit]],
+                "capabilities": caps,
+            }
+
+        if exec_mode == "multi_pod":
+            qcfg = get_quant_config()
+            prov = QdcDuckDbPanelProvider(qcfg)
+            target_day = payload.end_date
+            if not target_day:
+                all_days = prov.get_trade_days()
+                target_day = all_days[-1] if all_days else utc_now_iso()[:10]
+            intents, alloc_meta = _generate_multipod_paper_intents(
+                strategy_id=strategy_id,
+                trade_day=target_day,
+                current_nav=1.0,
+                peak_nav=1.0,
+                prov=prov,
+                qcfg=qcfg,
+            )
+            return {
+                "summary": {
+                    "strategy_id": strategy_id,
+                    "execution_mode": "multi_pod",
+                    "trade_day": target_day,
+                    "total_intents": len(intents),
+                    **alloc_meta,
+                },
+                "sample_intents": [it.model_dump() for it in intents[: payload.sample_limit]],
+                "capabilities": caps,
+                "degraded_warnings": list(alloc_meta.get("degraded_warnings") or []),
+            }
+
         strat = load_declarative_strategy(strategy_id, version=payload.version)
         intents, summary = strat.generate_all_intents(
             start_date=payload.start_date,
@@ -1178,6 +1259,7 @@ def api_preview_strategy_intents(
         return {
             "summary": summary,
             "sample_intents": [it.model_dump() for it in intents[-payload.sample_limit:]],
+            "capabilities": caps,
         }
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -1228,23 +1310,53 @@ def _load_run_meta_and_dir(run_id: str) -> tuple[dict[str, Any], Any]:
 
 @router.post("/backtests/run")
 def api_run_backtest(payload: BacktestRunConfig) -> dict[str, Any]:
-    try:
-        conn = get_conn()
-        try:
-            s_row = conn.execute(
-                "SELECT strategy_kind FROM quant_strategy_v1 WHERE strategy_id = ?",
-                (payload.strategy_id,),
-            ).fetchone()
-            s_kind = str(s_row["strategy_kind"]) if s_row is not None else ""
-        finally:
-            conn.close()
+    from app.quant_studio.strategy_capabilities import (
+        resolve_etf_rotation_params,
+        resolve_strategy_capabilities_from_db,
+    )
 
-        if s_kind == "multi_pod":
+    try:
+        caps = resolve_strategy_capabilities_from_db(
+            payload.strategy_id,
+            universe_id=payload.universe_id,
+        )
+        exec_mode = str(caps["execution_mode"])
+
+        if exec_mode == "multi_pod":
             res = run_multipod_backtest(payload)
+        elif exec_mode == "multi_asset_etf":
+            etf_params = resolve_etf_rotation_params(payload.strategy_id)
+            ma_req = MultiAssetBacktestRequest(
+                asset_class=etf_params["asset_class"],
+                top_k=int(etf_params["top_k"]),
+                lookback_days=int(etf_params["lookback_days"]),
+                rebalance_interval=int(etf_params["rebalance_interval"]),
+                initial_capital=float(payload.initial_capital),
+                start_date=payload.start_date,
+                end_date=payload.end_date,
+                symbols=etf_params["symbols"],
+                persist_as_pod=True,
+            )
+            res = run_multi_asset_rotation_backtest(
+                ma_req,
+                benchmark_code=payload.benchmark_code,
+                strategy_id_override=payload.strategy_id,
+                universe_id_override=payload.universe_id or etf_params["universe_id"],
+                oos_split_date=payload.oos_split_date,
+                risk_free_rate=float(payload.risk_free_rate),
+            )
+        elif not caps["can_run_backtest"]:
+            reason = caps["unsupported_reasons"].get("run_backtest") or (
+                f"策略 {payload.strategy_id}（形态：{caps['mode_label']}）暂不支持经统一回测入口直接运行"
+            )
+            raise ValueError(reason)
         elif payload.engine_type == "event_astock":
             res = run_event_backtest(payload)
         else:
             res = run_vectorized_backtest(payload)
+
+        kpis_out = res.get("kpis") or {}
+        degraded = list(res.get("degraded_warnings") or kpis_out.get("degraded_warnings") or [])
         return {
             "run_id": res["run_id"],
             "engine_type": res["engine_type"],
@@ -1252,8 +1364,10 @@ def api_run_backtest(payload: BacktestRunConfig) -> dict[str, Any]:
             "strategy_version": res["strategy_version"],
             "universe_id": res["universe_id"],
             "benchmark_code": res["benchmark_code"],
-            "kpis": res["kpis"],
+            "kpis": kpis_out,
             "equity_curve": res["equity_curve"],
+            "capabilities": caps,
+            "degraded_warnings": degraded,
         }
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -1269,6 +1383,8 @@ def api_list_backtests(
     engine_type: str | None = Query(default=None),
     limit: int = Query(default=50, ge=1, le=200),
 ) -> dict[str, Any]:
+    from app.quant_studio.strategy_capabilities import resolve_strategy_capabilities_from_db
+
     conn = get_conn()
     try:
         where: list[str] = []
@@ -1284,10 +1400,25 @@ def api_list_backtests(
             f"SELECT * FROM quant_backtest_run_v1 {wsql} ORDER BY created_at DESC LIMIT ?",
             [*args, limit],
         ).fetchall()
+        caps_cache: dict[tuple[str, str, str], dict[str, Any]] = {}
         items = []
         for r in rows:
             d = dict(r)
-            d["kpis"] = json.loads(d.pop("kpi_json", "{}") or "{}")
+            kpis = json.loads(d.pop("kpi_json", "{}") or "{}")
+            d["kpis"] = kpis
+            sid = str(d.get("strategy_id") or "")
+            uid = str(d.get("universe_id") or "")
+            ptt = str(kpis.get("pod_track_type") or "")
+            ck = (sid, uid, ptt)
+            if ck not in caps_cache:
+                caps_cache[ck] = resolve_strategy_capabilities_from_db(
+                    sid,
+                    universe_id=uid or None,
+                    kpis=kpis,
+                    engine_type=str(d.get("engine_type") or "") or None,
+                    conn=conn,
+                )
+            d["capabilities"] = caps_cache[ck]
             items.append(d)
         return {"count": len(items), "items": items}
     finally:
@@ -1298,6 +1429,7 @@ def api_list_backtests(
 def api_get_backtest_detail(run_id: str) -> dict[str, Any]:
     import polars as pl
     from app.quant_studio.adaptive_eval import ensure_adaptive_eval_on_detail
+    from app.quant_studio.strategy_capabilities import resolve_strategy_capabilities_from_db
 
     meta, run_dir = _load_run_meta_and_dir(run_id)
     eq_path = run_dir / "equity.parquet"
@@ -1305,6 +1437,12 @@ def api_get_backtest_detail(run_id: str) -> dict[str, Any]:
     meta["equity_curve"] = eq_df.to_dicts() if eq_df is not None else []
     if eq_df is not None:
         meta = ensure_adaptive_eval_on_detail(meta, eq_df)
+    meta["capabilities"] = resolve_strategy_capabilities_from_db(
+        str(meta.get("strategy_id") or ""),
+        universe_id=str(meta.get("universe_id") or "") or None,
+        kpis=meta.get("kpis") if isinstance(meta.get("kpis"), dict) else None,
+        engine_type=str(meta.get("engine_type") or "") or None,
+    )
     return meta
 
 
@@ -1402,7 +1540,21 @@ def api_get_trial_ledger(
 
 @router.get("/backtests/{run_id}/brinson")
 def api_get_backtest_brinson(run_id: str) -> dict[str, Any]:
+    from app.quant_studio.strategy_capabilities import resolve_strategy_capabilities_from_db
+
     meta, _ = _load_run_meta_and_dir(run_id)
+    caps = resolve_strategy_capabilities_from_db(
+        str(meta.get("strategy_id") or ""),
+        universe_id=str(meta.get("universe_id") or "") or None,
+        kpis=meta.get("kpis") if isinstance(meta.get("kpis"), dict) else None,
+        engine_type=str(meta.get("engine_type") or "") or None,
+    )
+    if not caps["can_stock_attribution"]:
+        raise HTTPException(
+            status_code=422,
+            detail=caps["unsupported_reasons"].get("stock_attribution")
+            or f"该策略形态（{caps['mode_label']}）不含个股持仓，不适用 Brinson 行业归因",
+        )
     try:
         return compute_run_brinson_attribution(
             run_id,
@@ -1418,7 +1570,21 @@ def api_get_backtest_brinson(run_id: str) -> dict[str, Any]:
 
 @router.get("/backtests/{run_id}/capacity")
 def api_get_backtest_capacity(run_id: str) -> dict[str, Any]:
+    from app.quant_studio.strategy_capabilities import resolve_strategy_capabilities_from_db
+
     meta, _ = _load_run_meta_and_dir(run_id)
+    caps = resolve_strategy_capabilities_from_db(
+        str(meta.get("strategy_id") or ""),
+        universe_id=str(meta.get("universe_id") or "") or None,
+        kpis=meta.get("kpis") if isinstance(meta.get("kpis"), dict) else None,
+        engine_type=str(meta.get("engine_type") or "") or None,
+    )
+    if not caps["can_stock_attribution"]:
+        raise HTTPException(
+            status_code=422,
+            detail=caps["unsupported_reasons"].get("stock_attribution")
+            or f"该策略形态（{caps['mode_label']}）不含个股持仓，不适用单股容量测算",
+        )
     kpis = meta.get("kpis") or {}
     ann_ret = float(kpis.get("annual_return") or 0.0)
     ann_exc = float(kpis.get("annual_excess_return") or 0.0)
@@ -1705,7 +1871,21 @@ class CpcvRequest(BaseModel):
 
 @router.get("/backtests/{run_id}/barra-attribution")
 def api_get_backtest_barra_attribution(run_id: str) -> dict[str, Any]:
+    from app.quant_studio.strategy_capabilities import resolve_strategy_capabilities_from_db
+
     meta, _ = _load_run_meta_and_dir(run_id)
+    caps = resolve_strategy_capabilities_from_db(
+        str(meta.get("strategy_id") or ""),
+        universe_id=str(meta.get("universe_id") or "") or None,
+        kpis=meta.get("kpis") if isinstance(meta.get("kpis"), dict) else None,
+        engine_type=str(meta.get("engine_type") or "") or None,
+    )
+    if not caps["can_stock_attribution"]:
+        raise HTTPException(
+            status_code=422,
+            detail=caps["unsupported_reasons"].get("stock_attribution")
+            or f"该策略形态（{caps['mode_label']}）不含个股持仓，不适用 Lite-Barra 单股风格归因",
+        )
     try:
         return compute_run_barra_attribution(
             run_id,

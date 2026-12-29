@@ -26,6 +26,7 @@ from app.quant_studio.config import QuantStudioConfig, get_quant_config
 from app.quant_studio.data_provider import QdcDuckDbPanelProvider
 from app.quant_studio.declarative_strategy import DeclarativeStrategy, DeclarativeStrategyConfig
 from app.quant_studio.overfit_basic import record_backtest_trial
+from app.quant_studio.strategy_capabilities import resolve_strategy_capabilities_from_db
 from app.quant_studio.strategy_registry import load_declarative_strategy
 
 MULTIPOD_SWEEP_ALLOWED_PARAMS: frozenset[str] = frozenset(
@@ -376,8 +377,8 @@ def run_2d_param_sweep(
         finally:
             conn.close()
         if row is not None:
-            skind = str(row["strategy_kind"] or "declarative")
-            if skind == "multi_pod":
+            caps = resolve_strategy_capabilities_from_db(sweep_cfg.strategy_id.strip())
+            if caps["execution_mode"] == "multi_pod":
                 return _run_multipod_2d_param_sweep(
                     sweep_cfg,
                     meta_json=str(row["source_metadata_json"] or "{}"),
@@ -385,10 +386,11 @@ def run_2d_param_sweep(
                     run_curves_override=run_curves_override,
                     benchmark_returns=benchmark_returns,
                 )
-            if skind != "declarative":
-                raise ValueError(
-                    f"策略 {sweep_cfg.strategy_id}（类型：{skind}）暂不支持 2D 参数热力图扫描；当前支持声明式选股策略与 Multi-Pod 多策略组合。"
+            if not caps["can_param_sweep"]:
+                reason = caps["unsupported_reasons"].get("param_sweep") or (
+                    f"策略 {sweep_cfg.strategy_id}（形态：{caps['mode_label']}）暂不支持 2D 参数热力图扫描；当前支持声明式选股策略与 Multi-Pod 多策略组合。"
                 )
+                raise ValueError(reason)
 
     strat = base_strategy or load_declarative_strategy(
         sweep_cfg.strategy_id, version=sweep_cfg.strategy_version

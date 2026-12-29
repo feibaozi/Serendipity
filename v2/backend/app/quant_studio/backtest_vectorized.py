@@ -7,6 +7,7 @@ Target weights emitted on trade day ``t`` are applied to earn returns on ``t -> 
 from __future__ import annotations
 
 import json
+import logging
 import math
 from pathlib import Path
 import sqlite3
@@ -26,6 +27,8 @@ from app.quant_studio.data_provider import QdcDuckDbPanelProvider
 from app.quant_studio.declarative_strategy import DeclarativeStrategy
 from app.quant_studio.overfit_basic import record_backtest_trial
 from app.quant_studio.strategy_registry import load_declarative_strategy, record_lineage_edge
+
+logger = logging.getLogger(__name__)
 
 
 class BacktestRunConfig(BaseModel):
@@ -111,7 +114,12 @@ def load_benchmark_returns(
                 if c is not None and float(c) > 0:
                     seen[str(td)] = float(c)
             closes = sorted(seen.items())
-        except Exception:
+        except Exception as exc:
+            logger.warning(
+                "[quant_studio.backtest_vectorized] failed to load benchmark %s from qdc_market.sqlite: %s",
+                benchmark_code,
+                exc,
+            )
             closes = []
         finally:
             if conn is not None:
@@ -136,7 +144,12 @@ def load_benchmark_returns(
                 con.close()
                 seen = {str(td): float(c) for td, c in rows if c is not None and float(c) > 0}
                 closes = sorted(seen.items())
-            except Exception:
+            except Exception as exc:
+                logger.warning(
+                    "[quant_studio.backtest_vectorized] failed to load benchmark %s from QDCData parquet: %s",
+                    benchmark_code,
+                    exc,
+                )
                 closes = []
 
     if len(closes) < 2:
@@ -276,7 +289,8 @@ def _compute_fifo_trade_stats(trades_df: pl.DataFrame) -> dict[str, Any]:
         try:
             parts = str(s)[:10].split("-")
             return _date(int(parts[0]), int(parts[1]), int(parts[2]))
-        except Exception:
+        except (ValueError, IndexError) as exc:
+            logger.warning("[quant_studio.backtest_vectorized] invalid trade_day %r in FIFO stats: %s", s, exc)
             return None
 
     has_comm = "commission" in trades_df.columns
@@ -771,8 +785,11 @@ def compute_backtest_kpis(
         kpis_out["historical_regime_scores"] = hrs
         kpis_out["era_slices"] = es
         kpis_out["scenario_portrait"] = sp
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("[quant_studio.backtest_vectorized] adaptive evaluation enrichment failed: %s", exc)
+        dw = list(kpis_out.get("degraded_warnings") or [])
+        dw.append(f"自适应评价块计算降级（{exc}）")
+        kpis_out["degraded_warnings"] = dw
 
     return kpis_out
 
@@ -1133,6 +1150,7 @@ def run_vectorized_backtest(
         }
     )
 
+    degraded_warnings: list[str] = []
     extreme_ret_days_flagged = 0
     if not sub_panel.is_empty() and "ret_1d" in sub_panel.columns:
         try:
@@ -1143,14 +1161,23 @@ def run_vectorized_backtest(
                     & (pl.col("ret_1d").abs() > 0.35)
                 ).height
             )
-        except Exception:
+        except Exception as exc:
+            logger.warning("[quant_studio.backtest_vectorized] extreme_ret_days scan degraded: %s", exc)
+            degraded_warnings.append(f"异常日收益统计降级（{exc}）")
             extreme_ret_days_flagged = 0
 
     regime_df: pl.DataFrame | None = None
     if trade_days:
         try:
             regime_df = prov.get_market_regime_series(start_date=trade_days[0], end_date=trade_days[-1])
-        except Exception:
+        except Exception as exc:
+            logger.warning(
+                "[quant_studio.backtest_vectorized] failed to load market regime series (%s..%s): %s",
+                trade_days[0],
+                trade_days[-1],
+                exc,
+            )
+            degraded_warnings.append(f"市场温度计五档序列读取降级，本次未生成微观市场环境切片（{exc}）")
             regime_df = None
 
     kpis = compute_backtest_kpis(
@@ -1168,6 +1195,12 @@ def run_vectorized_backtest(
             "universe_exit_bars_backfilled": 0,
         },
     )
+    if degraded_warnings:
+        prev_dw = list(kpis.get("degraded_warnings") or [])
+        for w in degraded_warnings:
+            if w not in prev_dw:
+                prev_dw.append(w)
+        kpis["degraded_warnings"] = prev_dw
     run_id = f"bt_vec_{uuid.uuid4().hex[:12]}"
     if persist:
         persist_backtest_run_artifacts(
@@ -1192,6 +1225,7 @@ def run_vectorized_backtest(
         "universe_id": universe_id,
         "benchmark_code": config.benchmark_code,
         "kpis": kpis,
+        "degraded_warnings": list(kpis.get("degraded_warnings") or []),
         "equity_curve": equity_df.to_dicts(),
         "equity_df": equity_df,
         "positions_df": positions_df,

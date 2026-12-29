@@ -8,6 +8,7 @@ cross-sectional t-stat, 95% confidence band, and Serendipity market-regime subgr
 from __future__ import annotations
 
 import math
+from pathlib import Path
 from typing import Any, Literal
 
 import duckdb
@@ -48,6 +49,28 @@ class EventStudyConfig(BaseModel):
     custom_events: list[dict[str, str]] | None = None
 
 
+def _select_event_parquets(
+    directory: Path,
+    start_date: str | None,
+    end_date: str | None,
+    *,
+    default_recent: int = 3,
+) -> list[Path]:
+    all_files = sorted(directory.glob("*.parquet"))
+    if not all_files:
+        return []
+    if start_date or end_date:
+        y0 = int(start_date[:4]) if start_date and len(start_date) >= 4 and start_date[:4].isdigit() else 1990
+        y1 = int(end_date[:4]) if end_date and len(end_date) >= 4 and end_date[:4].isdigit() else 2100
+        selected = [
+            p for p in all_files
+            if len(p.stem) >= 4 and p.stem[:4].isdigit() and y0 <= int(p.stem[:4]) <= y1
+        ]
+        if selected:
+            return selected
+    return all_files[-default_recent:]
+
+
 def load_events_from_qdc(
     event_source: str,
     *,
@@ -77,7 +100,7 @@ def load_events_from_qdc(
         df = pl.DataFrame(schema=schema)
         if event_source == "cn_lhb":
             d = qcfg.qdc_root / "cn_lhb" / "seat_detail" / "full"
-            files = sorted(d.glob("2026*.parquet")) or sorted(d.glob("*.parquet"))[-3:]
+            files = _select_event_parquets(d, start_date, end_date, default_recent=3)
             if files:
                 glob_list = "[" + ",".join(f"'{p.as_posix()}'" for p in files) + "]"
                 sql = f"""
@@ -94,7 +117,7 @@ def load_events_from_qdc(
                 df = pl.from_arrow(con.sql(sql).to_arrow_table())
         elif event_source == "cn_earnings_preann":
             d = qcfg.qdc_root / "cn_earnings" / "preann" / "full"
-            files = sorted(d.glob("2026*.parquet")) or sorted(d.glob("*.parquet"))[-2:]
+            files = _select_event_parquets(d, start_date, end_date, default_recent=2)
             if files:
                 glob_list = "[" + ",".join(f"'{p.as_posix()}'" for p in files) + "]"
                 sql = f"""

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 import json
+import logging
 import math
 from typing import Any, Mapping, Sequence
 import uuid
@@ -26,7 +27,10 @@ from app.quant_studio.data_provider import QdcDuckDbPanelProvider
 from app.quant_studio.execution_astock import AStockExecutionModel, PortfolioLedger, PositionLot
 from app.quant_studio.execution_multi_asset import ETFExecutionModel
 from app.quant_studio.ml_tabular import assert_ml_model_paper_eligible
+from app.quant_studio.strategy_capabilities import resolve_etf_rotation_params, resolve_strategy_capabilities
 from app.quant_studio.strategy_registry import get_strategy_detail, load_declarative_strategy, record_lineage_edge
+
+logger = logging.getLogger(__name__)
 
 
 def _is_etf_symbol(instrument_id: str) -> bool:
@@ -63,7 +67,8 @@ def _load_etf_day_slice(
     try:
         dt = date.fromisoformat(trade_day[:10])
         lookback_start = (dt - timedelta(days=20)).isoformat()
-    except Exception:
+    except ValueError as exc:
+        logger.warning("[quant_studio.paper_trading] invalid trade_day %r in _load_etf_day_slice: %s", trade_day, exc)
         lookback_start = trade_day
     files = _resolve_etf_parquet_files(qcfg, lookback_start, trade_day)
     if not files:
@@ -88,7 +93,8 @@ def _load_etf_day_slice(
                 {"syms": clean_syms},
             ).to_arrow_table()
         )
-    except Exception:
+    except Exception as exc:
+        logger.warning("[quant_studio.paper_trading] failed to load ETF day slice (%s): %s", trade_day, exc)
         return {}
     finally:
         con.close()
@@ -129,7 +135,8 @@ def _load_etf_adv_map(
     try:
         dt = date.fromisoformat(end_day[:10])
         start_d = (dt - timedelta(days=45)).isoformat()
-    except Exception:
+    except ValueError as exc:
+        logger.warning("[quant_studio.paper_trading] invalid end_day %r in _load_etf_adv_map: %s", end_day, exc)
         start_d = end_day
     files = _resolve_etf_parquet_files(qcfg, start_d, end_day)
     if not files:
@@ -151,7 +158,8 @@ def _load_etf_adv_map(
                 {"syms": clean_syms},
             ).to_arrow_table()
         )
-    except Exception:
+    except Exception as exc:
+        logger.warning("[quant_studio.paper_trading] failed to load ETF ADV map (%s): %s", end_day, exc)
         return {}
     finally:
         con.close()
@@ -185,7 +193,8 @@ def _generate_etf_rotation_intents(
     try:
         dt = date.fromisoformat(trade_day[:10])
         start_d = (dt - timedelta(days=max(90, lookback_days * 3))).isoformat()
-    except Exception:
+    except ValueError as exc:
+        logger.warning("[quant_studio.paper_trading] invalid trade_day %r in _generate_etf_rotation_intents: %s", trade_day, exc)
         start_d = trade_day
     files = _resolve_etf_parquet_files(qcfg, start_d, trade_day)
     if not files:
@@ -226,7 +235,8 @@ def _generate_etf_rotation_intents(
                     """
                 ).to_arrow_table()
             )
-    except Exception:
+    except Exception as exc:
+        logger.warning("[quant_studio.paper_trading] failed to generate ETF rotation intents (%s): %s", trade_day, exc)
         return []
     finally:
         con.close()
@@ -355,12 +365,14 @@ def _generate_multipod_paper_intents(
     try:
         dt = date.fromisoformat(trade_day[:10])
         decl_start = (dt - timedelta(days=420)).isoformat()
-    except Exception:
+    except ValueError as exc:
+        logger.warning("[quant_studio.paper_trading] invalid trade_day %r in _generate_multipod_paper_intents: %s", trade_day, exc)
         decl_start = None
 
     merged_weights: dict[str, float] = {}
     merged_reasons: dict[str, list[str]] = {}
     leg_summaries: list[dict[str, Any]] = []
+    degraded_warnings: list[str] = []
 
     for rid in run_ids:
         pod_w = float(active_weights.get(rid, 0.0))
@@ -408,7 +420,15 @@ def _generate_multipod_paper_intents(
                                     reason=f"multipod:{child_sid}({pod_w * 100:.1f}%×{dd_scale:.2f}x)",
                                 )
                             )
-            except Exception:
+            except Exception as exc:
+                logger.warning(
+                    "[quant_studio.paper_trading] failed to generate leg intents for %s@%s on %s: %s",
+                    child_sid,
+                    child_ver,
+                    trade_day,
+                    exc,
+                )
+                degraded_warnings.append(f"子策略 {child_sid} 信号生成降级（{exc}）")
                 leg_intents = []
 
         for it in leg_intents:
@@ -446,6 +466,7 @@ def _generate_multipod_paper_intents(
         "dd_control_enabled": dd_enabled,
         "legs": leg_summaries,
         "total_target_weight": round(sum(merged_weights.values()), 4),
+        "degraded_warnings": degraded_warnings,
     }
     return final_intents, alloc_meta
 
@@ -623,8 +644,8 @@ def enrich_pending_orders_exec_advice(
                     missing_etfs = [s for s in insts if s not in adv_map and _is_etf_symbol(s)]
                     if missing_etfs:
                         adv_map.update(_load_etf_adv_map(end_d, missing_etfs, qcfg))
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("[quant_studio.paper_trading] failed to enrich pending orders with 20D ADV: %s", exc)
 
     eq = max(float(latest_equity or 0.0), 1.0)
     out: list[dict[str, Any]] = []
@@ -1028,14 +1049,24 @@ def advance_paper_portfolio_eod(
 
     # Generate tomorrow's suggested rebalance orders (pending_next_day)
     tomorrow_intents: list[TargetIntent] = []
+    degraded_warnings: list[str] = []
     port_cfg: dict[str, Any] = json.loads(port.get("config_json") or "{}")
     if next_day_intents is not None:
         tomorrow_intents = list(next_day_intents)
     else:
         sid = str(port["strategy_id"])
         s_detail = get_strategy_detail(sid)
-        skind = str(s_detail.get("strategy_kind") or port_cfg.get("strategy_kind") or "declarative") if s_detail else str(port_cfg.get("strategy_kind") or "declarative")
-        if skind == "multi_pod" or sid.startswith("mp_") or str(port.get("universe_id") or "") == "MULTI_POD":
+        caps = (
+            s_detail.get("capabilities")
+            if (isinstance(s_detail, dict) and isinstance(s_detail.get("capabilities"), dict))
+            else resolve_strategy_capabilities(
+                strategy_kind=str(port_cfg.get("strategy_kind") or "declarative"),
+                strategy_id=sid,
+                universe_id=str(port.get("universe_id") or "") or None,
+            )
+        )
+        exec_mode = str(caps.get("execution_mode") or "declarative_stock")
+        if exec_mode == "multi_pod":
             hist_peak = max(
                 1.0,
                 float(peak_nav_row["max_nav"]) if (peak_nav_row and peak_nav_row["max_nav"] is not None) else 1.0,
@@ -1052,13 +1083,20 @@ def advance_paper_portfolio_eod(
             if alloc_meta:
                 port_cfg["strategy_kind"] = "multi_pod"
                 port_cfg["last_pod_allocation"] = alloc_meta
-        elif sid == "sys_multi_asset_etf" or str(port.get("universe_id") or "").startswith("ETF"):
+                if isinstance(alloc_meta.get("degraded_warnings"), list):
+                    degraded_warnings.extend(str(w) for w in alloc_meta["degraded_warnings"])
+        elif exec_mode == "multi_asset_etf":
+            etf_params = resolve_etf_rotation_params(sid)
             tomorrow_intents = _generate_etf_rotation_intents(
                 trade_day=trade_day,
                 qcfg=qcfg,
-                top_k=int(port_cfg.get("top_k") or 5),
-                lookback_days=int(port_cfg.get("lookback_days") or 20),
-                symbols=port_cfg.get("symbols") if isinstance(port_cfg.get("symbols"), list) else None,
+                top_k=int(port_cfg.get("top_k") or etf_params["top_k"]),
+                lookback_days=int(port_cfg.get("lookback_days") or etf_params["lookback_days"]),
+                symbols=(
+                    port_cfg.get("symbols")
+                    if isinstance(port_cfg.get("symbols"), list)
+                    else etf_params["symbols"]
+                ),
                 reason_prefix=f"etf_rot:{sid}",
             )
         else:
@@ -1069,13 +1107,21 @@ def advance_paper_portfolio_eod(
                 # Bounded lookback window for fast EOD signal generation
                 try:
                     decl_start = (date.fromisoformat(trade_day[:10]) - timedelta(days=420)).isoformat()
-                except Exception:
+                except ValueError as exc:
+                    logger.warning("[quant_studio.paper_trading] invalid trade_day %r for declarative lookback: %s", trade_day, exc)
                     decl_start = None
                 all_intents, _ = strat.generate_all_intents(prov, start_date=decl_start, end_date=trade_day)
                 if all_intents:
                     last_sig_day = max(it.trade_day for it in all_intents)
                     tomorrow_intents = [it for it in all_intents if it.trade_day == last_sig_day]
-            except Exception:
+            except Exception as exc:
+                logger.warning(
+                    "[quant_studio.paper_trading] failed to generate next-day intents for %s on %s: %s",
+                    sid,
+                    trade_day,
+                    exc,
+                )
+                degraded_warnings.append(f"次日调仓信号生成降级（{exc}）")
                 tomorrow_intents = []
 
     now = utc_now_iso()
@@ -1269,4 +1315,5 @@ def advance_paper_portfolio_eod(
         "benchmark_nav": round(bench_nav, 6),
         "implementation_shortfall_bps": is_bps,
         "holding_count": len(ledger.positions),
+        "degraded_warnings": degraded_warnings,
     }

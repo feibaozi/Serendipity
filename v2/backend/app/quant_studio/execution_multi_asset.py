@@ -10,6 +10,7 @@ Implements Q1A ``ExecutionModel`` contracts for:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import logging
 import math
 from typing import Any, Literal, Mapping, Sequence
 
@@ -27,6 +28,8 @@ from app.quant_studio.contracts import (
     TargetIntent,
 )
 from app.quant_studio.execution_astock import PortfolioLedger, PositionLot
+
+logger = logging.getLogger(__name__)
 
 
 FUTURES_MULTIPLIERS: dict[str, float] = {
@@ -446,6 +449,7 @@ def _persist_hetero_pod_run(
     curve_rows: list[dict[str, Any]],
     kpis: dict[str, Any],
     qcfg: QuantStudioConfig,
+    degraded_warnings: list[str] | None = None,
 ) -> str | None:
     """Persist standardized equity.parquet & quant_backtest_run_v1 metadata for Multi-Pod composition."""
     if not curve_rows:
@@ -505,8 +509,15 @@ def _persist_hetero_pod_run(
             conn.commit()
         finally:
             conn.close()
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning(
+            "[quant_studio.execution_multi_asset] failed to persist hetero pod run %s (%s): %s",
+            pod_run_id,
+            strategy_id,
+            exc,
+        )
+        if degraded_warnings is not None:
+            degraded_warnings.append(f"多资产子策略回测元数据落库降级（{exc}）")
     return pod_run_id
 
 
@@ -524,7 +535,7 @@ def _load_multi_asset_panel(asset_class: str, qcfg: QuantStudioConfig, start_dat
         ]
         files = selected or all_files[-5:]
     else:
-        files = sorted(sub_dir.glob("2026*.parquet")) or all_files[-3:]
+        files = all_files[-3:]
     glob_list = "[" + ",".join(f"'{p.as_posix()}'" for p in files) + "]"
     con = duckdb.connect(":memory:")
     try:
@@ -554,6 +565,11 @@ def run_multi_asset_rotation_backtest(
     *,
     quant_config: QuantStudioConfig | None = None,
     panel_override: pl.DataFrame | None = None,
+    benchmark_code: str = "000300.XSHG",
+    strategy_id_override: str | None = None,
+    universe_id_override: str | None = None,
+    oos_split_date: str | None = None,
+    risk_free_rate: float = 0.02,
 ) -> dict[str, Any]:
     """Run ETF momentum rotation or Convertible Bond low-price/momentum rotation."""
     qcfg = quant_config or get_quant_config()
@@ -640,54 +656,140 @@ def run_multi_asset_rotation_backtest(
         eq = ledger.mark_to_market(closes)
         curve.append({"trade_day": td, "nav": round(eq / float(req.initial_capital), 6), "positions": len(ledger.positions)})
 
-    navs = np.array([c["nav"] for c in curve], dtype=np.float64)
-    rets = np.diff(navs) / np.maximum(navs[:-1], 1e-12) if len(navs) >= 2 else np.array([0.0])
-    total_ret = float(navs[-1] - 1.0) if len(navs) else 0.0
-    ann_ret = float(navs[-1] ** (252.0 / max(1, len(navs))) - 1.0) if len(navs) and navs[-1] > 0 else 0.0
-    vol = float(np.std(rets, ddof=1) * math.sqrt(252.0)) if len(rets) >= 2 else 0.0
-    max_dd = float(np.min(navs / np.maximum.accumulate(navs) - 1.0)) if len(navs) else 0.0
+    from app.quant_studio.backtest_vectorized import compute_backtest_kpis, load_benchmark_returns
+    from app.quant_studio.data_provider import QdcDuckDbPanelProvider
 
-    ma_sharpe = round((ann_ret / vol) if vol > 1e-12 else 0.0, 4)
-    ma_kpis = {
-        "total_return": round(total_ret, 6),
-        "annual_return": round(ann_ret, 6),
-        "sharpe": ma_sharpe,
-        "sharpe_annual": ma_sharpe,
-        "max_drawdown": round(max_dd, 6),
-        "total_trades": total_trades,
-        "trading_days": len(days),
-    }
+    degraded_warnings: list[str] = []
+    bench_ret_map = load_benchmark_returns(benchmark_code, days, config=qcfg) if days else {}
+    bench_nav = 1.0
+    peak_nav = 1.0
+    prev_nav = 1.0
+    eq_rows: list[dict[str, Any]] = []
+    for idx, c in enumerate(curve):
+        td = str(c["trade_day"])
+        nav_v = float(c["nav"])
+        d_ret = (nav_v / prev_nav - 1.0) if (idx > 0 and prev_nav > 1e-12) else 0.0
+        prev_nav = nav_v
+        b_ret = float(bench_ret_map.get(td, 0.0))
+        bench_nav *= 1.0 + b_ret
+        peak_nav = max(peak_nav, nav_v)
+        dd_v = (nav_v / peak_nav - 1.0) if peak_nav > 1e-12 else 0.0
+        eq_rows.append(
+            {
+                "trade_day": td,
+                "equity": round(float(req.initial_capital) * nav_v, 2),
+                "cash": 0.0,
+                "nav": round(nav_v, 6),
+                "benchmark_nav": round(bench_nav, 6),
+                "excess_nav": round(nav_v / max(bench_nav, 1e-12), 6),
+                "daily_return": round(d_ret, 6),
+                "benchmark_return": round(b_ret, 6),
+                "drawdown": round(dd_v, 6),
+                "turnover": 0.0,
+                "gross_exposure": 0.95 if int(c.get("positions") or 0) > 0 else 0.0,
+                "holding_count": int(c.get("positions") or 0),
+                "positions": int(c.get("positions") or 0),
+            }
+        )
+
+    eq_df = pl.DataFrame(eq_rows) if eq_rows else pl.DataFrame(schema={"trade_day": pl.Utf8, "nav": pl.Float64})
+    empty_trades = pl.DataFrame(
+        schema={
+            "trade_day": pl.Utf8,
+            "instrument_id": pl.Utf8,
+            "side": pl.Utf8,
+            "filled_qty": pl.Float64,
+            "fill_price": pl.Float64,
+        }
+    )
+    empty_blocked = pl.DataFrame(schema={"trade_day": pl.Utf8, "instrument_id": pl.Utf8, "reason": pl.Utf8})
+
+    regime_df: pl.DataFrame | None = None
+    if days:
+        try:
+            prov = QdcDuckDbPanelProvider(qcfg)
+            rdf = prov.get_market_regime_series(start_date=days[0], end_date=days[-1])
+            if rdf is not None and not rdf.is_empty():
+                regime_df = rdf
+        except Exception as exc:
+            logger.warning(
+                "[quant_studio.execution_multi_asset] failed to load market regime series (%s..%s): %s",
+                days[0],
+                days[-1],
+                exc,
+            )
+            degraded_warnings.append(f"市场温度计五档序列读取降级，本次未生成微观市场环境切片（{exc}）")
+            regime_df = None
+
+    std_kpis = compute_backtest_kpis(
+        eq_df,
+        empty_trades,
+        empty_blocked,
+        initial_capital=float(req.initial_capital),
+        risk_free_rate=float(risk_free_rate),
+        strategy_profile="multi_asset",
+        oos_split_date=oos_split_date,
+        regime_df=regime_df,
+    )
+    pod_track = "multi_asset_etf" if req.asset_class == "cn_etf" else "multi_asset_cb"
+    eff_strategy_id = (strategy_id_override or f"sys_{pod_track}").strip()
+    eff_universe_id = (
+        universe_id_override or ("ETF_POOL" if req.asset_class == "cn_etf" else "CB_POOL")
+    ).strip()
+
+    ma_kpis: dict[str, Any] = dict(std_kpis)
+    ma_kpis["sharpe"] = float(std_kpis.get("sharpe_annual") or 0.0)
+    ma_kpis["total_trades"] = total_trades
+    ma_kpis["trading_days"] = len(days)
+    ma_kpis["pod_track_type"] = pod_track
+    ma_kpis["asset_class"] = req.asset_class
+    ma_kpis["top_k"] = int(req.top_k)
+    ma_kpis["lookback_days"] = int(req.lookback_days)
+    ma_kpis["rebalance_interval"] = int(req.rebalance_interval)
+    if req.symbols:
+        ma_kpis["symbols"] = list(req.symbols)
+    if degraded_warnings:
+        prev_w = ma_kpis.get("degraded_warnings")
+        merged_w = list(prev_w) if isinstance(prev_w, list) else []
+        for w in degraded_warnings:
+            if w not in merged_w:
+                merged_w.append(w)
+        ma_kpis["degraded_warnings"] = merged_w
+
     pod_run_id: str | None = None
-    if req.persist_as_pod and curve:
+    if req.persist_as_pod and eq_rows:
         import uuid
         pod_id = f"bt_ma_{req.asset_class}_{uuid.uuid4().hex[:8]}"
-        pod_track = "multi_asset_etf" if req.asset_class == "cn_etf" else "multi_asset_cb"
-        eq_rows = [
-            {"trade_day": c["trade_day"], "nav": float(c["nav"]), "benchmark_nav": 1.0}
-            for c in curve
-        ]
         pod_run_id = _persist_hetero_pod_run(
             pod_run_id=pod_id,
-            strategy_id=f"sys_{pod_track}",
+            strategy_id=eff_strategy_id,
             strategy_name="ETF 动量轮动子策略" if req.asset_class == "cn_etf" else "可转债双低轮动子策略",
             pod_track_type=pod_track,
             asset_scope=req.asset_class,
-            universe_id="ETF_POOL" if req.asset_class == "cn_etf" else "CB_POOL",
-            benchmark_code="000300.XSHG",
+            universe_id=eff_universe_id,
+            benchmark_code=benchmark_code,
             curve_rows=eq_rows,
             kpis=ma_kpis,
             qcfg=qcfg,
+            degraded_warnings=degraded_warnings,
         )
 
     return {
         "asset_class": req.asset_class,
+        "run_id": pod_run_id,
         "pod_run_id": pod_run_id,
-        "engine_type": "multi_asset_etf" if req.asset_class == "cn_etf" else "multi_asset_cb",
+        "engine_type": pod_track,
+        "strategy_id": eff_strategy_id,
+        "strategy_version": "v1",
+        "universe_id": eff_universe_id,
+        "benchmark_code": benchmark_code,
         "stamp_duty_paid": round(total_stamp_duty, 6),
         "lot_size": 100 if req.asset_class == "cn_etf" else 10,
         "t_plus_0": req.asset_class == "cn_cb",
         "kpis": ma_kpis,
         "curve": curve,
+        "equity_curve": eq_rows,
+        "degraded_warnings": list(ma_kpis.get("degraded_warnings") or degraded_warnings),
     }
 
 
@@ -700,7 +802,7 @@ def _load_futures_series(variety: str, qcfg: QuantStudioConfig, start_date: str,
     y1 = int(end_date[:4]) if end_date and end_date[:4].isdigit() else 2100
     files = [p for p in all_files if p.stem[:4].isdigit() and y0 <= int(p.stem[:4]) <= y1]
     if not files:
-        files = sorted(bars_dir.glob("2026*.parquet")) or all_files[-2:]
+        files = all_files[-2:]
     if not files:
         raise FileNotFoundError(f"No futures bars parquet under {bars_dir}")
     glob_list = "[" + ",".join(f"'{p.as_posix()}'" for p in files) + "]"

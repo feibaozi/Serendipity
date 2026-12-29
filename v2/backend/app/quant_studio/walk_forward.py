@@ -26,6 +26,7 @@ from app.quant_studio.contracts import classify_sample_adequacy
 from app.quant_studio.data_provider import QdcDuckDbPanelProvider
 from app.quant_studio.declarative_strategy import DeclarativeStrategy, DeclarativeStrategyConfig
 from app.quant_studio.param_sweep import MULTIPOD_SWEEP_ALLOWED_PARAMS, _apply_dot_param
+from app.quant_studio.strategy_capabilities import resolve_strategy_capabilities_from_db
 from app.quant_studio.strategy_registry import load_declarative_strategy
 
 
@@ -274,8 +275,8 @@ def run_walk_forward(
         finally:
             conn.close()
         if row is not None:
-            skind = str(row["strategy_kind"] or "declarative")
-            if skind == "multi_pod":
+            caps = resolve_strategy_capabilities_from_db(wf_cfg.strategy_id.strip())
+            if caps["execution_mode"] == "multi_pod":
                 return _run_multipod_walk_forward(
                     wf_cfg,
                     meta_json=str(row["source_metadata_json"] or "{}"),
@@ -283,10 +284,11 @@ def run_walk_forward(
                     run_curves_override=run_curves_override,
                     benchmark_returns=benchmark_returns,
                 )
-            if skind != "declarative":
-                raise ValueError(
-                    f"策略 {wf_cfg.strategy_id}（类型：{skind}）暂不支持 Walk-Forward 滚动验证；当前支持声明式选股策略与 Multi-Pod 组合。"
+            if not caps["can_walk_forward"]:
+                reason = caps["unsupported_reasons"].get("walk_forward") or (
+                    f"策略 {wf_cfg.strategy_id}（形态：{caps['mode_label']}）暂不支持 Walk-Forward 滚动验证；当前支持声明式选股策略与 Multi-Pod 组合。"
                 )
+                raise ValueError(reason)
 
     strat = base_strategy or load_declarative_strategy(
         wf_cfg.strategy_id, version=wf_cfg.strategy_version

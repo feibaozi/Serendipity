@@ -35,7 +35,8 @@ def compute_options_iv_timing(
             if source == "index"
             else qcfg.qdc_root / "cn_opt_etf_1d" / "bars" / "full"
         )
-        files = sorted(sub_dir.glob("2026*.parquet")) or sorted(sub_dir.glob("*.parquet"))[-2:]
+        all_files = sorted(sub_dir.glob("*.parquet"))
+        files = all_files[-2:]
         if not files:
             raise FileNotFoundError(f"No options parquet files under {sub_dir}")
         glob_list = "[" + ",".join(f"'{p.as_posix()}'" for p in files) + "]"

@@ -11,6 +11,7 @@ Daily simulation loop (zero lookahead):
 """
 from __future__ import annotations
 
+import logging
 import math
 from typing import Any, Mapping, Sequence
 import uuid
@@ -34,6 +35,8 @@ from app.quant_studio.execution_astock import (
     PortfolioLedger,
 )
 from app.quant_studio.strategy_registry import load_declarative_strategy
+
+logger = logging.getLogger(__name__)
 
 
 def load_corporate_actions(
@@ -75,7 +78,13 @@ def load_corporate_actions(
               AND CAST(ex_date AS VARCHAR) <= '{end_date}'
             """
         ).fetchall()
-    except Exception:
+    except Exception as exc:
+        logger.warning(
+            "[quant_studio.backtest_event] failed to load corporate actions (%s..%s): %s",
+            start_date,
+            end_date,
+            exc,
+        )
         return {}
     finally:
         con.close()
@@ -149,7 +158,12 @@ def _load_etf_parking_returns_ro(
         ).fetchall()
         seen = {str(td): float(c) for td, c in rows if c is not None and float(c) > 0}
         closes = sorted(seen.items())
-    except Exception:
+    except Exception as exc:
+        logger.warning(
+            "[quant_studio.backtest_event] failed to load ETF cash-parking returns for %s: %s",
+            symbol,
+            exc,
+        )
         return {}
     finally:
         con.close()
@@ -284,6 +298,7 @@ def run_event_backtest(
     else:
         sub_panel = panel.filter(pl.col("instrument_id").is_in(list(touched_insts))) if touched_insts else panel.head(0)
 
+    degraded_warnings: list[str] = []
     if not sub_panel.is_empty() and "ret_1d" in sub_panel.columns:
         try:
             data_sanity_audit["extreme_ret_days_flagged"] = int(
@@ -293,7 +308,9 @@ def run_event_backtest(
                     & (pl.col("ret_1d").abs() > 0.35)
                 ).height
             )
-        except Exception:
+        except Exception as exc:
+            logger.warning("[quant_studio.backtest_event] extreme_ret_days scan degraded: %s", exc)
+            degraded_warnings.append(f"异常日收益统计降级（{exc}）")
             data_sanity_audit["extreme_ret_days_flagged"] = 0
 
     # Attach backward-looking 20d ADV & daily volatility for square-root market impact
@@ -692,7 +709,14 @@ def run_event_backtest(
     if trade_days:
         try:
             regime_df = prov.get_market_regime_series(start_date=trade_days[0], end_date=trade_days[-1])
-        except Exception:
+        except Exception as exc:
+            logger.warning(
+                "[quant_studio.backtest_event] failed to load market regime series (%s..%s): %s",
+                trade_days[0],
+                trade_days[-1],
+                exc,
+            )
+            degraded_warnings.append(f"市场温度计五档序列读取降级，本次未生成微观市场环境切片（{exc}）")
             regime_df = None
 
     kpis = compute_backtest_kpis(
@@ -707,6 +731,12 @@ def run_event_backtest(
         data_sanity_audit=data_sanity_audit,
         cash_parking_yuan=total_cash_parking_yuan,
     )
+    if degraded_warnings:
+        prev_dw = list(kpis.get("degraded_warnings") or [])
+        for w in degraded_warnings:
+            if w not in prev_dw:
+                prev_dw.append(w)
+        kpis["degraded_warnings"] = prev_dw
     run_id = f"bt_evt_{uuid.uuid4().hex[:12]}"
     if persist:
         persist_backtest_run_artifacts(
@@ -731,6 +761,7 @@ def run_event_backtest(
         "universe_id": universe_id,
         "benchmark_code": config.benchmark_code,
         "kpis": kpis,
+        "degraded_warnings": list(kpis.get("degraded_warnings") or []),
         "equity_curve": equity_df.to_dicts(),
         "equity_df": equity_df,
         "positions_df": positions_df,

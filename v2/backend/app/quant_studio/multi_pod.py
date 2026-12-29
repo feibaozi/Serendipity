@@ -10,6 +10,7 @@ Combines 2..10 independent backtest runs (pods):
 from __future__ import annotations
 
 import json
+import logging
 import math
 from typing import Any, Literal, Mapping
 import uuid
@@ -24,6 +25,8 @@ from app.quant_studio.config import QuantStudioConfig, get_quant_config, utc_now
 from app.quant_studio.contracts import classify_sample_adequacy
 from app.quant_studio.multipod_bandit import run_causal_multipod_bandit
 from app.quant_studio.optimizer_hrp import solve_risk_parity
+
+logger = logging.getLogger(__name__)
 
 
 class MultiPodConfig(BaseModel):
@@ -473,13 +476,21 @@ def _persist_multipod_backtest_run(
     )
     empty_blocked = pl.DataFrame(schema={"trade_day": pl.Utf8, "instrument_id": pl.Utf8, "reason": pl.Utf8})
 
+    degraded_warnings: list[str] = []
     regime_df: pl.DataFrame | None = None
     try:
         prov = QdcDuckDbPanelProvider(qcfg)
-        rdf = prov.load_market_regime(days[0], days[-1])
+        rdf = prov.get_market_regime_series(start_date=days[0], end_date=days[-1])
         if rdf is not None and not rdf.is_empty():
             regime_df = rdf
-    except Exception:
+    except Exception as exc:
+        logger.warning(
+            "[quant_studio.multi_pod] failed to load market regime series (%s..%s): %s",
+            days[0],
+            days[-1],
+            exc,
+        )
+        degraded_warnings.append(f"市场温度计五档序列读取降级，本次未生成微观市场环境切片（{exc}）")
         regime_df = None
 
     eff_profile = "multi_asset" if strategy_profile == "auto" else strategy_profile
@@ -525,15 +536,37 @@ def _persist_multipod_backtest_run(
         trial_audit = record_backtest_trial(
             strategy_family_id=strategy_id,
             run_id=run_id,
-            sharpe_observed=float(std_kpis.get("sharpe_annual") or 0.0),
+            trial_kind="backtest",
+            params={
+                "multipod_id": multipod_id,
+                "allocation_method": cfg.allocation_method,
+                "rebalance_mode": cfg.rebalance_mode,
+                "dd_control_enabled": bool(cfg.dd_control_enabled),
+                "run_ids": list(cfg.run_ids),
+            },
+            sharpe_annual=float(std_kpis.get("sharpe_annual") or 0.0),
             returns_skew=float(std_kpis.get("returns_skew") or 0.0),
             returns_kurtosis=float(std_kpis.get("returns_kurtosis") or 3.0),
-            n_obs=int(len(days)),
+            trading_days=int(len(days)),
             meta={"engine_type": "multi_pod", "multipod_id": multipod_id, "allocation_method": cfg.allocation_method},
         )
         std_kpis["trial_audit"] = trial_audit
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning(
+            "[quant_studio.multi_pod] failed to record backtest trial for %s (%s): %s",
+            strategy_id,
+            run_id,
+            exc,
+        )
+        degraded_warnings.append(f"多重检验账本写入降级（{exc}）")
+
+    if degraded_warnings:
+        prev_warn = std_kpis.get("degraded_warnings")
+        merged_warn = list(prev_warn) if isinstance(prev_warn, list) else []
+        for w in degraded_warnings:
+            if w not in merged_warn:
+                merged_warn.append(w)
+        std_kpis["degraded_warnings"] = merged_warn
 
     conn = get_conn()
     try:
@@ -586,6 +619,7 @@ def _persist_multipod_backtest_run(
         "trading_days": len(days),
         "kpis": std_kpis,
         "equity_curve": eq_rows,
+        "degraded_warnings": list(std_kpis.get("degraded_warnings") or []),
     }
 
 
