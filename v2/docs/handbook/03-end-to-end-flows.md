@@ -138,15 +138,15 @@ flowchart LR
     LEFT["左翼主观投研与盘面总控<br/>(自选池/题材快检/领域/东财板块/冻结情报)"] -.->|"一键导池 + 冻结情报→BL 草案(人工审批)"| QS1["Tab 1-2 · 5 入口因子中心、固化体检与一键赛马<br/>(4角色分层/0-LLM固化档案/一键6组体检+全库赛马/183维正交/极值跳1m分时)"]
     LAKE --> QS1
     QS1 -.->|"点击极值样本→盘面总控1m分时 (←保活退回)"| LEFT
-    QS1 -->|"排座次 + factor_gates + 因果合成"| QS2["Tab 3 · 策略构建器与4分组精选库<br/>(5合1因果择时/CVXPY·HRP·BL·SDK·ML·CUDA DL·DFL/Multi-Pod因果滚动)"]
-    QS2 -->|"TargetIntent / bt_mp_* 镜像"| QS3["Tab 4-5 · 双引擎回测、Adaptive Verdict v2 与历史剧本档案馆<br/>(核心/卫星双轨评价/9+3剧本通关单与反向选将/精选组合互补雷达/DSR·CPCV·Lite-Barra)"]
-    QS2 -->|"冻结版本"| QS4["Tab 6 · 手工盘后模拟盘<br/>(Implementation Shortfall + 拆单建议与止损预警线)"]
+    QS1 -->|"排座次 + factor_gates + 因果合成"| QS2["Tab 3 · 策略构建器与4分组精选库<br/>(5形态统一capabilities / 5合1因果择时 / CVXPY·HRP·BL·SDK·ML·CUDA DL·DFL / Multi-Pod因果滚动)"]
+    QS2 -->|"TargetIntent / multi_asset_etf / bt_mp_* 统一回测"| QS3["Tab 4-5 · 双引擎回测、Adaptive Verdict v2 与历史剧本档案馆<br/>(核心/卫星双轨评价 / 9+3剧本通关单与反向选将 / Multi-Pod 2D扫参·WF·CPCV / 实证DSR·Lite-Barra)"]
+    QS2 -->|"冻结版本"| QS4["Tab 6 · 手工盘后模拟盘<br/>(支持单策略与Multi-Pod混合股票+ETF·ETF免印花税 / Implementation Shortfall / 拆单与止损预警)"]
     QS4 -.->|"纯前端剪贴板卡片"| OBS["Obsidian 个人知识库"]
     QS1 -.->|"ADR-05/16 单向只读: 8 风格风口 + 因果 HMM 双印证 + 模拟盘快览"| LEFT
 ```
 
 **已通与边界核实**：
-- **已通**：`Q1A–Q6F` + `O1` + `E3/E7` + `QU1–QU4` + `QD1–QD4` + `QR1–QR6` + `QF1–QF6` + Multi-Pod 双向入库/Tab 4·5 统一回测直连 + `AE1–AE5`（含 `ed8d878` 精修）全部完成后端（**`102`** 路由 / 20 张 `quant_*` 表）与前端全 6 Tab（全 SVG `0 <canvas>`）闭环：含 **26 个开箱 PIT 因子**（8 风格 + 6 独门 + 12 经典，四类角色分层与 0-LLM 入库固化档案）、一键 6 组黄金对照与全库赛马、`cn_factor_daily` 183 维正交照妖镜与 `1m` 分时跳转、排座次+`factor_gates` 排雷双槽、5 合 1 因果择时、Multi-Pod 因果月末滚动与 Tab 4/5 统一回测、以及 **Adaptive Verdict v2 双轨评价 + A 股 9+3 历史剧本档案馆（正反向选将与一键定向回测）**；`quant_lake/pit_panels/` 已覆盖 **`2017–2026` 10 年 `2,424` 交易日（`10,879,828` 行 / `1.96 GB`）**；统一副驾网关接入 DPAPI UI 凭证；严守零自动下单、自动调度关闭与 ADR-05 主观总分零污染。
+- **已通**：`Q1A–Q6F` + `O1` + `E3/E7` + `QU1–QU4` + `QD1–QD4` + `QR1–QR6` + `QF1–QF6` + Multi-Pod 全栈对齐（因果滚动回测、Tab 5 原生 2D 扫参 & Walk-Forward & CPCV、Tab 6 股票+ETF 混合盘后模拟盘与 AI 投委会复盘）+ 实证方差 DSR（下限 `0.08`）+ `AE1–AE5` + **`QH1–QH4` 防返工加固（`strategy_capabilities.py` 5 形态单一事实源、`multi_asset_etf` 统一回测/预览、`useLatestAsync.ts` 防竞态、6 核心模块 `degraded_warnings` 透明降级与 AST 反静默门禁）**全部完成后端（**`102`** 路由 / 20 张 `quant_*` 表）与前端全 6 Tab（全 SVG `0 <canvas>`）闭环；`quant_lake/pit_panels/` 已覆盖 **`2017–2026` 10 年 `2,424` 交易日（`10,879,828` 行 / `1.96 GB`）**；统一副驾网关接入 DPAPI UI 凭证；严守零自动下单、自动调度关闭与 ADR-05 主观总分零污染。
 - **边界**：任意 `< 250` 交易日的窄窗口实验仍受 ADR-19 `Sample-Adequacy Guard` 门禁保护（禁短样本 ML/DL/DFL 直上模拟盘）；真模型副驾调用必须由用户显式勾选 `confirm_paid_llm=true` 触发。
 
 ---

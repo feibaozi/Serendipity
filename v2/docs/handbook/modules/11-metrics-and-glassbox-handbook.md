@@ -298,9 +298,9 @@
 ### 5.4 单因子检验、未来函数安检门与防过拟合审计（ADR-18 / ADR-19）
 - **未来函数安检门（截断微扰测试）**：将输入面板在 $T_0$ 截断（或对 $t > T_0$ 注入随机扰动）重算 $t \le T_0$ 的因子值，若 $\max |f_{\text{full}} - f_{\text{trunc}}| > 10^{-9}$ 直接红牌拦截禁止注册；
 - **单因子统计**：计算截面 Spearman `RankIC`、年化 `RankICIR`、Newey-West HAC 调整 $t$ 值（修正自相关高估显著性）、5/10 组分层净值与换手成本衰减；
-- **多重检验防过拟合**：所有实验强制写入不可删 `quant_trial_ledger_v1`，配合 **DSR（Deflated Sharpe Ratio）**、**CPCV（Combinatorial Purged Cross-Validation）** 与 **PBO（过拟合概率）** 检验策略是否只是“试出来的运气”；
-- **A 股高保真撮合红线**：强制 T+1、100 股整手、真实涨跌停与一字板拦截、停牌顺延、除权分红送转、参与率上限、平方根市场冲击、最低 5 元佣金 + 印花税；有效交易日 `< 250` 时强制挂 ADR-19 `short_sample_prototype` 阻断短样本 ML/DL/DFL 直上模拟盘。
-- **源码位置**：[factor_auditor.py](../../../backend/app/quant_studio/factor_auditor.py) · [factor_evaluator.py](../../../backend/app/quant_studio/factor_evaluator.py) · [execution_astock.py](../../../backend/app/quant_studio/execution_astock.py) · [overfit_cpcv.py](../../../backend/app/quant_studio/overfit_cpcv.py)
+- **多重检验防过拟合**：所有实验强制写入不可删 `quant_trial_ledger_v1`，配合 **DSR（Deflated Sharpe Ratio）**、**CPCV（Combinatorial Purged Cross-Validation）** 与 **PBO（过拟合概率）** 检验策略是否只是“试出来的运气”；其中 `overfit_basic.py` 采用同策略族在 `quant_trial_ledger_v1` 中历史试参夏普的**实证离散度**（下限 `0.08`，避免早期静态 `0.50` 下限对低波动稳健 Multi-Pod 组合造成假阳性惩罚），并支持 `GET /api/v2/quant/trials/{strategy_id}?run_id=` 只读动态重算当前选中运行的 DSR 而不篡改不可删账本；`overfit_cpcv.py` 同步兼容旧版仅含 `nav` 列的 `equity.parquet`（如多资产 ETF 轮动运行）；
+- **A 股高保真撮合红线**：强制 T+1、100 股整手、真实涨跌停与一字板拦截、停牌顺延、除权分红送转、参与率上限、平方根市场冲击、最低 5 元佣金 + 印花税（Multi-Pod 混合盘后模拟盘对 ETF 标的自动豁免印花税并补充 ETF 20 日 ADV 拆单建议）；有效交易日 `< 250` 时强制挂 ADR-19 `short_sample_prototype` 阻断短样本 ML/DL/DFL 直上模拟盘。
+- **源码位置**：[factor_auditor.py](../../../backend/app/quant_studio/factor_auditor.py) · [factor_evaluator.py](../../../backend/app/quant_studio/factor_evaluator.py) · [execution_astock.py](../../../backend/app/quant_studio/execution_astock.py) · [overfit_basic.py](../../../backend/app/quant_studio/overfit_basic.py) · [overfit_cpcv.py](../../../backend/app/quant_studio/overfit_cpcv.py)
 
 ### 5.5 0-LLM 确定性双层体检结论卡与传统基础因子换皮豁免（`QU1–QU4`）
 - **① 定位与口径**：纯前端确定性规则引擎（`llm_calls = 0`、零后端写库、不篡改任何正式评分），覆盖 Tab 2（单因子 + 183 维正交）、Tab 4（回测 + 容量/受阻/试参 DSR）、Tab 5（CPCV/PBO + 参数高原 + Barra/Brinson 归因）与 Tab 6（模拟盘 Shortfall 执行偏差），每页均提供顶部红/黄/绿/灰综合结论卡（可展开完整玻璃箱阈值对照表）与 KPI 内联参考区间标尺 `<MetricBenchmarkBadge />`。
