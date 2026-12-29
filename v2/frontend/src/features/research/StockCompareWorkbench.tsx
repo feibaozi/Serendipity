@@ -9,6 +9,7 @@ import {
 } from '../../api/compare';
 import {
   fetchStockCompare,
+  type CompareAdjust,
   type CompareBuiltinPreset,
   type CompareCatalogData,
   type CompareFreq,
@@ -57,7 +58,7 @@ function readInitialFromUrl(): {
     .filter((s) => /\d{6}/.test(s));
   const freqRaw = sp.get('freq');
   const freq =
-    freqRaw && ['1d', '1w', '1M', '1m', '5m'].includes(freqRaw)
+    freqRaw && ['1d', '1w', '1M', '1m', '5m', '15m', '30m', '60m'].includes(freqRaw)
       ? (freqRaw as CompareFreq)
       : undefined;
   return {
@@ -91,9 +92,9 @@ export default function StockCompareWorkbench({
     return DEFAULT_COMPARE_SYMBOLS;
   });
 
-  const [windowDays, setWindowDays] = useState<number>(initialCompareState?.windowDays ?? 60);
+  const [windowDays, setWindowDays] = useState<number>(initialCompareState?.windowDays ?? 120);
   const [presetWindow, setPresetWindow] = useState<ComparePresetWindow | null>(
-    initialCompareState?.presetWindow ?? null,
+    initialCompareState?.presetWindow !== undefined ? initialCompareState.presetWindow : '6m',
   );
   const [startDate, setStartDate] = useState<string>(
     initialCompareState?.startDate ?? urlInit.startDate ?? '',
@@ -107,6 +108,9 @@ export default function StockCompareWorkbench({
   const [intradayDate, setIntradayDate] = useState<string>(
     initialCompareState?.intradayDate ?? urlInit.intradayDate ?? '',
   );
+  const [intradayDays, setIntradayDays] = useState<number>(
+    initialCompareState?.intradayDays ?? 1,
+  );
   const [mainMode, setMainMode] = useState<CompareMainMode>(
     initialCompareState?.mainMode ?? 'pct_return',
   );
@@ -114,7 +118,7 @@ export default function StockCompareWorkbench({
   const [benchmark, setBenchmark] = useState<string>(
     initialCompareState?.benchmark ?? urlInit.benchmark ?? '000300.XSHG',
   );
-  const [adjust, setAdjust] = useState<'hfq' | 'raw'>('hfq');
+  const [adjust, setAdjust] = useState<CompareAdjust>('qfq');
   const [selectedMetrics, setSelectedMetrics] = useState<string[]>(() =>
     initialCompareState?.metrics ? [...initialCompareState.metrics] : [...DEFAULT_CLEAN_METRICS],
   );
@@ -142,6 +146,7 @@ export default function StockCompareWorkbench({
     if (initialCompareState.startDate !== undefined) setStartDate(initialCompareState.startDate || '');
     if (initialCompareState.endDate !== undefined) setEndDate(initialCompareState.endDate || '');
     if (initialCompareState.intradayDate !== undefined) setIntradayDate(initialCompareState.intradayDate || '');
+    if (initialCompareState.intradayDays !== undefined) setIntradayDays(initialCompareState.intradayDays);
     if (initialCompareState.benchmark) setBenchmark(initialCompareState.benchmark);
     if (initialCompareState.mainMode) setMainMode(initialCompareState.mainMode);
   }, [initialCompareState]);
@@ -200,7 +205,8 @@ export default function StockCompareWorkbench({
       start_date: startDate || null,
       end_date: endDate || null,
       freq,
-      intraday_date: (freq === '1m' || freq === '5m') && intradayDate ? intradayDate : null,
+      intraday_date: freq === '1m' && intradayDate ? intradayDate : null,
+      intraday_days: freq === '1m' ? intradayDays : 1,
       benchmark,
       adjust,
       metrics: selectedMetrics,
@@ -214,7 +220,7 @@ export default function StockCompareWorkbench({
           return;
         }
         setData(res.data);
-        if ((freq === '1m' || freq === '5m') && !intradayDate && res.data.intraday_date) {
+        if (freq === '1m' && !intradayDate && res.data.intraday_date) {
           setIntradayDate(res.data.intraday_date);
         }
       })
@@ -229,7 +235,7 @@ export default function StockCompareWorkbench({
     return () => {
       active = false;
     };
-  }, [symbolsKey, windowDays, presetWindow, startDate, endDate, freq, intradayDate, benchmark, adjust, metricsKey]);
+  }, [symbolsKey, windowDays, presetWindow, startDate, endDate, freq, intradayDate, intradayDays, benchmark, adjust, metricsKey]);
 
   const assets = data?.assets ?? data?.stocks ?? [];
 
@@ -343,7 +349,7 @@ export default function StockCompareWorkbench({
     if (typeof cfg.benchmark === 'string') setBenchmark(cfg.benchmark);
     if (typeof cfg.freq === 'string') setFreq(cfg.freq as CompareFreq);
     if (typeof cfg.window_days === 'number') setWindowDays(cfg.window_days);
-    if (typeof cfg.adjust === 'string' && (cfg.adjust === 'hfq' || cfg.adjust === 'raw')) {
+    if (typeof cfg.adjust === 'string' && (cfg.adjust === 'qfq' || cfg.adjust === 'hfq' || cfg.adjust === 'raw')) {
       setAdjust(cfg.adjust);
     }
     setPinnedOverlayKey(null);
@@ -455,7 +461,7 @@ export default function StockCompareWorkbench({
           onHoverSymbol={setHoveredSymbol}
         />
 
-        {/* Full-Timeframe, Custom Date Range, Line Mode, Benchmark & Adjust Strip */}
+        {/* Full-Timeframe, Custom Date Range, Adjust & Benchmark Strip */}
         <CompareControlStrip
           windowDays={windowDays}
           presetWindow={presetWindow}
@@ -463,6 +469,7 @@ export default function StockCompareWorkbench({
           endDate={endDate}
           freq={freq}
           intradayDate={intradayDate}
+          intradayDays={intradayDays}
           mainMode={mainMode}
           logScale={logScale}
           benchmark={benchmark}
@@ -484,7 +491,14 @@ export default function StockCompareWorkbench({
             setStartDate(s);
             setEndDate(e);
           }}
-          onChangeFreq={setFreq}
+          onChangeFreq={(nextFreq) => {
+            setFreq(nextFreq);
+            if (nextFreq !== '1m') setIntradayDays(1);
+          }}
+          onSelectIntradayQuick={(days) => {
+            setFreq('1m');
+            setIntradayDays(days);
+          }}
           onChangeIntradayDate={setIntradayDate}
           onChangeMainMode={setMainMode}
           onToggleLogScale={() => setLogScale((v) => !v)}
@@ -525,14 +539,16 @@ export default function StockCompareWorkbench({
         </div>
       )}
 
-      {/* Main Synced Chart (with Top-8 banner, Pinned Right-Axis Overlay & Macro Anchors) */}
+      {/* Main Synced K-Line / Grid / Classic Chart */}
       <CompareMainChart
         data={data}
         symbols={symbols}
         visibleSet={visibleSet}
         mainMode={mainMode}
+        onChangeMainMode={setMainMode}
         logScale={logScale}
         isDark={isDark}
+        loading={loading}
         hoveredSymbol={hoveredSymbol}
         pinnedOverlayMetric={pinnedOverlayMetric}
         activeMacroAnchors={activeMacroAnchors}

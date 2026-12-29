@@ -125,7 +125,9 @@ function SubChartCard({
         ? null
         : new ResizeObserver((entries) => {
             const rect = entries[0]?.contentRect;
-            if (rect && rect.width > 0) chart.resize();
+            if (rect && rect.width > 0 && !chart.isDisposed()) {
+              chart.resize({ width: Math.floor(rect.width), height: Math.floor(rect.height) });
+            }
           });
     ro?.observe(host);
 
@@ -296,7 +298,9 @@ function CorrelationHeatmapCard({
         ? null
         : new ResizeObserver((entries) => {
             const rect = entries[0]?.contentRect;
-            if (rect && rect.width > 0) chart.resize();
+            if (rect && rect.width > 0 && !chart.isDisposed()) {
+              chart.resize({ width: Math.floor(rect.width), height: Math.floor(rect.height) });
+            }
           });
     ro?.observe(host);
 
@@ -420,7 +424,9 @@ function CollapsibleRadarCard({
         ? null
         : new ResizeObserver((entries) => {
             const rect = entries[0]?.contentRect;
-            if (rect && rect.width > 0) chart.resize();
+            if (rect && rect.width > 0 && !chart.isDisposed()) {
+              chart.resize({ width: Math.floor(rect.width), height: Math.floor(rect.height) });
+            }
           });
     ro?.observe(host);
 
@@ -492,19 +498,26 @@ export function CompareSubChartStack({
 
   return (
     <div className="space-y-3" data-testid="compare-subchart-stack">
-      {subMetrics.map((metric) => (
-        <SubChartCard
-          key={metric.key}
-          metric={metric}
-          dates={data.dates}
-          visibleAssets={visibleAssets}
-          colorMap={colorMap}
-          seriesMap={data.timeseries?.[metric.key] || {}}
-          isDark={isDark}
-          onPinToMain={() => onPinToMain(metric.key)}
-          onRemove={() => onRemoveMetric(metric.key)}
-        />
-      ))}
+      {subMetrics.length > 0 && (
+        <div
+          className="grid grid-cols-1 min-[1100px]:grid-cols-2 gap-3 compare-sub-grid"
+          data-testid="compare-subchart-grid"
+        >
+          {subMetrics.map((metric) => (
+            <SubChartCard
+              key={metric.key}
+              metric={metric}
+              dates={data.dates}
+              visibleAssets={visibleAssets}
+              colorMap={colorMap}
+              seriesMap={data.timeseries?.[metric.key] || {}}
+              isDark={isDark}
+              onPinToMain={() => onPinToMain(metric.key)}
+              onRemove={() => onRemoveMetric(metric.key)}
+            />
+          ))}
+        </div>
+      )}
 
       {showCorrMatrix && data.correlation_matrix && (
         <CorrelationHeatmapCard

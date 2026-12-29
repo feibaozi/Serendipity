@@ -1083,8 +1083,9 @@ export function fetchStockPeerComps(
 /* ---------- Universal Multi-Asset Compare Engine (C1–C4) ---------- */
 
 export type CompareAssetType = 'stock' | 'index' | 'etf';
-export type CompareFreq = '1d' | '1w' | '1M' | '1m' | '5m';
-export type ComparePresetWindow = 'ytd' | '1y' | '3y';
+export type CompareFreq = '1d' | '1w' | '1M' | '1m' | '5m' | '15m' | '30m' | '60m';
+export type ComparePresetWindow = '6m' | '1y' | '3y' | '5y' | 'all' | 'ytd';
+export type CompareAdjust = 'qfq' | 'hfq' | 'raw';
 export type CompareMetricKind = 'timeseries' | 'snapshot' | 'matrix' | 'macro_anchor';
 
 export interface CompareCarryContext {
@@ -1093,6 +1094,7 @@ export interface CompareCarryContext {
   startDate?: string;
   endDate?: string;
   intradayDate?: string;
+  intradayDays?: number;
   benchmark?: string;
 }
 
@@ -1104,8 +1106,9 @@ export interface StockComparePayload {
   end_date?: string | null;
   freq?: CompareFreq;
   intraday_date?: string | null;
+  intraday_days?: number;
   benchmark?: string;
-  adjust?: 'hfq' | 'raw';
+  adjust?: CompareAdjust;
   as_of_date?: string | null;
   metrics?: string[];
   include_radar?: boolean;
@@ -1121,7 +1124,12 @@ export interface StockCompareItem {
   nav_series: Array<number | null>;
   excess_series: Array<number | null>;
   drawdown_series?: Array<number | null>;
+  open_series?: Array<number | null>;
+  high_series?: Array<number | null>;
+  low_series?: Array<number | null>;
   close_series?: Array<number | null>;
+  volume_series?: Array<number | null>;
+  amount_series?: Array<number | null>;
   ohlc_summary?: {
     start_close: number | null;
     end_close: number | null;
@@ -1179,6 +1187,7 @@ export interface StockCompareData {
   window_days: number;
   preset_window?: string | null;
   freq?: CompareFreq;
+  intraday_days?: number;
   start_date?: string | null;
   end_date?: string | null;
   intraday_date?: string | null;
@@ -1246,6 +1255,7 @@ export interface CompareCatalogData {
   builtin_presets: CompareBuiltinPreset[];
   index_packs: CompareIndexPack[];
   supported_freqs: CompareFreq[];
+  supported_adjusts?: CompareAdjust[];
   supported_windows: number[];
   supported_preset_windows: ComparePresetWindow[];
   contract: {

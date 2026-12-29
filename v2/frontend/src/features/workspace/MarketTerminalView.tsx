@@ -1,5 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import * as echarts from 'echarts';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Calendar,
@@ -26,9 +25,8 @@ import {
   type CockpitStatusData,
 } from '../../api/workspace';
 import {
-  ProChartFrame,
   ProMarketChart,
-  createProEChartsOption,
+  ProMultiKlineCompare,
   fmtPrice,
   getAssetPricePrecision,
   getDefaultRangeKey,
@@ -40,9 +38,7 @@ import {
   type ProIntradayRangeKey,
   type ProKlineBar,
 } from '../../components/charts/pro';
-import ChipProfileStrip from '../../components/charts/ChipProfileStrip';
 import { FluidTabs, MagicCard } from '../../components/ui';
-import { computeChipDistribution, type ChipBarInput } from '../../utils/chipDistribution';
 import { useTheme } from '../theme/ThemeProvider';
 import {
   fetchStockCompare,
@@ -51,11 +47,8 @@ import {
   type StockCompareData,
 } from '../../api/stocks';
 import {
-  TERMINAL_OVERLAY_COLORS,
   TerminalOverlayStatsStrip,
   TerminalOverlayToolbar,
-  type TerminalMultiLineMetric,
-  type TerminalOverlayMode,
 } from './TerminalOverlayControls';
 
 const MarketCapitalMatrix = lazy(() => import('./MarketCapitalMatrix'));
@@ -132,8 +125,6 @@ export default function MarketTerminalView({
   const [fitRangeOnLoad, setFitRangeOnLoad] = useState<boolean>(false);
   const [mainOverlay, setMainOverlay] = useState<MainOverlay>('ma');
   const [showChipPeak, setShowChipPeak] = useState<boolean>(true);
-  const [hoveredBarIdx, setHoveredBarIdx] = useState<number | null>(null);
-  const [chipScaleVersion, setChipScaleVersion] = useState<number>(0);
   const [techPane, setTechPane] = useState<TechPane>('macd');
   const [intradayMainOverlay, setIntradayMainOverlay] = useState<IntradayMainOverlay>('vwap');
   const [intradaySubPane, setIntradaySubPane] = useState<IntradaySubPane>('macd');
@@ -154,15 +145,10 @@ export default function MarketTerminalView({
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
-  // C5: Multi-index / ETF in-place overlay comparison state
+  // CK4: Multi-asset K-line overlay comparison state (unlimited stocks / indices / ETFs)
   const [overlaySymbols, setOverlaySymbols] = useState<string[]>([]);
-  const [overlayMode, setOverlayMode] = useState<TerminalOverlayMode>('multi_line');
-  const [overlayMetric, setOverlayMetric] = useState<TerminalMultiLineMetric>('pct_return');
   const [overlayData, setOverlayData] = useState<StockCompareData | null>(null);
   const [overlayLoading, setOverlayLoading] = useState<boolean>(false);
-
-  const chartHostRef = useRef<HTMLDivElement | null>(null);
-  const chartInstanceRef = useRef<echarts.ECharts | null>(null);
 
   // Sync external initialSymbol changes (e.g. clicking an index card on Overview Cockpit)
   useEffect(() => {
@@ -347,8 +333,17 @@ export default function MarketTerminalView({
   ]);
 
   const isIntraday = mode === '1m';
-  const compareFreq: CompareFreq =
-    mode === '1m' || mode === '5m' || mode === '1w' || mode === '1M' ? mode : '1d';
+  const compareFreq: CompareFreq = mode;
+  const overlayIntradayDays =
+    intradayRangeKey === '5D'
+      ? 5
+      : intradayRangeKey === '3D'
+        ? 3
+        : intradayRangeKey === '10D'
+          ? 10
+          : intradayRangeKey === '20D'
+            ? 20
+            : 1;
 
   // Fetch multi-symbol overlay comparison when >= 1 overlay symbol is active (0 LLM, read-only)
   const overlayKey = overlaySymbols.join(',');
@@ -364,10 +359,11 @@ export default function MarketTerminalView({
       symbols: allSyms,
       freq: compareFreq,
       window_days: compareFreq === '1d' ? 120 : 80,
-      end_date: compareFreq !== '1m' && compareFreq !== '5m' && replayDate ? replayDate : null,
-      intraday_date: compareFreq === '1m' || compareFreq === '5m' ? intradayDate || replayDate || null : null,
+      end_date: compareFreq !== '1m' && replayDate ? replayDate : null,
+      intraday_date: compareFreq === '1m' ? intradayDate || replayDate || null : null,
+      intraday_days: compareFreq === '1m' ? overlayIntradayDays : 1,
       benchmark: symbol,
-      adjust: 'hfq',
+      adjust: 'qfq',
       metrics: ['period_return_pct', 'excess_return_pct', 'max_drawdown_pct', 'amount_yuan'],
       include_radar: false,
     })
@@ -388,7 +384,7 @@ export default function MarketTerminalView({
     return () => {
       active = false;
     };
-  }, [symbol, overlayKey, compareFreq, isIntraday, replayDate, intradayDate]);
+  }, [symbol, overlayKey, compareFreq, overlayIntradayDays, replayDate, intradayDate]);
 
   const overlayNames = useMemo(() => {
     const m = new Map<string, string>();
@@ -489,726 +485,7 @@ export default function MarketTerminalView({
     });
   };
 
-  // Build ECharts SVG option
-  const chartOption = useMemo<echarts.EChartsOption | null>(() => {
-    const upColor = isDark ? '#f87171' : '#dc2626';
-    const downColor = isDark ? '#34d399' : '#059669';
-    const textMuted = isDark ? '#94a3b8' : '#64748b';
-    const gridLine = isDark ? 'rgba(148,163,184,0.12)' : 'rgba(15,23,42,0.08)';
-    const tooltipBg = isDark ? 'rgba(15,23,42,0.95)' : 'rgba(255,255,255,0.97)';
-    const tooltipText = isDark ? '#f8fafc' : '#0f172a';
-    const accentLine = isDark ? '#38bdf8' : '#0284c7';
-    const avgLineColor = '#f59e0b';
-
-    // Mode A: In-place multi-asset same-origin comparison (works for 1d/1w/1M and 1m/5m intraday)
-    if (overlaySymbols.length > 0 && overlayMode === 'multi_line' && overlayData && overlayData.dates.length > 0) {
-      const ovAssets = overlayData.assets ?? overlayData.stocks ?? [];
-      const seriesList: echarts.SeriesOption[] = ovAssets.map((a, idx) => {
-        const c = TERMINAL_OVERLAY_COLORS[idx % TERMINAL_OVERLAY_COLORS.length];
-        const sData =
-          overlayMetric === 'excess'
-            ? a.excess_series
-            : overlayMetric === 'drawdown'
-              ? (a.drawdown_series ?? [])
-              : (a.pct_return_series ?? a.nav_series.map((v) => (v == null ? null : Number((v - 100).toFixed(2)))));
-        return {
-          name: `${a.name} (${a.code6})`,
-          type: 'line',
-          data: sData,
-          showSymbol: false,
-          emphasis: { focus: 'series', lineStyle: { width: 3 } },
-          lineStyle: { color: c, width: a.symbol === symbol ? 2.6 : 1.9 },
-          itemStyle: { color: c },
-        };
-      });
-      return createProEChartsOption(
-        {
-          legend: {
-            type: 'scroll',
-            top: 4,
-            textStyle: { color: textMuted, fontSize: 11 },
-          },
-          grid: { left: 56, right: 24, top: 36, bottom: 44 },
-          xAxis: {
-            type: 'category',
-            data: overlayData.dates,
-            axisLine: { lineStyle: { color: gridLine } },
-            axisLabel: { color: textMuted, fontSize: 11 },
-          },
-          yAxis: {
-            type: 'value',
-            scale: true,
-            splitLine: { lineStyle: { color: gridLine } },
-            axisLabel: { color: textMuted, fontSize: 11, formatter: '{value}%' },
-          },
-          series: seriesList,
-        },
-        { isDark, enableZoom: true, showCrosshair: true },
-      );
-    }
-
-    if (isIntraday) {
-      const pts = intradayData?.points ?? [];
-      if (!pts.length) return null;
-      const times = pts.map((p) => p.time);
-      const closes = pts.map((p) => p.close);
-      const avgs = pts.map((p) => p.avg_price);
-      const preClose = intradayData?.pre_close ?? pts[0].close ?? 0;
-      const flowPts = intradayData?.intraday_flow?.points ?? [];
-      const hasFlowData = intradaySubPane === 'flow' && flowPts.length === pts.length;
-      const hasBroadEtfFlow = hasFlowData && flowPts.some((fp) => fp.cum_broad_etf_net != null);
-      const vols = pts.map((p, idx) => {
-        const prev = idx > 0 ? (pts[idx - 1].close ?? preClose) : preClose;
-        const c = p.close ?? prev;
-        return {
-          value: p.amount ?? p.volume ?? 0,
-          itemStyle: { color: c >= prev ? upColor : downColor },
-        };
-      });
-
-      // Symmetrical y-axis bounds around preClose for authentic brokerage look
-      const validPrices = closes.filter((v): v is number => v != null);
-      const maxDiff = Math.max(
-        ...validPrices.map((v) => Math.abs(v - preClose)),
-        preClose * 0.004,
-      );
-      const yMin = Number((preClose - maxDiff * 1.12).toFixed(3));
-      const yMax = Number((preClose + maxDiff * 1.12).toFixed(3));
-
-      const intradaySeries: echarts.SeriesOption[] = [
-        {
-          name: '分时价',
-          type: 'line',
-          data: closes,
-          showSymbol: false,
-          lineStyle: { color: accentLine, width: 1.8 },
-          areaStyle: {
-            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: isDark ? 'rgba(56,189,248,0.22)' : 'rgba(2,132,199,0.16)' },
-              { offset: 1, color: 'rgba(56,189,248,0.0)' },
-            ]),
-          },
-          markLine: {
-            silent: true,
-            symbol: 'none',
-            lineStyle: { type: 'dashed', color: textMuted, width: 1 },
-            label: {
-              formatter: `昨收 ${preClose.toFixed(2)}`,
-              color: textMuted,
-              fontSize: 10,
-            },
-            data: [{ yAxis: preClose }],
-          },
-        },
-      ];
-
-      if (intradayMainOverlay === 'vwap') {
-        intradaySeries.push({
-          name: '均价线',
-          type: 'line',
-          data: avgs,
-          showSymbol: false,
-          lineStyle: { color: avgLineColor, width: 1.3 },
-        });
-      } else if (intradayMainOverlay === 'boll') {
-        intradaySeries.push(
-          { name: 'BOLL中轨', type: 'line', data: pts.map((p) => p.boll_mid ?? null), showSymbol: false, lineStyle: { width: 1.2, color: '#f59e0b' } },
-          { name: 'BOLL上轨', type: 'line', data: pts.map((p) => p.boll_up ?? null), showSymbol: false, lineStyle: { width: 1.1, type: 'dashed', color: '#38bdf8' } },
-          { name: 'BOLL下轨', type: 'line', data: pts.map((p) => p.boll_dn ?? null), showSymbol: false, lineStyle: { width: 1.1, type: 'dashed', color: '#a855f7' } },
-        );
-      } else if (intradayMainOverlay === 'ma') {
-        intradaySeries.push(
-          { name: 'MA5', type: 'line', data: pts.map((p) => p.ma5 ?? null), showSymbol: false, lineStyle: { width: 1.1, color: '#f59e0b' } },
-          { name: 'MA10', type: 'line', data: pts.map((p) => p.ma10 ?? null), showSymbol: false, lineStyle: { width: 1.1, color: '#38bdf8' } },
-          { name: 'MA20', type: 'line', data: pts.map((p) => p.ma20 ?? null), showSymbol: false, lineStyle: { width: 1.1, color: '#a855f7' } },
-          { name: 'MA60', type: 'line', data: pts.map((p) => p.ma60 ?? null), showSymbol: false, lineStyle: { width: 1.1, color: '#ec4899' } },
-        );
-      }
-
-      if (intradaySubPane === 'vol') {
-        intradaySeries.push({
-          name: '成交额',
-          type: 'bar',
-          xAxisIndex: 1,
-          yAxisIndex: 2,
-          data: vols,
-        });
-      } else if (intradaySubPane === 'macd') {
-        intradaySeries.push(
-          {
-            name: 'MACD柱',
-            type: 'bar',
-            xAxisIndex: 1,
-            yAxisIndex: 2,
-            data: pts.map((p) => ({
-              value: p.macd_hist ?? 0,
-              itemStyle: { color: (p.macd_hist ?? 0) >= 0 ? upColor : downColor },
-            })),
-          },
-          { name: 'DIF', type: 'line', xAxisIndex: 1, yAxisIndex: 2, data: pts.map((p) => p.macd_dif ?? null), showSymbol: false, lineStyle: { width: 1.3, color: '#f59e0b' } },
-          { name: 'DEA', type: 'line', xAxisIndex: 1, yAxisIndex: 2, data: pts.map((p) => p.macd_dea ?? null), showSymbol: false, lineStyle: { width: 1.3, color: '#38bdf8' } },
-        );
-      } else if (intradaySubPane === 'kdj') {
-        intradaySeries.push(
-          { name: 'K', type: 'line', xAxisIndex: 1, yAxisIndex: 2, data: pts.map((p) => p.kdj_k ?? null), showSymbol: false, lineStyle: { width: 1.2, color: '#f59e0b' } },
-          { name: 'D', type: 'line', xAxisIndex: 1, yAxisIndex: 2, data: pts.map((p) => p.kdj_d ?? null), showSymbol: false, lineStyle: { width: 1.2, color: '#38bdf8' } },
-          { name: 'J', type: 'line', xAxisIndex: 1, yAxisIndex: 2, data: pts.map((p) => p.kdj_j ?? null), showSymbol: false, lineStyle: { width: 1.2, color: '#a855f7' } },
-        );
-      } else if (intradaySubPane === 'rsi') {
-        intradaySeries.push(
-          { name: 'RSI6', type: 'line', xAxisIndex: 1, yAxisIndex: 2, data: pts.map((p) => p.rsi6 ?? null), showSymbol: false, lineStyle: { width: 1.3, color: '#f59e0b' } },
-          { name: 'RSI12', type: 'line', xAxisIndex: 1, yAxisIndex: 2, data: pts.map((p) => p.rsi12 ?? null), showSymbol: false, lineStyle: { width: 1.2, color: '#38bdf8' } },
-          { name: 'RSI24', type: 'line', xAxisIndex: 1, yAxisIndex: 2, data: pts.map((p) => p.rsi24 ?? null), showSymbol: false, lineStyle: { width: 1.2, color: '#a855f7' } },
-        );
-      } else if (hasFlowData) {
-        intradaySeries.push(
-          {
-            name: '主力累计净买',
-            type: 'line',
-            xAxisIndex: 1,
-            yAxisIndex: 2,
-            data: flowPts.map((fp) => fp.cum_main_net),
-            showSymbol: false,
-            lineStyle: { width: 2, color: upColor },
-          },
-          {
-            name: '超大单累计',
-            type: 'line',
-            xAxisIndex: 1,
-            yAxisIndex: 2,
-            data: flowPts.map((fp) => fp.cum_mega_net),
-            showSymbol: false,
-            lineStyle: { width: 1.3, type: 'dashed', color: '#f59e0b' },
-          },
-          {
-            name: '小单累计',
-            type: 'line',
-            xAxisIndex: 1,
-            yAxisIndex: 2,
-            data: flowPts.map((fp) => fp.cum_small_net),
-            showSymbol: false,
-            lineStyle: { width: 1.2, type: 'dotted', color: '#38bdf8' },
-          },
-        );
-        if (hasBroadEtfFlow) {
-          intradaySeries.push({
-            name: '宽基ETF护盘流',
-            type: 'line',
-            xAxisIndex: 1,
-            yAxisIndex: 2,
-            data: flowPts.map((fp) => fp.cum_broad_etf_net),
-            showSymbol: false,
-            lineStyle: { width: 1.8, color: '#10b981' },
-          });
-        }
-      }
-
-      return {
-        animation: false,
-        tooltip: {
-          trigger: 'axis',
-          axisPointer: { type: 'cross' },
-          backgroundColor: tooltipBg,
-          borderColor: gridLine,
-          textStyle: { color: tooltipText, fontSize: 12 },
-          formatter: (params: unknown) => {
-            const list = Array.isArray(params) ? params : [];
-            if (!list.length) return '';
-            const idx = (list[0] as { dataIndex?: number }).dataIndex ?? 0;
-            const pt = pts[idx];
-            if (!pt) return '';
-            const pctStr = fmtPct(pt.pct_chg);
-            const pctClr = (pt.pct_chg ?? 0) >= 0 ? upColor : downColor;
-            const lines = [
-              `<div style="font-weight:700;margin-bottom:4px">${intradayData?.trade_date || ''} ${pt.time}</div>`,
-              `<div>现价：<b>${pt.close?.toFixed(3) ?? '--'}</b> <span style="color:${pctClr};font-weight:700">${pctStr}</span></div>`,
-              `<div>均价：<b style="color:${avgLineColor}">${pt.avg_price?.toFixed(3) ?? '--'}</b> · 区间额：<b>${fmtAmountPlain(pt.amount)}</b></div>`,
-            ];
-            if (intradaySubPane === 'macd') {
-              lines.push(
-                `<div style="margin-top:3px">MACD：DIF <b>${pt.macd_dif?.toFixed(3) ?? '--'}</b> · DEA <b>${pt.macd_dea?.toFixed(3) ?? '--'}</b> · 柱 <b>${pt.macd_hist?.toFixed(3) ?? '--'}</b></div>`,
-              );
-            } else if (intradaySubPane === 'kdj') {
-              lines.push(
-                `<div style="margin-top:3px">KDJ：K <b>${pt.kdj_k?.toFixed(1) ?? '--'}</b> · D <b>${pt.kdj_d?.toFixed(1) ?? '--'}</b> · J <b>${pt.kdj_j?.toFixed(1) ?? '--'}</b></div>`,
-              );
-            } else if (intradaySubPane === 'rsi') {
-              lines.push(
-                `<div style="margin-top:3px">RSI：6 <b>${pt.rsi6?.toFixed(1) ?? '--'}</b> · 12 <b>${pt.rsi12?.toFixed(1) ?? '--'}</b> · 24 <b>${pt.rsi24?.toFixed(1) ?? '--'}</b></div>`,
-              );
-            } else if (hasFlowData && flowPts[idx]) {
-              const fp = flowPts[idx];
-              lines.push(
-                `<div style="margin-top:3px">主力累计：<b style="color:${(fp.cum_main_net ?? 0) >= 0 ? upColor : downColor}">${fmtYuan(fp.cum_main_net)}</b> · 超大单 <b>${fmtYuan(fp.cum_mega_net)}</b></div>`,
-              );
-              if (fp.cum_broad_etf_net != null) {
-                lines.push(
-                  `<div>宽基ETF护盘流：<b style="color:#10b981">${fmtYuan(fp.cum_broad_etf_net)}</b></div>`,
-                );
-              }
-            }
-            return lines.join('');
-          },
-        },
-        axisPointer: { link: [{ xAxisIndex: 'all' }] },
-        grid: [
-          { left: 62, right: 56, top: 18, height: '58%' },
-          { left: 62, right: 56, top: '69%', height: '24%' },
-        ],
-        xAxis: [
-          {
-            type: 'category',
-            data: times,
-            boundaryGap: false,
-            axisLine: { lineStyle: { color: gridLine } },
-            axisLabel: { color: textMuted, fontSize: 11 },
-          },
-          {
-            type: 'category',
-            gridIndex: 1,
-            data: times,
-            boundaryGap: false,
-            axisLine: { lineStyle: { color: gridLine } },
-            axisLabel: { show: false },
-          },
-        ],
-        yAxis: [
-          {
-            type: 'value',
-            min: yMin,
-            max: yMax,
-            splitLine: { lineStyle: { color: gridLine } },
-            axisLabel: {
-              color: textMuted,
-              fontSize: 11,
-              formatter: (v: number) => v.toFixed(2),
-            },
-          },
-          {
-            type: 'value',
-            min: yMin,
-            max: yMax,
-            position: 'right',
-            splitLine: { show: false },
-            axisLabel: {
-              fontSize: 11,
-              color: (v?: string | number) => {
-                const n = Number(v);
-                return n > preClose ? upColor : n < preClose ? downColor : textMuted;
-              },
-              formatter: (v: number) =>
-                preClose > 0 ? `${(((v - preClose) / preClose) * 100).toFixed(2)}%` : '',
-            },
-          },
-          {
-            type: 'value',
-            gridIndex: 1,
-            scale: intradaySubPane !== 'vol',
-            splitNumber: 2,
-            splitLine: { lineStyle: { color: gridLine } },
-            axisLabel: {
-              color: textMuted,
-              fontSize: 10,
-              formatter: (v: number) =>
-                intradaySubPane === 'vol'
-                  ? fmtAmountPlain(v)
-                  : intradaySubPane === 'flow'
-                    ? fmtYuan(v)
-                    : v.toFixed(1),
-            },
-          },
-        ],
-        series: intradaySeries,
-      };
-    }
-
-    // Multi-timeframe K-line mode (15m / 30m / 60m / 1d / 1w / 1M)
-    const bars = barsData?.bars ?? [];
-    if (!bars.length) return null;
-    const days = bars.map((b) => b.trade_day);
-    const ohlc = bars.map((b) => [b.open, b.close, b.low, b.high]);
-    const hasOverlay = Boolean(barsData?.overlay && (barsData?.overlay_series?.length ?? 0) > 0);
-    const overlayByDay = new Map<string, number | null>(
-      (barsData?.overlay_series ?? []).map((p) => [p.trade_day, p.value]),
-    );
-    const overlayValues = days.map((d) => overlayByDay.get(d.slice(0, 10)) ?? null);
-
-    const grids = hasOverlay
-      ? [
-          { left: 62, right: 24, top: 18, height: '44%' },
-          { left: 62, right: 24, top: '53%', height: '16%' },
-          { left: 62, right: 24, top: '74%', height: '16%' },
-        ]
-      : [
-          { left: 62, right: 24, top: 18, height: '58%' },
-          { left: 62, right: 24, top: '69%', height: '20%' },
-        ];
-
-    const xAxes: echarts.XAXisComponentOption[] = [
-      {
-        type: 'category',
-        data: days,
-        axisLine: { lineStyle: { color: gridLine } },
-        axisLabel: { color: textMuted, fontSize: 11 },
-      },
-      {
-        type: 'category',
-        gridIndex: 1,
-        data: days,
-        axisLine: { lineStyle: { color: gridLine } },
-        axisLabel: { show: !hasOverlay, color: textMuted, fontSize: 10 },
-      },
-    ];
-    if (hasOverlay) {
-      xAxes.push({
-        type: 'category',
-        gridIndex: 2,
-        data: days,
-        axisLine: { lineStyle: { color: gridLine } },
-        axisLabel: { color: textMuted, fontSize: 10 },
-      });
-    }
-
-    const yAxes: echarts.YAXisComponentOption[] = [
-      {
-        type: 'value',
-        scale: true,
-        splitLine: { lineStyle: { color: gridLine } },
-        axisLabel: { color: textMuted, fontSize: 11 },
-      },
-      {
-        type: 'value',
-        gridIndex: 1,
-        scale: techPane !== 'vol',
-        splitNumber: 2,
-        splitLine: { lineStyle: { color: gridLine } },
-        axisLabel: {
-          color: textMuted,
-          fontSize: 10,
-          formatter: (v: number) => (techPane === 'vol' ? fmtAmountPlain(v) : v.toFixed(1)),
-        },
-      },
-    ];
-    if (hasOverlay) {
-      const ovUnit = barsData?.overlay?.unit;
-      yAxes.push({
-        type: 'value',
-        gridIndex: 2,
-        scale: true,
-        splitNumber: 2,
-        splitLine: { lineStyle: { color: gridLine } },
-        axisLabel: {
-          color: textMuted,
-          fontSize: 10,
-          formatter: (v: number) =>
-            ovUnit === 'yuan' ? fmtYuan(v) : ovUnit === '%' ? `${v.toFixed(0)}%` : String(v),
-        },
-      });
-    }
-
-    const series: echarts.SeriesOption[] = [
-      {
-        name: 'K线',
-        type: 'candlestick',
-        data: ohlc,
-        itemStyle: {
-          color: upColor,
-          color0: downColor,
-          borderColor: upColor,
-          borderColor0: downColor,
-        },
-      },
-    ];
-
-    if (mainOverlay === 'ma') {
-      series.push(
-        { name: 'MA5', type: 'line', data: bars.map((b) => b.ma5), showSymbol: false, lineStyle: { width: 1.2, color: '#f59e0b' } },
-        { name: 'MA10', type: 'line', data: bars.map((b) => b.ma10), showSymbol: false, lineStyle: { width: 1.2, color: '#38bdf8' } },
-        { name: 'MA20', type: 'line', data: bars.map((b) => b.ma20), showSymbol: false, lineStyle: { width: 1.2, color: '#a855f7' } },
-        { name: 'MA60', type: 'line', data: bars.map((b) => b.ma60), showSymbol: false, lineStyle: { width: 1.2, color: '#ec4899' } },
-      );
-    } else if (mainOverlay === 'boll') {
-      series.push(
-        { name: 'BOLL中轨', type: 'line', data: bars.map((b) => b.boll_mid), showSymbol: false, lineStyle: { width: 1.2, color: '#f59e0b' } },
-        { name: 'BOLL上轨', type: 'line', data: bars.map((b) => b.boll_up), showSymbol: false, lineStyle: { width: 1.1, type: 'dashed', color: '#38bdf8' } },
-        { name: 'BOLL下轨', type: 'line', data: bars.map((b) => b.boll_dn), showSymbol: false, lineStyle: { width: 1.1, type: 'dashed', color: '#a855f7' } },
-      );
-    }
-
-    if (techPane === 'vol') {
-      series.push({
-        name: '成交额',
-        type: 'bar',
-        xAxisIndex: 1,
-        yAxisIndex: 1,
-        data: bars.map((b) => ({
-          value: b.amount ?? b.volume ?? 0,
-          itemStyle: { color: (b.close ?? 0) >= (b.open ?? 0) ? upColor : downColor },
-        })),
-      });
-    } else if (techPane === 'macd') {
-      series.push(
-        {
-          name: 'MACD柱',
-          type: 'bar',
-          xAxisIndex: 1,
-          yAxisIndex: 1,
-          data: bars.map((b) => ({
-            value: b.macd_hist ?? 0,
-            itemStyle: { color: (b.macd_hist ?? 0) >= 0 ? upColor : downColor },
-          })),
-        },
-        { name: 'DIF', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: bars.map((b) => b.macd_dif), showSymbol: false, lineStyle: { width: 1.2, color: '#f59e0b' } },
-        { name: 'DEA', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: bars.map((b) => b.macd_dea), showSymbol: false, lineStyle: { width: 1.2, color: '#38bdf8' } },
-      );
-    } else if (techPane === 'kdj') {
-      series.push(
-        { name: 'K', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: bars.map((b) => b.kdj_k), showSymbol: false, lineStyle: { width: 1.2, color: '#f59e0b' } },
-        { name: 'D', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: bars.map((b) => b.kdj_d), showSymbol: false, lineStyle: { width: 1.2, color: '#38bdf8' } },
-        { name: 'J', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: bars.map((b) => b.kdj_j), showSymbol: false, lineStyle: { width: 1.2, color: '#a855f7' } },
-      );
-    } else if (techPane === 'rsi') {
-      series.push(
-        { name: 'RSI6', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: bars.map((b) => b.rsi6 ?? null), showSymbol: false, lineStyle: { width: 1.3, color: '#f59e0b' } },
-        { name: 'RSI12', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: bars.map((b) => b.rsi12 ?? null), showSymbol: false, lineStyle: { width: 1.2, color: '#38bdf8' } },
-        { name: 'RSI24', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: bars.map((b) => b.rsi24 ?? null), showSymbol: false, lineStyle: { width: 1.2, color: '#a855f7' } },
-      );
-    }
-
-    if (hasOverlay) {
-      const ovUnit = barsData?.overlay?.unit;
-      const isBarMetric = ovUnit === 'yuan' && (barsData?.overlay?.id?.includes('net') || barsData?.overlay?.id?.includes('inflow'));
-      series.push(
-        isBarMetric
-          ? {
-              name: barsData?.overlay?.label || '市场底盘',
-              type: 'bar',
-              xAxisIndex: 2,
-              yAxisIndex: 2,
-              data: overlayValues.map((v) => ({
-                value: v,
-                itemStyle: { color: (v ?? 0) >= 0 ? upColor : downColor },
-              })),
-            }
-          : {
-              name: barsData?.overlay?.label || '市场底盘',
-              type: 'line',
-              xAxisIndex: 2,
-              yAxisIndex: 2,
-              data: overlayValues,
-              showSymbol: false,
-              lineStyle: { width: 1.6, color: '#10b981' },
-              areaStyle: {
-                color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-                  { offset: 0, color: 'rgba(16,185,129,0.22)' },
-                  { offset: 1, color: 'rgba(16,185,129,0.02)' },
-                ]),
-              },
-            },
-      );
-    }
-
-    // Mode B: Main K-line + Right-axis percentage overlay lines for comparison symbols
-    const rightAxisOverlays =
-      overlaySymbols.length > 0 && overlayMode === 'kline_right_axis' && overlayData && overlayData.dates.length > 0
-        ? (overlayData.assets ?? overlayData.stocks ?? []).filter((a) => a.symbol !== symbol)
-        : [];
-    if (rightAxisOverlays.length > 0 && overlayData) {
-      const rightAxisIdx = yAxes.length;
-      yAxes.push({
-        type: 'value',
-        gridIndex: 0,
-        position: 'right',
-        scale: true,
-        splitLine: { show: false },
-        axisLabel: { color: textMuted, fontSize: 10, formatter: '{value}%' },
-      });
-      rightAxisOverlays.forEach((a, idx) => {
-        const c = TERMINAL_OVERLAY_COLORS[(idx + 1) % TERMINAL_OVERLAY_COLORS.length];
-        const pctArr = a.pct_return_series ?? [];
-        const byDay = new Map<string, number | null>();
-        overlayData.dates.forEach((d, i) => byDay.set(d.slice(0, 10), pctArr[i] ?? null));
-        series.push({
-          name: `[右轴] ${a.name}`,
-          type: 'line',
-          xAxisIndex: 0,
-          yAxisIndex: rightAxisIdx,
-          data: days.map((d) => byDay.get(d.slice(0, 10)) ?? null),
-          showSymbol: false,
-          lineStyle: { width: 1.6, color: c, type: 'dashed' },
-          itemStyle: { color: c },
-        });
-      });
-    }
-
-    return {
-      animation: false,
-      tooltip: {
-        trigger: 'axis',
-        axisPointer: { type: 'cross' },
-        backgroundColor: tooltipBg,
-        borderColor: gridLine,
-        textStyle: { color: tooltipText, fontSize: 12 },
-        formatter: (params: unknown) => {
-          const list = Array.isArray(params) ? params : [];
-          if (!list.length) return '';
-          const idx = (list[0] as { dataIndex?: number }).dataIndex ?? 0;
-          const b = bars[idx];
-          if (!b) return '';
-          const pctClr = (b.pct_chg ?? 0) >= 0 ? upColor : downColor;
-          const ovVal = overlayByDay.get(b.trade_day.slice(0, 10));
-          const ovLine =
-            hasOverlay && ovVal != null
-              ? `<div style="margin-top:3px;color:#10b981">${barsData?.overlay?.label}：<b>${
-                  barsData?.overlay?.unit === 'yuan'
-                    ? fmtYuan(ovVal)
-                    : barsData?.overlay?.unit === '%'
-                      ? `${ovVal.toFixed(2)}%`
-                      : ovVal
-                }</b></div>`
-              : '';
-          const drillHint =
-            mode === '1d'
-              ? '<div style="margin-top:4px;font-size:11px;opacity:0.75">💡 点击该日K柱，钻入当日 1 分钟分时回放</div>'
-              : '';
-          return [
-            `<div style="font-weight:700;margin-bottom:4px">${b.trade_day} · ${barsData?.name || symbol}</div>`,
-            `<div>开 <b>${b.open?.toFixed(2)}</b> · 高 <b>${b.high?.toFixed(2)}</b> · 低 <b>${b.low?.toFixed(2)}</b> · 收 <b>${b.close?.toFixed(2)}</b></div>`,
-            `<div>涨跌幅：<span style="color:${pctClr};font-weight:700">${fmtPct(b.pct_chg)}</span> · 成交额：<b>${fmtAmountPlain(b.amount)}</b></div>`,
-            ovLine,
-            drillHint,
-          ].join('');
-        },
-      },
-      axisPointer: { link: [{ xAxisIndex: 'all' }] },
-      dataZoom: [
-        { type: 'inside', xAxisIndex: hasOverlay ? [0, 1, 2] : [0, 1], start: 45, end: 100 },
-        {
-          type: 'slider',
-          xAxisIndex: hasOverlay ? [0, 1, 2] : [0, 1],
-          height: 18,
-          bottom: 4,
-          start: 45,
-          end: 100,
-          textStyle: { color: textMuted, fontSize: 10 },
-        },
-      ],
-      grid: grids,
-      xAxis: xAxes,
-      yAxis: yAxes,
-      series,
-    };
-  }, [
-    barsData,
-    intradayData,
-    isIntraday,
-    isDark,
-    mainOverlay,
-    techPane,
-    intradayMainOverlay,
-    intradaySubPane,
-    mode,
-    symbol,
-    overlaySymbols,
-    overlayMode,
-    overlayMetric,
-    overlayData,
-  ]);
-
-  // Mount & update ECharts SVG instance (used when C5 multi-symbol overlay mode is active)
   const isOverlayActive = overlaySymbols.length > 0;
-  useEffect(() => {
-    if (!isOverlayActive) {
-      if (chartInstanceRef.current) {
-        chartInstanceRef.current.dispose();
-        chartInstanceRef.current = null;
-      }
-      return undefined;
-    }
-    const el = chartHostRef.current;
-    if (!el) return undefined;
-    if (!chartInstanceRef.current || chartInstanceRef.current.isDisposed()) {
-      chartInstanceRef.current = echarts.init(el, undefined, { renderer: 'svg' });
-    }
-    const chart = chartInstanceRef.current;
-    if (chartOption) {
-      chart.setOption(chartOption, { notMerge: true, lazyUpdate: false });
-    } else {
-      chart.clear();
-    }
-
-    let chipRafId: number | null = null;
-    const bumpChipScale = () => {
-      if (chipRafId != null) return;
-      chipRafId = window.requestAnimationFrame(() => {
-        chipRafId = null;
-        setChipScaleVersion((v) => v + 1);
-      });
-    };
-    bumpChipScale();
-
-    const onClick = (params: { name?: string }) => {
-      if (mode === '1d' && params.name && /^\d{4}-\d{2}-\d{2}$/.test(params.name)) {
-        handleDrillIntoIntraday(params.name);
-      }
-    };
-    chart.off('dblclick');
-    chart.on('dblclick', onClick);
-
-    const onDataZoom = () => bumpChipScale();
-    chart.off('datazoom');
-    chart.on('datazoom', onDataZoom);
-
-    const onAxisPointer = (event: unknown) => {
-      if (isIntraday) return;
-      const ev = event as { axesInfo?: Array<{ value?: number }> };
-      const idx = ev.axesInfo?.[0]?.value;
-      if (typeof idx === 'number' && Number.isFinite(idx)) {
-        setHoveredBarIdx(Math.round(idx));
-      }
-    };
-    chart.off('updateAxisPointer');
-    chart.on('updateAxisPointer', onAxisPointer);
-
-    // Double-click daily K-line date column via ZRender to drill into intraday
-    const zr = chart.getZr();
-    const onZrDblClick = (event: { offsetX: number; offsetY: number }) => {
-      if (mode !== '1d' || !barsData?.bars?.length) return;
-      const pointInPixel = [event.offsetX, event.offsetY];
-      if (!chart.containPixel({ gridIndex: 0 }, pointInPixel)) return;
-      const coord = chart.convertFromPixel({ gridIndex: 0 }, pointInPixel);
-      const xIdx = Array.isArray(coord) ? Math.round(coord[0]) : -1;
-      const bar = barsData.bars[xIdx];
-      if (bar?.trade_day) {
-        handleDrillIntoIntraday(bar.trade_day);
-      }
-    };
-    const onZrOut = () => setHoveredBarIdx(null);
-    zr.off('dblclick');
-    zr.on('dblclick', onZrDblClick);
-    zr.off('globalout');
-    zr.on('globalout', onZrOut);
-
-    const onResize = () => {
-      if (!chart.isDisposed() && el.clientWidth > 0 && el.clientHeight > 0) {
-        chart.resize();
-        bumpChipScale();
-      }
-    };
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
-    ro?.observe(el);
-    window.addEventListener('resize', onResize, { passive: true });
-    return () => {
-      if (chipRafId != null) window.cancelAnimationFrame(chipRafId);
-      ro?.disconnect();
-      window.removeEventListener('resize', onResize);
-      chart.off('dblclick', onClick);
-      chart.off('datazoom', onDataZoom);
-      chart.off('updateAxisPointer', onAxisPointer);
-      zr.off('dblclick', onZrDblClick);
-      zr.off('globalout', onZrOut);
-    };
-  }, [isOverlayActive, chartOption, mode, barsData, isIntraday]);
 
   const proSingleBars = useMemo<ProKlineBar[]>(() => {
     const raw = barsData?.bars ?? [];
@@ -1240,56 +517,6 @@ export default function MarketTerminalView({
 
   const resolvedAssetKind = barsData?.asset_type ?? intradayData?.asset_type ?? (assetType === 'auto' ? 'index' : assetType);
   const pricePrecision = getAssetPricePrecision(resolvedAssetKind, symbol);
-
-  const chipBars = useMemo<ChipBarInput[]>(() => {
-    const raw = barsData?.bars ?? [];
-    const out: ChipBarInput[] = [];
-    for (const b of raw) {
-      if (b.open == null || b.high == null || b.low == null || b.close == null) continue;
-      const vol = Number(b.volume ?? b.amount ?? 0);
-      out.push({
-        date: b.trade_day.slice(0, 10),
-        open: Number(b.open),
-        high: Number(b.high),
-        low: Number(b.low),
-        close: Number(b.close),
-        volume: Number.isFinite(vol) ? Math.max(0, vol) : 0,
-      });
-    }
-    return out;
-  }, [barsData]);
-
-  useEffect(() => {
-    setHoveredBarIdx(null);
-  }, [symbol, mode]);
-
-  const terminalChipDist = useMemo(() => {
-    if (isIntraday || !showChipPeak || chipBars.length < 2) return null;
-    const idx = hoveredBarIdx != null ? Math.min(Math.max(0, hoveredBarIdx), chipBars.length - 1) : chipBars.length - 1;
-    return computeChipDistribution(chipBars, idx);
-  }, [isIntraday, showChipPeak, chipBars, hoveredBarIdx]);
-
-  const terminalPriceToY = useCallback(
-    (price: number): number | null => {
-      void chipScaleVersion;
-      const chart = chartInstanceRef.current;
-      if (!chart || chart.isDisposed()) return null;
-      try {
-        const px = chart.convertToPixel({ yAxisIndex: 0 }, price);
-        return typeof px === 'number' && Number.isFinite(px) ? px : null;
-      } catch {
-        return null;
-      }
-    },
-    [chipScaleVersion],
-  );
-
-  useEffect(() => {
-    return () => {
-      chartInstanceRef.current?.dispose();
-      chartInstanceRef.current = null;
-    };
-  }, []);
 
   const headerTitle = isIntraday ? intradayData?.name || symbol : barsData?.name || symbol;
   const latestPrice = isIntraday
@@ -1534,22 +761,19 @@ export default function MarketTerminalView({
               </div>
             )}
 
-            {/* C5: Multi-Index / ETF Overlay Toolbar */}
+            {/* CK4: Multi-Asset K-Line Overlay Toolbar (unlimited stocks / indices / ETFs) */}
             <TerminalOverlayToolbar
               mainSymbol={symbol}
               overlaySymbols={overlaySymbols}
               overlayNames={overlayNames}
-              overlayMode={overlayMode}
-              overlayMetric={overlayMetric}
               loading={overlayLoading}
               onApplyPack={handleApplyOverlayPack}
+              onAddOverlaySymbol={handleToggleOverlaySymbol}
               onRemoveOverlay={(s) => setOverlaySymbols((prev) => prev.filter((x) => x !== s))}
               onClearOverlays={() => setOverlaySymbols([])}
-              onChangeOverlayMode={setOverlayMode}
-              onChangeOverlayMetric={setOverlayMetric}
             />
 
-            {/* Unified ProMarketChart (single-asset mode) vs C5 ProChartFrame Multi-Overlay Mode */}
+            {/* Unified ProMarketChart (single-asset mode) vs CK4 ProMultiKlineCompare (overlay mode) */}
             {!isOverlayActive ? (
               <ProMarketChart
                 symbol={symbol}
@@ -1612,49 +836,16 @@ export default function MarketTerminalView({
                 testId="market-terminal-pro-chart"
               />
             ) : (
-              (() => {
-                const hasOverlay = Boolean(barsData?.overlay && (barsData?.overlay_series?.length ?? 0) > 0);
-                const showRightChip =
-                  !isIntraday &&
-                  showChipPeak &&
-                  chipBars.length >= 2 &&
-                  overlayMode !== 'multi_line';
-                const chartH = !isIntraday && macroOverlay && overlayMode !== 'multi_line' ? 560 : 480;
-                const klinePlotBottom = Math.round(18 + chartH * (hasOverlay ? 0.44 : 0.54));
-                return (
-                  <ProChartFrame
-                    title={`${headerTitle} · 多标的叠加对比 (${overlaySymbols.length + 1})`}
-                    exportFilename={`terminal_overlay_${symbol}`}
-                    getEChartsInstance={() => chartInstanceRef.current}
-                    testId="market-terminal-overlay-frame"
-                  >
-                    {({ isFullscreen }) => {
-                      const effH = isFullscreen ? Math.max(580, window.innerHeight - 150) : chartH;
-                      return (
-                        <div className="flex w-full min-w-0" style={{ height: effH }}>
-                          <div
-                            ref={chartHostRef}
-                            className="flex-1 min-w-0"
-                            style={{ height: effH }}
-                            data-testid="market-terminal-svg-chart"
-                          />
-                          {showRightChip && (
-                            <ChipProfileStrip
-                              distribution={terminalChipDist}
-                              priceToY={terminalPriceToY}
-                              height={effH}
-                              plotTop={18}
-                              plotBottom={isFullscreen ? Math.round(effH * 0.56) : klinePlotBottom}
-                              isDark={isDark}
-                              width={144}
-                            />
-                          )}
-                        </div>
-                      );
-                    }}
-                  </ProChartFrame>
-                );
-              })()
+              <ProMultiKlineCompare
+                data={overlayData}
+                symbols={[symbol, ...overlaySymbols.filter((s) => s !== symbol)]}
+                isDark={isDark}
+                defaultViewMode="overlay_kline"
+                title={`${headerTitle} · 多标的 K 线叠加对比 (${overlaySymbols.length + 1})`}
+                height={500}
+                loading={overlayLoading}
+                testId="market-terminal-overlay-frame"
+              />
             )}
 
             {/* C5: Compact Multi-Index / ETF Comparison Stats Strip + Carry to 04 */}

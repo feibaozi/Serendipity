@@ -1,5 +1,7 @@
-import { ArrowRight, Layers, Trash2, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowRight, Layers, Plus, Search, Trash2, X } from 'lucide-react';
 import type { CompareCarryContext, StockCompareData, StockCompareItem } from '../../api/stocks';
+import { fetchCockpitInstruments, fetchGlobalSearch } from '../../api/workspace';
 
 export type TerminalOverlayMode = 'multi_line' | 'kline_right_axis';
 export type TerminalMultiLineMetric = 'pct_return' | 'excess' | 'drawdown';
@@ -47,6 +49,37 @@ export const TERMINAL_QUICK_PACKS: readonly {
   },
 ];
 
+interface SearchCandidate {
+  symbol: string;
+  name: string;
+  badge: string;
+}
+
+function normalizeSymbolInput(raw: string): string {
+  const s = raw.trim().toUpperCase();
+  if (!s) return '';
+  if (s.includes('.')) {
+    const [base, suf] = s.split('.', 2);
+    if (suf === 'SH' || suf === 'XSHG') return `${base}.XSHG`;
+    if (suf === 'SZ' || suf === 'XSHE') return `${base}.XSHE`;
+    if (suf === 'BJ' || suf === 'XBSE') return `${base}.XBSE`;
+    return s;
+  }
+  const m = s.match(/(\d{6})/);
+  if (!m) return '';
+  const code = m[1];
+  if (['000001', '000300', '000688', '000905', '000852', '000016'].includes(code)) {
+    return `${code}.XSHG`;
+  }
+  if (code.startsWith('5') || code.startsWith('6') || code.startsWith('9')) {
+    return `${code}.XSHG`;
+  }
+  if (code.startsWith('4') || code.startsWith('8')) {
+    return `${code}.XBSE`;
+  }
+  return `${code}.XSHE`;
+}
+
 function fmtPct(v: number | null | undefined, signed = true): string {
   if (v == null || !Number.isFinite(v)) return '—';
   return `${signed && v > 0 ? '+' : ''}${v.toFixed(2)}%`;
@@ -71,45 +104,91 @@ export interface TerminalOverlayToolbarProps {
   mainSymbol: string;
   overlaySymbols: string[];
   overlayNames: Map<string, string>;
-  overlayMode: TerminalOverlayMode;
-  overlayMetric: TerminalMultiLineMetric;
   loading: boolean;
   onApplyPack: (packSymbols: readonly string[]) => void;
+  onAddOverlaySymbol: (sym: string) => void;
   onRemoveOverlay: (sym: string) => void;
   onClearOverlays: () => void;
-  onChangeOverlayMode: (mode: TerminalOverlayMode) => void;
-  onChangeOverlayMetric: (metric: TerminalMultiLineMetric) => void;
 }
 
 export function TerminalOverlayToolbar({
   mainSymbol,
   overlaySymbols,
   overlayNames,
-  overlayMode,
-  overlayMetric,
   loading,
   onApplyPack,
+  onAddOverlaySymbol,
   onRemoveOverlay,
   onClearOverlays,
-  onChangeOverlayMode,
-  onChangeOverlayMetric,
 }: TerminalOverlayToolbarProps) {
   const hasOverlays = overlaySymbols.length > 0;
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [searching, setSearching] = useState(false);
+  const [results, setResults] = useState<SearchCandidate[]>([]);
+
+  useEffect(() => {
+    if (!searchOpen) return undefined;
+    const q = query.trim();
+    if (!q) {
+      setResults([]);
+      setSearching(false);
+      return undefined;
+    }
+    let alive = true;
+    setSearching(true);
+    const timer = window.setTimeout(() => {
+      Promise.all([
+        fetchGlobalSearch(q, 10).catch(() => null),
+        fetchCockpitInstruments(q).catch(() => null),
+      ]).then(([globalRes, instRes]) => {
+        if (!alive) return;
+        const map = new Map<string, SearchCandidate>();
+        const push = (cand: SearchCandidate) => {
+          if (!cand.symbol || cand.symbol === mainSymbol || map.has(cand.symbol)) return;
+          map.set(cand.symbol, cand);
+        };
+        if (instRes?.ok && instRes.data) {
+          for (const item of instRes.data.indices ?? []) {
+            push({ symbol: normalizeSymbolInput(item.symbol), name: item.name, badge: '指数' });
+          }
+          for (const item of instRes.data.featured_etfs ?? []) {
+            push({ symbol: normalizeSymbolInput(item.symbol), name: item.name, badge: 'ETF' });
+          }
+          for (const item of instRes.data.active_etfs ?? []) {
+            push({ symbol: normalizeSymbolInput(item.symbol), name: item.name, badge: 'ETF' });
+          }
+        }
+        if (globalRes?.ok && globalRes.data) {
+          for (const s of globalRes.data.groups?.stocks ?? []) {
+            const norm = normalizeSymbolInput(s.id);
+            if (norm) push({ symbol: norm, name: s.title || norm, badge: 'A股' });
+          }
+        }
+        setResults(Array.from(map.values()).slice(0, 12));
+        setSearching(false);
+      });
+    }, 200);
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
+  }, [searchOpen, query, mainSymbol]);
 
   return (
     <div
-      className="rounded-xl border px-3 py-2 space-y-2 text-xs"
+      className="rounded-xl border px-3 py-2 space-y-2 text-xs relative"
       style={{
         background: 'var(--surface-2)',
         borderColor: hasOverlays ? 'rgba(56,189,248,0.35)' : 'var(--border-subtle)',
       }}
       data-testid="terminal-overlay-toolbar"
     >
-      {/* Row 1: Quick Index/ETF Packs + Clear */}
+      {/* Row 1: Quick Index/ETF Packs + Free Full-Market Search + Clear */}
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="inline-flex items-center gap-1 text-[11px] font-bold mr-1" style={{ color: 'var(--fg-primary)' }}>
           <Layers size={12} style={{ color: 'var(--accent)' }} />
-          <span>指数/ETF叠加</span>
+          <span>多标的 K 线叠加（不限数量）</span>
         </span>
         {TERMINAL_QUICK_PACKS.map((pack) => (
           <button
@@ -122,6 +201,108 @@ export function TerminalOverlayToolbar({
             + {pack.label}
           </button>
         ))}
+
+        {/* Free search popover for any stock / index / ETF */}
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setSearchOpen((v) => !v)}
+            className="quiet-button px-2 py-0.5 text-[11px] font-semibold inline-flex items-center gap-1"
+            style={{
+              borderColor: searchOpen ? 'var(--accent)' : undefined,
+              color: searchOpen ? 'var(--accent)' : undefined,
+            }}
+            data-testid="terminal-overlay-search-btn"
+          >
+            <Plus size={11} />
+            <span>搜索股/指/ETF</span>
+          </button>
+          {searchOpen && (
+            <div
+              className="absolute left-0 top-full mt-1 p-2.5 rounded-xl border shadow-xl z-50 w-72 space-y-2"
+              style={{
+                background: 'var(--surface-1)',
+                borderColor: 'var(--border-strong)',
+              }}
+              data-testid="terminal-overlay-search-popover"
+            >
+              <div className="flex items-center justify-between text-[11px] font-semibold" style={{ color: 'var(--fg-primary)' }}>
+                <span>自由添加任意 A 股 / 指数 / ETF</span>
+                <button
+                  type="button"
+                  onClick={() => setSearchOpen(false)}
+                  className="bg-transparent border-0 p-0 cursor-pointer"
+                  style={{ color: 'var(--fg-muted)' }}
+                >
+                  <X size={13} />
+                </button>
+              </div>
+              <div className="relative">
+                <Search
+                  size={12}
+                  className="absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none"
+                  style={{ color: 'var(--fg-muted)' }}
+                />
+                <input
+                  type="text"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="代码或名称，如 600519 / 510300 / 宁德"
+                  className="w-full pl-6 pr-2 py-1 rounded-md border text-[11px] outline-none"
+                  style={{
+                    background: 'var(--surface-2)',
+                    borderColor: 'var(--border-subtle)',
+                    color: 'var(--fg-primary)',
+                  }}
+                  data-testid="terminal-overlay-search-input"
+                />
+              </div>
+              {searching && (
+                <div className="text-[11px]" style={{ color: 'var(--fg-muted)' }}>
+                  搜索中…
+                </div>
+              )}
+              {!searching && results.length > 0 && (
+                <div className="max-h-44 overflow-y-auto space-y-1">
+                  {results.map((cand) => {
+                    const added = overlaySymbols.includes(cand.symbol);
+                    return (
+                      <button
+                        key={cand.symbol}
+                        type="button"
+                        onClick={() => {
+                          if (added) onRemoveOverlay(cand.symbol);
+                          else onAddOverlaySymbol(cand.symbol);
+                        }}
+                        className="w-full flex items-center justify-between gap-2 px-2 py-1 rounded border text-left cursor-pointer"
+                        style={{
+                          borderColor: added ? 'var(--accent)' : 'var(--border-subtle)',
+                          background: added ? 'var(--accent-soft)' : 'transparent',
+                        }}
+                        data-testid={`terminal-overlay-search-item-${cand.symbol.split('.')[0]}`}
+                      >
+                        <span className="truncate font-medium" style={{ color: 'var(--fg-primary)' }}>
+                          {cand.name}{' '}
+                          <span className="font-mono text-[10px]" style={{ color: 'var(--fg-muted)' }}>
+                            {cand.symbol}
+                          </span>
+                        </span>
+                        <span className="text-[10px] shrink-0" style={{ color: added ? 'var(--accent)' : 'var(--fg-muted)' }}>
+                          {added ? '已叠加' : cand.badge}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              {!searching && query.trim() && results.length === 0 && (
+                <div className="text-[11px]" style={{ color: 'var(--fg-muted)' }}>
+                  未找到匹配标的
+                </div>
+              )}
+            </div>
+          )}
+        </div>
 
         {hasOverlays && (
           <button
@@ -136,112 +317,52 @@ export function TerminalOverlayToolbar({
         )}
       </div>
 
-      {/* Row 2: Active Overlay Capsules + Dual Mode Switcher */}
+      {/* Row 2: Active Overlay Capsules */}
       {hasOverlays && (
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
-          <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+          <span
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border"
+            style={{
+              background: 'var(--surface-1)',
+              borderColor: 'var(--accent)',
+              color: 'var(--fg-primary)',
+            }}
+          >
+            <span className="w-2 h-2 rounded-full" style={{ background: TERMINAL_OVERLAY_COLORS[0] }} />
+            <span>主：{overlayNames.get(mainSymbol) || mainSymbol.split('.')[0]}</span>
+          </span>
+          {overlaySymbols.map((sym, idx) => (
             <span
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border"
+              key={sym}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border"
               style={{
                 background: 'var(--surface-1)',
-                borderColor: 'var(--accent)',
+                borderColor: 'var(--border-subtle)',
                 color: 'var(--fg-primary)',
               }}
+              data-testid={`terminal-overlay-chip-${sym.split('.')[0]}`}
             >
-              <span className="w-2 h-2 rounded-full" style={{ background: TERMINAL_OVERLAY_COLORS[0] }} />
-              <span>主：{overlayNames.get(mainSymbol) || mainSymbol.split('.')[0]}</span>
-            </span>
-            {overlaySymbols.map((sym, idx) => (
               <span
-                key={sym}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border"
-                style={{
-                  background: 'var(--surface-1)',
-                  borderColor: 'var(--border-subtle)',
-                  color: 'var(--fg-primary)',
-                }}
-                data-testid={`terminal-overlay-chip-${sym.split('.')[0]}`}
-              >
-                <span
-                  className="w-2 h-2 rounded-full"
-                  style={{ background: TERMINAL_OVERLAY_COLORS[(idx + 1) % TERMINAL_OVERLAY_COLORS.length] }}
-                />
-                <span>{overlayNames.get(sym) || sym.split('.')[0]}</span>
-                <button
-                  type="button"
-                  onClick={() => onRemoveOverlay(sym)}
-                  className="bg-transparent border-0 p-0 cursor-pointer inline-flex items-center"
-                  style={{ color: 'var(--fg-muted)' }}
-                  aria-label={`移除叠加 ${sym}`}
-                >
-                  <X size={11} />
-                </button>
-              </span>
-            ))}
-            {loading && (
-              <span className="text-[11px]" style={{ color: 'var(--fg-muted)' }}>
-                加载对比序列…
-              </span>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            <div className="inline-flex items-center gap-1" role="group" aria-label="叠加模式切换">
+                className="w-2 h-2 rounded-full"
+                style={{ background: TERMINAL_OVERLAY_COLORS[(idx + 1) % TERMINAL_OVERLAY_COLORS.length] }}
+              />
+              <span>{overlayNames.get(sym) || sym.split('.')[0]}</span>
               <button
                 type="button"
-                onClick={() => onChangeOverlayMode('multi_line')}
-                className="px-2 py-0.5 rounded-md text-[11px] font-semibold border cursor-pointer"
-                style={{
-                  background: overlayMode === 'multi_line' ? 'var(--accent)' : 'var(--surface-1)',
-                  color: overlayMode === 'multi_line' ? '#fff' : 'var(--fg-primary)',
-                  borderColor: overlayMode === 'multi_line' ? 'var(--accent)' : 'var(--border-subtle)',
-                }}
-                data-testid="terminal-overlay-mode-multi_line"
+                onClick={() => onRemoveOverlay(sym)}
+                className="bg-transparent border-0 p-0 cursor-pointer inline-flex items-center"
+                style={{ color: 'var(--fg-muted)' }}
+                aria-label={`移除叠加 ${sym}`}
               >
-                同起点多线对比
+                <X size={11} />
               </button>
-              <button
-                type="button"
-                onClick={() => onChangeOverlayMode('kline_right_axis')}
-                className="px-2 py-0.5 rounded-md text-[11px] font-semibold border cursor-pointer"
-                style={{
-                  background: overlayMode === 'kline_right_axis' ? 'var(--accent)' : 'var(--surface-1)',
-                  color: overlayMode === 'kline_right_axis' ? '#fff' : 'var(--fg-primary)',
-                  borderColor: overlayMode === 'kline_right_axis' ? 'var(--accent)' : 'var(--border-subtle)',
-                }}
-                data-testid="terminal-overlay-mode-kline_right_axis"
-              >
-                主K线 + 右轴叠线
-              </button>
-            </div>
-
-            {overlayMode === 'multi_line' && (
-              <div className="inline-flex items-center gap-1" role="group" aria-label="多线对比口径">
-                {(
-                  [
-                    { id: 'pct_return', label: '涨跌幅%' },
-                    { id: 'excess', label: '相对主标的超额%' },
-                    { id: 'drawdown', label: '动态回撤%' },
-                  ] as const
-                ).map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => onChangeOverlayMetric(m.id)}
-                    className="px-1.5 py-0.5 rounded text-[11px] font-medium border cursor-pointer"
-                    style={{
-                      background: overlayMetric === m.id ? 'rgba(56,189,248,0.18)' : 'transparent',
-                      color: overlayMetric === m.id ? 'var(--accent)' : 'var(--fg-secondary)',
-                      borderColor: overlayMetric === m.id ? 'var(--accent)' : 'var(--border-subtle)',
-                    }}
-                    data-testid={`terminal-overlay-metric-${m.id}`}
-                  >
-                    {m.label}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+            </span>
+          ))}
+          {loading && (
+            <span className="text-[11px]" style={{ color: 'var(--fg-muted)' }}>
+              加载 K 线对比序列…
+            </span>
+          )}
         </div>
       )}
     </div>
@@ -272,7 +393,7 @@ export function TerminalOverlayStatsStrip({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-bold" style={{ color: 'var(--fg-primary)' }}>
-          指数/ETF 区间叠加对比统计（{data.dates[0] || '--'} ~ {data.dates[data.dates.length - 1] || '--'} · {data.freq || '1d'}）
+          多标的区间对比统计（{data.dates[0] || '--'} ~ {data.dates[data.dates.length - 1] || '--'} · {data.freq || '1d'}）
         </span>
         {onCarryToCompare && (
           <button

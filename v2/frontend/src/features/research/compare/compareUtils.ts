@@ -31,6 +31,7 @@ export interface CompareInitialState {
   startDate?: string;
   endDate?: string;
   intradayDate?: string;
+  intradayDays?: number;
   benchmark?: string;
   mainMode?: CompareMainMode;
   metrics?: string[];
