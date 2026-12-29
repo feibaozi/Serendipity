@@ -1587,8 +1587,9 @@ export function fetchQuantBacktestPositions(runId: string, params?: { trade_day?
   );
 }
 
-export function fetchQuantTrialLedger(strategyFamilyId: string) {
-  return getJson<QuantTrialLedgerResponse>(`/api/v2/quant/trials/${encodeURIComponent(strategyFamilyId)}`);
+export function fetchQuantTrialLedger(strategyFamilyId: string, runId?: string | null) {
+  const qs = runId ? `?run_id=${encodeURIComponent(runId)}` : '';
+  return getJson<QuantTrialLedgerResponse>(`/api/v2/quant/trials/${encodeURIComponent(strategyFamilyId)}${qs}`);
 }
 
 export function fetchQuantBacktestBrinson(runId: string) {

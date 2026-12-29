@@ -1395,8 +1395,9 @@ def api_get_backtest_positions(
 def api_get_trial_ledger(
     strategy_family_id: str,
     limit: int = Query(default=50, ge=1, le=200),
+    run_id: str | None = Query(default=None),
 ) -> dict[str, Any]:
-    return get_trial_ledger_summary(strategy_family_id, limit=limit)
+    return get_trial_ledger_summary(strategy_family_id, limit=limit, run_id=run_id)
 
 
 @router.get("/backtests/{run_id}/brinson")

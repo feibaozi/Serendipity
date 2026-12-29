@@ -63,6 +63,46 @@ def test_trial_counter_10_trials_dsr_decays_and_ledger_immutable() -> None:
     suff = compute_deflated_sharpe_ratio(sharpe_annual=2.0, trading_days=800, n_trials=5)
     assert suff["sample_adequacy"]["level"] == "sufficient"
 
+    # Empirical dispersion check: a flat 16-cell 2D parameter plateau (std=0.069) on a 10Y strategy
+    # (Sharpe 0.49, 2424d) must NOT be falsely nuked to < 35%, whereas a high-variance overfit search
+    # (std=0.65) with the same Sharpe & N=16 MUST be heavily penalized (< 35%).
+    flat_plateau = compute_deflated_sharpe_ratio(
+        sharpe_annual=0.49,
+        trading_days=2424,
+        n_trials=16,
+        trial_sharpe_std_annual=0.069,
+    )
+    noisy_overfit = compute_deflated_sharpe_ratio(
+        sharpe_annual=0.49,
+        trading_days=2424,
+        n_trials=16,
+        trial_sharpe_std_annual=0.65,
+    )
+    assert flat_plateau["dsr_probability"] >= 0.80
+    assert noisy_overfit["dsr_probability"] < 0.35
+
+    # Ledger summary ignores param_sweep corner cells in favor of the actual backtest trial
+    fam2 = "fam_dsr_sweep_plateau_q2c"
+    record_backtest_trial(
+        strategy_family_id=fam2,
+        run_id="bt_main_01",
+        trial_kind="backtest",
+        sharpe_annual=0.49,
+        trading_days=2424,
+    )
+    for idx, sr in enumerate([0.48, 0.47, 0.46, 0.45, 0.44, 0.43, 0.42, 0.38]):
+        record_backtest_trial(
+            strategy_family_id=fam2,
+            run_id=f"sweep_{idx}",
+            trial_kind="param_sweep",
+            sharpe_annual=sr,
+            trading_days=2424,
+        )
+    s2 = get_trial_ledger_summary(fam2)
+    assert s2["n_trials"] == 9
+    assert s2["latest_sharpe_annual"] == pytest.approx(0.49, abs=1e-4)
+    assert s2["latest_dsr_probability"] >= 0.80
+
 
 def test_brinson_fachler_three_effects_equal_total_excess_within_1e6() -> None:
     """Brinson-Fachler allocation + selection + interaction must equal total excess return

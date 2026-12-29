@@ -39,8 +39,11 @@ def compute_deflated_sharpe_ratio(
     n = max(1, int(n_trials))
     sr_daily = float(sharpe_annual) / math.sqrt(252.0)
 
-    # Cross-trial Sharpe dispersion (annualized floor = 0.50 so multiple-testing penalty is always active)
-    eff_std_ann = max(float(trial_sharpe_std_annual or 0.0), 0.50)
+    # Cross-trial Sharpe dispersion (Bailey & Lopez de Prado 2014):
+    # Use actual empirical dispersion across the strategy family's trials, with a small 0.08 floor
+    # so identical repeated runs still preserve strict monotonic multiple-testing decay without
+    # artificially inflating flat parameter plateaus by 7x.
+    eff_std_ann = max(float(trial_sharpe_std_annual or 0.0), 0.08)
     sr_std_daily = eff_std_ann / math.sqrt(252.0)
 
     if n <= 1:
@@ -159,8 +162,13 @@ def record_backtest_trial(
             c.close()
 
 
-def get_trial_ledger_summary(strategy_family_id: str, *, limit: int = 50) -> dict[str, Any]:
-    """Read immutable trial history & current DSR for a strategy family."""
+def get_trial_ledger_summary(
+    strategy_family_id: str,
+    *,
+    limit: int = 50,
+    run_id: str | None = None,
+) -> dict[str, Any]:
+    """Read immutable trial history & dynamically recompute current DSR for a strategy family."""
     conn = get_conn()
     try:
         rows = conn.execute(
@@ -171,23 +179,93 @@ def get_trial_ledger_summary(strategy_family_id: str, *, limit: int = 50) -> dic
             """,
             (strategy_family_id,),
         ).fetchall()
+        run_kpi_row = (
+            conn.execute(
+                "SELECT trading_days, kpi_json FROM quant_backtest_run_v1 WHERE run_id = ?",
+                (run_id,),
+            ).fetchone()
+            if run_id
+            else None
+        )
     finally:
         conn.close()
 
     n_trials = len(rows)
     items = []
+    all_sharpes: list[float] = []
+    for r in rows:
+        sr_val = r["sharpe_annual"]
+        if sr_val is not None and math.isfinite(float(sr_val)):
+            all_sharpes.append(float(sr_val))
     for r in rows[:limit]:
         d = dict(r)
         d["meta"] = json.loads(d.pop("meta_json", "{}") or "{}")
         items.append(d)
 
-    latest = items[0] if items else None
+    # Pick representative observation to evaluate against the full family's trial count & empirical dispersion:
+    # 1) Explicit run_id if provided (preferring its real backtest KPIs);
+    # 2) Otherwise latest non-param_sweep backtest row (never let a 2D heatmap corner cell hijack the headline);
+    # 3) Otherwise the highest-Sharpe row in the family (or latest row).
+    ref_sharpe: float | None = None
+    ref_skew = 0.0
+    ref_kurt = 3.0
+    ref_days = 0
+
+    if run_kpi_row is not None:
+        rkpi = json.loads(run_kpi_row["kpi_json"] or "{}")
+        sr_cand = rkpi.get("sharpe_annual") if rkpi.get("sharpe_annual") is not None else rkpi.get("sharpe")
+        if sr_cand is not None and math.isfinite(float(sr_cand)):
+            ref_sharpe = float(sr_cand)
+            ref_skew = float(rkpi.get("returns_skew") or 0.0)
+            ref_kurt = float(rkpi.get("returns_kurtosis") or 3.0)
+            ref_days = int(run_kpi_row["trading_days"] or rkpi.get("trading_days") or 0)
+
+    if ref_sharpe is None and rows:
+        matched_row = None
+        if run_id:
+            matched_row = next((r for r in rows if str(r["run_id"] or "") == str(run_id)), None)
+        if matched_row is None:
+            matched_row = next((r for r in rows if str(r["trial_kind"] or "") != "param_sweep"), None)
+        if matched_row is None:
+            matched_row = max(
+                rows,
+                key=lambda r: float(r["sharpe_annual"]) if r["sharpe_annual"] is not None else -1e9,
+            )
+        if matched_row["sharpe_annual"] is not None and math.isfinite(float(matched_row["sharpe_annual"])):
+            ref_sharpe = float(matched_row["sharpe_annual"])
+            ref_skew = float(matched_row["returns_skew"] or 0.0)
+            ref_kurt = float(matched_row["returns_kurtosis"] or 3.0)
+            ref_days = int(matched_row["trading_days"] or 0)
+
+    sr_std = float(np.std(all_sharpes, ddof=1)) if len(all_sharpes) >= 2 else None
+    if ref_sharpe is not None and n_trials > 0:
+        recomputed = compute_deflated_sharpe_ratio(
+            sharpe_annual=ref_sharpe,
+            trading_days=max(2, ref_days),
+            n_trials=n_trials,
+            returns_skew=ref_skew,
+            returns_kurtosis=ref_kurt,
+            trial_sharpe_std_annual=sr_std,
+        )
+        latest_dsr: float | None = float(recomputed["dsr_probability"])
+        latest_sr: float | None = round(ref_sharpe, 6)
+        sample_adq = recomputed["sample_adequacy"]
+        expected_max_null_sr: float | None = float(recomputed["expected_max_null_sharpe_annual"])
+    else:
+        latest = items[0] if items else None
+        latest_dsr = latest["dsr_probability"] if latest else None
+        latest_sr = latest["sharpe_annual"] if latest else None
+        sample_adq = classify_sample_adequacy(int(latest["trading_days"])) if latest else classify_sample_adequacy(0)
+        expected_max_null_sr = None
+
     return {
         "strategy_family_id": strategy_family_id,
         "n_trials": n_trials,
-        "latest_dsr_probability": latest["dsr_probability"] if latest else None,
-        "latest_sharpe_annual": latest["sharpe_annual"] if latest else None,
-        "sample_adequacy": classify_sample_adequacy(int(latest["trading_days"])) if latest else classify_sample_adequacy(0),
+        "latest_dsr_probability": latest_dsr,
+        "latest_sharpe_annual": latest_sr,
+        "empirical_sharpe_std_annual": round(sr_std, 4) if sr_std is not None else None,
+        "expected_max_null_sharpe_annual": expected_max_null_sr,
+        "sample_adequacy": sample_adq,
         "ledger_immutable": True,
         "trials": items,
     }

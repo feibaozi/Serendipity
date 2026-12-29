@@ -284,7 +284,7 @@ export function BacktestLabTab({
       setBlockedData({ total: 0, reason_counts: {}, items: [] });
       setTradesData({ total: 0, items: [] });
       setPositionsData({ trade_day: null, total: 0, items: [] });
-      fetchQuantTrialLedger(primaryRun.strategy_id)
+      fetchQuantTrialLedger(primaryRun.strategy_id, primaryRunId)
         .then((tRes) => {
           if (!cancelled) setTrialLedger(tRes);
         })
@@ -294,7 +294,7 @@ export function BacktestLabTab({
       };
     }
     Promise.allSettled([
-      fetchQuantTrialLedger(primaryRun.strategy_id),
+      fetchQuantTrialLedger(primaryRun.strategy_id, primaryRunId),
       fetchQuantBacktestBrinson(primaryRunId),
       fetchQuantBacktestCapacity(primaryRunId),
       fetchQuantBacktestBlockedOrders(primaryRunId, { limit: 100 }),
