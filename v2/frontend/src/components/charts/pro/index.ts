@@ -31,3 +31,12 @@ export {
   type ProChartToolbarProps,
 } from './ProChartToolbarAndDrawings';
 export { default as ProMarketChart, type ProMarketChartProps } from './ProMarketChart';
+export {
+  default as ProMultiKlineCompare,
+  MULTI_KLINE_PALETTE,
+  type MultiKlineGridOverlay,
+  type MultiKlineLineMetric,
+  type MultiKlineOverlayAxisMode,
+  type MultiKlineViewMode,
+  type ProMultiKlineCompareProps,
+} from './ProMultiKlineCompare';
