@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, Layers, Plus, Search, Trash2, X } from 'lucide-react';
+import type {
+  ProChartRangeKey,
+  ProIntradayRangeKey,
+} from '../../components/charts/pro/rangePresets';
 import type { CompareCarryContext, StockCompareData, StockCompareItem } from '../../api/stocks';
 import { fetchCockpitInstruments, fetchGlobalSearch } from '../../api/workspace';
 
@@ -105,17 +109,43 @@ export interface TerminalOverlayToolbarProps {
   overlaySymbols: string[];
   overlayNames: Map<string, string>;
   loading: boolean;
+  isIntraday?: boolean;
+  rangeKey?: ProChartRangeKey;
+  onRangeKeyChange?: (next: ProChartRangeKey) => void;
+  intradayRangeKey?: ProIntradayRangeKey;
+  onIntradayRangeKeyChange?: (next: ProIntradayRangeKey) => void;
   onApplyPack: (packSymbols: readonly string[]) => void;
   onAddOverlaySymbol: (sym: string) => void;
   onRemoveOverlay: (sym: string) => void;
   onClearOverlays: () => void;
 }
 
+const OVERLAY_KLINE_RANGES: ReadonlyArray<{ key: ProChartRangeKey; label: string }> = [
+  { key: '6M', label: '6月' },
+  { key: '1Y', label: '1年' },
+  { key: '3Y', label: '3年' },
+  { key: '5Y', label: '5年' },
+  { key: 'ALL', label: '全部' },
+];
+
+const OVERLAY_INTRADAY_RANGES: ReadonlyArray<{ key: ProIntradayRangeKey; label: string }> = [
+  { key: '1D', label: '1日' },
+  { key: '3D', label: '3日' },
+  { key: '5D', label: '五日' },
+  { key: '10D', label: '10日' },
+  { key: '20D', label: '20日' },
+];
+
 export function TerminalOverlayToolbar({
   mainSymbol,
   overlaySymbols,
   overlayNames,
   loading,
+  isIntraday = false,
+  rangeKey,
+  onRangeKeyChange,
+  intradayRangeKey,
+  onIntradayRangeKeyChange,
   onApplyPack,
   onAddOverlaySymbol,
   onRemoveOverlay,
@@ -362,6 +392,69 @@ export function TerminalOverlayToolbar({
             <span className="text-[11px]" style={{ color: 'var(--fg-muted)' }}>
               加载 K 线对比序列…
             </span>
+          )}
+          {/* Unified Time Range / Multi-Day Intraday Switcher in Overlay Mode */}
+          {!isIntraday && rangeKey && onRangeKeyChange && (
+            <div
+              className="inline-flex items-center gap-1 ml-auto"
+              role="group"
+              aria-label="叠加K线时间范围"
+              data-testid="terminal-overlay-range-bar"
+            >
+              <span className="text-[10.5px]" style={{ color: 'var(--fg-muted)' }}>
+                范围:
+              </span>
+              {OVERLAY_KLINE_RANGES.map((opt) => {
+                const active = rangeKey === opt.key;
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => onRangeKeyChange(opt.key)}
+                    className="px-1.5 py-0.5 rounded border text-[10.5px] font-semibold cursor-pointer"
+                    style={{
+                      background: active ? 'var(--accent)' : 'var(--surface-1)',
+                      color: active ? '#fff' : 'var(--fg-secondary)',
+                      borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
+                    }}
+                    data-testid={`terminal-overlay-range-${opt.key}`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {isIntraday && intradayRangeKey && onIntradayRangeKeyChange && (
+            <div
+              className="inline-flex items-center gap-1 ml-auto"
+              role="group"
+              aria-label="叠加分时天数"
+              data-testid="terminal-overlay-intraday-range-bar"
+            >
+              <span className="text-[10.5px]" style={{ color: 'var(--fg-muted)' }}>
+                分时:
+              </span>
+              {OVERLAY_INTRADAY_RANGES.map((opt) => {
+                const active = intradayRangeKey === opt.key;
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => onIntradayRangeKeyChange(opt.key)}
+                    className="px-1.5 py-0.5 rounded border text-[10.5px] font-semibold cursor-pointer"
+                    style={{
+                      background: active ? 'var(--accent)' : 'var(--surface-1)',
+                      color: active ? '#fff' : 'var(--fg-secondary)',
+                      borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
+                    }}
+                    data-testid={`terminal-overlay-intraday-${opt.key}`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
           )}
         </div>
       )}

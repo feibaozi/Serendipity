@@ -151,8 +151,12 @@ interface GridKlineCellProps {
   gridOverlay: MultiKlineGridOverlay;
   syncGroup: string;
   activeIndex: number;
+  isGridHovered: boolean;
+  isHoveredCell: boolean;
   cellHeight: number;
-  onHoverIndex: (idx: number) => void;
+  onHoverIndex: (sym: string, idx: number) => void;
+  onEnterCell: (sym: string) => void;
+  onLeaveCell: (sym: string) => void;
 }
 
 function GridKlineCell({
@@ -163,8 +167,12 @@ function GridKlineCell({
   gridOverlay,
   syncGroup,
   activeIndex,
+  isGridHovered,
+  isHoveredCell,
   cellHeight,
   onHoverIndex,
+  onEnterCell,
+  onLeaveCell,
 }: GridKlineCellProps) {
   const pal = useMemo(() => getProChartPalette(isDark), [isDark]);
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -245,6 +253,7 @@ function GridKlineCell({
 
     const series: NonNullable<EChartsOption['series']> = [
       {
+        id: 'kline',
         name: asset.name,
         type: 'candlestick',
         xAxisIndex: 0,
@@ -255,6 +264,12 @@ function GridKlineCell({
           color0: pal.down,
           borderColor: pal.up,
           borderColor0: pal.down,
+        },
+        markLine: {
+          silent: true,
+          symbol: ['none', 'none'],
+          animation: false,
+          data: [],
         },
       },
       {
@@ -372,7 +387,7 @@ function GridKlineCell({
       const e = evt as { axesInfo?: Array<{ value?: number }> };
       const val = e.axesInfo?.[0]?.value;
       if (typeof val === 'number' && Number.isFinite(val)) {
-        onHoverIndex(val);
+        onHoverIndex(asset.symbol, val);
       }
     });
 
@@ -392,7 +407,46 @@ function GridKlineCell({
       chart.dispose();
       chartRef.current = null;
     };
-  }, [asset.name, dates, cellSeries, gridOverlay, isDark, pal, precision, syncGroup, onHoverIndex]);
+  }, [asset.symbol, asset.name, dates, cellSeries, gridOverlay, isDark, pal, precision, syncGroup, onHoverIndex]);
+
+  // Sync horizontal dashed price line on all non-hovered sibling cells (preserves dataZoom)
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart || chart.isDisposed()) return;
+    const closePrice =
+      isGridHovered && !isHoveredCell && activeIndex >= 0 && activeIndex < dates.length
+        ? asset.close_series?.[activeIndex] ?? null
+        : null;
+    const hasLine = closePrice != null && Number.isFinite(closePrice);
+    chart.setOption(
+      {
+        series: [
+          {
+            id: 'kline',
+            markLine: {
+              silent: true,
+              symbol: ['none', 'none'],
+              animation: false,
+              lineStyle: { color: pal.crosshair, type: 'dashed', width: 1 },
+              label: {
+                show: hasLine,
+                position: 'insideEndTop',
+                formatter: () => (hasLine ? fmtPrice(closePrice, precision) : ''),
+                backgroundColor: isDark ? '#1e293b' : '#334155',
+                color: '#f8fafc',
+                fontSize: 9,
+                fontFamily: PRO_MONO_FONT,
+                padding: [1, 4],
+                borderRadius: 2,
+              },
+              data: hasLine ? [{ yAxis: closePrice }] : [],
+            },
+          },
+        ],
+      },
+      false,
+    );
+  }, [activeIndex, isGridHovered, isHoveredCell, dates.length, asset.close_series, pal.crosshair, isDark, precision]);
 
   const idx = activeIndex >= 0 && activeIndex < dates.length ? activeIndex : dates.length - 1;
   const o = idx >= 0 ? asset.open_series?.[idx] ?? null : null;
@@ -407,6 +461,8 @@ function GridKlineCell({
       className="rounded-lg border overflow-hidden flex flex-col min-w-0"
       style={{ borderColor: pal.border, background: pal.bg }}
       data-testid={`multi-kline-grid-cell-${asset.code6}`}
+      onMouseEnter={() => onEnterCell(asset.symbol)}
+      onMouseLeave={() => onLeaveCell(asset.symbol)}
     >
       {/* Compact synced OHLC header */}
       <div
@@ -485,6 +541,20 @@ export default function ProMultiKlineCompare({
   const [gridOverlay, setGridOverlay] = useState<MultiKlineGridOverlay>('ma');
   const [focusedSymbol, setFocusedSymbol] = useState<string | null>(null);
   const [hoverIndex, setHoverIndex] = useState<number>(-1);
+  const [hoveredGridSymbol, setHoveredGridSymbol] = useState<string | null>(null);
+
+  const handleGridHoverIndex = useCallback((sym: string, idx: number) => {
+    setHoverIndex(idx);
+    setHoveredGridSymbol((prev) => prev ?? sym);
+  }, []);
+
+  const handleGridEnterCell = useCallback((sym: string) => {
+    setHoveredGridSymbol(sym);
+  }, []);
+
+  const handleGridLeaveCell = useCallback((sym: string) => {
+    setHoveredGridSymbol((prev) => (prev === sym ? null : prev));
+  }, []);
 
   const lineMetric = controlledLineMetric ?? internalLineMetric;
   const setLineMetric = useCallback(
@@ -1117,6 +1187,7 @@ export default function ProMultiKlineCompare({
                 key="multi-kline-grid"
                 className={`p-2.5 grid gap-2.5 ${gridColsClass}`}
                 data-testid="multi-kline-grid-container"
+                onMouseLeave={() => setHoveredGridSymbol(null)}
               >
                 {visibleAssets.map((a, idx) => (
                   <GridKlineCell
@@ -1130,8 +1201,12 @@ export default function ProMultiKlineCompare({
                     gridOverlay={gridOverlay}
                     syncGroup={effectiveSyncGroup}
                     activeIndex={activeIndex}
+                    isGridHovered={hoveredGridSymbol !== null}
+                    isHoveredCell={hoveredGridSymbol === a.symbol}
                     cellHeight={isFullscreen ? Math.max(240, gridCellHeight + 40) : gridCellHeight}
-                    onHoverIndex={setHoverIndex}
+                    onHoverIndex={handleGridHoverIndex}
+                    onEnterCell={handleGridEnterCell}
+                    onLeaveCell={handleGridLeaveCell}
                   />
                 ))}
               </div>

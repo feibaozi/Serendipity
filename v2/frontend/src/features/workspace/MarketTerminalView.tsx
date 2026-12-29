@@ -347,6 +347,15 @@ export default function MarketTerminalView({
 
   // Fetch multi-symbol overlay comparison when >= 1 overlay symbol is active (0 LLM, read-only)
   const overlayKey = overlaySymbols.join(',');
+  const overlayPresetWindow = useMemo<'6m' | '1y' | '3y' | '5y' | 'all' | null>(() => {
+    if (rangeKey === '6M') return '6m';
+    if (rangeKey === '1Y') return '1y';
+    if (rangeKey === '3Y') return '3y';
+    if (rangeKey === '5Y') return '5y';
+    if (rangeKey === 'ALL') return 'all';
+    if (rangeKey === 'CUSTOM') return null;
+    return '1y';
+  }, [rangeKey]);
   useEffect(() => {
     if (overlaySymbols.length === 0) {
       setOverlayData(null);
@@ -355,11 +364,18 @@ export default function MarketTerminalView({
     let active = true;
     setOverlayLoading(true);
     const allSyms = [symbol, ...overlaySymbols.filter((s) => s !== symbol)];
+    const useCustom = compareFreq !== '1m' && rangeKey === 'CUSTOM' && customRange;
     fetchStockCompare({
       symbols: allSyms,
       freq: compareFreq,
-      window_days: compareFreq === '1d' ? 120 : 80,
-      end_date: compareFreq !== '1m' && replayDate ? replayDate : null,
+      window_days: compareFreq === '1d' ? 250 : 120,
+      preset_window: compareFreq !== '1m' && !useCustom ? overlayPresetWindow : null,
+      start_date: useCustom ? customRange.startDate : null,
+      end_date: useCustom
+        ? customRange.endDate
+        : compareFreq !== '1m' && replayDate
+          ? replayDate
+          : null,
       intraday_date: compareFreq === '1m' ? intradayDate || replayDate || null : null,
       intraday_days: compareFreq === '1m' ? overlayIntradayDays : 1,
       benchmark: symbol,
@@ -384,7 +400,17 @@ export default function MarketTerminalView({
     return () => {
       active = false;
     };
-  }, [symbol, overlayKey, compareFreq, overlayIntradayDays, replayDate, intradayDate]);
+  }, [
+    symbol,
+    overlayKey,
+    compareFreq,
+    overlayIntradayDays,
+    overlayPresetWindow,
+    rangeKey,
+    customRange,
+    replayDate,
+    intradayDate,
+  ]);
 
   const overlayNames = useMemo(() => {
     const m = new Map<string, string>();
@@ -767,6 +793,20 @@ export default function MarketTerminalView({
               overlaySymbols={overlaySymbols}
               overlayNames={overlayNames}
               loading={overlayLoading}
+              isIntraday={isIntraday}
+              rangeKey={rangeKey}
+              onRangeKeyChange={(next) => {
+                setRangeKey(next);
+                if (next !== 'CUSTOM') {
+                  setCustomRange(null);
+                  setFitRangeOnLoad(true);
+                }
+              }}
+              intradayRangeKey={intradayRangeKey}
+              onIntradayRangeKeyChange={(next) => {
+                setIntradayRangeKey(next);
+                if (next !== 'CUSTOM') setIntradayCustomRange(null);
+              }}
               onApplyPack={handleApplyOverlayPack}
               onAddOverlaySymbol={handleToggleOverlaySymbol}
               onRemoveOverlay={(s) => setOverlaySymbols((prev) => prev.filter((x) => x !== s))}
