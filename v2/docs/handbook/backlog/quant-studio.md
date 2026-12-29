@@ -8,15 +8,15 @@
 
 ---
 
-## 一、量化工作坊当前真实基线现状（截至 `2026-12-29` · 量化收官 `v2.7-quant-ai` / 平台现行 `v3.0-serendipity-os` + `E0–E7` / `V7` / `QU1–QU4` / `QD1–QD4` / `QR1–QR6` / `QF1–QF6` / `AE1–AE5`）
+## 一、量化工作坊当前真实基线现状（截至 `2026-12-29` · 量化收官 `v2.7-quant-ai` / 平台现行 `v3.0-serendipity-os` + `E0–E7` / `V7` / `QU1–QU4` / `QD1–QD4` / `QR1–QR6` / `QF1–QF6` / `AE1–AE5` / `QH1–QH4`）
 
 | 维度 | 当前已落地实态（权威索引见 [05-status-and-gaps.md](../05-status-and-gaps.md)） |
 | :--- | :--- |
 | **里程碑与架构** | **Q1–Q6 全部 27 包（`Q1A–Q6F`）已收官并打标 `v2.7-quant-ai`**，并于 `v3.0-serendipity-os` 及后续 `E3/E7`、`QU1–QU4`、`QD1–QD4`、`QR1–QR6`、`QF1–QF6`、Multi-Pod 双向入库/安全清理与 `AE1–AE5` 演进为 **26 个开箱 PIT 因子**（8 风格 + 6 独门 + 12 全正向经典，含四类角色分层与 0-LLM 固化档案）+ 一键全维度体检与赛马 + 183 维防换皮正交照妖镜 + 排座次/`factor_gates` 排雷双槽 + 5 合 1 严格因果择时 + Multi-Pod 因果月末滚动与 Tab 4/5 统一回测直连 + Adaptive Verdict v2 双轨客观评价与 A 股 10 年历史剧本档案馆；`/api/v2/quant/*` 共 **`102` 条**活跃路由（全站 **`396`** 条）；`serendipity_app.sqlite` 含 **20 张 `quant_*` 表**（核心表 `89` 张），`qdc_market.sqlite` 保持 `0` 量化膨胀表 |
-| **前端工作台（`/?view=quant`）** | 独立懒加载（主包 `495.89 kB < 500 KB`、`QuantStudioView = 458.79 kB`、`0 ': any'`），维持 **6 个顶级 Tab 零冗余**（Tab 2 含 4 子模式一键体检/赛马/高级/事件研究、Tab 3 含 4 分组策略版本库与角色备注徽章、Tab 4 含「策略回测与体检 | A 股历史剧本库 & 剧本选将」双子视图与 `<BacktestAdaptiveEvalCard />`），全站图表 **`0 <canvas>`（全 SVGRenderer）** |
+| **前端工作台（`/?view=quant`）** | 独立懒加载（主包 `495.94 kB < 500 KB`、`QuantStudioView = 472.71 kB`、`0 ': any'`），维持 **6 个顶级 Tab 零冗余**，全面接入 `useLatestAsync.ts`（`useRequestGuard` 防竞态）、后端 `capabilities` 能力驱动与 `degraded_warnings` 降级提示条，量化内容区 **`0 <canvas>`（全 SVGRenderer）** |
 | **已具备的数值 AI 能力** | ① 表格金融 ML：Rolling/Expanding + `PurgedEmbargoSplitter` + Ridge/Lasso/LightGBM（含 LambdaRank & 自定义 RankIC 早停）+ `SHAP` 漂移归因；② 本机 **RTX 5060 (8 GB) CUDA** 深度学习：`CrossSectionMLP` / `StockSeqGRU` / `StockSeqTransformer` / `IndustryChainGAT`；③ 受限算子树 GP 符号回归挖因子；④ **Q6E 前沿因果数值 AI**：纯 NumPy 因果前向滤波 Gaussian HMM（零 Viterbi/Smoother）、PyTorch 端到端费后可微组合学习 DFL（Net-Sharpe）、Multi-Pod 因果 EXP3-IX / 衰减 LinUCB Bandit 风险预算微调 |
 | **已具备的生成式 LLM 副驾与本地 GPU NLP 能力** | ① **Q6A–Q6C + `QF3/QF5` 六项受控 LLM 副驾**（AI 因子档案师、AI 策略架构师、Paper-to-Factor 一条龙 `draft` 入库、投委会诊断附结构化 `suggested_config_patch` 一键改版、Alpha-Evolve、冻结情报→BL 草案；全部接入 DPAPI UI 凭证池、强制 `confirm_paid_llm=true`、402/429 主备切槽 + `slot_health` 脱敏联动、全量审计落 `quant_copilot_run_v1`、自动化测试严格 `llm_calls=0`）；② **Q6D 本地 RTX 5060 零 Token 费用金融 NLP 工厂**（`Qwen3-Embedding-0.6B`） |
-| **数据跨度与已验范围** | 离线回归 `pytest -m core` **`324/324`** 全绿；`quant_lake/pit_panels/` 已扩展至 **`2017–2026` 10 年（`2,424` 交易日 / `10,879,828` 行 / `1.96 GB`）** + 8 大风格 10 年缓存 + `regime_archive_user.json`；隔离双库双主题真浏览器验收与 4 条真实策略/3 段剧本反向选将只读实测全通；重启 `8703/5173` 后正式在线服务目视态标为 **`未核实`** |
+| **数据跨度与已验范围** | 离线回归 `pytest -m core` **`329/329`** 全绿（含 `QH3` 4 形态全链路串联与 AST 反静默门禁）；`quant_lake/pit_panels/` 已扩展至 **`2017–2026` 10 年（`2,424` 交易日 / `10,879,828` 行 / `1.96 GB`）** + 8 大风格 10 年缓存 + `regime_archive_user.json`；正式库只读冒烟 + `cleanup_quant_test_runs.py --dry-run` + 隔离双库双主题多视口真浏览器总验收全通；重启 `8703/5173` 后正式在线服务目视态标为 **`未核实`** |
 
 ---
 

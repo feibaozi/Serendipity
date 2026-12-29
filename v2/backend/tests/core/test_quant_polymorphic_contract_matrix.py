@@ -646,6 +646,18 @@ def test_polymorphic_contract_matrix_real_chained_e2e(
     assert fh_caps["can_run_backtest"] is False
     assert fh_caps["can_stock_attribution"] is False
 
+    # Regression: CPCV handles mixed legacy nav-only equity.parquet + new daily_return equity.parquet
+    from app.quant_studio.overfit_cpcv import compute_run_cpcv_analysis
+
+    legacy_etf_dir = qcfg.runs_dir / "bt_ma_legacy_nav_only"
+    legacy_etf_dir.mkdir(parents=True, exist_ok=True)
+    pl.read_parquet(qcfg.runs_dir / etf_run_id / "equity.parquet").select(
+        ["trade_day", "nav", "benchmark_nav"]
+    ).write_parquet(legacy_etf_dir / "equity.parquet")
+    cpcv_mixed = compute_run_cpcv_analysis([etf_run_id, "bt_ma_legacy_nav_only"], quant_config=qcfg)
+    assert len(cpcv_mixed["paths"]) > 0
+    assert 0.0 <= float(cpcv_mixed["pbo_probability"]) <= 1.0
+
 
 def test_ast_anti_silent_catch_and_architecture_invariants() -> None:
     """AST static guard across 9 core quant modules + 0 hardcoded 2026*.parquet + route/table conservation."""

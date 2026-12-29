@@ -225,7 +225,26 @@ def compute_run_cpcv_analysis(
         p = qcfg.runs_dir / rid / "equity.parquet"
         if not p.is_file():
             raise FileNotFoundError(f"Equity artifact not found for run: {rid}")
-        df = pl.read_parquet(p).select(["trade_day", pl.col("daily_return").cast(pl.Float64).alias(f"r_{idx}")])
+        raw_df = pl.read_parquet(p).sort("trade_day")
+        if "daily_return" in raw_df.columns:
+            df = raw_df.select(
+                pl.col("trade_day").cast(pl.Utf8),
+                pl.col("daily_return").cast(pl.Float64).alias(f"r_{idx}"),
+            )
+        elif "nav" in raw_df.columns or "portfolio_nav" in raw_df.columns:
+            nav_col = "nav" if "nav" in raw_df.columns else "portfolio_nav"
+            df = (
+                raw_df.select(
+                    pl.col("trade_day").cast(pl.Utf8),
+                    pl.col(nav_col).cast(pl.Float64).alias("_nav"),
+                )
+                .with_columns(
+                    (pl.col("_nav") / pl.col("_nav").shift(1) - 1.0).fill_null(0.0).alias(f"r_{idx}")
+                )
+                .select(["trade_day", f"r_{idx}"])
+            )
+        else:
+            raise ValueError(f"Equity artifact for run {rid} lacks both daily_return and nav columns")
         frames.append(df)
 
     merged = frames[0]

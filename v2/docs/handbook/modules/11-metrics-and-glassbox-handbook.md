@@ -350,7 +350,10 @@
   - 场景画像读取五档市场温度计切片（`regime_label`、`strategy_annual_return`、`excess_annual_return`）提炼优势与弱势环境；精选组合互补雷达只读比对 `validated / production_paper` 精选旗舰与核心腿的相关系数及 **20% 混仓** `marginal_sharpe_delta` / `marginal_dd_delta`，输出 `flagship_self`（查看旗舰组合自身时自动跳过其自有子腿，标示 `👑 当前精选旗舰基准`） / `high_diversifier` / `moderate_complement` / `redundant_overlap` / `dilutive`。
 - **③ Adaptive Verdict v2 双轨判定（`quantVerdictEngine.ts`）**：
   - 先查 **4 条不可妥协底线**（`vectorized` 封顶观察、受阻率 `> 25%` 或年化换手 `> 3000%` 红牌、`DSR < 35%` 红牌、OOS `≥ 120` 日且 `oos_sharpe < -0.20 & oos_excess < -5%` 红牌），再按 **`🛡️ 核心压舱石（全周期主考）`** 与 **`🎯 卫星战术（2019+ 现代窗主考 + 全周期回撤 > 30% 强制顶部橙色披露条）`** 双轨动态判定，并确保单指标 KPI 徽章与警告标签同步对齐同期基准相对门槛。
-- **⑤ 源码位置**：[regime_archive.py](../../../backend/app/quant_studio/regime_archive.py) · [adaptive_eval.py](../../../backend/app/quant_studio/adaptive_eval.py) · [quantVerdictEngine.ts](../../../frontend/src/features/quant/quantVerdictEngine.ts) · [BacktestAdaptiveEvalCard.tsx](../../../frontend/src/features/quant/BacktestAdaptiveEvalCard.tsx) · [MarketRegimeArchivePanel.tsx](../../../frontend/src/features/quant/MarketRegimeArchivePanel.tsx)
+- **④ 多态能力单一事实源与透明降级契约（`QH1–QH4`）**：
+  - `strategy_capabilities.py` 确定性输出 5 种策略形态（`declarative_stock` / `multi_pod` / `multi_asset_etf` / `futures_hedge` / `python_event`）及 8 项能力布尔值，驱动统一回测/信号预览/2D 扫参/Walk-Forward/单股归因路由，并对历史缺少 `regime_breakdown` 的旧回测在详情页只读动态补算五档温度计切片（`writes_performed = False`）；
+  - 核心计算模块禁止静默吞错：所有可降级异常强制写入 `logger.warning` 并向响应附带 `degraded_warnings: list[str]`，前端 Tab 4 / Tab 6 渲染可见黄色降级提示条，配合 AST 静态门禁防复发。
+- **⑤ 源码位置**：[strategy_capabilities.py](../../../backend/app/quant_studio/strategy_capabilities.py) · [regime_archive.py](../../../backend/app/quant_studio/regime_archive.py) · [adaptive_eval.py](../../../backend/app/quant_studio/adaptive_eval.py) · [quantVerdictEngine.ts](../../../frontend/src/features/quant/quantVerdictEngine.ts) · [BacktestAdaptiveEvalCard.tsx](../../../frontend/src/features/quant/BacktestAdaptiveEvalCard.tsx) · [MarketRegimeArchivePanel.tsx](../../../frontend/src/features/quant/MarketRegimeArchivePanel.tsx) · [useLatestAsync.ts](../../../frontend/src/features/quant/useLatestAsync.ts)
 
 ---
 
