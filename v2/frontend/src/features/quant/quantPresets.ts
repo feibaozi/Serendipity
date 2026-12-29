@@ -136,6 +136,45 @@ export const QUANT_SWEEP_AXIS_OPTIONS: QuantSweepAxisOption[] = [
   },
 ];
 
+export const QUANT_MULTIPOD_SWEEP_AXIS_OPTIONS: QuantSweepAxisOption[] = [
+  {
+    paramName: 'dd_step1_threshold',
+    label: '一级减仓阈值 (dd_step1_threshold)',
+    defaultValues: [-0.04, -0.06, -0.08, -0.1],
+    hint: '组合动态回撤触及该阈值时触发一级降仓保护',
+  },
+  {
+    paramName: 'dd_step2_threshold',
+    label: '二级减仓阈值 (dd_step2_threshold)',
+    defaultValues: [-0.1, -0.12, -0.15, -0.18],
+    hint: '组合动态回撤触及该阈值时触发二级深度降仓',
+  },
+  {
+    paramName: 'cov_lookback_days',
+    label: '协方差滚动窗口 (cov_lookback_days)',
+    defaultValues: [60, 90, 120, 180],
+    hint: '因果月末滚动配权使用的历史协方差回看交易日数',
+  },
+  {
+    paramName: 'dd_step1_scale',
+    label: '一级减仓仓位系数 (dd_step1_scale)',
+    defaultValues: [0.5, 0.65, 0.75, 0.85],
+    hint: '触及一级回撤线后保留的总风险仓位比例',
+  },
+  {
+    paramName: 'dd_step2_scale',
+    label: '二级减仓仓位系数 (dd_step2_scale)',
+    defaultValues: [0.25, 0.35, 0.45, 0.55],
+    hint: '触及二级回撤线后保留的总风险仓位比例',
+  },
+  {
+    paramName: 'allocation_method',
+    label: '配权算法 (allocation_method)',
+    defaultValues: ['inv_volatility', 'risk_parity', 'max_diversification'],
+    hint: '不同组合风险预算配权方法的跨方法稳健性对照',
+  },
+];
+
 export interface QuantSweepMetricOption {
   value: string;
   label: string;

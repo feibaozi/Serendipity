@@ -1340,7 +1340,7 @@ export interface QuantBacktestRunItem {
   run_id: string;
   strategy_id: string;
   strategy_version: string;
-  engine_type: 'vectorized' | 'event_astock';
+  engine_type: 'vectorized' | 'event_astock' | 'multi_asset_etf' | 'futures_hedge';
   universe_id: string;
   benchmark_code: string;
   start_date: string;
@@ -1695,6 +1695,7 @@ export interface QuantStressTestResponse {
 export interface QuantParamSweepResponse {
   strategy_id: string;
   strategy_version: string;
+  strategy_kind?: string;
   metric: string;
   param_x_name: string;
   param_x_values: Array<number | string>;
@@ -1866,6 +1867,9 @@ export function runQuantParamSweep(payload: {
   param_y_values: Array<number | string>;
   metric?: string;
   universe_id?: string;
+  benchmark_code?: string;
+  start_date?: string | null;
+  end_date?: string | null;
 }) {
   return postJson<QuantParamSweepResponse>('/api/v2/quant/backtests/param-sweep', payload);
 }

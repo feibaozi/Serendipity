@@ -263,3 +263,120 @@ def test_walk_forward_rolling_and_expanding_non_overlapping_and_routes(monkeypat
         "/api/v2/quant/backtests/walk-forward",
     }
     assert expected.issubset(paths)
+
+
+def test_param_sweep_multipod_causal_grid_and_guards(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Multi-Pod strategies natively support 2D parameter sweep on portfolio axes and reject stock-only axes cleanly."""
+    from datetime import date, timedelta
+    from app.quant_studio.config import get_quant_config
+    from app.quant_studio.multi_pod import MultiPodConfig, compose_multipod_portfolio
+
+    init_db()
+    monkeypatch.setenv("SERENDIPITY_QUANT_LAKE_ROOT", str(tmp_path / "lake"))
+    rng = np.random.default_rng(909)
+    days = [(date(2024, 1, 2) + timedelta(days=i)).isoformat() for i in range(90)]
+    r1 = rng.normal(0.0008, 0.012, size=len(days))
+    r2 = rng.normal(0.0005, 0.007, size=len(days))
+    nav1 = np.cumprod(1.0 + r1)
+    nav2 = np.cumprod(1.0 + r2)
+    curves = {
+        "pod_leg_a": pl.DataFrame({"trade_day": days, "nav": nav1, "bench_nav": np.ones(len(days)), "ret": r1, "excess_ret": r1}),
+        "pod_leg_b": pl.DataFrame({"trade_day": days, "nav": nav2, "bench_nav": np.ones(len(days)), "ret": r2, "excess_ret": r2}),
+    }
+    qcfg = get_quant_config()
+    qcfg.ensure_lake_dirs()
+    composed = compose_multipod_portfolio(
+        MultiPodConfig(
+            name="测试黄金双轨组合",
+            run_ids=["pod_leg_a", "pod_leg_b"],
+            allocation_method="risk_parity",
+            rebalance_mode="causal_monthly",
+            cov_lookback_days=30,
+            dd_control_enabled=True,
+            dd_step1_threshold=-0.06,
+            dd_step2_threshold=-0.12,
+            persist_backtest_run=False,
+        ),
+        quant_config=qcfg,
+        run_curves_override=curves,
+    )
+    mp_sid = f"mp_{composed['multipod_id']}"
+    bench_zero = {d: 0.0 for d in days}
+
+    # 1) Valid 3x3 DD threshold sweep on Multi-Pod
+    before_n = get_trial_ledger_summary(mp_sid)["n_trials"]
+    res = run_2d_param_sweep(
+        ParamSweepConfig(
+            strategy_id=mp_sid,
+            param_x_name="dd_step1_threshold",
+            param_x_values=[-0.04, -0.06, -0.08],
+            param_y_name="dd_step2_threshold",
+            param_y_values=[-0.08, -0.12, -0.16],
+            metric="sharpe_annual",
+            record_trials=True,
+        ),
+        run_curves_override=curves,
+        benchmark_returns=bench_zero,
+        quant_config=qcfg,
+    )
+    after_n = get_trial_ledger_summary(mp_sid)["n_trials"]
+    assert res["strategy_kind"] == "multi_pod"
+    assert res["trials_recorded"] == 9
+    assert after_n - before_n == 9
+    assert len(res["matrix"]) == 3 and all(len(row) == 3 for row in res["matrix"])
+    assert all(np.isfinite(val) for row in res["matrix"] for val in row)
+    assert 0.0 <= res["plateau"]["plateau_score"] <= 1.0
+
+    # 2) Valid cov_lookback_days x allocation_method sweep
+    res2 = run_2d_param_sweep(
+        ParamSweepConfig(
+            strategy_id=mp_sid,
+            param_x_name="cov_lookback_days",
+            param_x_values=[25, 40],
+            param_y_name="allocation_method",
+            param_y_values=["inv_volatility", "risk_parity"],
+            metric="calmar_ratio",
+            record_trials=False,
+        ),
+        run_curves_override=curves,
+        benchmark_returns=bench_zero,
+        quant_config=qcfg,
+    )
+    assert res2["strategy_kind"] == "multi_pod"
+    assert len(res2["cells"]) == 4
+
+    # 3) Stock-only axis on Multi-Pod raises clean human-readable ValueError (never raw DeclarativeStrategyConfig error)
+    with pytest.raises(ValueError, match="Multi-Pod 组合策略不支持扫描选股参数"):
+        run_2d_param_sweep(
+            ParamSweepConfig(
+                strategy_id=mp_sid,
+                param_x_name="top_n",
+                param_x_values=[10, 20],
+                param_y_name="hold_rank_limit",
+                param_y_values=[30, 50],
+                record_trials=False,
+            ),
+            run_curves_override=curves,
+            benchmark_returns=bench_zero,
+            quant_config=qcfg,
+        )
+
+    # 4) Unsupported python_event strategy raises clean ValueError
+    register_python_sdk_strategy(
+        strategy_id="sdk_no_sweep_q3b",
+        name="SDK 不可扫测试",
+        code="def handle_bar(ctx, bar_slice):\n    pass\n",
+        universe_id="HS300",
+    )
+    with pytest.raises(ValueError, match="暂不支持 2D 参数热力图扫描"):
+        run_2d_param_sweep(
+            ParamSweepConfig(
+                strategy_id="sdk_no_sweep_q3b",
+                param_x_name="top_n",
+                param_x_values=[10, 20],
+                param_y_name="hold_rank_limit",
+                param_y_values=[30, 50],
+                record_trials=False,
+            ),
+            quant_config=qcfg,
+        )

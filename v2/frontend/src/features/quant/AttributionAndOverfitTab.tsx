@@ -30,7 +30,11 @@ import { CopilotPostmortemCard, type AiTuningDraftPayload } from './CopilotPostm
 import { MetricBenchmarkBadge } from './QuantMetricHint';
 import QuantVerdictBanner from './QuantVerdictBanner';
 import { evaluateAttributionOverfitVerdict } from './quantVerdictEngine';
-import { QUANT_SWEEP_AXIS_OPTIONS, QUANT_SWEEP_METRIC_OPTIONS } from './quantPresets';
+import {
+  QUANT_MULTIPOD_SWEEP_AXIS_OPTIONS,
+  QUANT_SWEEP_AXIS_OPTIONS,
+  QUANT_SWEEP_METRIC_OPTIONS,
+} from './quantPresets';
 
 interface AttributionAndOverfitTabProps {
   refreshTick: number;
@@ -99,6 +103,31 @@ export function AttributionAndOverfitTab({
   }, [loadRuns, refreshTick]);
 
   const activeRun = runs.find((r) => r.run_id === selectedRunId);
+  const isMultiPodRun = Boolean(
+    activeRun &&
+      (activeRun.universe_id === 'MULTI_POD' ||
+        activeRun.kpis?.pod_track_type === 'multi_pod' ||
+        activeRun.strategy_id.startsWith('mp_')),
+  );
+  const isUnsupportedSweepRun = Boolean(
+    activeRun &&
+      !isMultiPodRun &&
+      (activeRun.engine_type === 'multi_asset_etf' ||
+        activeRun.engine_type === 'futures_hedge' ||
+        activeRun.strategy_id === 'sys_multi_asset_etf' ||
+        activeRun.universe_id === 'MULTI_ASSET_ETF'),
+  );
+  const activeAxisOptions = isMultiPodRun ? QUANT_MULTIPOD_SWEEP_AXIS_OPTIONS : QUANT_SWEEP_AXIS_OPTIONS;
+
+  // Keep sweep axes synced with active run type & clear stale sweep/attribution on strategy switch
+  useEffect(() => {
+    setSweep(null);
+    const validNames = new Set(activeAxisOptions.map((o) => o.paramName));
+    if (!validNames.has(sweepParamX) || !validNames.has(sweepParamY) || sweepParamX === sweepParamY) {
+      setSweepParamX(activeAxisOptions[0].paramName);
+      setSweepParamY(activeAxisOptions[1].paramName);
+    }
+  }, [selectedRunId, isMultiPodRun, activeAxisOptions]);
 
   const verdict = useMemo(
     () =>
@@ -110,9 +139,11 @@ export function AttributionAndOverfitTab({
             sweep,
             tradingDays: activeRun?.trading_days ?? null,
             sampleAdequacy: cpcv?.sample_adequacy ?? stress?.sample_adequacy ?? activeRun?.sample_adequacy ?? null,
+            isPortfolioStrategy: isMultiPodRun || isUnsupportedSweepRun,
+            sweepSupported: !isUnsupportedSweepRun,
           })
         : null,
-    [barra, cpcv, brinson, sweep, activeRun, stress],
+    [barra, cpcv, brinson, sweep, activeRun, stress, isMultiPodRun, isUnsupportedSweepRun],
   );
 
   const handleAnalyzeRun = useCallback(
@@ -136,6 +167,10 @@ export function AttributionAndOverfitTab({
               .slice(0, 6)
               .map((r) => r.run_id)
           : [rid];
+        setBarra(null);
+        setBrinson(null);
+        setCpcv(null);
+        setStress(null);
         const [bRes, brRes, cRes, sRes] = await Promise.allSettled([
           fetchQuantBacktestBarra(rid),
           fetchQuantBacktestBrinson(rid),
@@ -171,8 +206,12 @@ export function AttributionAndOverfitTab({
       toast.error('X 轴与 Y 轴参数不能相同');
       return;
     }
-    const xOpt = QUANT_SWEEP_AXIS_OPTIONS.find((a) => a.paramName === sweepParamX) ?? QUANT_SWEEP_AXIS_OPTIONS[0];
-    const yOpt = QUANT_SWEEP_AXIS_OPTIONS.find((a) => a.paramName === sweepParamY) ?? QUANT_SWEEP_AXIS_OPTIONS[1];
+    if (isUnsupportedSweepRun) {
+      toast.error('当前多资产/对冲策略暂不支持选股 2D 参数网格扫描');
+      return;
+    }
+    const xOpt = activeAxisOptions.find((a) => a.paramName === sweepParamX) ?? activeAxisOptions[0];
+    const yOpt = activeAxisOptions.find((a) => a.paramName === sweepParamY) ?? activeAxisOptions[1];
     setSweeping(true);
     const taskId = bgTasks.registerTask({
       id: `quant_sweep:${activeRun.strategy_id}:${Date.now()}`,
@@ -189,6 +228,9 @@ export function AttributionAndOverfitTab({
         param_y_name: yOpt.paramName,
         param_y_values: yOpt.defaultValues,
         metric: sweepMetric,
+        benchmark_code: activeRun.benchmark_code,
+        start_date: activeRun.start_date,
+        end_date: activeRun.end_date,
       });
       setSweep(res);
       bgTasks.completeTask(taskId, {
@@ -380,11 +422,23 @@ export function AttributionAndOverfitTab({
               data-testid="quant-q3-run-select"
             >
               {runs.length === 0 && <option value="">请先在 Tab 4 运行至少一次回测</option>}
-              {runs.map((r) => (
-                <option key={r.run_id} value={r.run_id}>
-                  {r.strategy_id} · {r.engine_type === 'event_astock' ? '高保真' : '向量化'} ({r.run_id.slice(-6)})
-                </option>
-              ))}
+              {runs.map((r) => {
+                const kindLabel =
+                  r.universe_id === 'MULTI_POD' || r.kpis?.pod_track_type === 'multi_pod' || r.strategy_id.startsWith('mp_')
+                    ? 'Multi-Pod 组合'
+                    : r.engine_type === 'multi_asset_etf'
+                      ? 'ETF 轮动'
+                      : r.engine_type === 'futures_hedge'
+                        ? '期货对冲'
+                        : r.engine_type === 'event_astock'
+                          ? '高保真'
+                          : '向量化';
+                return (
+                  <option key={r.run_id} value={r.run_id}>
+                    {r.strategy_id} · {kindLabel} ({r.run_id.slice(-6)})
+                  </option>
+                );
+              })}
             </select>
             <button
               type="button"
@@ -405,24 +459,25 @@ export function AttributionAndOverfitTab({
           data-testid="quant-q3-sweep-controls"
         >
           <span className="font-semibold" style={{ color: 'var(--fg-muted)' }}>
-            2D 参数热力图轴配置：
+            2D 参数热力图轴配置{isMultiPodRun ? '（Multi-Pod 组合专属参数）' : ''}：
           </span>
           <label className="inline-flex items-center gap-1">
             <span style={{ color: 'var(--fg-muted)' }}>X 轴</span>
             <select
               className="quant-select"
               value={sweepParamX}
+              disabled={isUnsupportedSweepRun}
               onChange={(e) => {
                 const nextX = e.target.value;
                 setSweepParamX(nextX);
                 if (nextX === sweepParamY) {
-                  const alt = QUANT_SWEEP_AXIS_OPTIONS.find((a) => a.paramName !== nextX);
+                  const alt = activeAxisOptions.find((a) => a.paramName !== nextX);
                   if (alt) setSweepParamY(alt.paramName);
                 }
               }}
               data-testid="quant-q3-sweep-x-select"
             >
-              {QUANT_SWEEP_AXIS_OPTIONS.map((opt) => (
+              {activeAxisOptions.map((opt) => (
                 <option key={opt.paramName} value={opt.paramName}>
                   {opt.label}
                 </option>
@@ -434,17 +489,18 @@ export function AttributionAndOverfitTab({
             <select
               className="quant-select"
               value={sweepParamY}
+              disabled={isUnsupportedSweepRun}
               onChange={(e) => {
                 const nextY = e.target.value;
                 setSweepParamY(nextY);
                 if (nextY === sweepParamX) {
-                  const alt = QUANT_SWEEP_AXIS_OPTIONS.find((a) => a.paramName !== nextY);
+                  const alt = activeAxisOptions.find((a) => a.paramName !== nextY);
                   if (alt) setSweepParamX(alt.paramName);
                 }
               }}
               data-testid="quant-q3-sweep-y-select"
             >
-              {QUANT_SWEEP_AXIS_OPTIONS.map((opt) => (
+              {activeAxisOptions.map((opt) => (
                 <option key={opt.paramName} value={opt.paramName} disabled={opt.paramName === sweepParamX}>
                   {opt.label}
                 </option>
@@ -456,6 +512,7 @@ export function AttributionAndOverfitTab({
             <select
               className="quant-select"
               value={sweepMetric}
+              disabled={isUnsupportedSweepRun}
               onChange={(e) => setSweepMetric(e.target.value)}
               data-testid="quant-q3-sweep-metric-select"
             >
@@ -470,11 +527,18 @@ export function AttributionAndOverfitTab({
             type="button"
             className="quant-btn quant-btn-primary"
             onClick={handleRunSweep}
-            disabled={sweeping || !activeRun}
+            disabled={sweeping || !activeRun || isUnsupportedSweepRun}
+            title={
+              isUnsupportedSweepRun
+                ? '多资产 ETF / 期货对冲暂不支持选股 2D 参数扫描'
+                : isMultiPodRun
+                  ? '扫描 Multi-Pod 组合的回撤减仓/协方差/配权 2D 参数高原'
+                  : '运行声明式选股策略 2D 参数热力图'
+            }
             data-testid="quant-q3-sweep-btn"
           >
             <Grid3X3 size={13} />
-            <span>{sweeping ? '扫描中…' : '运行 2D 参数热力图'}</span>
+            <span>{sweeping ? '扫描中…' : isMultiPodRun ? '运行组合 2D 参数热力图' : '运行 2D 参数热力图'}</span>
           </button>
         </div>
       </div>

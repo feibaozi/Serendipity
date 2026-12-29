@@ -1139,8 +1139,12 @@ export function evaluateAttributionOverfitVerdict(opts: {
   sweep?: QuantParamSweepResponse | null;
   tradingDays?: number | null;
   sampleAdequacy?: SampleAdequacyDetail | string | null;
+  isPortfolioStrategy?: boolean;
+  sweepSupported?: boolean;
 }): QuantVerdictReport {
   const { cpcv, barra, brinson, sweep } = opts;
+  const isPortfolio = Boolean(opts.isPortfolioStrategy);
+  const sweepSupported = opts.sweepSupported ?? true;
 
   const pbo = isNum(cpcv?.pbo_probability) ? cpcv!.pbo_probability : null;
   const oosSharpe = isNum(cpcv?.median_oos_sharpe) ? cpcv!.median_oos_sharpe : null;
@@ -1198,12 +1202,15 @@ export function evaluateAttributionOverfitVerdict(opts: {
     plainHint: '样本内最优参数在样本外跑输中位数的概率，越低越不易过拟合',
   };
 
+  const oosGood = isPortfolio ? 0.6 : 0.8;
   metrics.median_oos_sharpe = {
     key: 'median_oos_sharpe',
     label: 'CPCV 样本外中位夏普',
     formattedValue: fmtNum(oosSharpe, 2),
-    level: oosSharpe == null ? 'neutral' : oosSharpe >= 0.8 ? 'good' : oosSharpe >= 0.3 ? 'warn' : 'bad',
-    referenceRange: '≥ 0.80 达标 · 0.30~0.80 观察 · < 0.30 偏弱',
+    level: oosSharpe == null ? 'neutral' : oosSharpe >= oosGood ? 'good' : oosSharpe >= 0.3 ? 'warn' : 'bad',
+    referenceRange: isPortfolio
+      ? '≥ 0.60 达标（组合层） · 0.30~0.60 观察 · < 0.30 偏弱'
+      : '≥ 0.80 达标 · 0.30~0.80 观察 · < 0.30 偏弱',
     plainHint: '多路径纯样本外真实风险收益比，剔除时间泄露后的硬实力',
   };
 
@@ -1247,7 +1254,9 @@ export function evaluateAttributionOverfitVerdict(opts: {
         ? `${(specificAlphaRatio * 100).toFixed(1)}% (${fmtSignedPct(specificAlphaRaw, 2)})`
         : specificAlphaRaw != null
           ? fmtSignedPct(specificAlphaRaw, 2)
-          : '缺失/待计算',
+          : isPortfolio
+            ? '组合层不适用'
+            : '缺失/待计算',
     level:
       specificAlphaRatio == null
         ? specificAlphaRaw == null
@@ -1260,8 +1269,12 @@ export function evaluateAttributionOverfitVerdict(opts: {
           : specificAlphaRatio >= 0.15
             ? 'warn'
             : 'bad',
-    referenceRange: '≥ 40% 真选股 · 15%~40% 观察 · < 15% 偏风格驱动',
-    plainHint: '超额收益中真正来自个股特质选股的比例，而非押注大盘/风格',
+    referenceRange: isPortfolio
+      ? '组合/多资产不持单股，请查各子策略个股归因'
+      : '≥ 40% 真选股 · 15%~40% 观察 · < 15% 偏风格驱动',
+    plainHint: isPortfolio
+      ? 'Multi-Pod/多资产组合按子策略或 ETF 合成，不含个股持仓权重，不适用个股 Barra 归因'
+      : '超额收益中真正来自个股特质选股的比例，而非押注大盘/风格',
   };
 
   metrics.max_style_dependence = {
@@ -1270,7 +1283,9 @@ export function evaluateAttributionOverfitVerdict(opts: {
     formattedValue:
       maxStyleShare != null
         ? `${(maxStyleShare * 100).toFixed(1)}%${topStyleName ? ` · ${topStyleName}` : ''}`
-        : '缺失/待计算',
+        : isPortfolio
+          ? '组合层不适用'
+          : '缺失/待计算',
     level:
       maxStyleShare == null
         ? 'neutral'
@@ -1279,8 +1294,12 @@ export function evaluateAttributionOverfitVerdict(opts: {
           : maxStyleShare <= 0.7
             ? 'warn'
             : 'bad',
-    referenceRange: '< 45% 均衡 · 45%~70% 观察 · > 70% 风格过度集中',
-    plainHint: '若超 70% 超额来自单一风格（如小盘/动量），风格切换时易剧烈回撤',
+    referenceRange: isPortfolio
+      ? '组合层改看子策略相关性与回撤控仓稳健度'
+      : '< 45% 均衡 · 45%~70% 观察 · > 70% 风格过度集中',
+    plainHint: isPortfolio
+      ? '组合层风险分散度请结合 Multi-Pod 子策略相关矩阵与 2D 参数高原热力图考察'
+      : '若超 70% 超额来自单一风格（如小盘/动量），风格切换时易剧烈回撤',
   };
 
   metrics.brinson_selection = {
@@ -1289,7 +1308,9 @@ export function evaluateAttributionOverfitVerdict(opts: {
     formattedValue:
       brinsonSelection != null
         ? `${fmtSignedPct(brinsonSelection, 2)}${brinsonSelectionShare != null ? ` (占比 ${(brinsonSelectionShare * 100).toFixed(0)}%)` : ''}`
-        : '缺失/待计算',
+        : isPortfolio
+          ? '组合层不适用'
+          : '缺失/待计算',
     level:
       brinsonSelection == null
         ? 'neutral'
@@ -1298,8 +1319,12 @@ export function evaluateAttributionOverfitVerdict(opts: {
           : brinsonSelection > 0
             ? 'warn'
             : 'bad',
-    referenceRange: '> 0 且占比 ≥ 50% 达标 · > 0 观察 · ≤ 0 警报',
-    plainHint: '在相同申万行业内部是否真正选出了跑赢同行的强势个股',
+    referenceRange: isPortfolio
+      ? '组合/多资产不适用申万行业个股归因'
+      : '> 0 且占比 ≥ 50% 达标 · > 0 观察 · ≤ 0 警报',
+    plainHint: isPortfolio
+      ? '如需查看行业选股贡献，请切换至各底层股票子策略的回测 Run'
+      : '在相同申万行业内部是否真正选出了跑赢同行的强势个股',
   };
 
   const highlights: string[] = [];
@@ -1308,8 +1333,8 @@ export function evaluateAttributionOverfitVerdict(opts: {
   if (pbo != null && pbo <= 0.25) {
     highlights.push(`PBO 过拟合概率仅 ${fmtPct(pbo, 1)}（≤ 25%），样本外泛化风险受控`);
   }
-  if (oosSharpe != null && oosSharpe >= 0.8) {
-    highlights.push(`CPCV 样本外中位夏普 ${oosSharpe.toFixed(2)}（≥ 0.80），样本外表现扎实`);
+  if (oosSharpe != null && oosSharpe >= oosGood) {
+    highlights.push(`CPCV 样本外中位夏普 ${oosSharpe.toFixed(2)}（≥ ${oosGood.toFixed(2)}），样本外表现扎实`);
   }
   if (probPosSharpe != null && probPosSharpe >= 0.85) {
     highlights.push(`Bootstrap 正夏普置信度 ${fmtPct(probPosSharpe, 1)}（≥ 85%）`);
@@ -1367,7 +1392,7 @@ export function evaluateAttributionOverfitVerdict(opts: {
       pbo != null &&
       pbo <= 0.25 &&
       oosSharpe != null &&
-      oosSharpe >= 0.8 &&
+      oosSharpe >= oosGood &&
       probPosSharpe != null &&
       probPosSharpe >= 0.85 &&
       (specificAlphaRaw == null || specificAlphaRaw > 0) &&
@@ -1401,8 +1426,13 @@ export function evaluateAttributionOverfitVerdict(opts: {
     headline = '请选择已完成的回测记录并加载归因/CPCV 数据以生成体检结论。';
     actionAdvice = '先在顶部选择目标回测 Run，并按需运行「二维参数扫描」补齐参数高原得分。';
   } else if (level === 'usable') {
-    headline = '通过 CPCV 防过拟合与 Barra/Brinson 归因体检，特质 Alpha 扎实，建议部署至盘后模拟盘实测跟踪。';
-    actionAdvice = '可一键部署至 Tab 6 盘后模拟盘，连续推进 ≥ 20 个交易日观测样本外执行偏差（Shortfall）。';
+    headline = isPortfolio
+      ? '组合通过 CPCV 防过拟合与样本外置信度体检，泛化稳健，建议部署或持续跟踪观察。'
+      : '通过 CPCV 防过拟合与 Barra/Brinson 归因体检，特质 Alpha 扎实，建议部署至盘后模拟盘实测跟踪。';
+    actionAdvice =
+      isPortfolio && sweepSupported && plateauScore == null
+        ? '可按需点击上方「运行 2D 参数热力图」补充核查回撤减仓阈值/协方差窗口的参数高原稳健度，或直接进入模拟盘跟踪。'
+        : '可一键部署至 Tab 6 盘后模拟盘，连续推进 ≥ 20 个交易日观测样本外执行偏差（Shortfall）。';
   } else if (level === 'reject') {
     headline = fakeAlphaRed
       ? '命中假 Alpha 警报：超额收益高度依赖单一风格暴露且缺乏特质选股贡献，暂不建议部署。'
@@ -1418,7 +1448,11 @@ export function evaluateAttributionOverfitVerdict(opts: {
     actionAdvice =
       maxStyleShare != null && maxStyleShare >= 0.45
         ? `当前对 ${topStyleName ?? '单一风格'} 暴露偏高，建议增加市值/行业中性化或提高 Rank Buffer 降换手。`
-        : '建议补充运行二维参数热力图核查参数高原稳健度，确认无孤岛尖峰后再进入模拟盘。';
+        : isPortfolio && sweepSupported
+          ? '建议运行 Multi-Pod 2D 参数热力图（回撤减仓阈值 / 协方差窗口 / 配权算法）核查参数高原稳健度后再决定仓位。'
+          : !sweepSupported
+            ? '当前策略为多资产/对冲类策略（不适用选股 2D 参数网格），请重点结合 CPCV 样本外夏普与压力测试做综合判断。'
+            : '建议补充运行二维参数热力图核查参数高原稳健度，确认无孤岛尖峰后再进入模拟盘。';
   }
 
   return {
