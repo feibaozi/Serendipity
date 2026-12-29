@@ -283,6 +283,7 @@ def run_event_backtest(
         "corrupt_dividends_blocked": 0,
         "extreme_ret_days_flagged": 0,
         "universe_exit_bars_backfilled": 0,
+        "delisted_or_long_suspended_positions": 0,
     }
     u_upper = str(universe_id or "ALL_A").strip().upper()
     if touched_insts and panel_was_loaded and u_upper not in {"ALL", "ALL_A", "CN_ALL_A"}:
@@ -377,6 +378,11 @@ def run_event_backtest(
     has_deferred_sells = False
     last_desired_intents: list[TargetIntent] = []
     prev_limit_up_insts: set[str] = set()
+    # Strictly causal streak counter for held stocks missing valid bars (>=60d = delisted/long-suspended)
+    missing_bar_streak: dict[str, int] = {}
+    frozen_suspended_insts: set[str] = set()
+    ever_frozen_insts: set[str] = set()
+    _DELIST_STREAK_CAP = 60
 
     eq_rows: list[dict[str, Any]] = []
     pos_rows: list[dict[str, Any]] = []
@@ -394,6 +400,26 @@ def run_event_backtest(
                     data_sanity_audit["corrupt_dividends_blocked"] += 1
 
         day_market = market_by_day.get(td, {})
+
+        # 1a. Update strictly causal missing-bar / suspension streak for current holdings
+        for inst in list(missing_bar_streak.keys()):
+            if inst not in ledger.positions:
+                missing_bar_streak.pop(inst, None)
+                frozen_suspended_insts.discard(inst)
+        for inst in ledger.positions:
+            m_row = day_market.get(inst)
+            if m_row is None or bool(m_row.get("is_suspended")):
+                streak = missing_bar_streak.get(inst, 0) + 1
+                missing_bar_streak[inst] = streak
+                if streak >= _DELIST_STREAK_CAP:
+                    frozen_suspended_insts.add(inst)
+                    ever_frozen_insts.add(inst)
+            else:
+                missing_bar_streak.pop(inst, None)
+                if inst in frozen_suspended_insts:
+                    # Resumed trading after long suspension: re-arm deferred sell immediately
+                    frozen_suspended_insts.discard(inst)
+                    has_deferred_sells = True
 
         # 1b. Causal per-stock stop-loss & trailing-stop trigger check (using prior EOD / today open)
         stop_sell_insts: dict[str, str] = {}
@@ -462,7 +488,10 @@ def run_event_backtest(
                 if (it.target_qty is not None and it.target_qty > 0)
                 or (it.target_weight is not None and it.target_weight > 0)
             }
-            stale_holdings = [inst for inst in ledger.positions if inst not in desired_set]
+            stale_holdings = [
+                inst for inst in ledger.positions
+                if inst not in desired_set and inst not in frozen_suspended_insts
+            ]
             if stale_holdings:
                 intents_to_run = [
                     TargetIntent(
@@ -543,7 +572,7 @@ def run_event_backtest(
             day_fills, day_blocked = exec_model.execute_day(
                 intents_to_run,
                 day_market,
-                {"ledger": ledger, "nav_ref": nav_pre},
+                {"ledger": ledger, "nav_ref": nav_pre, "frozen_suspended_insts": frozen_suspended_insts},
                 ctx,
             )
             has_deferred_sells = any(
@@ -718,6 +747,8 @@ def run_event_backtest(
             )
             degraded_warnings.append(f"市场温度计五档序列读取降级，本次未生成微观市场环境切片（{exc}）")
             regime_df = None
+
+    data_sanity_audit["delisted_or_long_suspended_positions"] = len(ever_frozen_insts)
 
     kpis = compute_backtest_kpis(
         equity_df,

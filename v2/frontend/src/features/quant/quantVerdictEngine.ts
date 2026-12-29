@@ -554,6 +554,7 @@ export function evaluateBacktestVerdict(
   // Dual-track blocked rate: prefer market_blocked_rate (excludes cash-tail / lot-size rounding)
   const bb = kpis?.blocked_breakdown;
   const sizingBlockedCount = bb && isNum(bb.sizing_blocked_count) ? bb.sizing_blocked_count : 0;
+  const dedupRetryRows = bb && isNum(bb.deduplicated_retry_rows) ? bb.deduplicated_retry_rows : 0;
   let blockedRate: number | null = null;
   if (bb && isNum(bb.market_blocked_rate)) {
     blockedRate = bb.market_blocked_rate;
@@ -595,10 +596,11 @@ export function evaluateBacktestVerdict(
         ? '多资产轮动标尺'
         : '绝对收益标尺';
 
-  const dsrProb = isNum(kpis?.trial_audit?.dsr_probability)
-    ? kpis.trial_audit!.dsr_probability
-    : isNum(opts?.trialLedger?.latest_dsr_probability)
-      ? opts!.trialLedger!.latest_dsr_probability
+  // Prefer dynamically recomputed trialLedger DSR (empirical dispersion) over stale snapshot trial_audit
+  const dsrProb = isNum(opts?.trialLedger?.latest_dsr_probability)
+    ? opts!.trialLedger!.latest_dsr_probability
+    : isNum(kpis?.trial_audit?.dsr_probability)
+      ? kpis.trial_audit!.dsr_probability
       : null;
   const breakevenCap = isNum(opts?.capacity?.breakeven_capacity_yuan)
     ? opts!.capacity!.breakeven_capacity_yuan
@@ -792,9 +794,13 @@ export function evaluateBacktestVerdict(
             : 'bad',
     referenceRange: '≤ 5% 顺畅 · 5%~15% 观察 · > 15% 执行受阻偏高',
     plainHint:
-      sizingBlockedCount > 0
-        ? `仅计涨跌停/停牌/T+1 真实受阻（已自动剔除 ${sizingBlockedCount} 笔碎股尾款/不足1手）`
-        : 'A 股一字板买不进/跌停停牌卖不出的真实流动性损耗占比',
+      dedupRetryRows > 0 && sizingBlockedCount > 0
+        ? `按事件去重仅计真实流动性受阻（已合并 ${dedupRetryRows} 条同股连续停牌/退市跨日重试单，并剔除 ${sizingBlockedCount} 笔碎股尾款）`
+        : dedupRetryRows > 0
+          ? `按事件去重仅计真实流动性受阻（已合并 ${dedupRetryRows} 条同股连续停牌/退市跨日重试单）`
+          : sizingBlockedCount > 0
+            ? `仅计涨跌停/停牌/T+1 真实受阻（已自动剔除 ${sizingBlockedCount} 笔碎股尾款/不足1手）`
+            : 'A 股一字板买不进/跌停停牌卖不出的真实流动性损耗占比',
   };
 
   metrics.dsr_probability = {

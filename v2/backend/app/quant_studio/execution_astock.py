@@ -173,6 +173,7 @@ class AStockExecutionModel:
         """Execute target intents against today's market slice, mutating ``ledger`` in ``portfolio_state``."""
         ledger: PortfolioLedger = portfolio_state["ledger"]
         nav_ref = float(portfolio_state.get("nav_ref") or ledger.cash)
+        frozen_suspended_insts: set[str] = set(portfolio_state.get("frozen_suspended_insts") or ())
         lot_size = max(1, int(context.lot_size))
         fills: list[OrderFill] = []
         blocked: list[BlockedOrder] = []
@@ -219,6 +220,9 @@ class AStockExecutionModel:
                 continue
             row = market_slice.get(inst)
             if row is None or bool(row.get("is_suspended")):
+                if inst in frozen_suspended_insts:
+                    # Permanently delisted or >60d suspended holding: do not spam daily retry rows
+                    continue
                 blocked.append(
                     BlockedOrder(
                         trade_day=context.trade_day,

@@ -367,10 +367,19 @@ def _compute_fifo_trade_stats(trades_df: pl.DataFrame) -> dict[str, Any]:
 
 
 def _compute_blocked_breakdown(blocked_df: pl.DataFrame, total_trades: int) -> dict[str, Any]:
-    """Split blocked orders into market-liquidity blocks vs sizing/cash-tail blocks."""
+    """Split blocked orders into market-liquidity episodes vs sizing/cash-tail blocks.
+
+    Consecutive daily retries of the same pending sell order (e.g. a delisted or
+    long-suspended stock retried every trading day) are collapsed into a single
+    liquidity-block episode for ``market_blocked_count`` / ``market_blocked_rate``
+    while preserving raw row counts in ``raw_market_blocked_count`` and ``by_reason``.
+    """
     if blocked_df.is_empty() or "block_reason" not in blocked_df.columns:
         return {
             "market_blocked_count": 0,
+            "raw_market_blocked_count": 0,
+            "deduplicated_retry_rows": 0,
+            "dedup_applied": True,
             "market_blocked_rate": 0.0,
             "sizing_blocked_count": 0,
             "total_blocked_count": 0,
@@ -378,8 +387,19 @@ def _compute_blocked_breakdown(blocked_df: pl.DataFrame, total_trades: int) -> d
             "by_reason": {},
         }
 
+    from datetime import date as _date
+
+    _DEFERRED_RETRY_REASONS = {"suspended", "limit_down", "one_word_limit", "t_plus_1"}
+
+    def _parse_td(val: Any) -> _date | None:
+        try:
+            parts = str(val)[:10].split("-")
+            return _date(int(parts[0]), int(parts[1]), int(parts[2]))
+        except (ValueError, IndexError):
+            return None
+
     by_reason: dict[str, int] = {}
-    market_cnt = 0
+    raw_market_cnt = 0
     sizing_cnt = 0
     for row in blocked_df.group_by("block_reason").len().to_dicts():
         reason = str(row["block_reason"] or "unknown")
@@ -389,13 +409,47 @@ def _compute_blocked_breakdown(blocked_df: pl.DataFrame, total_trades: int) -> d
         if r_low in _SIZING_BLOCK_REASONS or "cash" in r_low or "lot" in r_low:
             sizing_cnt += cnt
         else:
-            market_cnt += cnt
+            raw_market_cnt += cnt
 
-    total_blk = market_cnt + sizing_cnt
+    # Event-level deduplication for consecutive deferred-sell retries
+    has_day_inst = "trade_day" in blocked_df.columns and "instrument_id" in blocked_df.columns
+    has_side = "side" in blocked_df.columns
+    if has_day_inst and raw_market_cnt > 0:
+        cols = ["trade_day", "instrument_id", "block_reason"] + (["side"] if has_side else [])
+        last_seen_day: dict[tuple[str, str, str], _date | None] = {}
+        market_events = 0
+        for rec in blocked_df.select(cols).sort(["instrument_id", "block_reason", "trade_day"]).to_dicts():
+            r_raw = str(rec.get("block_reason") or "unknown")
+            r_low = r_raw.lower()
+            if r_low in _SIZING_BLOCK_REASONS or "cash" in r_low or "lot" in r_low:
+                continue
+            inst = str(rec.get("instrument_id") or "")
+            side_low = str(rec.get("side") or "").lower() if has_side else ""
+            td_obj = _parse_td(rec.get("trade_day"))
+            if r_low in _DEFERRED_RETRY_REASONS and side_low in {"sell", ""}:
+                key = (inst, side_low, r_low)
+                prev_day = last_seen_day.get(key)
+                if prev_day is not None and td_obj is not None and 0 <= (td_obj - prev_day).days <= 16:
+                    # Same pending deferred-sell episode continuing across consecutive trading days
+                    last_seen_day[key] = td_obj
+                    continue
+                last_seen_day[key] = td_obj
+                market_events += 1
+            else:
+                market_events += 1
+        market_cnt = market_events
+    else:
+        market_cnt = raw_market_cnt
+
+    dedup_rows = max(0, raw_market_cnt - market_cnt)
+    total_blk = raw_market_cnt + sizing_cnt
     mkt_denom = max(1, total_trades + market_cnt)
     tot_denom = max(1, total_trades + total_blk)
     return {
         "market_blocked_count": market_cnt,
+        "raw_market_blocked_count": raw_market_cnt,
+        "deduplicated_retry_rows": dedup_rows,
+        "dedup_applied": True,
         "market_blocked_rate": round(market_cnt / mkt_denom, 6),
         "sizing_blocked_count": sizing_cnt,
         "total_blocked_count": total_blk,

@@ -967,6 +967,9 @@ export interface QuantBacktestTradeStats {
 
 export interface QuantBacktestBlockedBreakdown {
   market_blocked_count: number;
+  raw_market_blocked_count?: number;
+  deduplicated_retry_rows?: number;
+  dedup_applied?: boolean;
   market_blocked_rate: number;
   sizing_blocked_count: number;
   total_blocked_count: number;
@@ -1009,6 +1012,7 @@ export interface QuantBacktestDataSanityAudit {
   corrupt_dividends_blocked: number;
   extreme_ret_days_flagged: number;
   universe_exit_bars_backfilled: number;
+  delisted_or_long_suspended_positions?: number;
 }
 
 export type QuantStrategyRole = 'core' | 'satellite' | 'hedge' | 'observe';

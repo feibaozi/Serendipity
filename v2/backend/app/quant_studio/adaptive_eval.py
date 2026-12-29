@@ -1120,6 +1120,31 @@ def ensure_adaptive_eval_on_detail(
             kpis=kpis,
         )
 
+    # Read-only backfill of event-deduplicated blocked_breakdown for pre-fix historical runs
+    existing_bb = kpis.get("blocked_breakdown")
+    lake_rel = str(detail_meta.get("lake_run_rel_dir") or "").strip()
+    if (
+        lake_rel
+        and isinstance(existing_bb, dict)
+        and existing_bb.get("dedup_applied") is not True
+        and int(existing_bb.get("market_blocked_count") or 0) > 0
+    ):
+        try:
+            blocked_path = cfg.quant_lake_root / lake_rel / "blocked_orders.parquet"
+            if blocked_path.exists():
+                from app.quant_studio.backtest_vectorized import _compute_blocked_breakdown
+
+                b_df = pl.read_parquet(blocked_path)
+                total_tr = int(kpis.get("total_trades") or 0)
+                kpis["blocked_breakdown"] = _compute_blocked_breakdown(b_df, total_tr)
+        except Exception as exc:
+            logger.warning(
+                "[quant_studio.adaptive_eval] readonly blocked_breakdown dedup backfill failed (%s): %s",
+                lake_rel,
+                exc,
+            )
+            warnings_out.append(f"受阻订单事件去重只读补算降级（{exc}）")
+
     # Always compute complementarity live (curated validated/production_paper pool evolves)
     raw_pod_ids = kpis.get("pod_run_ids")
     pod_ids_list = [str(x) for x in raw_pod_ids] if isinstance(raw_pod_ids, list) else None

@@ -364,6 +364,83 @@ def test_qr1_multipod_causal_monthly_zero_lookahead_and_cash_parking(
 
 
 @pytest.mark.core
+def test_qr1_blocked_breakdown_deduplicates_delisted_sell_retries() -> None:
+    """Consecutive daily deferred-sell retries of delisted/long-suspended stocks collapse to 1 episode each."""
+    days = _make_weekdays(date(2024, 1, 2), 120)
+    eq_df = _make_synthetic_equity_df(
+        days,
+        np.full(len(days), 0.0005, dtype=np.float64),
+        np.full(len(days), 0.0003, dtype=np.float64),
+    )
+    trades_df = pl.DataFrame(
+        {
+            "trade_day": [days[0]] * 100,
+            "instrument_id": [f"{i:06d}.XSHE" for i in range(1, 101)],
+            "side": ["BUY"] * 100,
+            "filled_qty": [100.0] * 100,
+            "fill_price": [10.0] * 100,
+            "commission": [0.0] * 100,
+            "stamp_duty": [0.0] * 100,
+            "transfer_fee": [0.0] * 100,
+            "slippage_cost": [0.0] * 100,
+        }
+    )
+    # 2 delisted stocks each retried every day for 100 trading days (200 raw suspended sell rows),
+    # plus 3 distinct buy limit_up blocks (must NOT be deduplicated) and 5 lot_size rows.
+    blocked_rows = []
+    for td in days[:100]:
+        blocked_rows.append({"trade_day": td, "instrument_id": "000979.XSHE", "side": "sell", "block_reason": "suspended"})
+        blocked_rows.append({"trade_day": td, "instrument_id": "000418.XSHE", "side": "sell", "block_reason": "suspended"})
+    for idx in range(3):
+        blocked_rows.append({"trade_day": days[idx], "instrument_id": "600519.XSHG", "side": "buy", "block_reason": "limit_up"})
+    for idx in range(5):
+        blocked_rows.append({"trade_day": days[idx], "instrument_id": "000001.XSHE", "side": "buy", "block_reason": "lot_size"})
+    blocked_df = pl.DataFrame(blocked_rows)
+
+    kpis = compute_backtest_kpis(eq_df, trades_df, blocked_df, initial_capital=1_000_000.0)
+    bb = kpis["blocked_breakdown"]
+    assert bb["dedup_applied"] is True
+    assert bb["raw_market_blocked_count"] == 203
+    assert bb["market_blocked_count"] == 5  # 2 delisted episodes + 3 buy limit_up blocks
+    assert bb["deduplicated_retry_rows"] == 198
+    assert bb["sizing_blocked_count"] == 5
+    # market_blocked_rate = 5 / (100 + 5) ≈ 4.76% (NOT 203 / 303 = 67%!)
+    assert abs(bb["market_blocked_rate"] - (5.0 / 105.0)) < 1e-5
+
+
+@pytest.mark.core
+def test_qr1_execution_model_respects_frozen_suspended_insts() -> None:
+    """AStockExecutionModel suppresses zombie daily retries for frozen delisted/long-suspended holdings."""
+    from app.quant_studio.contracts import ExecutionContext, TargetIntent
+    from app.quant_studio.execution_astock import AStockExecutionModel, PortfolioLedger, PositionLot
+
+    ledger = PortfolioLedger(cash=100_000.0)
+    ledger.positions["000979.XSHE"] = PositionLot(
+        instrument_id="000979.XSHE",
+        total_shares=1000,
+        sellable_shares=1000,
+        avg_cost=1.0,
+        last_price=0.28,
+    )
+    model = AStockExecutionModel()
+    ctx = ExecutionContext(trade_day="2020-01-02")
+    intents = [TargetIntent(trade_day="2020-01-02", instrument_id="000979.XSHE", target_qty=0.0, side="sell")]
+
+    # Without frozen set -> logs suspended blocked order
+    fills1, blk1 = model.execute_day(intents, {}, {"ledger": ledger, "nav_ref": 100_280.0}, ctx)
+    assert len(fills1) == 0 and len(blk1) == 1 and blk1[0].block_reason == "suspended"
+
+    # With frozen set -> suppresses zombie retry spam
+    fills2, blk2 = model.execute_day(
+        intents,
+        {},
+        {"ledger": ledger, "nav_ref": 100_280.0, "frozen_suspended_insts": {"000979.XSHE"}},
+        ctx,
+    )
+    assert len(fills2) == 0 and len(blk2) == 0
+
+
+@pytest.mark.core
 def test_qr1_active_routes_conserved_at_384() -> None:
     from app.main import create_app
 
