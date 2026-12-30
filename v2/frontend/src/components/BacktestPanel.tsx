@@ -1,27 +1,22 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, LineChart, RefreshCw } from 'lucide-react';
+import { AlertTriangle, BookOpenCheck, LineChart, RefreshCw, SlidersHorizontal } from 'lucide-react';
+import type { HypothesisReviewItem } from '../api/backtests';
+import { FluidTabs, KeepAlivePane } from './ui';
 import { BacktestBasketForm } from './backtest/BacktestBasketForm';
-import { BacktestOrdersTable } from './backtest/BacktestOrdersTable';
 import { BacktestResultSummary } from './backtest/BacktestResultSummary';
-import { dateLabel, type BacktestPanelProps } from './backtest/BacktestTypes';
+import { type BacktestPanelProps } from './backtest/BacktestTypes';
+import { HypothesisReviewTab } from '../features/backtest/HypothesisReviewTab';
 
 export type { BacktestPanelProps };
+
+type ValidationSubMode = 'scenario' | 'hypothesis';
 
 export function BacktestPanel({
   readiness,
   benchmarkCoverage,
   benchmarkCoverageLoading,
   benchmarkCoverageError,
-  orderFacts,
-  orderFactLoading,
-  orderFactError,
-  orderSourceProbe,
-  orderSourceProbeLoading,
-  orderSourceProbeError,
   run,
-  historicalSignalReplayRun,
-  historicalScoringLinkageReplay,
-  historicalResearchEventLinkage,
   analytics,
   analyticsLoading,
   analyticsError,
@@ -52,6 +47,13 @@ export function BacktestPanel({
   onSymbolsTextChange,
   rebalanceFrequency = 'buy_and_hold',
   onRebalanceFrequencyChange,
+  weightMode = 'equal',
+  onWeightModeChange,
+  customWeights = {},
+  onCustomWeightsChange,
+  onApplyScenarioPreset,
+  stockNamesMap = {},
+  onPickStock,
   endDate,
   costModel,
   buyCostBps,
@@ -64,175 +66,222 @@ export function BacktestPanel({
   onEndDateChange,
   onRefreshReadiness,
   onRefreshBenchmarkCoverage,
-  onRefreshOrderFacts,
-  onEvaluateOrderFacts,
-  onRefreshOrderSourceProbe,
   onRefreshIndustryAttribution,
   onRefreshIndustryCurve,
   onSelectHistoricalRun,
   onRun,
   section,
 }: BacktestPanelProps) {
+  const [subMode, setSubMode] = useState<ValidationSubMode>('scenario');
   const [resolvedContext, setResolvedContext] = useState<{
     domainId: string | null;
     minExposureWeight: number | null;
   }>({ domainId: null, minExposureWeight: null });
 
   const visibleHistoricalRuns = useMemo(() => historicalRuns, [historicalRuns]);
-  const blocked = Boolean(readiness && readiness.strict_ready !== true);
+
+  function handleCarryHypothesisToScenario(item: HypothesisReviewItem) {
+    const names: Record<string, string> = {};
+    item.stocks.forEach((s) => {
+      names[s.stock_code] = s.stock_name || s.stock_code;
+    });
+    const pctWeights: Record<string, number> = {};
+    Object.entries(item.weights || {}).forEach(([k, v]) => {
+      pctWeights[k] = Number((Number(v) * 100).toFixed(2));
+    });
+    if (onApplyScenarioPreset) {
+      onApplyScenarioPreset({
+        symbols: item.symbols,
+        entryDate: item.entry_date || undefined,
+        weights: Object.keys(pctWeights).length ? pctWeights : null,
+        weightMode: Object.keys(pctWeights).length ? 'custom' : 'equal',
+        stockNames: names,
+      });
+    } else {
+      if (item.symbols.length) onSymbolsTextChange?.(item.symbols.join(','));
+      if (item.entry_date) onEntryDateChange?.(item.entry_date);
+    }
+    setSubMode('scenario');
+  }
 
   return (
-    <section className="panel backtest-panel" data-section={section}>
-      <div className="panel-title split">
-        <span>
-          <LineChart size={18} />
-          <h2>题材快检与回测复盘</h2>
-        </span>
-        <span
-          className={
-            'coverage-status coverage-status-' +
-            (run
-              ? run.equity_curve.some((point) => point.quality_status === 'partial')
-                ? 'warning'
-                : 'passed'
-              : 'pending_calendar')
-          }
-        >
-          {run
-            ? run.equity_curve.some((point) => point.quality_status === 'partial')
-              ? '估值部分缺口'
-              : '结果可用'
-            : '等待执行'}
-        </span>
-      </div>
-
-      <div className="backtest-scope-strip">
-        <div className="backtest-history-selector">
-          <label className="backtest-snapshot-selector">
-            <strong>历史回测结果（{visibleHistoricalRuns.length}）</strong>
-            <select
-              value={selectedRunId}
-              onChange={(event) => onSelectHistoricalRun(event.target.value)}
-              disabled={historicalRunsLoading}
-            >
-              <option value="">{historicalRunsLoading ? '正在读取历史回测…' : '请选择已保存的回测'}</option>
-              {visibleHistoricalRuns.map((historyRun) => {
-                const grossReturn = Number(historyRun.summary?.gross_return_pct);
-                const returnLabel = Number.isFinite(grossReturn) ? ` · ${grossReturn.toFixed(2)}%` : '';
-                return (
-                  <option key={historyRun.run_id} value={historyRun.run_id}>
-                    {historyRun.entry_date} → {historyRun.exit_date} · {historyRun.position_count.toLocaleString()} 只{returnLabel} · {historyRun.run_id}
-                  </option>
-                );
-              })}
-            </select>
-          </label>
-          <button
-            type="button"
-            className="quiet-button backtest-history-refresh"
-            aria-label="刷新历史回测列表"
-            title="刷新历史回测列表"
-            onClick={onRefreshHistoricalRuns}
-            disabled={historicalRunsLoading}
-          >
-            <RefreshCw size={14} />
-          </button>
+    <section className="panel backtest-panel space-y-4" data-section={section} data-page="investment-validation">
+      {/* Clean Header + Dual Sub-Mode FluidTabs */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
+            INVESTMENT VALIDATION · 主观个股验证
+          </span>
+          <h2 className="text-lg font-bold m-0 mt-0.5 flex items-center gap-2" style={{ color: 'var(--fg-primary)' }}>
+            <LineChart size={18} style={{ color: 'var(--accent)' }} />
+            投资检验
+          </h2>
+          <p className="text-xs m-0 mt-0.5" style={{ color: 'var(--fg-muted)' }}>
+            主观组合情景验算（自选/假设/主题 + 自定义仓位贡献拆解）与历史假设账本 T+5/20/60 兑现复盘
+          </p>
         </div>
-        <span><strong>作用域</strong> qdc_native_all_a</span>
-        <span><strong>入口日</strong> {dateLabel(entryDate)}</span>
-        <span><strong>估值口径</strong> carry_forward_last_close</span>
+
+        <FluidTabs<ValidationSubMode>
+          layoutId="investment-validation-submode"
+          ariaLabel="投资检验子模式切换"
+          size="sm"
+          value={subMode}
+          onChange={setSubMode}
+          options={[
+            {
+              id: 'scenario',
+              label: (
+                <span className="inline-flex items-center gap-1.5">
+                  <SlidersHorizontal size={14} />
+                  主观组合情景验算
+                </span>
+              ),
+            },
+            {
+              id: 'hypothesis',
+              label: (
+                <span className="inline-flex items-center gap-1.5">
+                  <BookOpenCheck size={14} />
+                  假设账本兑现复盘
+                </span>
+              ),
+            },
+          ]}
+        />
       </div>
-      {historicalRunsError && (
-        <p className="quality-coverage-note">
-          <AlertTriangle size={14} />
-          历史回测列表读取失败：{historicalRunsError}
-        </p>
-      )}
 
-      {section === 'run' && (
-        <BacktestBasketForm
-          entryDate={entryDate}
-          onEntryDateChange={onEntryDateChange}
-          endDate={endDate}
-          onEndDateChange={onEndDateChange}
-          pricingMode={pricingMode}
-          onPricingModeChange={onPricingModeChange}
+      {/* Mode 1: Subjective Portfolio Scenario Validation */}
+      <KeepAlivePane active={subMode === 'scenario'} paneId="validation-scenario">
+        <div className="space-y-4" data-mode-panel="scenario">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 flex-wrap">
+              <label className="inline-flex items-center gap-2">
+                <strong style={{ color: 'var(--fg-secondary)' }}>
+                  已保存验算记录（{visibleHistoricalRuns.length}）
+                </strong>
+                <select
+                  value={selectedRunId}
+                  onChange={(event) => onSelectHistoricalRun(event.target.value)}
+                  disabled={historicalRunsLoading}
+                  className="rounded-lg border px-2 py-1 text-xs"
+                >
+                  <option value="">{historicalRunsLoading ? '读取中…' : '选择历史验算记录（可选）'}</option>
+                  {visibleHistoricalRuns.map((historyRun) => {
+                    const grossReturn = Number(historyRun.summary?.net_return_pct ?? historyRun.summary?.gross_return_pct);
+                    const returnLabel = Number.isFinite(grossReturn)
+                      ? ` · ${grossReturn > 0 ? '+' : ''}${grossReturn.toFixed(2)}%`
+                      : '';
+                    return (
+                      <option key={historyRun.run_id} value={historyRun.run_id}>
+                        {historyRun.entry_date} → {historyRun.exit_date} · {historyRun.position_count} 只{returnLabel}
+                      </option>
+                    );
+                  })}
+                </select>
+              </label>
+              <button
+                type="button"
+                className="quiet-button compact"
+                aria-label="刷新历史验算记录"
+                onClick={onRefreshHistoricalRuns}
+                disabled={historicalRunsLoading}
+              >
+                <RefreshCw size={13} className={historicalRunsLoading ? 'animate-spin' : ''} />
+              </button>
+            </div>
+            {historicalRunsError && (
+              <span className="inline-flex items-center gap-1" style={{ color: 'var(--gold)' }}>
+                <AlertTriangle size={13} />
+                {historicalRunsError}
+              </span>
+            )}
+          </div>
+
+          <BacktestBasketForm
+            entryDate={entryDate}
+            onEntryDateChange={onEntryDateChange}
+            endDate={endDate}
+            onEndDateChange={onEndDateChange}
+            pricingMode={pricingMode}
+            onPricingModeChange={onPricingModeChange}
+            benchmarkCode={benchmarkCode}
+            onBenchmarkCodeChange={onBenchmarkCodeChange}
+            symbolsText={symbolsText}
+            onSymbolsTextChange={onSymbolsTextChange}
+            rebalanceFrequency={rebalanceFrequency}
+            onRebalanceFrequencyChange={onRebalanceFrequencyChange}
+            weightMode={weightMode}
+            onWeightModeChange={onWeightModeChange ?? (() => undefined)}
+            customWeights={customWeights}
+            onCustomWeightsChange={onCustomWeightsChange ?? (() => undefined)}
+            onApplyScenarioPreset={onApplyScenarioPreset}
+            stockNamesMap={stockNamesMap}
+            costModel={costModel}
+            onCostModelChange={onCostModelChange}
+            buyCostBps={buyCostBps}
+            onBuyCostBpsChange={onBuyCostBpsChange}
+            sellCostBps={sellCostBps}
+            onSellCostBpsChange={onSellCostBpsChange}
+            slippageBps={slippageBps}
+            onSlippageBpsChange={onSlippageBpsChange}
+            executionConstraintModel={executionConstraintModel}
+            onExecutionConstraintModelChange={onExecutionConstraintModelChange}
+            readiness={readiness}
+            readinessLoading={readinessLoading}
+            onRefreshReadiness={onRefreshReadiness}
+            benchmarkCoverage={benchmarkCoverage}
+            benchmarkCoverageLoading={benchmarkCoverageLoading}
+            benchmarkCoverageError={benchmarkCoverageError}
+            onRefreshBenchmarkCoverage={onRefreshBenchmarkCoverage}
+            loading={loading}
+            error={error}
+            run={run}
+            onRun={onRun}
+            onResolvedContextChange={setResolvedContext}
+          />
+
+          {run ? (
+            <BacktestResultSummary
+              run={run}
+              analytics={analytics}
+              analyticsLoading={analyticsLoading}
+              analyticsError={analyticsError}
+              industryAttribution={industryAttribution}
+              industryAttributionLoading={industryAttributionLoading}
+              industryAttributionError={industryAttributionError}
+              onRefreshIndustryAttribution={onRefreshIndustryAttribution}
+              industryCurve={industryCurve}
+              industryCurveLoading={industryCurveLoading}
+              industryCurveError={industryCurveError}
+              onRefreshIndustryCurve={onRefreshIndustryCurve}
+              pricingMode={pricingMode}
+              onPricingModeSelect={onQuickSwitchPricingMode || onPricingModeChange}
+              benchmarkCode={benchmarkCode}
+              rebalanceFrequency={rebalanceFrequency}
+              loading={loading}
+              section={section}
+              resolvedDomainId={resolvedContext.domainId}
+              resolvedMinWeight={resolvedContext.minExposureWeight}
+              onPickStock={onPickStock}
+            />
+          ) : (
+            !loading && (
+              <p className="text-xs m-0" style={{ color: 'var(--fg-muted)' }}>
+                导入自选池分组、历史假设或手动填写标的并选择权重后，点击「运行情景验算」即可查看净值对比曲线与单票贡献拆解。
+              </p>
+            )
+          )}
+        </div>
+      </KeepAlivePane>
+
+      {/* Mode 2: Hypothesis Ledger T+5/20/60 Realization Review */}
+      <KeepAlivePane active={subMode === 'hypothesis'} paneId="validation-hypothesis">
+        <HypothesisReviewTab
           benchmarkCode={benchmarkCode}
-          onBenchmarkCodeChange={onBenchmarkCodeChange}
-          symbolsText={symbolsText}
-          onSymbolsTextChange={onSymbolsTextChange}
-          rebalanceFrequency={rebalanceFrequency}
-          onRebalanceFrequencyChange={onRebalanceFrequencyChange}
-          costModel={costModel}
-          onCostModelChange={onCostModelChange}
-          buyCostBps={buyCostBps}
-          onBuyCostBpsChange={onBuyCostBpsChange}
-          sellCostBps={sellCostBps}
-          onSellCostBpsChange={onSellCostBpsChange}
-          slippageBps={slippageBps}
-          onSlippageBpsChange={onSlippageBpsChange}
-          executionConstraintModel={executionConstraintModel}
-          onExecutionConstraintModelChange={onExecutionConstraintModelChange}
-          readiness={readiness}
-          readinessLoading={readinessLoading}
-          onRefreshReadiness={onRefreshReadiness}
-          benchmarkCoverage={benchmarkCoverage}
-          benchmarkCoverageLoading={benchmarkCoverageLoading}
-          benchmarkCoverageError={benchmarkCoverageError}
-          onRefreshBenchmarkCoverage={onRefreshBenchmarkCoverage}
-          loading={loading}
-          error={error}
-          run={run}
-          onRun={onRun}
-          onResolvedContextChange={setResolvedContext}
+          onCarryToScenario={handleCarryHypothesisToScenario}
+          onPickStock={onPickStock}
         />
-      )}
-
-      {run && (
-        <BacktestResultSummary
-          run={run}
-          analytics={analytics}
-          analyticsLoading={analyticsLoading}
-          analyticsError={analyticsError}
-          industryAttribution={industryAttribution}
-          industryAttributionLoading={industryAttributionLoading}
-          industryAttributionError={industryAttributionError}
-          onRefreshIndustryAttribution={onRefreshIndustryAttribution}
-          industryCurve={industryCurve}
-          industryCurveLoading={industryCurveLoading}
-          industryCurveError={industryCurveError}
-          onRefreshIndustryCurve={onRefreshIndustryCurve}
-          pricingMode={pricingMode}
-          onPricingModeSelect={onQuickSwitchPricingMode || onPricingModeChange}
-          benchmarkCode={benchmarkCode}
-          rebalanceFrequency={rebalanceFrequency}
-          loading={loading}
-          section={section}
-          resolvedDomainId={resolvedContext.domainId}
-          resolvedMinWeight={resolvedContext.minExposureWeight}
-        />
-      )}
-
-      <BacktestOrdersTable
-        run={run}
-        section={section}
-        orderFacts={orderFacts}
-        orderFactLoading={orderFactLoading}
-        orderFactError={orderFactError}
-        onRefreshOrderFacts={onRefreshOrderFacts}
-        onEvaluateOrderFacts={onEvaluateOrderFacts}
-        orderSourceProbe={orderSourceProbe}
-        orderSourceProbeLoading={orderSourceProbeLoading}
-        orderSourceProbeError={orderSourceProbeError}
-        onRefreshOrderSourceProbe={onRefreshOrderSourceProbe}
-        historicalSignalReplayRun={historicalSignalReplayRun}
-        historicalScoringLinkageReplay={historicalScoringLinkageReplay}
-        historicalResearchEventLinkage={historicalResearchEventLinkage}
-      />
-
-      {!run && !blocked && !loading && entryDate && (
-        <p className="muted">通过准入检查后，点击“执行新回测”生成可审计结果。</p>
-      )}
+      </KeepAlivePane>
     </section>
   );
 }

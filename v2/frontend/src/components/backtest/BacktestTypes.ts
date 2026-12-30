@@ -11,6 +11,7 @@ import type {
   BacktestRebalanceFrequency,
   BacktestRun,
   BacktestRunSummary,
+  BacktestWeightMode,
   HistoricalResearchEventLinkage,
   HistoricalScoringLinkageReplay,
   PipelineRun,
@@ -67,6 +68,19 @@ export interface BacktestPanelProps {
   onSymbolsTextChange?: (value: string) => void;
   rebalanceFrequency?: BacktestRebalanceFrequency;
   onRebalanceFrequencyChange?: (value: BacktestRebalanceFrequency) => void;
+  weightMode?: BacktestWeightMode;
+  onWeightModeChange?: (value: BacktestWeightMode) => void;
+  customWeights?: Record<string, number>;
+  onCustomWeightsChange?: (next: Record<string, number>) => void;
+  onApplyScenarioPreset?: (preset: {
+    symbols: string[];
+    entryDate?: string;
+    weights?: Record<string, number> | null;
+    weightMode?: BacktestWeightMode;
+    stockNames?: Record<string, string>;
+  }) => void;
+  stockNamesMap?: Record<string, string>;
+  onPickStock?: (stockCode: string) => void;
   endDate: string;
   costModel: 'zero' | 'simple_bps_v1';
   buyCostBps: number;

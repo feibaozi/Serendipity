@@ -27,7 +27,7 @@ export const PRIMARY_ZONES: ReadonlyArray<{ id: PrimaryZoneKey; label: string; s
   { id: 'workspace', label: '盘面总控', shortDesc: '驾驶舱 · 行情资金 · 情绪 · 雷达' },
   { id: 'domain', label: '产业图谱', shortDesc: '作战图 · 对象百科' },
   { id: 'news', label: '新闻情报', shortDesc: '四桶收件箱 · 线索' },
-  { id: 'stock', label: '个股验证', shortDesc: '尽调 · 假设 · 快检' },
+  { id: 'stock', label: '个股验证', shortDesc: '尽调 · 对比 · 假设 · 检验' },
   { id: 'quant', label: '量化工作坊', shortDesc: '独门因子 · 模拟盘' },
   { id: 'global_ref', label: '外部参考', shortDesc: '商品 · 航运 · 美港 · 关税 · 宏观' },
 ];
@@ -110,7 +110,7 @@ export function ZoneSubNav({
       { id: 'stock', label: '个股尽调', icon: <Target size={14} /> },
       { id: 'compare', label: '多股对比', icon: <Columns3 size={14} /> },
       { id: 'research', label: '假设账本', icon: <CalendarClock size={14} /> },
-      { id: 'backtest', label: '题材快检', icon: <LineChart size={14} /> },
+      { id: 'backtest', label: '投资检验', icon: <LineChart size={14} /> },
     ];
     return (
       <div className="section-nav" data-testid="zone-subnav-stock" aria-label="个股验证子视图切换">
@@ -174,7 +174,7 @@ export const viewLabels: Record<ViewKey, string> = {
   stock: '个股研究',
   news: '新闻情报',
   research: '研究跟踪',
-  backtest: '题材快检',
+  backtest: '投资检验',
   quant: '量化工作坊',
   global_ref: '外部参考',
   admin: '系统管理',

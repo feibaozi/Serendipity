@@ -24,6 +24,7 @@ import {
   type BacktestReadiness,
   type BacktestRun,
   type BacktestRunSummary,
+  type BacktestWeightMode,
   type PipelineRun,
 } from '../../api/client';
 import type { BacktestPanelProps } from '../../components/BacktestPanel';
@@ -81,6 +82,9 @@ export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null, enabl
   const [backtestBenchmarkCode, setBacktestBenchmarkCode] = useState('000300.XSHG');
   const [backtestSymbolsText, setBacktestSymbolsText] = useState(initialParams.get('symbols') || '600519,000001');
   const [backtestRebalanceFrequency, setBacktestRebalanceFrequency] = useState<'buy_and_hold' | 'weekly' | 'monthly'>('buy_and_hold');
+  const [backtestWeightMode, setBacktestWeightMode] = useState<BacktestWeightMode>('equal');
+  const [backtestCustomWeights, setBacktestCustomWeights] = useState<Record<string, number>>({});
+  const [backtestStockNames, setBacktestStockNames] = useState<Record<string, string>>({});
   const [backtestCostModel, setBacktestCostModel] = useState<'zero' | 'simple_bps_v1'>('zero');
   const [backtestBuyCostBps, setBacktestBuyCostBps] = useState(0);
   const [backtestSellCostBps, setBacktestSellCostBps] = useState(0);
@@ -345,10 +349,36 @@ export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null, enabl
       .finally(() => setBacktestLoading(false));
   }
 
+  function applyScenarioPreset(preset: {
+    symbols: string[];
+    entryDate?: string;
+    weights?: Record<string, number> | null;
+    weightMode?: BacktestWeightMode;
+    stockNames?: Record<string, string>;
+  }) {
+    if (preset.symbols.length > 0) {
+      setBacktestSymbolsText(preset.symbols.join(','));
+    }
+    if (preset.entryDate) {
+      setBacktestEntryDate(preset.entryDate);
+    }
+    if (preset.stockNames) {
+      setBacktestStockNames((prev) => ({ ...prev, ...preset.stockNames }));
+    }
+    if (preset.weightMode) {
+      setBacktestWeightMode(preset.weightMode);
+    }
+    if (preset.weights) {
+      setBacktestCustomWeights(preset.weights);
+    }
+    setBacktestReadiness(null);
+    clearBacktestCostResult();
+  }
+
   function runStaticBacktest(pricingModeOverride?: 'hfq' | 'raw') {
     const entryDate = backtestEntryDate;
     const resolvedPricingMode = pricingModeOverride ?? backtestPricingMode;
-    if (!entryDate || (!pricingModeOverride && !backtestReadiness?.strict_ready)) return;
+    if (!entryDate) return;
     setBacktestLoading(true);
     setBacktestError(null);
     if (!pricingModeOverride) {
@@ -365,18 +395,29 @@ export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null, enabl
     const btTaskId = bgTasks.registerTask({
       id: `backtest_run:${Date.now()}`,
       kind: 'backtest_run',
-      title: `题材快检回测 (${entryDate})`,
-      stageText: `正在计算 ${resolvedPricingMode} 净值与归因…`,
+      title: `投资检验验算 (${entryDate})`,
+      stageText: `正在计算 ${resolvedPricingMode} 净值与单票贡献…`,
       targetView: 'backtest',
     });
+    const parsedSyms = parsedBacktestSymbols();
+    const customWeightsPayload: Record<string, number> | undefined =
+      backtestWeightMode === 'custom' && parsedSyms && parsedSyms.length > 0
+        ? Object.fromEntries(
+            parsedSyms
+              .map((s): [string, number] => [s, Number(backtestCustomWeights[s] ?? backtestCustomWeights[s.split('.')[0]] ?? 0)])
+              .filter(([, v]) => Number.isFinite(v) && v > 0),
+          )
+        : undefined;
     executeStaticBacktest({
       entry_date: entryDate,
       end_date: backtestEndDate || entryDate,
       valuation_policy: 'carry_forward_last_close',
       pricing_mode: resolvedPricingMode,
       benchmark_code: backtestBenchmarkCode,
-      symbols: parsedBacktestSymbols(),
+      symbols: parsedSyms,
       rebalance_frequency: backtestRebalanceFrequency,
+      weight_mode: backtestWeightMode,
+      custom_weights: customWeightsPayload && Object.keys(customWeightsPayload).length > 0 ? customWeightsPayload : null,
       cost_model: backtestCostModel,
       buy_cost_bps: backtestCostModel === 'simple_bps_v1' ? backtestBuyCostBps : 0,
       sell_cost_bps: backtestCostModel === 'simple_bps_v1' ? backtestSellCostBps : 0,
@@ -499,6 +540,17 @@ export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null, enabl
         setBacktestRebalanceFrequency(value);
         clearBacktestCostResult();
       },
+      weightMode: backtestWeightMode,
+      onWeightModeChange: (value: BacktestWeightMode) => {
+        setBacktestWeightMode(value);
+        clearBacktestCostResult();
+      },
+      customWeights: backtestCustomWeights,
+      onCustomWeightsChange: (next: Record<string, number>) => {
+        setBacktestCustomWeights(next);
+      },
+      onApplyScenarioPreset: applyScenarioPreset,
+      stockNamesMap: backtestStockNames,
       endDate: backtestEndDate,
       costModel: backtestCostModel,
       buyCostBps: backtestBuyCostBps,
@@ -544,14 +596,16 @@ export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null, enabl
 export function BacktestView({
   section,
   panelProps,
+  onPickStock,
 }: {
   section: SectionKey;
   panelProps: Omit<BacktestPanelProps, 'section'>;
+  onPickStock?: (stockCode: string) => void;
 }) {
   return (
     <BacktestPage
       components={{ BacktestPanel }}
-      context={{ section, panelProps }}
+      context={{ section, panelProps: { ...panelProps, onPickStock } }}
     />
   );
 }

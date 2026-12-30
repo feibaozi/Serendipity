@@ -1131,11 +1131,15 @@ function App() {
 
             <KeepAlivePane active={view === 'backtest' && !isObjectResearch} paneId="view-backtest">
               <ErrorBoundary
-                scope="主观信号回测"
+                scope="投资检验"
                 resetKey={`backtest:${section}`}
                 onGoHome={() => changeView('workspace')}
               >
-                <BacktestView section={section} panelProps={backtest.panelProps} />
+                <BacktestView
+                  section={section}
+                  panelProps={backtest.panelProps}
+                  onPickStock={(code) => pickStock(code)}
+                />
               </ErrorBoundary>
             </KeepAlivePane>
 

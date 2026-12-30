@@ -174,6 +174,9 @@ export interface BacktestPosition {
   entry_close?: number | null;
   exit_close?: number | null;
   return_pct: number;
+  contribution_pct?: number | null;
+  stock_max_drawdown_pct?: number | null;
+  excess_vs_benchmark_pct?: number | null;
   actual_entry_date?: string | null;
   actual_exit_date?: string | null;
   entry_valuation_method: string;
@@ -181,6 +184,21 @@ export interface BacktestPosition {
   is_stale_mark: number;
   is_realizable: number;
   source_ids?: string[];
+}
+
+export type BacktestWeightMode = 'equal' | 'custom' | 'market_cap';
+
+export interface StockContributionItem {
+  stock_code: string;
+  canonical_name?: string | null;
+  weight: number;
+  return_pct: number;
+  contribution_pct: number;
+  stock_max_drawdown_pct?: number | null;
+  excess_vs_benchmark_pct?: number | null;
+  actual_entry_date?: string | null;
+  actual_exit_date?: string | null;
+  is_stale_mark?: number;
 }
 
 export interface BacktestRun {
@@ -489,9 +507,15 @@ export function fetchBacktestOrderSourceProbe(): Promise<ApiResponse<BacktestOrd
 }
 
 export type BacktestRebalanceFrequency = 'buy_and_hold' | 'weekly' | 'monthly';
+export type ResolveBasketSourceType =
+  | 'eastmoney_board'
+  | 'domain_theme'
+  | 'watchlist_group'
+  | 'research_event';
 
 export interface ResolvedBasketItem {
   stock_code: string;
+  stock_name?: string | null;
   instrument_id?: string;
   name: string;
   is_st?: boolean;
@@ -503,14 +527,22 @@ export interface ResolvedBasketItem {
   main_net_ratio?: number | null;
   exposure_weight?: number | null;
   exposure_tier?: 'core' | 'partial' | 'concept' | string | null;
+  group_name?: string | null;
+  note?: string | null;
+  weight?: number | null;
   reasons?: string[];
 }
 
 export interface ResolveBasketResult {
-  source_type: 'eastmoney_board' | 'domain_theme';
+  source_type: ResolveBasketSourceType;
   entry_date: string;
+  suggested_entry_date?: string | null;
   source_meta: Record<string, unknown>;
   symbols: string[];
+  weights?: Record<string, number> | null;
+  title?: string | null;
+  user_note?: string | null;
+  items?: ResolvedBasketItem[];
   selected_count: number;
   candidate_count: number;
   excluded_count: number;
@@ -520,11 +552,13 @@ export interface ResolveBasketResult {
 }
 
 export function resolveBacktestBasket(payload: {
-  source_type: 'eastmoney_board' | 'domain_theme';
+  source_type: ResolveBasketSourceType;
   entry_date?: string | null;
   board_code?: string | null;
   domain_id?: string | null;
   theme_id?: string | null;
+  watchlist_group?: string | null;
+  research_event_id?: string | null;
   exclude_st?: boolean;
   pe_ttm_max?: number | null;
   roe_min?: number | null;
@@ -544,6 +578,8 @@ export function executeStaticBacktest(payload: {
   benchmark_code?: string;
   symbols?: string[] | null;
   rebalance_frequency?: BacktestRebalanceFrequency;
+  weight_mode?: BacktestWeightMode;
+  custom_weights?: Record<string, number> | null;
   cost_model?: 'zero' | 'simple_bps_v1';
   buy_cost_bps?: number;
   sell_cost_bps?: number;
@@ -551,6 +587,88 @@ export function executeStaticBacktest(payload: {
   execution_constraint_model?: 'valuation_only' | 'a_share_fact_check_v1' | 'a_share_fact_check_v2';
 }): Promise<ApiResponse<BacktestRun>> {
   return postJson<ApiResponse<BacktestRun>>('/api/v2/backtests/static', payload);
+}
+
+export interface HypothesisReviewHorizon {
+  horizon_days: number;
+  label: string;
+  status: 'settled' | 'pending' | string;
+  exit_trade_date: string | null;
+  return_pct: number | null;
+  benchmark_return_pct: number | null;
+  excess_return_pct: number | null;
+  max_drawdown_pct: number | null;
+  is_mistake: boolean;
+  settled_stock_count: number;
+  total_stock_count: number;
+  reason?: string | null;
+}
+
+export interface HypothesisReviewStock {
+  stock_code: string;
+  stock_name: string;
+  weight: number;
+}
+
+export interface HypothesisReviewItem {
+  research_event_id: string;
+  title: string;
+  user_note: string;
+  event_time: string;
+  event_type: string;
+  domain_id: string | null;
+  theme_id: string | null;
+  status: string;
+  entry_date: string;
+  effective_entry_trade_date: string | null;
+  symbols: string[];
+  weights: Record<string, number>;
+  stocks: HypothesisReviewStock[];
+  horizons: Record<string, HypothesisReviewHorizon>;
+  primary_horizon_days: number | null;
+  max_drawdown_pct: number | null;
+  is_mistake: boolean;
+  outcome_label: 'beat_benchmark' | 'positive' | 'underperform' | 'mistake' | 'pending' | string;
+}
+
+export interface HypothesisHorizonSummary {
+  horizon_days: number;
+  label: string;
+  total_hypotheses: number;
+  settled_count: number;
+  pending_count: number;
+  win_rate_pct: number | null;
+  beat_benchmark_rate_pct: number | null;
+  avg_return_pct: number | null;
+  avg_excess_pct: number | null;
+  payoff_ratio: number | null;
+  mistake_count: number;
+}
+
+export interface HypothesisReviewData {
+  generated_at: string;
+  latest_trade_day: string | null;
+  benchmark_code: string;
+  horizons: number[];
+  total_hypotheses: number;
+  summary_by_horizon: Record<string, HypothesisHorizonSummary>;
+  items: HypothesisReviewItem[];
+  writes_performed: boolean;
+  llm_calls: number;
+  provenance?: Record<string, unknown>;
+}
+
+export function fetchHypothesisReview(params: {
+  benchmarkCode?: string;
+  limit?: number;
+  domainId?: string;
+} = {}): Promise<ApiResponse<HypothesisReviewData>> {
+  const query = new URLSearchParams();
+  if (params.benchmarkCode) query.set('benchmark_code', params.benchmarkCode);
+  if (params.limit != null) query.set('limit', String(params.limit));
+  if (params.domainId) query.set('domain_id', params.domainId);
+  const suffix = query.toString() ? `?${query.toString()}` : '';
+  return getJson<ApiResponse<HypothesisReviewData>>(`/api/v2/backtests/hypothesis-review${suffix}`);
 }
 
 export function fetchStaticBacktests(params: {
