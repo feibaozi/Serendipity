@@ -1,6 +1,5 @@
 import { DailyResearchBriefPanel } from '../../components/DailyResearchBriefPanel';
-import { FactEvidencePanel } from '../../components/FactEvidencePanel';
-import { MarketEnvironmentPanel, MarketSnapshotPanel } from './WorkspacePanels';
+import { MarketEnvironmentPanel } from './WorkspacePanels';
 import { WorkspacePage, type WorkspacePageContext } from './WorkspacePage';
 
 export function DailyBriefView({ context }: { context: WorkspacePageContext }) {
@@ -8,8 +7,6 @@ export function DailyBriefView({ context }: { context: WorkspacePageContext }) {
     <WorkspacePage
       components={{
         MarketEnvironmentPanel,
-        MarketSnapshotPanel,
-        FactEvidencePanel,
         DailyResearchBriefPanel,
       }}
       context={context}

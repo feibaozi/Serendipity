@@ -15,6 +15,7 @@ import {
   Network,
   ShieldAlert,
   Sparkles,
+  Target,
 } from 'lucide-react';
 import {
   createQdcBoardCandidate,
@@ -41,6 +42,7 @@ import { buildBacktestBasketUrl } from '../shell/researchActionBus';
 export interface WorkspaceDeepAccordionsProps {
   brief: DailyResearchBrief | null;
   tradeDate: string;
+  domainName?: string;
   selectedDomain: string;
   onSelectDomain?: (domainId: string) => void;
   crossDomainPulse: CrossDomainPulseData | null;
@@ -50,6 +52,7 @@ export interface WorkspaceDeepAccordionsProps {
   marketPulseLoading: boolean;
   deepLinkAccordionIds: string[];
   publicEnvironmentSlot: ReactNode;
+  legacyBriefSlot?: ReactNode;
   stylesSlot?: ReactNode;
   regimeLabel?: string;
   comment: DailyBriefComment | null;
@@ -149,6 +152,7 @@ function evidenceValue(value: unknown): string {
 export default function WorkspaceDeepAccordions({
   brief,
   tradeDate,
+  domainName,
   selectedDomain,
   onSelectDomain,
   crossDomainPulse,
@@ -156,6 +160,7 @@ export default function WorkspaceDeepAccordions({
   crossDomainError,
   deepLinkAccordionIds,
   publicEnvironmentSlot,
+  legacyBriefSlot,
   stylesSlot,
   regimeLabel,
   comment,
@@ -398,6 +403,19 @@ export default function WorkspaceDeepAccordions({
             badge="8 风格 · 0 LLM"
           >
             {stylesSlot}
+          </AccordionItem>
+        )}
+        {/* Accordion 0b (Default Collapsed): Legacy Single-Domain Daily Brief (moved from first screen) */}
+        {legacyBriefSlot && (
+          <AccordionItem
+            id="domain-legacy-brief"
+            domId="workspace-accordion-legacy-brief"
+            icon={<Target size={16} />}
+            title="单领域每日简报（按需展开）"
+            subtitle="单领域情绪温度计、全市场宽度分布、成交额水位、动作信号摘要与 Top-5 冻结新闻引用"
+            badge={domainName ? `${domainName} · ${brief?.trade_date || tradeDate || '最新'}` : (brief?.trade_date || tradeDate || '按需展开')}
+          >
+            {legacyBriefSlot}
           </AccordionItem>
         )}
         {/* Accordion 1: Cross-Domain Pulse & Current Domain Themes */}

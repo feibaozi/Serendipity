@@ -1,15 +1,20 @@
 import { Suspense, lazy, useState } from 'react';
 import { Compass, FileSearch, Inbox, ListChecks, Newspaper } from 'lucide-react';
 import { StandardEvidencePanel } from '../../components/admin/StandardEvidencePanel';
-import { StandardProcessingRecords } from '../../components/admin/StandardProcessingRecords';
 import { NewsInboxPanel } from '../../components/news/NewsInboxPanel';
-import { FluidTabs, KeepAlivePane } from '../../components/ui';
+import { Accordion, AccordionItem, FluidTabs, KeepAlivePane } from '../../components/ui';
 
 const UnmappedEntityCluesPanel = lazy(
   () => import('../../components/news/UnmappedEntityCluesPanel'),
 );
 
-type NewsTab = 'inbox' | 'clues' | 'impacts' | 'records';
+const StandardProcessingRecords = lazy(() =>
+  import('../../components/admin/StandardProcessingRecords').then(
+    ({ StandardProcessingRecords: Component }) => ({ default: Component }),
+  ),
+);
+
+type NewsTab = 'inbox' | 'clues' | 'impacts';
 
 export function NewsIntelligencePage() {
   const [tab, setTab] = useState<NewsTab>('inbox');
@@ -37,7 +42,6 @@ export function NewsIntelligencePage() {
             { id: 'inbox', label: <span className="inline-flex items-center gap-1.5"><Inbox size={14} />四桶收件箱 & 深读</span> },
             { id: 'clues', label: <span className="inline-flex items-center gap-1.5"><Compass size={14} />未入图实体线索</span> },
             { id: 'impacts', label: <span className="inline-flex items-center gap-1.5"><FileSearch size={14} />对象影响与传导</span> },
-            { id: 'records', label: <span className="inline-flex items-center gap-1.5"><ListChecks size={14} />处理记录与按需精读</span> },
           ]}
         />
       </div>
@@ -63,11 +67,32 @@ export function NewsIntelligencePage() {
           <StandardEvidencePanel />
         </div>
       </KeepAlivePane>
-      <KeepAlivePane active={tab === 'records'} paneId="news-records">
-        <div data-tab-panel="news-records">
-          <StandardProcessingRecords />
-        </div>
-      </KeepAlivePane>
+
+      <Accordion
+        type="single"
+        collapsible
+        defaultValue={[]}
+        ariaLabel="底层处理流水排查"
+      >
+        <AccordionItem
+          id="processing-records"
+          title="底层处理流水排查（开发 / 核对用）"
+          subtitle="默认折叠且展开时按需挂载，排查入库流水、抽取状态与按需精读记录时点击展开"
+          icon={<ListChecks size={16} />}
+        >
+          <div data-tab-panel="news-records">
+            <Suspense
+              fallback={
+                <p className="text-xs py-6 text-center" style={{ color: 'var(--fg-muted)' }}>
+                  正在加载底层处理流水与按需精读记录…
+                </p>
+              }
+            >
+              <StandardProcessingRecords />
+            </Suspense>
+          </div>
+        </AccordionItem>
+      </Accordion>
     </section>
   );
 }

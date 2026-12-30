@@ -19,7 +19,6 @@ import type {
   StockEvidenceData,
 } from '../../api/client';
 import type { DailyResearchBriefPanel } from '../../components/DailyResearchBriefPanel';
-import type { FactEvidencePanel } from '../../components/FactEvidencePanel';
 import { KeepAlivePane, toast } from '../../components/ui';
 import {
   buildDailyWorkbenchObsidianMarkdown,
@@ -32,7 +31,7 @@ import {
   type SectionKey,
   type ViewKey,
 } from '../shell/navigation';
-import type { MarketEnvironmentPanel, MarketSnapshotPanel } from './WorkspacePanels';
+import type { MarketEnvironmentPanel } from './WorkspacePanels';
 import { CommandStripBar } from './CommandStripBar';
 import { CockpitMacroPulseStrip } from './CockpitMacroPulseStrip';
 import { MarketIndicesAndStylesBar } from './MarketIndicesAndStylesBar';
@@ -53,8 +52,6 @@ const MarketSentimentView = lazy(() => import('./MarketSentimentView'));
 
 export interface WorkspacePageComponents {
   MarketEnvironmentPanel: typeof MarketEnvironmentPanel;
-  MarketSnapshotPanel: typeof MarketSnapshotPanel;
-  FactEvidencePanel: typeof FactEvidencePanel;
   DailyResearchBriefPanel: typeof DailyResearchBriefPanel;
 }
 
@@ -475,6 +472,26 @@ export function WorkspacePage({
     </div>
   );
 
+  const legacyBriefSlot = (
+    <BriefPanel
+      brief={dailyBrief}
+      marketEnvironment={marketEnvironment}
+      domainName={activeDomainName}
+      tradeDate={dailyBriefDate}
+      loading={dailyBriefLoading}
+      error={dailyBriefError}
+      onRefresh={() => {
+        refreshDailyBrief();
+        cockpit.refreshAll();
+      }}
+      onSelectTradeDate={selectDailyBriefDate}
+      onOpenDiscovery={openDiscovery}
+      onOpenAdmin={openAdmin}
+      onOpenNewsCenter={openNewsCenter}
+      causalHmm={cockpit.quantPulse.data?.regime_hmm ?? null}
+    />
+  );
+
   const lowerWorkbenchSlot = (
     <div className="space-y-4">
       <React.Suspense
@@ -487,6 +504,7 @@ export function WorkspacePage({
         <WorkspaceDeepAccordions
         brief={dailyBrief}
         tradeDate={effectiveTradeDate}
+        domainName={activeDomainName}
         selectedDomain={selectedDomain}
         onSelectDomain={setSelectedDomain}
         crossDomainPulse={cockpit.crossDomainPulse.data}
@@ -496,6 +514,7 @@ export function WorkspacePage({
         marketPulseLoading={cockpit.marketPulse.loading}
         deepLinkAccordionIds={deepLinkAccordionIds}
         publicEnvironmentSlot={publicEnvironmentContent}
+        legacyBriefSlot={legacyBriefSlot}
         regimeLabel={marketEnvironment?.latest?.regime_label || undefined}
         comment={dailyBriefComment}
         commentLoading={dailyBriefCommentLoading}
@@ -595,9 +614,9 @@ export function WorkspacePage({
             onRefresh={cockpit.refreshAll}
           />
 
-          {/* Layer 2, Layer 3 & Lower 5-Accordion Matrix */}
+          {/* Layer 2, Layer 3 & Lower Deep-Accordion Matrix */}
           <section className="workspace-domain-zone" aria-labelledby="workspace-domain-title">
-            <div className="workspace-zone-inner">
+            <div className="workspace-zone-inner space-y-4">
               <div className="workspace-zone-heading domain-zone-heading">
                 <div>
                   <span className="workspace-zone-kicker">全站投研总控台</span>
@@ -605,31 +624,15 @@ export function WorkspacePage({
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="workspace-zone-meta">
-                    30 秒全市场态势 · 宽基/8 风格/HMM 双印证 · 宏观 ERP 与深度手风琴
+                    30 秒全市场态势 · 宏观 ERP 与宽基 8 风格 · 自选/模拟盘双翼与深度手风琴
                   </span>
                   {obsidianDailyButton}
                 </div>
               </div>
 
-              <BriefPanel
-                brief={dailyBrief}
-                marketEnvironment={marketEnvironment}
-                domainName={activeDomainName}
-                tradeDate={dailyBriefDate}
-                loading={dailyBriefLoading}
-                error={dailyBriefError}
-                onRefresh={() => {
-                  refreshDailyBrief();
-                  cockpit.refreshAll();
-                }}
-                onSelectTradeDate={selectDailyBriefDate}
-                onOpenDiscovery={openDiscovery}
-                onOpenAdmin={openAdmin}
-                onOpenNewsCenter={openNewsCenter}
-                causalHmm={cockpit.quantPulse.data?.regime_hmm ?? null}
-                indicesAndStylesSlot={indicesAndStylesSlot}
-                dualWingSlot={dualWingSlot}
-              />
+              {indicesAndStylesSlot}
+
+              {dualWingSlot}
 
               {lowerWorkbenchSlot}
 
