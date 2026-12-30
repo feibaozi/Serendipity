@@ -12,8 +12,8 @@
 
 模块严格区分三种不可互换的验证手段：
 1. **个股深度尽调与动作信号**：融合 QDC 5 域事实分（`stock_fact_rule_v3`）、QDC 4 座免费 Parquet 深度情报（主营构成/实时公告/业绩预告兑现/卖方研报/30 日新闻热度，严守 ADR-05 `formal_score_impact=False`）与 M2 产业链业务纯度/`rev=4` 一跳传导暴露，并打通一键自选、记一笔研究假设与拉起所属产业链快检；
-2. **研究事件、固定篮子与 T+5/10/20 结算**：检验**用户当时实际记录下来的具体假设样本**（支持从个股/题材快检/领域/手工经 `quick-create` 0-LLM 秒级建档），防止事后诸葛亮；
-3. **静态篮子与定期再平衡回测（题材快检）**：在 QDC 原生 `qdc_native_all_a` 口径下检验一套明确规则的历史表现与真实涨跌停/停牌执行约束边界（绝不替代研究结算，也不得用今日数据补造过去输入）。
+2. **研究事件、固定篮子与 T+5/10/20 结算**：检验**用户当时实际记录下来的具体假设样本**（支持从个股/投资检验/领域/手工经 `quick-create` 0-LLM 秒级建档），防止事后诸葛亮；
+3. **主观组合情景验算与假设兑现复盘（投资检验）**：在 QDC 原生 `qdc_native_all_a` 口径下检验主观组合（等权/市值加权/自定义权重）与真实涨跌停/停牌执行约束边界，并只读复盘假设账本 `T+5/20/60` 兑现表现（绝不替代量化工作坊全市场因子回测，也不得用今日数据补造过去输入）。
 
 ---
 
@@ -32,7 +32,7 @@
     - `POST /api/v2/stocks/compare` + `GET /compare/catalog` + `POST /compare/resolve-group` + `GET/POST/PUT/DELETE /compare/presets*`（`universal_compare.py` + `compare_presets.py` + `StockCompareWorkbench.tsx` 与 `compare/` 6 子组件）：`04 个股验证` 第 2 Tab，支持 **无上限 A股/指数/ETF 混排**（4 Tab 批量导入指数包/自选分组/产业链节点/东财板块）、**全 8 周期（`分时/五日/5m/15m/30m/60m/1d/1w/1M`，`15m/30m/60m` 由批量 `5m` 内存重采样）+ 6 档预设窗口（`6m/1y/3y/5y/all/ytd`）+ 多日分时（`1–20` 日）+ 默认前复权 `qfq`**；顶部主图接入共享 `<ProMultiKlineCompare />`（默认同屏叠加 K 线，一键切 2×2/3×3 同步十字准星多宫格 K 线或经典 5 口径折线，并与下方共享 `COMPARE_SYNC_GROUP` 联动）；**7 大模块按需零扫描 0-LLM 指标池**（下方自由指标图升级为 **等宽 2 列网格**，`<1100px` 自动降为 1 列，支持一键全屏/叠入右轴；相关性热力矩阵与智能转置排序宽表保持通栏）及 `user_compare_preset_v1` 个人方案持久化；
     - 顶栏集成「生成一页纸（`TearSheetModal.tsx`）」，一键预览/打印 A4 研报或复制结构化 Markdown；
   - **顶部动作条**：支持「加入/移出个人自选池（`/api/v2/workspace/watchlist`）」、「记一笔研究假设（`POST /api/v2/research/events/quick-create`）」、「一键拉起投资检验（跳 `/?view=backtest`）」、「生成一页纸」及 `<ResearchActionBar />`（仅预填单 Agent / 纯剪贴板 Obsidian 卡片）；
-  - **界面减负（`UD1`）**：已彻底移除 `!qdcDomains` 旧 `<FactEvidencePanel />` 兜底块与底部 `id="legacy-rules-reference"` 3 套重复旧评分卡（事实融合评分因子明细 / 评分解释保存证据链 / L4 研究适配分），保留 K 线、财务深度、筹码机构、ETF 被动流、QDC 4 维情报、热词可转债、交易可执行性（`section === 'signals'`）与 Obsidian 卡片主盘清爽聚焦。
+  - **界面减负（`a5c6da3` + `UD1`）**：已彻底移除冗余的「QDC 5 域原生事实」卡片、`!qdcDomains` 旧 `<FactEvidencePanel />` 兜底块与底部 `id="legacy-rules-reference"` 3 套重复旧评分卡（事实融合评分因子明细 / 评分解释保存证据链 / L4 研究适配分），保留 K 线、财务深度、筹码机构、ETF 被动流、QDC 4 维情报、热词可转债、交易可执行性（`section === 'signals'`）与 Obsidian 卡片主盘清爽聚焦。
 - **QDC 4 座免费深度情报（`GET /api/v2/stocks/{symbol}/qdc-intel`，0 LLM）**：使用 PyArrow predicate filter 按 6 位代码毫秒级直读本地只读 QDC Parquet（缺文件优雅降级返空列表），显式返回 `formal_score_impact: False`、`llm_calls: 0`：
   1. `revenue_segments`（`cn_revenue_segment/full/*.parquet`）：最新报告期分产品/分行业主营构成（纯 SVG 水平占比条 + 毛利率）；
   2. `announcements`（`imai_events/disclosure_rt/full/*.parquet`）：近 20 条实时公告（带 PDF 外链）；
@@ -51,7 +51,7 @@
 - **核心源码**：
   - 后端：`v2/backend/app/research/{quick_create,service,comparison,conclusion_robustness,cost_sensitivity,statistical_inference,uncertainty,event_report}.py`
   - 前端：`v2/frontend/src/features/research/ResearchTrackingPanels.tsx`（已由 `2,656` 行拆解为 `233` 行薄编排层）+ `v2/frontend/src/features/research/{researchFormatters,ResearchEventLedger,ResearchEventDrawer,ResearchDeepDiagnostics}.tsx`（`ResearchDeepDiagnostics` 独立 `lazy()` 拆包）
-- **统一研究假设快捷建档（`POST /api/v2/research/events/quick-create`，0 LLM）**：支持从个股、题材快检、领域或手工（1..50 标的）只读校验 `qdc_market.sqlite` 标的身份、收盘价与 `stock_adj_factor.hfq_factor`，幂等写入既有 `research_event_v2` + `research_basket_v2`（`universe_snapshot_id="qdc_native_all_a"`，0 新增表），创建后立即可结算；另保留题材推送、物化信号确认与历史种子三类来源。
+- **统一研究假设快捷建档（`POST /api/v2/research/events/quick-create`，0 LLM）**：支持从个股、投资检验、领域或手工（1..50 标的）只读校验 `qdc_market.sqlite` 标的身份、收盘价与 `stock_adj_factor.hfq_factor`，幂等写入既有 `research_event_v2` + `research_basket_v2`（`universe_snapshot_id="qdc_native_all_a"`，0 新增表），创建后立即可结算；另保留题材推送、物化信号确认与历史种子三类来源。
 - **清爽台账与 T+5 / T+10 / T+20 结算**：`ResearchEventLedger.tsx` 提供顶部「+ 新建研究假设」快捷弹层与单笔/批量一键 T+5/10/20 `hfq` 结算（`POST /api/v2/research/events/{id}/settle` 硬校验 `horizons == [5, 10, 20]`，基于本地基准默认 `000300.SH` 重算收益、超额、最大回撤、个股归因与 6 条规则解释）。
 - **右侧复盘抽屉（`ResearchEventDrawer.tsx`）**：复用 `SlideOverDrawer` 展示纯 SVG 收益曲线、个股归因、规则解释与受控 AI 复盘报告。
 - **学术统计矩阵折叠（`ResearchDeepDiagnostics.tsx`，独立懒加载）**：将样本就绪度、六维横向比较、稳健性矩阵、成本敏感度与统计推断全部收纳至 `<Accordion type="multiple" persistKey="serendipity.research.diag.v1">` 默认折叠，避免日常打开页面被长表淹没。
@@ -90,7 +90,7 @@
 
 - **← QDC 数据底座**：`evaluate_stock`、`quick-create`、研究结算与回测全部直读 `qdc_market.sqlite`（`?mode=ro`）；`qdc-intel` 零拷贝只读直连 `D:\数据\QDCData` 4 类 Parquet。
 - **← 模块 02（领域与图谱） / 模块 03（新闻与事件）**：`graph-exposure` 与 `resolve-basket` 只读消费 `config/chains/*.json` `stock_weights` 及 `rev=4` 图谱；个股页只读消费 `projections.py` 文本影响及 `/text-research/ask` 问答，**文本与 QDC 4 维情报绝不加减个股量化分（ADR-05）**。
-- **→ 模块 01（工作台自选池） / 模块 05（单 Agent） / 模块 06（Obsidian） / 模块 09（量化工作坊）**：个股页顶部直通 `user_watchlist_item_v1` 自选池；全 M4 业务面挂载 `<ResearchActionBar />`（仅预填单 Agent 永不自动提交 + 纯前端剪贴板 Obsidian 卡片）；题材快检支持一键导池至量化工作坊。
+- **→ 模块 01（工作台自选池） / 模块 05（单 Agent） / 模块 06（Obsidian） / 模块 09（量化工作坊）**：个股页顶部直通 `user_watchlist_item_v1` 自选池；全 M4 业务面挂载 `<ResearchActionBar />`（仅预填单 Agent 永不自动提交 + 纯前端剪贴板 Obsidian 卡片）；投资检验支持一键导池至量化工作坊。
 
 ---
 

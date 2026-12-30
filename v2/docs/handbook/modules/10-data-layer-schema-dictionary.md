@@ -28,7 +28,7 @@ flowchart TB
     L0 -->|"sync_engine 幂等发布"| L1
     L0 -->|"DuckDB 增量聚合"| L2
     L0 -->|"DuckDB/Polars 零拷贝 ASOF JOIN"| L4
-    L0 -.->|"DuckDB/PyArrow 直读 (06外部参考/个股富矿/估值财务/催化日历/1m分时/183维正交)"| APP["FastAPI /api/v2 (396 活跃路由)"]
+    L0 -.->|"DuckDB/PyArrow 直读 (06外部参考/个股富矿/估值财务/催化日历/1m分时/183维正交)"| APP["FastAPI /api/v2 (397 活跃路由)"]
     L1 -->|"?mode=ro"| APP
     L2 -->|"?mode=ro"| APP
     L3 <-->|"WAL 读写"| APP
@@ -1617,7 +1617,7 @@ flowchart TB
 | `updated_at` | `TEXT` | NOT NULL | 记录最后更新时间（UTC ISO-8601） |
 
 #### `backtest_run_v2`
-- **用途**：题材快检静态/定期再平衡回测主表
+- **用途**：投资检验静态/定期再平衡回测主表
 - **列数**：24 ｜ **主键**：`run_id` ｜ **索引**：`idx_backtest_run_status_time` (status, created_at)；`idx_backtest_run_snapshot_time` (universe_snapshot_id, created_at)
 
 | 字段名 | 类型 | 约束 / 默认值 | 说明 |
@@ -1648,7 +1648,7 @@ flowchart TB
 | `error_message` | `TEXT` | NULL 允许 | 错误摘要（脱敏，不含密钥） |
 
 #### `backtest_position_v2`
-- **用途**：题材快检持仓明细表
+- **用途**：投资检验持仓明细表
 - **列数**：18 ｜ **主键**：`run_id`, `stock_code` ｜ **索引**：`idx_backtest_position_return` (run_id, return_pct)
 
 | 字段名 | 类型 | 约束 / 默认值 | 说明 |
@@ -1673,7 +1673,7 @@ flowchart TB
 | `is_realizable` | `INTEGER` | NOT NULL, DEFAULT `1` | 布尔标记（0/1） |
 
 #### `backtest_order_fact_v2`
-- **用途**：题材快检逐笔调仓与涨跌停/停牌拦截事实表
+- **用途**：投资检验逐笔调仓与涨跌停/停牌拦截事实表
 - **列数**：18 ｜ **主键**：`run_id`, `order_id`, `source_id` ｜ **索引**：`idx_backtest_order_fact_run_date` (run_id, trade_date, stock_code, order_side)
 
 | 字段名 | 类型 | 约束 / 默认值 | 说明 |
@@ -1713,7 +1713,7 @@ flowchart TB
 | `error_message` | `TEXT` | NULL 允许 | 错误摘要（脱敏，不含密钥） |
 
 #### `backtest_equity_curve_v2`
-- **用途**：题材快检日频净值与基准超额曲线
+- **用途**：投资检验日频净值与基准超额曲线
 - **列数**：11 ｜ **主键**：`run_id`, `trade_date` ｜ **索引**：`idx_backtest_equity_curve_date` (run_id, trade_date)
 
 | 字段名 | 类型 | 约束 / 默认值 | 说明 |
@@ -1731,7 +1731,7 @@ flowchart TB
 | `quality_status` | `TEXT` | NOT NULL, DEFAULT `'unknown'` | 数据质量等级（ready/passed/partial/degraded/blocked） |
 
 #### `backtest_analytics_v2`
-- **用途**：题材快检绩效统计与行业归因分析
+- **用途**：投资检验绩效统计与行业归因分析
 - **列数**：12 ｜ **主键**：`analytics_id` ｜ **唯一约束**：UNIQUE(run_id) ｜ **索引**：`idx_backtest_analytics_version` (analytics_version, created_at)；`idx_backtest_analytics_run` (run_id, created_at)
 
 | 字段名 | 类型 | 约束 / 默认值 | 说明 |
@@ -1913,7 +1913,7 @@ flowchart TB
 ### F. 独立量化工作坊 Quant Studio（20 表）
 
 #### `quant_universe_v1`
-- **用途**：量化自定义股票池定义（支持从题材快检/领域/东财板块导入）
+- **用途**：量化自定义股票池定义（支持从投资检验/领域/东财板块导入）
 - **列数**：9 ｜ **主键**：`universe_id` ｜ **索引**：`idx_quant_universe_source_type` (source_type, updated_at)
 
 | 字段名 | 类型 | 约束 / 默认值 | 说明 |

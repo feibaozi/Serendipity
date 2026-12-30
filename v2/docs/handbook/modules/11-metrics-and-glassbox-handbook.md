@@ -27,7 +27,7 @@
    - 全站所有金额字段统一为 **元（`amount_yuan`）**；全站日线成交量统一为 **股（`volume_shares`）**；
    - 原始 `cn_tick` 成交量单位为 **手**（100 股），在分笔主动资金流与 E7 微观结构蒸馏中强制执行 $\text{金额} = \text{price} \times \text{volume}_{\text{手}} \times 100$；可转债 `cn_cb_tick` 1 手 = 10 张，单笔金额强制按 $\text{price} \times \text{volume}_{\text{手}} \times 10$ 核算。
 3. **复权口径统一**：
-   - 日常看盘 K 线默认 **前复权（`qfq`）**（`qfq_factor = hfq_factor / latest_hfq_factor`，使末日现价与真实盘面一致且区间涨跌幅与 `hfq` 严格等价，支持瞬时切换 `hfq` / `raw`）；**全站收益率（5D/20D/60D）、研究假设 T+5/10/20 结算、题材快检与量化回测全部采用后复权 `hfq_close = close × hfq_factor`**，确保跨分红送转连续可比。
+   - 日常看盘 K 线默认 **前复权（`qfq`）**（`qfq_factor = hfq_factor / latest_hfq_factor`，使末日现价与真实盘面一致且区间涨跌幅与 `hfq` 严格等价，支持瞬时切换 `hfq` / `raw`）；**全站收益率（5D/20D/60D）、研究假设 T+5/10/20 结算、投资检验与量化回测全部采用后复权 `hfq_close = close × hfq_factor`**，确保跨分红送转连续可比。
 4. **局部缺失不补零（[ADR-02](../04-decisions-and-glossary.md)）与文本零污染（[ADR-05](../04-decisions-and-glossary.md)）**：
    - 单股或单日缺数保持 `NULL` 并标注 `partial`，绝不静默填 0 伪造均值或分母；
    - 文本轻导航、卖方研报、个股富矿、筹码供给、ETF 被动流与外部参考信号**均显式标 `formal_score_impact=False`**，与客观规则评分并列展示、绝不互相加减污染。
@@ -167,7 +167,7 @@
 
 ## 四、04 个股验证
 
-> **前端入口**：`/?view=stock`（4 Tab：个股尽调 / 多标的对比 / 假设账本 / 题材快检）
+> **前端入口**：`/?view=stock`（4 Tab：个股尽调 / 多标的对比 / 假设账本 / 投资检验）
 
 ### 4.1 QDC 5 域原生个股事实分（`stock_fact_rule_v3`）
 - **① 数据源与原始口径**：只读 `qdc_market.sqlite` 5 域（量价复权与元成交额、估值、主力资金、当前财务摘要 `current_revision`、真实 ST/停牌/涨跌停风险），0 LLM。
@@ -219,12 +219,14 @@
 - **④ 局限与防误读红线**：深度债性（高转股溢价率 $> 60\%$）的可转债与正股联动极弱，解读前须先核对转股溢价率。
 - **⑤ 源码位置**：[heat_and_cb.py](../../../backend/app/stock_research/heat_and_cb.py) · [StockHeatAndCbPanel.tsx](../../../frontend/src/features/research/StockHeatAndCbPanel.tsx)
 
-### 4.5 研究假设账本 T+5 / T+10 / T+20 结算与题材快检
-- **① 数据源与原始口径**：`research_event_v2` / `research_basket_v2` / `research_basket_return_v2` + 只读 `qdc_market.sqlite`（`stock_daily` + `stock_adj_factor` + `index_daily`）。
-- **② 精确公式**：以建档日 $t_0$ 与持有期 $h \in \{5, 10, 20\}$ 交易日的后复权收盘价计算个股收益 $R_{i,h} = \frac{P^{\text{hfq}}_{i, t_0+h}}{P^{\text{hfq}}_{i, t_0}} - 1$，篮子等权收益 $\bar{R}_h = \frac{1}{N}\sum R_{i,h}$，超额收益 $\text{Excess}_h = \bar{R}_h - R_{\text{bench}, h}$（默认基准 `000300.SH`）；题材快检支持 `buy_and_hold` / `weekly` / `monthly` 等权再平衡与真实涨跌停/ST/停牌订单拦截。
-- **③ 投研含义与解读**：专门检验“当时真实记下来的研究想法”，区分“选股真 Alpha”与“碰巧大盘普涨”。
-- **④ 局限与防误读红线**：题材快检为研究级等权复盘器，不含真实盘口排队撮合；严禁拿今日调整后的篮子冒充历史建档。
-- **⑤ 源码位置**：[service.py](../../../backend/app/research/service.py) · [static_executor.py](../../../backend/app/backtests/static_executor.py)
+### 4.5 研究假设账本结算与投资检验（主观组合情景验算 + 假设 `T+5/20/60` 复盘）
+- **① 数据源与原始口径**：`research_event_v2` / `research_basket_v2` / `research_basket_return_v2` + 只读 `qdc_market.sqlite`（`stock_daily` + `stock_adj_factor` + `stock_valuation_daily` + `index_daily`）。
+- **② 精确公式**：
+  - **假设账本结算与复盘**：以建档日 $t_0$ 与持有期 $h \in \{5, 10, 20\}$（台账结算）或 $h \in \{5, 20, 60\}$（`GET /api/v2/backtests/hypothesis-review` 只读兑现复盘）交易日的后复权收盘价计算个股收益 $R_{i,h} = \frac{P^{\text{hfq}}_{i, t_0+h}}{P^{\text{hfq}}_{i, t_0}} - 1$，组合收益 $\bar{R}_h = \sum w_i R_{i,h}$，超额收益 $\text{Excess}_h = \bar{R}_h - R_{\text{bench}, h}$（默认基准 `000300.XSHG`），未满期按 ADR-02 优雅返回 `None` 绝不补 0；
+  - **主观组合情景验算**：支持等权（`equal`）、建仓日流通市值加权（`market_cap`，缺数按 ADR-02 回退等权）与自定义权重（`custom`，自动归一化至 $\sum w_i = 1$），输出单票收益贡献 $\text{Contrib}_i = w_i \cdot R_i$、单票相对基准超额与区间最大回撤，以及 `buy_and_hold` / `weekly` / `monthly` 真实涨跌停/ST/停牌订单拦截。
+- **③ 投研含义与解读**：专门检验“当时真实记下来的主观研究想法与自定义仓位”，把组合胜败拆解到具体功臣/拖累个股，区分“选股真 Alpha”与“碰巧大盘普涨”。
+- **④ 局限与防误读红线**：投资检验为主观研究级组合复盘器，不含真实盘口排队撮合；严禁拿今日调整后的篮子冒充历史建档。
+- **⑤ 源码位置**：[service.py](../../../backend/app/research/service.py) · [static_executor.py](../../../backend/app/backtests/static_executor.py) · [hypothesis_review.py](../../../backend/app/backtests/hypothesis_review.py)
 
 ### 4.6 通用多标的自由对比引擎（`C1–C5` · 无上限混排 & 7 大按需指标池）
 - **① 数据源与原始口径**：只读 `qdc_market.sqlite` + DuckDB 批量只读 `D:\数据\QDCData`（`cn_etf_1d`、`cn_margin`、`cn_etf_pcf` + `imai_etf`、`cn_fin_statements`、`cn_valuation_1d`、筹码/机构/人气/新闻与 `1m/5m` 分时）+ `market_cockpit.sqlite`（宏观参考锚），`writes_performed = False`、`llm_calls = 0`。

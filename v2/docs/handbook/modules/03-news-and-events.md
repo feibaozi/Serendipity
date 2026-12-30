@@ -1,7 +1,7 @@
 # 模块 03 · 新闻与事件分析
 
-> **前端入口**：独立一级业务入口 `新闻情报`（`/?view=news`：四桶收件箱 & 深读抽屉 / 懒加载未入图实体线索 / 对象影响与传导 / 处理记录与按需精读）及跨页投影（工作台抽屉 / 领域 `AnimatedBeam` / 个股 / 图谱，全站联动 `rev=4` 边角色与时滞徽标）；路由与槽位健康见 `系统管理 → 任务路由`；流水线观察见 `/?tool=visual-workbench`  
-> **核对日期**：2026-12-23（在 `v2.11-news-intel-pro` 基础上完成：全通道接入统一 DPAPI LLM 凭证与主/备 402/429 切换、`manual-navigate` 单批放宽至 1–50 篇、`/text-research/ask` 追问放宽至 `32,000` 字符、`qdc_triage.py` 对齐 QDC `instrument_identity`、`lifecycle.py` 补齐 `_table_exists` 守卫及 `text_research.py` 扩展至 13 路由）  
+> **前端入口**：独立一级业务入口 `新闻情报`（`/?view=news`：顶部 **3 Tab** 收敛「四桶收件箱 & 深读抽屉 / 懒加载未入图实体线索 / 对象影响与传导」+ 页面底部默认折叠的懒加载「处理记录与按需精读」`StandardProcessingRecords` 抽屉）及跨页投影（工作台抽屉 / 领域 `AnimatedBeam` / 个股 / 图谱，全站联动 `rev=4` 边角色与时滞徽标）；路由与槽位健康见 `系统管理 → 任务路由`；流水线观察见 `/?tool=visual-workbench`  
+> **核对日期**：2026-12-30（在 `v2.11-news-intel-pro` 基础上完成：全通道接入统一 DPAPI LLM 凭证含可配 `context_window` 与主/备 402/429 切换、DeepSeek 图谱筛选**双轨上下文预算** + 中文 `0.9 token/字` 估算校准、`UD2` 顶部 3 Tab 收敛与 `StandardProcessingRecords` 懒拆、`manual-navigate` 单批 1–50 篇、`/text-research/ask` 追问上限 `32,000` 字符、`qdc_triage.py` 对齐 QDC `instrument_identity` 及 `text_research.py` 13 路由）  
 > **动态进度参考**：[../05-status-and-gaps.md](../05-status-and-gaps.md)
 
 ---
@@ -32,8 +32,8 @@
 3. **并行分支 B：四通道召回 + 有限图遍历筛选**（`recall.py`、`local_channels.py`、`traversal.py`、`screening_wire.py`）：
    - 局部四通道（`name`、`business`、`vector_raw`、`vector_event`）提供候选线索（未命中不作否定冻结）；
    - 沿发布图谱 `entry -> horizontal / vertical / company` 有限遍历，支持双路由执行器（DB 表 `news_screening_route_v2` 切换，同图未替代 run 锁死原执行器）：
-     - **DeepSeek 筛选（当前默认）**（`deepseek_screening.py`）：官方 `deepseek-flash` + `thinking=disabled`，同 ready 前沿按 `(边类型, target_id, event_id)` 对象相邻装包并共享相同视图；
-     - **JEV 筛选（保留可切回）**（`screening_executor.py`）：单包 ≤32 题且受 `CONTEXT_BUDGET=28000` 约束，超预算拒不截断。
+     - **DeepSeek 筛选（当前默认）**（`deepseek_screening.py`）：官方 `deepseek-flash` + `thinking=disabled`，同 ready 前沿按 `(边类型, target_id, event_id)` 对象相邻装包并共享相同视图，启用**双轨上下文预算**（多题合包走 `28,000` 舒适轨，超长单题自动切换当前凭证 `context_window` 独占快车道，并采用中文 `0.9 token/字` 精准估算校准防误报超限）；
+     - **JEV 筛选（保留可切回）**（`screening_executor.py`）：单包 ≤32 题，多题合包遵循 `CONTEXT_BUDGET=28000` 舒适轨、单题同样支持激活凭证 `context_window` 上限直通，超绝对上限仍拒不截断。
 4. **文章级轻导航**（`navigation.py`，`article_navigation_v1`）：消费匹配当前画像版本的对象简卡（`require_card` 缺失即报错不偷生）与命中机制，单次文章级调用输出 `groups(direction, path, condition, objects) / excluded / unknown` 并永久冻结；不含 A/B 与数值分。
 5. **按需多轮问答与强一致缓存**（`research.py`，`navigation_research_v1`；`api/text_research.py`）：用户对可见且非 `excluded` 导航对主动提问（支持最多 20 轮追问、单轮上限 `32,000` 字符，默认 `qwen` 非思考、可切 `deepseek` 或任意 DPAPI UI 凭证），按输入哈希 `navresearch_<sha256>` 持久化缓存。
 6. **零模型只读投影**（`projections.py`）：`target_impacts` / `shared_impacts` / `brief_impacts` 均 `llm_calls=0, writes_performed=False, formal_score_impact=False`，仅沿显式绑定投影并去重，个股严格按 `stock_basic_v2` 身份匹配。
@@ -45,7 +45,7 @@
 | 能力项 | 证据等级 | 真实核实状态与源码依据 |
 |---|---|---|
 | 源解析 v4 / DeepSeek 对象相邻装包 / JEV 保留 / 轻导航 / 按需问答 / 宏观共享 / 只读投影 | `代码已实现` + `100% 真模型闭环已验` | 2026-12-10 完成单篇真实 `imai_news`（`cls_2552569`）隔离库全链闭环：DeepSeek 槽位 1 跑通 `source_low`/138 次筛选/47 对象 5 组正负因果轻导航/两域 `17+16-1=32` 去重/盘中 0 泄漏/二次 0 调用（实耗 `¥1.07`） |
-| 独立「新闻情报」页 & 四桶收件箱 + 一站式深读抽屉（`?view=news`） | `代码已实现` + `隔离双主题浏览器已验（0 LLM）` | `qdc_triage.py` + `inbox_service.py` 提供 `GET /news-policy/inbox`（`direct/graph/macro/rest` 四桶 + `status=failed`）、`POST /qdc-import`（0 LLM 按日清洗导入并接入 `eod_update`，`news_limit` 默认 `300` 上限 `1000`）、`GET /inbox/{id}/detail`、`POST /manual-navigate` 与 `POST /retry-failed`（均强制 `confirm_paid_llm=true` 门禁 403、进程互斥与阶段复用）；前端挂载 `NewsDetailDrawer` 内嵌多轮按需精读（默认 `qwen` 可切 `deepseek` + 403 门禁 + `slot_health` 徽标） |
+| 独立「新闻情报」页 & 四桶收件箱 + 一站式深读抽屉（`?view=news`） | `代码已实现` + `隔离双主题浏览器已验（0 LLM）` | `qdc_triage.py` + `inbox_service.py` 提供 `GET /news-policy/inbox`（`direct/graph/macro/rest` 四桶 + `status=failed`）、`POST /qdc-import`（0 LLM 按日清洗导入并接入 `eod_update`，`news_limit` 默认 `300` 上限 `1000`）、`GET /inbox/{id}/detail`、`POST /manual-navigate` 与 `POST /retry-failed`（均强制 `confirm_paid_llm=true` 门禁 403、进程互斥与阶段复用，并已支持双轨上下文预算断点重连）；前端收敛为顶部 3 Tab + 底部默认折叠懒加载 `StandardProcessingRecords` 抽屉，挂载 `NewsDetailDrawer` 内嵌多轮按需精读（默认 `qwen` 可切 `deepseek` + 403 门禁 + `slot_health` 徽标） |
 | `rev=4` 边角色融合与全站只读投影 | `代码已实现` + `离线单测 + 隔离浏览器已验` | `navigation.py` 向后兼容透传 `role_type/polarity/lag`（老边不注入多余 `None` 键，历史冻结 `packet_hash` 100% 兼容）；`projections.py` 与 `NewsDetailDrawer` / `NavigationImpactList` 只读展示 `rev=4` 边角色与时滞色标徽章（`llm_calls=0, writes_performed=False, formal_score_impact=False`） |
 | 高质量「未入图高频实体线索」（反哺 M2） | `代码已实现` + `离线单测 + 隔离实库已验（0.38s · 0 LLM）` | `entity_clues.py` + `GET /unmapped-entity-clues` + 独立懒加载 `UnmappedEntityCluesPanel`（`6.84 kB`）：落实泛词/财报指标/宽基过滤与非 `[market]` 加权、同名异义语境切簇、已入图剔除与相似表达归并、只读 `wizard_seed` 一键预填跳转 `/?view=domain&section=config`（绝不直写 `standard_object_v2`） |
 | DeepSeek 402 自动切槽与脱敏槽位健康实时联动 | `代码已实现` + `离线单测已验` | `deepseek_screening.py` 命中 402/401&403/429 或成功时实时回写 `slot_health.record_runtime_slot_status`，402 即禁故障槽位并切健康槽位重跑；`GET /text-research/slot-health` 严格零密钥泄露 |

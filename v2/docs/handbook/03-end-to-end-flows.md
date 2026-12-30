@@ -10,7 +10,7 @@
 ```mermaid
 flowchart LR
     A["D盘 QDC 原卷<br/>(外部下载器更新 · 只读)"] -->|"① 手动 sync_qdc_market.py<br/>或管理页 qdc_eod_update (0 LLM)"| B["qdc_market.sqlite 9域统一库<br/>(不可变 publication + amount_yuan + 东财1,094板块)"]
-    B -->|"② ?mode=ro 只读门面<br/>query_facade.py + market_pulse.py"| C["单页工作台总控台 / 个人自选池 / 个股 v3 / 题材快检<br/>【正式启用: 9域605万行 · 9宽基/海外宏观/5手风琴 · 0外部行情】"]
+    B -->|"② ?mode=ro 只读门面<br/>query_facade.py + market_pulse.py"| C["单页工作台总控台 / 个人自选池 / 个股 v3 / 投资检验<br/>【正式启用: 9域605万行 · 9宽基/海外宏观/5手风琴 · 0外部行情】"]
     B -->|"③ qdc-sector-rotation<br/>与东财 Treemap"| D["市场发现 1,094 东财板块轮动雷达<br/>【正式上线: 热启<500ms · ADR-02 未知分母不造假】"]
     B -->|"④ published_daily_catalogue"| E["单 Agent prepare_dataset<br/>冻结 publication_id → 审批后容器实算<br/>【包 S8 正式容器实算已验】"]
     B -->|"⑤ ?mode=ro 只读读取"| F["Obsidian 共享图表 live_chart.py<br/>【已切 qdc_market.sqlite · 桌面目视待日常确认】"]
@@ -23,7 +23,7 @@ flowchart LR
 ```
 
 **已通与边界核实**：
-- **已通**：9 域统一建库 + `market_cockpit.sqlite` 6 派生表（`EG1` 已同步 `market_macro_erp_panel` `2,797` 行 2016–2026）、盘面总控 4 子视图（驾驶舱宏观 ERP 锚、30 秒主线/板块轮动摘要卡、未来 30 天催化日历与每日复盘一页纸；行情深度与 `04` 共用 `<ProMarketChart />`：默认前复权 `qfq`、多副图自由叠加、241 分钟对称双轴分时与 **`1–60` 日多日连续分时**（`五日` 快捷入口 + `1/3/5/10/20日/自定义` 范围条、`当日/连续` 双口径 VWAP、不限数量 `+ 叠加标的` 右轴累计%同屏对比、超 20 日自动 `5m` 降采样与超 5 日分笔流自动回退提示）、`←/→` 驱动筹码峰逐日演化、`Shift` 测距含资金穿透、3 件套画线持久化、`C5` 原地多指数/ETF 双模式叠加与一键带入 `04`；情绪页与板块发现 4 子 Tab）、产业图谱交互式 SVG 思维导图与同行对比、个股深度尽调台（`<ProMarketChart />` + `GET /stocks/{symbol}/chart-overlays` 3Y PE 中枢价与 PIT 多源事件旗标 + 估值分位带与 8–12Q 财务 + `C1–C5` 通用多标的自由对比联动缩放副图栈 + 结构化逻辑证伪红线）、`05 量化工作坊` 全 9 子图统一 `<ProChartFrame />`（100% ECharts SVG），覆盖 26 开箱 PIT 因子四类角色分层与 0-LLM 固化档案、一键 6 组全维度体检与赛马、排座次+`factor_gates` 排雷双槽、5 合 1 因果择时、Multi-Pod 因果滚动与 Tab 4/5 统一回测/CPCV 直连、**Adaptive Verdict v2 核心/卫星双轨动态评价与 A 股 9+3 历史剧本档案馆（正反向选将与一键定向回测）**、因子候选篮与跨 Tab 全链路直通及 Tab 4/6 持仓/明日调仓单双向直达 `04 个股验证 / 多标的对比`、清爽研究假设账本、题材快检与 `qdc_eod_update` 盘后一键闭环（0 LLM）全部打通。
+- **已通**：9 域统一建库 + `market_cockpit.sqlite` 6 派生表（`EG1` 已同步 `market_macro_erp_panel` `2,797` 行 2016–2026）、盘面总控 4 子视图（驾驶舱宏观 ERP 锚、30 秒主线/板块轮动摘要卡、未来 30 天催化日历与每日复盘一页纸；行情深度与 `04` 共用 `<ProMarketChart />`：默认前复权 `qfq`、多副图自由叠加、241 分钟对称双轴分时与 **`1–60` 日多日连续分时**（`五日` 快捷入口 + `1/3/5/10/20日/自定义` 范围条、`当日/连续` 双口径 VWAP、不限数量 `+ 叠加标的` 右轴累计%同屏对比、超 20 日自动 `5m` 降采样与超 5 日分笔流自动回退提示）、`←/→` 驱动筹码峰逐日演化、`Shift` 测距含资金穿透、3 件套画线持久化、`C5` 原地多指数/ETF 双模式叠加与一键带入 `04`；情绪页与板块发现 4 子 Tab）、产业图谱交互式 SVG 思维导图与同行对比、个股深度尽调台（`<ProMarketChart />` + `GET /stocks/{symbol}/chart-overlays` 3Y PE 中枢价与 PIT 多源事件旗标 + 估值分位带与 8–12Q 财务 + `C1–C5` 通用多标的自由对比联动缩放副图栈 + 结构化逻辑证伪红线）、`05 量化工作坊` 全 9 子图统一 `<ProChartFrame />`（100% ECharts SVG），覆盖 26 开箱 PIT 因子四类角色分层与 0-LLM 固化档案、一键 6 组全维度体检与赛马、排座次+`factor_gates` 排雷双槽、5 合 1 因果择时、Multi-Pod 因果滚动与 Tab 4/5 统一回测/CPCV 直连、**Adaptive Verdict v2 核心/卫星双轨动态评价与 A 股 9+3 历史剧本档案馆（正反向选将与一键定向回测）**、因子候选篮与跨 Tab 全链路直通及 Tab 4/6 持仓/明日调仓单双向直达 `04 个股验证 / 多标的对比`、清爽研究假设账本、双子模式投资检验（主观组合情景验算 + 假设账本 `T+5/20/60` 兑现复盘）与 `qdc_eod_update` 盘后一键闭环（0 LLM）全部打通。
 - **边界**：自动调度保持关闭（`enabled=False`）；东财历史完整分母未知按 ADR-02 固定 `expected_member_count=NULL, member_ranking_ready=False`；2026-12-09 之后新交易日到货待连续多日 `qdc_eod_update` 观察。
 
 ---
@@ -135,7 +135,7 @@ flowchart LR
 ```mermaid
 flowchart LR
     QDC["D盘 QDCData (109 SKUs)<br/>+ 1m/5m/cn_tick + cn_factor_daily 183维 + 本地 Qwen3"] -->|"DuckDB ASOF JOIN + 流式蒸馏 + RTX 5060 NLP"| LAKE["quant_lake/ PIT 面板与派生湖<br/>(10年 PIT 2017–2026 + ETF被动流 + 微观结构6特征 + 26开箱因子 + 本地NLP + regime_archive_user.json)"]
-    LEFT["左翼主观投研与盘面总控<br/>(自选池/题材快检/领域/东财板块/冻结情报)"] -.->|"一键导池 + 冻结情报→BL 草案(人工审批)"| QS1["Tab 1-2 · 5 入口因子中心、固化体检与一键赛马<br/>(4角色分层/0-LLM固化档案/一键6组体检+全库赛马/183维正交/极值跳1m分时)"]
+    LEFT["左翼主观投研与盘面总控<br/>(自选池/投资检验/领域/东财板块/冻结情报)"] -.->|"一键导池 + 冻结情报→BL 草案(人工审批)"| QS1["Tab 1-2 · 5 入口因子中心、固化体检与一键赛马<br/>(4角色分层/0-LLM固化档案/一键6组体检+全库赛马/183维正交/极值跳1m分时)"]
     LAKE --> QS1
     QS1 -.->|"点击极值样本→盘面总控1m分时 (←保活退回)"| LEFT
     QS1 -->|"排座次 + factor_gates + 因果合成"| QS2["Tab 3 · 策略构建器与4分组精选库<br/>(5形态统一capabilities / 5合1因果择时 / CVXPY·HRP·BL·SDK·ML·CUDA DL·DFL / Multi-Pod因果滚动)"]
