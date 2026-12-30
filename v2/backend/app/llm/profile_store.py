@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import base64
 import ctypes
-from ctypes import wintypes
 from datetime import datetime, timezone
 import json
 import os
@@ -224,7 +223,7 @@ _cache_data: dict[str, Any] | None = None
 
 class _DATA_BLOB(ctypes.Structure):
     _fields_ = [
-        ("cbData", wintypes.DWORD),
+        ("cbData", ctypes.c_uint32),
         ("pbData", ctypes.POINTER(ctypes.c_char)),
     ]
 
