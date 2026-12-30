@@ -11,17 +11,14 @@ export type AdminNavigationState = {
 const adminPages: AdminWorkspacePage[] = [
   'operations',
   'routes',
-  'evidence',
   'browser',
-  'sectors',
-  'crosswalk',
-  'overseas',
 ];
 
 function readAdminNavigationFromUrl(): AdminNavigationState {
   const params = new URLSearchParams(window.location.search);
   const page = params.get('admin_page');
   const evidenceWorkspace = params.get('admin_evidence');
+  // Legacy URLs (?admin_page=evidence|sectors|crosswalk|overseas) gracefully fall back to 'operations'
   return {
     page: page && adminPages.includes(page as AdminWorkspacePage) ? (page as AdminWorkspacePage) : 'operations',
     evidenceWorkspace: evidenceWorkspace === 'records' ? 'records' : 'impacts',
@@ -33,7 +30,7 @@ function syncAdminNavigationUrl(state: AdminNavigationState, mode: 'replace' | '
   url.searchParams.set('view', 'admin');
   url.searchParams.delete('section');
   url.searchParams.set('admin_page', state.page);
-  url.searchParams.set('admin_evidence', state.evidenceWorkspace);
+  url.searchParams.delete('admin_evidence');
   url.searchParams.delete('admin_quality');
   url.searchParams.delete('admin_operations');
   url.searchParams.delete('admin_governance');

@@ -1,22 +1,15 @@
 import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { StockQuantReferenceCard } from '../quant/StockQuantReferenceCard';
 import {
-  Activity,
-  AlertTriangle,
-  BarChart3,
   BookmarkPlus,
   BookmarkCheck,
   CalendarClock,
   CheckCircle2,
-  Database,
   FilePlus2,
   FileText,
-  LineChart,
   Play,
-  RefreshCw,
   Search,
   ShieldAlert,
-  ShieldCheck,
   Target,
 } from 'lucide-react';
 import {
@@ -25,7 +18,6 @@ import {
   quickCreateResearchEvent,
   upsertWorkspaceWatchlistItem,
   type DomainListItem,
-  type FactCoverageSummary,
   type ScoreEvidenceDetail,
   type StockAlphaData,
   type StockEvidenceData,
@@ -35,35 +27,27 @@ import {
   type StockSearchItem,
   type ThemeSummary,
   type TradeSignalData,
-  type TradeSignalReviewCohort,
   type TradeSignalReviewCohortData,
   type TradeSignalReviewData,
   type TradeSignalSummaryData,
 } from '../../api/client';
 import type { AnomalySignalTag, KlineEventAnchor } from '../../api/stocks';
 import type { StockDailyBarInput } from '../../components/charts/TradingViewKlineChart';
-import { EvidencePanel } from '../../components/EvidencePanel';
-import { FactEvidencePanel } from '../../components/FactEvidencePanel';
-import { Accordion, AccordionItem, DataAuditBadge, ResearchActionBar, toast } from '../../components/ui';
+import { DataAuditBadge, ResearchActionBar, toast } from '../../components/ui';
 import { StockRadarCard } from '../../components/research/StockRadarCard';
-import { StandardObjectImpacts } from '../../components/StandardObjectImpacts';
 import { StandardTargetImpacts } from '../../components/StandardTargetImpacts';
-import { FactCoverageSummaryPanel } from '../domains/DomainPanels';
 import { StockGraphExposureCard } from './StockGraphExposureCard';
 import { signedClass } from './ResearchTrackingPanels';
 import type { StockResearchContext } from './useStockResearchState';
-import { historyDate, numberValue, recordValue, textValue } from '../../utils/display';
+import { historyDate, numberValue, textValue } from '../../utils/display';
 import {
   DataState,
   Metric,
   ResearchFilterState,
   SourceBadges,
-  compactNumber,
   constraintObservedText,
   percentValue,
-  scoreWeightMeta,
   tradeConstraintStatusLabel,
-  universeScopeStatusLabel,
 } from '../shell/navigation';
 
 const TradingViewKlineChart = lazy(() => import('../../components/charts/TradingViewKlineChart'));
@@ -678,14 +662,6 @@ export function StockPanel({ nodeOptions, chainNodeId, onChainNodeChange, symbol
                 </div>
               </article>
             )}
-            {!qdcDomains && (
-              <FactEvidencePanel
-                stockCode={textValue(profile?.symbol, symbol)}
-                tradeDate={observationDate || researchContext?.snapshotDate}
-                initialData={factScore?.fact_evidence ?? null}
-                loadWhenMissing={false}
-              />
-            )}
             {resolvedCode6 && (
               <Suspense
                 fallback={
@@ -834,91 +810,6 @@ export function StockPanel({ nodeOptions, chainNodeId, onChainNodeChange, symbol
             />
           </Suspense>
         )}
-
-        <Accordion
-          type="multiple"
-          defaultValue={[]}
-          persistKey="serendipity.stock.accordions.v1"
-          ariaLabel="历史规则兼容参考"
-        >
-          <AccordionItem
-            id="legacy-rules-reference"
-            title="历史规则兼容参考（事实因子明细 / 保存证据链 / L4 研究适配分）"
-            subtitle="默认收纳以聚焦主盘；点击展开查看因子权重、证据保存与 L4 兼容分"
-            icon={<ShieldCheck size={16} />}
-          >
-            <div className="space-y-4">
-              <article className="panel stock-fact-score-panel">
-                <div className="panel-title split">
-                  <span>
-                    <CheckCircle2 size={18} />
-                    <h2>事实融合评分因子明细</h2>
-                  </span>
-                  <span className="panel-title-note">{factScore?.score.score_version ?? '未计算'}</span>
-                </div>
-                {factScore?.score ? (
-                  <>
-                    {factScore.score.formula && <p className="panel-copy"><b>计算公式：</b>{factScore.score.formula}</p>}
-                    {factScore.score.methodology && <p className="panel-copy"><b>口径：</b>{factScore.score.methodology}</p>}
-                    <FactCoverageSummaryPanel
-                      summary={(factScore.score.source_quality?.fact_coverage as FactCoverageSummary | undefined) ?? null}
-                      title="评分使用的事实覆盖"
-                    />
-                    <FactorTable factors={factScore.score.factors ?? []} />
-                    {factScore.score.missing_items?.length ? (
-                      <p className="quality-coverage-note">缺失因子：{factScore.score.missing_items.join('、')}。</p>
-                    ) : null}
-                  </>
-                ) : (
-                  <p className="muted">事实融合评分明细暂不可用。</p>
-                )}
-              </article>
-              <article className="panel">
-                <div className="panel-title split">
-                  <span>
-                    <ShieldCheck size={18} />
-                    <h2>评分解释（保存证据链）</h2>
-                  </span>
-                  <div className="action-row">
-                    <button type="button" disabled={!score || score.score.total_score == null || evidenceSaving} onClick={onPersistEvidence}>
-                      <Database size={15} />
-                      {evidenceSaving ? '保存中' : '保存证据链'}
-                    </button>
-                  </div>
-                </div>
-                <FactorTable factors={score?.score.factors ?? []} />
-                <EvidencePanel
-                  summary={evidence}
-                  detail={evidenceDetail}
-                  title="证据明细"
-                  emptyText="保存证据链后可查看每个因子的来源与贡献。"
-                />
-              </article>
-              <article className="panel stock-alpha-panel">
-                <div className="panel-title split">
-                  <span>
-                    <Activity size={18} />
-                    <h2>研究适配分（L4 兼容规则）</h2>
-                  </span>
-                  <span className="panel-title-note">L4 · {alphaScore?.score.score_version ?? '未计算'}</span>
-                </div>
-                {alphaScore ? (
-                  <>
-                    <div className="metric-grid four">
-                      <Metric label="研究适配分" value={numberValue(alphaScore.score.total_score, 1)} />
-                      <Metric label="评级" value={textValue(alphaScore.score.rating)} />
-                      <Metric label="质量" value={textValue(alphaScore.score.source_quality?.quality_status, '-')} />
-                      <Metric label="产业链节点" value={textValue(alphaScore.context?.chain_node_name, '未匹配')} />
-                    </div>
-                    <FactorTable factors={alphaScore.score.factors ?? []} />
-                  </>
-                ) : (
-                  <p className="muted">请选择已映射的研究节点，且确保当日输入可用。</p>
-                )}
-              </article>
-            </div>
-          </AccordionItem>
-        </Accordion>
         </div>}
         {section === 'signals' && <article className="panel stock-signal-panel">
           <div className="panel-title split">

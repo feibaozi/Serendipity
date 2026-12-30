@@ -1,22 +1,15 @@
 import {
   ArrowUpRight,
   Database,
-  FileSearch,
   GitBranch,
-  Globe2,
   Newspaper,
-  RefreshCw,
   ShieldCheck,
 } from 'lucide-react';
 
 export type AdminWorkspacePage =
   | 'operations'
   | 'routes'
-  | 'evidence'
-  | 'browser'
-  | 'sectors'
-  | 'crosswalk'
-  | 'overseas';
+  | 'browser';
 
 type AdminWorkspaceNavProps = {
   activePage: AdminWorkspacePage;
@@ -36,16 +29,7 @@ const coreItems: AdminWorkspaceItem[] = [
   { id: 'browser', label: '数据只读浏览', description: '按类型查看本地库记录', icon: Database },
 ];
 
-const optionalDiagnosticItems: AdminWorkspaceItem[] = [
-  { id: 'sectors', label: '全市场板块（Choice）', description: '可选源目录与历史任务进度', icon: RefreshCw },
-  { id: 'crosswalk', label: '口径对照', description: '板块口径映射关系', icon: GitBranch },
-  { id: 'overseas', label: '海外事实', description: '商品与宏观序列覆盖', icon: Globe2 },
-  { id: 'evidence', label: '旧证据入口（兼容）', description: '已独立迁至「新闻情报」一级页', icon: FileSearch },
-];
-
 export function AdminWorkspaceNav({ activePage, onSelect }: AdminWorkspaceNavProps) {
-  const isOptionalActive = optionalDiagnosticItems.some((item) => item.id === activePage);
-
   const renderItem = (item: AdminWorkspaceItem) => {
     const Icon = item.icon;
     const active = activePage === item.id;
@@ -103,19 +87,6 @@ export function AdminWorkspaceNav({ activePage, onSelect }: AdminWorkspaceNavPro
             </span>
           </a>
         </section>
-
-        <details
-          className="admin-workspace-nav-group tone-assets"
-          open={isOptionalActive}
-          data-panel="admin-optional-diagnostics"
-        >
-          <summary className="cursor-pointer text-xs font-semibold px-2 py-1.5" style={{ color: 'var(--fg-muted)' }}>
-            历史 / 可选源诊断（Choice · 口径 · 海外）
-          </summary>
-          <div className="admin-workspace-nav-items mt-2">
-            {optionalDiagnosticItems.map(renderItem)}
-          </div>
-        </details>
       </div>
     </aside>
   );

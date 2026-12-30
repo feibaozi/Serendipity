@@ -1,9 +1,6 @@
 import { lazy, Suspense } from 'react';
 import type { PipelineRun, QdcEodUpdateOptions, SchedulerRuntime } from '../../api/client';
 import { AdminWorkspaceNav } from '../../components/admin/AdminWorkspaceNav';
-import { DailyWorkflowLinks } from '../../components/admin/DailyWorkflowLinks';
-import { EvidenceWorkspace } from '../../components/admin/EvidenceWorkspace';
-import { OverseasFactsPanel } from '../../components/admin/OverseasFactsPanel';
 import { PersonalBackupCard } from '../../components/admin/PersonalBackupCard';
 import { QdcWatermarkPanel } from '../../components/admin/QdcWatermarkPanel';
 import { useAdminNavigation, type AdminExternalSync } from '../../hooks/useAdminNavigation';
@@ -11,16 +8,6 @@ import { ResearchRoutesPanel } from './ResearchRoutesPanel';
 
 const DataBrowserPanel = lazy(() =>
   import('../../components/DataBrowserPanel').then(({ DataBrowserPanel: Component }) => ({ default: Component })),
-);
-const FullMarketSectorPanel = lazy(() =>
-  import('../../components/FullMarketSectorPanel').then(({ FullMarketSectorPanel: Component }) => ({
-    default: Component,
-  })),
-);
-const SectorTaxonomyCrosswalkPanel = lazy(() =>
-  import('../../components/SectorTaxonomyCrosswalkPanel').then(({ SectorTaxonomyCrosswalkPanel: Component }) => ({
-    default: Component,
-  })),
 );
 
 export type DataSourcesPanelProps = {
@@ -30,7 +17,7 @@ export type DataSourcesPanelProps = {
   pipelineRun: PipelineRun | null;
   pipelineLoading: boolean;
   runtime: SchedulerRuntime | null;
-  onStartPipeline: (
+  onStartPipeline?: (
     tradeDate?: string,
     profile?: 'core_daily' | 'daily_closeout' | 'legacy',
     tasks?: string[],
@@ -47,7 +34,6 @@ export function DataSourcesPanel({
   pipelineRun,
   pipelineLoading,
   runtime,
-  onStartPipeline,
   onStartQdcSync,
   onStartQdcEodUpdate,
 }: DataSourcesPanelProps) {
@@ -56,7 +42,7 @@ export function DataSourcesPanel({
     onAdminPageNavigate,
     externalAdminSync,
   );
-  const { page: sourcePage, evidenceWorkspace } = adminNavigation;
+  const { page: sourcePage } = adminNavigation;
 
   return (
     <section className="sources-layout admin-workspace-layout">
@@ -67,7 +53,6 @@ export function DataSourcesPanel({
         role="tabpanel"
         aria-labelledby={`admin-workspace-tab-${sourcePage}`}
       >
-        {(sourcePage === 'operations' || sourcePage === 'evidence') && <DailyWorkflowLinks />}
         {sourcePage === 'operations' && (
           <div className="sp-bento-12" data-testid="admin-operations-bento">
             <div className="sp-col-8 min-w-0" data-testid="admin-watermark-col">
@@ -85,44 +70,10 @@ export function DataSourcesPanel({
           </div>
         )}
         {sourcePage === 'routes' && <ResearchRoutesPanel />}
-        {sourcePage === 'evidence' && (
-          <div className="space-y-3">
-            <div className="surface-2-card rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span style={{ color: 'var(--fg-secondary)' }}>
-                新闻收件箱、手动精选盘后轻导航与对象影响已升级为独立一级业务页。
-              </span>
-              <a href="/?view=news" className="quiet-button compact">
-                前往新闻情报中心 →
-              </a>
-            </div>
-            <EvidenceWorkspace
-              mode={evidenceWorkspace}
-              onModeChange={(mode) => updateAdminNavigation({ evidenceWorkspace: mode })}
-            />
-          </div>
-        )}
         {sourcePage === 'browser' && (
           <Suspense fallback={<div className="panel-loading">加载数据浏览模块中</div>}>
             <DataBrowserPanel />
           </Suspense>
-        )}
-        {sourcePage === 'sectors' && (
-          <Suspense fallback={<div className="panel-loading">加载板块模块中</div>}>
-            <FullMarketSectorPanel />
-          </Suspense>
-        )}
-        {sourcePage === 'crosswalk' && (
-          <Suspense fallback={<div className="panel-loading">加载口径对照模块中</div>}>
-            <SectorTaxonomyCrosswalkPanel />
-          </Suspense>
-        )}
-        {sourcePage === 'overseas' && (
-          <OverseasFactsPanel
-            pipelineRun={pipelineRun}
-            pipelineLoading={pipelineLoading}
-            error={pipelineRun?.error_message ?? null}
-            onStartPipeline={onStartPipeline}
-          />
         )}
       </main>
     </section>

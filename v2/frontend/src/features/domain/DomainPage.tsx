@@ -21,7 +21,7 @@ import type { SectionKey } from '../shell/navigation';
 import { ChainHeatmapPanel } from '../domains/ChainHeatmapPanel';
 import { DomainNodeDetailDrawer } from '../domains/DomainNodeDetailDrawer';
 import { DomainOverviewBar, DomainOverviewPanel } from '../domains/DomainOverviewBar';
-import { FactCoverageSummaryPanel, ThemeRankPanel } from '../domains/ThemeRankPanel';
+import { ThemeRankPanel } from '../domains/ThemeRankPanel';
 
 const ChainGraphView = lazy(() => import('../domains/ChainGraphView'));
 const ResearchNoteAndSignalsCard = lazy(() => import('../../components/research/ResearchNoteAndSignalsCard'));
@@ -76,7 +76,6 @@ export interface DomainPageProps {
     onSelectDomain: (domainId: string) => void;
     onPickStock: (symbol: string) => void;
   }>;
-  FactEvidencePanel: ComponentType<{ title: string; tradeDate?: string }>;
   DataState: ComponentType<{ loading?: boolean; error?: string | null; children: React.ReactNode }>;
   context: DomainPageContext;
 }
@@ -84,7 +83,6 @@ export interface DomainPageProps {
 export function DomainPage({
   DomainConfigPanel,
   ObjectGraphExplorerTab,
-  FactEvidencePanel,
   DataState,
   context,
 }: DomainPageProps) {
@@ -308,15 +306,6 @@ export function DomainPage({
                 context={themeDetail?.review_context}
                 onOpenResearchEvent={openResearchEvent}
               />
-            </AccordionItem>
-            <AccordionItem id="fact-coverage" title="关联个股事实覆盖与市场源覆盖">
-              <div className="space-y-3">
-                <FactCoverageSummaryPanel
-                  summary={themeDetail?.theme?.fact_coverage ?? null}
-                  title="当前题材关联个股事实覆盖"
-                />
-                <FactEvidencePanel title="市场源事实覆盖" tradeDate={dailyBrief?.trade_date} />
-              </div>
             </AccordionItem>
           </Accordion>
 

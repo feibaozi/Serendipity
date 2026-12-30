@@ -36,7 +36,6 @@ import {
   type ThemeStageHistory,
   type ThemeSummary,
 } from '../../api/client';
-import { FactEvidencePanel } from '../../components/FactEvidencePanel';
 import { toast } from '../../components/ui';
 import { textValue } from '../../utils/display';
 import { DomainPage, type DomainPageContext } from '../domain/DomainPage';
@@ -539,7 +538,6 @@ export function DomainResearchView({ context }: { context: DomainResearchViewCon
     <DomainPage
       DomainConfigPanel={DomainConfigPanel}
       ObjectGraphExplorerTab={ObjectGraphExplorerTab}
-      FactEvidencePanel={FactEvidencePanel}
       DataState={DataState}
       context={pageContext}
     />
