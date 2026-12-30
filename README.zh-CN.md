@@ -2,271 +2,347 @@
 
 # Serendipity OS
 
-**面向 A 股的个人一体化投研与量化操作系统**
+**面向 A 股的机构级、玻璃箱透明个人投研与点时（PIT）量化操作系统**
 
-[English](README.md) · [开发者速查手册](v2/README.md) · [系统设计与工程手册 (Handbook)](v2/docs/handbook/00-README.md)
+[English](README.md) · [开发者速查手册](v2/README.md) · [37 份工程设计手册 (Handbook)](v2/docs/handbook/00-README.md) · [全库表字段字典](v2/docs/handbook/modules/10-data-layer-schema-dictionary.md) · [全模块指标与玻璃箱公式手册](v2/docs/handbook/modules/11-metrics-and-glassbox-handbook.md)
 
-[![前端栈](https://img.shields.io/badge/Frontend-React%20%2B%20TypeScript%20%2B%20Vite%20%2B%20Tailwind%20v4-0ea5e9)](#系统架构与数据拓扑)
-[![后端栈](https://img.shields.io/badge/Backend-FastAPI%20%2B%20SQLite%20%2B%20DuckDB%2FPolars-10b981)](#系统架构与数据拓扑)
-[![安全护栏](https://img.shields.io/badge/默认付费%20LLM-0%20调用%20(人类在环)-f59e0b)](#安全边界与治理原则)
+[![开源协议: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](LICENSE)
+[![前端栈](https://img.shields.io/badge/Frontend-React%20%2B%20TypeScript%20%2B%20Vite%20%2B%20Tailwind%20v4-0ea5e9)](#系统架构与五层数据拓扑)
+[![后端栈](https://img.shields.io/badge/Backend-FastAPI%20(397%20APIs)%20%2B%20DuckDB%2FPolars-10b981)](#系统架构与五层数据拓扑)
+[![安全护栏](https://img.shields.io/badge/默认付费%20LLM-0%20调用%20(人类在环)-f59e0b)](#安全边界与治理红线)
+[![核心测试](https://img.shields.io/badge/离线核心单测-344%20通过-22c55e)](#测试与验证)
 
 <br />
 
-![Serendipity OS — 今日驾驶舱](v2/docs/assets/screenshots/01-cockpit.png)
+![Serendipity OS — 今日驾驶舱](v2/docs/assets/screenshots/01-cockpit-hero.png)
 
 </div>
 
-> **定位声明**：Serendipity OS 是面向 A 股的个人投研辅助、证据留痕与点时（Point-in-Time）量化验证工作台。本系统**不是**自动交易执行系统，亦**不构成**任何投资建议。
+> **定位与免责声明**：Serendipity OS 是面向 A 股的个人投研辅助、证据留痕与严格点时（Point-in-Time）量化验证工作台。本系统**不是**自动下单执行系统，亦**不构成**任何投资建议。
+
+---
+
+## 目录
+
+- [为什么做 Serendipity OS？](#为什么做-serendipity-os)
+- [产品全景 · 六大认知战区与三大独立工具](#产品全景--六大认知战区与三大独立工具)
+- [实景功能画廊（四幕叙事 · 14 张浅色实拍）](#实景功能画廊四幕叙事--14-张浅色实拍)
+- [日常盘后投研闭环（Daily Ritual）](#日常盘后投研闭环daily-ritual)
+- [系统架构与五层数据拓扑](#系统架构与五层数据拓扑)
+- [工程规模与质量实态](#工程规模与质量实态)
+- [快速启动与数据对接指南](#快速启动与数据对接指南)
+- [测试与验证](#测试与验证)
+- [安全边界与治理红线](#安全边界与治理红线)
+- [工程手册与文档导航](#工程手册与文档导航)
+- [开源协议（License）](#开源协议license)
 
 ---
 
 ## 为什么做 Serendipity OS？
 
-个人在做 A 股题材、产业与基本面研究时，通常会遇到四个反复踩坑的结构性痛点：信息碎片化导致研究依据无法回溯、不同数据源口径混杂导致历史回看存在未来函数、大模型逐条扫新闻导致费用失控并暗箱污染量化评分，以及“盘面跟踪—产业研究—量化验证—知识沉淀”彼此割裂。
+个人在做 A 股题材、产业链与基本面/量化研究时，通常会反复踩进五个结构性深坑：信息碎片化导致研究依据无法回溯、多数据源口径混杂导致历史回看存在未来函数、各类软件的黑箱评分无法验算、大模型逐条扫新闻导致费用失控并暗箱污染客观指标，以及“盘面跟踪—产业研究—个股验算—量化回测—知识沉淀”彼此割裂。
 
-Serendipity OS 围绕四条核心原则，把整个个人投研过程串成一条**证据可回溯、时间无泄漏、事实与推演分离**的闭环：
+Serendipity OS 围绕 **五条不可妥协的工程宪法**（沉淀于 `ADR-01` – `ADR-22`），将个人投研打通为一条**证据可回溯、时间零泄漏、公式全透明**的闭环：
 
-1. **客观事实与文本推演严格分离** — 市场态势、宽度、板块轮动、个股五维事实分与量化因子全部只读本地核验事实；大模型对新闻的传导解析与机制解读独立冻结保存，**绝不**向客观量化总分做暗箱加减分。
-2. **三时间纪律与局部缺失透明降级** — 严格区分事件时间、发布时间与市场可见时间；单股或单字段缺失显式标为 `partial` / `blocked`，绝不静默补零，也绝不伪造完整分母。
-3. **一张全局产业链标准对象图谱贯通全站** — 用统一标准对象、公司业务纯度权重和有向业务边（需求拉动 / 成本挤压 / 技术替代 / 公司暴露），打通日常产业链热力、盘后新闻传导、个股深度尽调与图谱扩散量化因子。
-4. **人类在环与零意外费用** — 默认关闭后台自动调度、`llm_calls = 0`；所有付费大模型调用须显式确认，单 Agent 量化实验须经人工审批方案后才拉起离线 Docker 容器，个人资产支持一键 WAL 在线冷备。
+1. **客观事实与文本推演严格分离（`ADR-05`）** — 市场温度、宽度、板块轮动、个股五维事实分与量化因子全部只读本地核验事实；大模型新闻传导、QDC 深度情报与外部参考信号独立冻结保存，**绝不**向客观量化总分做暗箱加减分。
+2. **三时间 PIT 纪律与局部缺失诚实降级（`ADR-01` / `ADR-02` / `ADR-14` / `ADR-19`）** — 严格区分数据所属日（`trade_day`）、市场可见时间（`published_at` / `ann_date`）与系统入库时间；缺值固定保留 `NULL` 并标注 `partial`，绝不静默补零或伪造完整分母；日级/未知时区新闻在盘中模式硬阻断，盘后研究模式显式标注口径。
+3. **玻璃箱透明研究宪法（`ADR-22`）** — 宏观股债 ERP、ETF PCF 被动资金穿透、筹码供给、估值分位带、单因子体检与外部参考指标均附带完整数学公式、当日原始值代入、数据血缘与局限性提示，拒绝黑箱总分和买卖推荐。
+4. **一张全局 `rev=4+` 产业链标准对象图谱贯通全站（`ADR-08`）** — 用统一标准对象、公司业务纯度权重（`stock_weights`）和有向业务边（需求拉动 / 成本挤压 / 技术替代 / 供应瓶颈 / 公司暴露），串联产业链实时热力、盘后新闻传导、个股图谱暴露与独门图谱扩散量化因子。
+5. **人类在环与零意外费用（`ADR-09` / `ADR-11` / `ADR-21`）** — 自动后台调度默认关闭（`llm_calls = 0`）；所有付费大模型接口强制 `confirm_paid_llm=true`（否则 `HTTP 403`），统一收口至本地 Windows DPAPI 加密凭证池与 22 节点图谱式主/备容灾路由；单 Agent 研究实验室必须经人工审阅 `submit_plan` 后才放行无网 Docker 容器执行计算。
 
 ---
 
-## 产品全景 · 五大认知战区
+## 产品全景 · 六大认知战区与三大独立工具
 
-Serendipity OS 将全栈投研能力收敛为 **5 大认知主战区**，配合全局 `Ctrl+K` 命令直达面板、盘后 4 步动线指引、最近足迹条以及顶部按需展开的「工具与运维」菜单，让日常看盘与深度研究各得其所：
+Serendipity OS 将全栈投研能力收敛为 **6 大认知主战区** 与 **3 个按需专业工具**，配齐顶栏 `←/→/历史下拉` 导航栈、`Ctrl+K` 全局直达、盘后 4 步动线指引、`<KeepAlivePane>` 两级保活、`<BackgroundTaskTray />` 后台任务中心、App 根级 + 9 主视图 `<ErrorBoundary />` 防白屏免疫及暗夜/浅色全站双主题。
 
 | 主战区 | 包含视图与核心能力 | 回答的核心投研问题 |
 | --- | --- | --- |
-| **1. 盘面总控** | **今日驾驶舱**（`?view=workspace`）· **板块发现雷达**（`?view=discovery`）— 每日指挥条、市场情绪温度计与因果 HMM 双印证、9 大宽基与 Lite-Barra 8 风格、个人自选池、下半区 5 手风琴深读、东财 1,094 板块 Treemap 与多周期资金轮动矩阵 | *今天市场处于什么环境？资金正在向哪些主线轮动？* |
-| **2. 产业图谱** | **领域作战图** · **全局对象百科** · **领域配置与编辑**（`?view=domain`）— QDC 分层产业链实时热力（等权 / 纯度加权）、0-LLM 领域快照刷新与回填、`rev=4` 有向边一跳传导漫游、可视化树形纯度编辑器与 DeepSeek 单槽建域向导 | *产业链上中下游哪个环节在走强或出现瓶颈？哪些标的纯度最高？* |
-| **3. 新闻情报** | **四桶盘后收件箱** · **一站式深读抽屉** · **未入图实体线索**（`?view=news`）— 0-LLM 清洗与四桶分流（直接点名 / 间接命中图谱 / 宏观政策海外 / 其余原文）、勾选 1–5 篇手动盘后轻导航（盘中严格硬阻断）、多轮按需精读问答，以及高频未入图实体反哺图谱生长 | *今天海量资讯中哪些真正影响我的领域与自选？它们如何沿产业链传导？* |
-| **4. 个股验证** | **个股尽调**（`?view=stock`）· **假设账本**（`?view=research`）· **题材快检**（`?view=backtest`）— TradingView v5 复权 K 线、五维客观事实雷达、QDC 4 维扩展富矿面板、M2 纯度与图谱暴露、快捷记一笔假设与 `T+5 / T+10 / T+20` 结算跟踪、纯度选篮与周/月调仓快检 | *基本面、主力资金与历史走势是否支撑我的判断？过往假设兑现得如何？* |
-| **5. 量化工作坊** | **六大独立量化模块**（`?view=quant`）— 5 年全 A 股 PIT 列式数据湖、5 个 Serendipity 独门开箱因子 + 414+ QDC 原生因子 + GP/本地 GPU NLP/AI 副驾挖因子、单因子 IC 与 CAR 事件研究、CVXPY / HRP / Black-Litterman / Python SDK / Purged ML & CUDA DL 策略构建、双引擎回测、Lite-Barra / CPCV / PBO 归因与盘后模拟盘 | *这套选股或扩散逻辑，在严格无未来函数的 5 年历史样本中是否真的有效？* |
+| **01 · 盘面总控**（`?view=workspace`） | **今日驾驶舱**（全市场每日决策简报：情绪温度计 × 因果 HMM 双印证、全市场宽度、两市成交额 + 宏观股债 ERP 玻璃箱锚 + 9 宽基 SVG + 自选/模拟盘双翼 + 未来 30 天催化日历 + A4 复盘一页纸）· **行情与资金深度**（无上限多副图 `<ProMarketChart />` 覆盖 `1m–1M`、`1–60` 日连续分时与五日分时、右侧 6 张底盘读数卡一键点击叠加日 K 底盘副图、移动筹码峰演化、`Shift+拖拽` 区间测距资金穿透、3 件套画线持久化）· **资金矩阵与涨停生态**（6 路资金流、ETF PCF 被动穿透 Top 20、连板天梯、东财人气拥挤度）· **板块发现雷达**（`?view=discovery`，东财 1,094 板块 Treemap、多周期轮动、**JdK RRG 四象限动态轮动**与轮动速度/拥挤度双曲线） | *今天市场处于什么环境？资金正在向哪些主线轮动？未来 30 天有哪些确定性催化？* |
+| **02 · 产业图谱**（`?view=domain`） | **领域作战图**（交互式 SVG 思维导图 `ChainGraphView` ↔ QDC 分层等权/纯度加权实时热力、0-LLM 领域快照、节点同行对比）· **全局对象百科**（跨领域对象全景与 `rev=4+` 一跳有向传导邻居）· **可视化领域编辑器与向导**（树形纯度权重编辑、配置 Diff、受控 LLM 建域向导） | *产业链上中下游哪个环节在走强或出现瓶颈？哪些公司业务纯度最高？* |
+| **03 · 新闻情报**（`?view=news`） | **四桶盘后收件箱**（0-LLM 清洗分流：直接点名自选与领域 / 间接命中图谱 / 宏观政策海外 / 其余原文）· **一站式深读与传导抽屉**（勾选 1–50 篇手动盘后轻导航、盘中硬阻断、DeepSeek 双轨上下文预算读取凭证 `context_window` + 中文 `0.9 token/字` 估算校准、透传 `rev=4` 边角色/正负极性/时滞与原文引用、单轮 3.2 万字多轮问答）· **未入图高频实体线索**（0-LLM 反哺图谱生长）· 底部默认折叠懒加载处理流水抽屉 | *海量新闻中哪些真正影响我的自选与产业链？它们通过什么机制传导？* |
+| **04 · 个股验证**（`?view=stock`） | **4 Tab 闭环**：① **个股尽调**（共享无上限副图 `<ProMarketChart />`、3–5 年 PE/PB/PS 估值分位带、8–12 季财务趋势、0-LLM 异常背离标签、玻璃箱筹码供给 / ETF PCF 被动穿透 / 存续可转债 `1m` T+0 共振、QDC 4 维 Parquet 富矿、M2 产业链纯度暴露、结构化逻辑与证伪红线备注、一页纸研报）；② **通用多标的自由对比工作台**（A股/指数/ETF 无上限混排、**同屏叠加 K 线与 2×2 / 3×3 同步双十字虚线多宫格 K 线**、7 大按需 0-LLM 指标池 2 列排布与方案持久化）；③ **假设账本**（0-LLM 快捷建档与 `T+5/10/20` `hfq` 结算）；④ **投资检验**（`?view=backtest`，双子模式：**主观组合情景验算**支持自选/假设/主题三源导入、等权/市值/自定义权重与 ECharts SVG 净值/单票贡献柱图 + **假设账本 `T+5/20/60` 兑现复盘**） | *基本面、资金流、同行对比与我记录过的主观假设，是否经得起客观数据检验？* |
+| **05 · 量化工作坊**（`?view=quant`） | **6 Tab 机构级 PIT 工作台**：① **因子库与注册台**（`2017–2026` 10 年 PIT 列式湖 `100` 列、**26 个开箱 PIT 因子** = 8 风格 + 6 独门 + 12 正向经典，四类角色分层与 0-LLM 固化档案、DSL/Python 子进程 AST + 截断微扰未来函数安检门、GP 符号回归、本地 GPU NLP 工厂、Paper-to-Factor & Alpha-Evolve 受控副驾）；② **单因子检验室**（一键全维度体检与赛马、IC/IR、分层收益、CAR 事件研究、**183 维正交照妖镜**）；③ **策略库与构建器**（排座次/`factor_gates` 排雷双槽、PIT 新国九条硬过滤、申万行业硬上限与两阶段行业→龙头选股、**5 合 1 严格因果择时外挂**、CVXPY / HRP / Black-Litterman / Purged ML & CUDA DL / Python SDK）；④ **回测实验室 & A 股 10 年历史剧本档案馆**（向量化 & A 股 T+1/涨跌停高保真双引擎、`IS \| OOS` 竖线切割、个股止损/跟踪止盈/现金停泊、**Adaptive Verdict v2** 双轨客观评价、9 主周期 + 3 压力窗 + 反向选将）；⑤ **防过拟合与归因**（Lite-Barra 8 风格 + Brinson-Fachler 归因、CPCV / PBO / 实证方差 DSR、**Multi-Pod 严格因果月末滚动**动态权重面积图与股票+ETF+期货对冲异构合舱）；⑥ **盘后模拟盘**（股票+ETF 混合记账、Implementation Shortfall 双曲线、TWAP/VWAP 拆单建议与持仓止损预警线，零自动下单） | *这套选股逻辑或 Multi-Pod 组合，在严格无未来函数的 10 年历史、多轮牛熊剧本与真实执行摩擦下是否依然成立？* |
+| **06 · 外部参考**（`?view=global_ref`） | **6 大类只读玻璃箱观测**（大宗商品、航运能源农产、美股 13F、港股 CCASS、关税制裁、宏观利率）— 0-LLM 长周期 SVG 走势、确定性规则解读、透明板块映射、本地新闻佐证，以及**人工挂载外部影响源气泡**到任意领域/节点/个股/假设（绝不盲配） | *A 股之外的实物、宏观与跨境资金信号正在发生什么变化？如何透明地关联到我的研究对象？* |
 
-### 界面实景速览
+**三大独立专业工具**（收纳于顶部「工具与运维」菜单，不干扰日常看盘）：
+- **图谱工作台**（`?tool=visual-workbench`）：全只读 3D 力导向 / 2D 分层拓扑 / 聚焦子图漫游，支持 `rev=4+` 传导角色与正负极性着色及实时流水线观察。
+- **单 Agent 研究实验室**（`?tool=research-lab`）：受控 `.venv` 桥接自由探索，坚持“先人工审批 `submit_plan`，后放行一次性无网 Docker 容器执行真实计算”。
+- **系统管理与冷备中枢**（`?view=admin`）：精简 3 核心运维 Tab——运行与盘后 5 步总控（QDC 9 域 + `quant_lake` 水位 + SQLite WAL SHA-256 个人资产一键冷备）、**DPAPI 加密统一 LLM 凭证池 & 22 节点图谱式路由**、以及真·双库只读数据浏览器（`qdc_market` ↔ `serendipity_app`）。
+
+---
+
+## 实景功能画廊（四幕叙事 · 14 张浅色实拍）
+
+以下全部为基于本地真实市场数据、在 **`1440×900` 浅色主题** 下截取的实景画面（全程 **`0` 付费 LLM 调用**）。
+
+### 第一幕 · 专业级自由看盘 & 市场结构
 
 <table>
   <tr>
     <td width="50%">
-      <strong>产业图谱 · 领域作战图与分层实时热力</strong><br />
-      <img src="v2/docs/assets/screenshots/02-domain-graph.png" alt="产业图谱领域作战图" />
-      <br /><sub>按产业链层级实时聚合 QDC 涨跌、成交占比与主力净额，支持等权/纯度加权切换与一键送入量化池或单 Agent 实验室。</sub>
+      <strong>行情与资金深度 · 无上限多副图 K 线 + 底盘读数联动</strong><br />
+      <img src="v2/docs/assets/screenshots/02-pro-kline-terminal.png" alt="行情与资金深度多副图K线" />
+      <br /><sub>支持自由开启多个技术/资金副图，点击右侧任意「底盘读数」卡片即可直接叠加宏观日 K 副图（如全市场成交额/两融余额），下方同步呈现 6 路大盘资金与 ETF PCF 被动穿透 Top 20。</sub>
     </td>
     <td width="50%">
-      <strong>新闻情报 · QDC 四桶盘后收件箱</strong><br />
-      <img src="v2/docs/assets/screenshots/03-news-intel.png" alt="新闻情报四桶收件箱" />
-      <br /><sub>0-LLM 自动清洗分桶并高亮预命中对象，盘中绝对硬阻断，盘后手动勾选 1–5 篇触发精准图谱传导。</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%">
-      <strong>个股验证 · TradingView v5 K 线与五维雷达</strong><br />
-      <img src="v2/docs/assets/screenshots/04-stock-research.png" alt="个股尽调台" />
-      <br /><sub>后复权/不复权 K 线、MA5/MA20/VWAP 与除权标记、五维客观事实雷达，以及全站统一研究动作总线。</sub>
-    </td>
-    <td width="50%">
-      <strong>量化工作坊 · 5 年 PIT 数据湖与独门因子库</strong><br />
-      <img src="v2/docs/assets/screenshots/05-quant-studio.png" alt="量化工作坊" />
-      <br /><sub>覆盖 2022–2026 全 A 股点时面板，内置需求拉动扩散、成本承压、纯度资金共识、业绩兑现率与新颖度声量 5 大独门因子。</sub>
+      <strong>多标的对比 · 2×2 / 3×3 同步双十字虚线多宫格 K 线</strong><br />
+      <img src="v2/docs/assets/screenshots/03-multi-kline-grid.png" alt="多宫格同步K线对比" />
+      <br /><sub>支持无上限 A 股 / 指数 / ETF 混排，一键切换同屏叠加 K 线、2×2 / 3×3 全联动横纵双十字虚线多宫格 K 线或经典折线，下方按需展开 7 大 0-LLM 指标池。</sub>
     </td>
   </tr>
 </table>
 
 <details>
-<summary><strong>点击展开：3D / 2D 图谱工作台与独立专业工具</strong></summary>
+<summary><strong>点击展开第一幕细节：东财 1,094 板块动态轮动（RRG 四象限旋转轨迹）</strong></summary>
 <br />
 
-![3D 力导向图谱工作台](v2/docs/assets/screenshots/06-visual-workbench.png)
+![东财板块动态 RRG 相对旋转图](v2/docs/assets/screenshots/04-sector-rrg-rotation.png)
+<sub>JdK 风格四象限相对旋转图（改善 → 领涨 → 转弱 → 落后），配套多日排位日历热力矩阵与全池轮动速度/拥挤度双曲线（0 LLM、严守 ADR-02 诚实分母）。</sub>
 
-通过顶部 **工具与运维** 菜单按需打开，不占用日常看盘注意力：
-- **图谱工作台**（`?tool=visual-workbench`）：3D 力导向 / 2D 分层拓扑 / 聚焦子图漫游，支持按 `rev=4` 边角色（需求拉动、成本挤压、技术替代、供应瓶颈、公司暴露）与极性（`+1` / `-1`）着色筛选。
-- **单 Agent 研究实验室**（`?tool=research-lab`）：基于独立 `.venv` 桥接的自由探索实验室，坚持“先审 `submit_plan`、后放行无网 Docker 容器真实计算”的审批隔离机制。
-- **系统管理与个人资产冷备**（`?view=admin`）：盘后 5 步总控台、真·双库只读数据浏览器、脱敏 LLM 槽位健康监控，以及基于 SQLite WAL + SHA-256 校验的一键个人资产冷备。
+</details>
+
+### 第二幕 · 产业链图谱 × 盘后新闻传导闭环
+
+<table>
+  <tr>
+    <td width="50%">
+      <strong>产业图谱 · 交互式 SVG 思维导图 &amp; 纯度实时热力</strong><br />
+      <img src="v2/docs/assets/screenshots/05-domain-mindmap-heatmap.png" alt="产业图谱 SVG 思维导图" />
+      <br /><sub>L0–L2 紧凑 SVG 思维导图叠加 QDC 实时等权/纯度加权热力，一键导池至量化工作坊、投资检验、单 Agent 实验室或复制 Obsidian 卡片。</sub>
+    </td>
+    <td width="50%">
+      <strong>新闻情报 · 四桶盘后收件箱 &amp; 传导深读抽屉</strong><br />
+      <img src="v2/docs/assets/screenshots/06-news-inbox-propagation.png" alt="新闻情报四桶收件箱与深读抽屉" />
+      <br /><sub>0-LLM 自动分桶并硬阻断盘中泄漏；盘后手动触发的冻结轻导航清晰展示 <code>rev=4</code> 传导机制、成立条件、正负极性与原文引用，绝不污染客观量化分。</sub>
+    </td>
+  </tr>
+</table>
+
+<details>
+<summary><strong>点击展开第二幕细节：3D 力导向全局知识图谱工作台</strong></summary>
+<br />
+
+![3D 力导向全局知识图谱工作台](v2/docs/assets/screenshots/07-graph-workbench-3d.png)
+<sub>全只读全局标准对象图谱（210 对象、416 条有向业务边），支持按 <code>rev=4</code> 传导角色与正负极性着色过滤（需求拉动 / 成本挤压 / 技术替代 / 供应瓶颈 / 公司暴露）。</sub>
+
+</details>
+
+### 第三幕 · 个股玻璃箱尽调 × 主观投资检验
+
+<table>
+  <tr>
+    <td width="50%">
+      <strong>投资检验 · 主观组合情景验算 &amp; 单票贡献 SVG 拆解</strong><br />
+      <img src="v2/docs/assets/screenshots/09-investment-validation.png" alt="投资检验主观组合情景验算" />
+      <br /><sub>支持自选池/假设账本/产业链三源一键导入，自由切换等权、流通市值或自定义权重，以全 SVG 曲线与单票贡献柱图呈现胜败归因，并内置假设账本 <code>T+5/20/60</code> 兑现复盘。</sub>
+    </td>
+    <td width="50%">
+      <strong>个股尽调 · 5 年估值分位带、12 季财务 &amp; 筹码/机构玻璃箱</strong><br />
+      <img src="v2/docs/assets/screenshots/08-stock-glassbox-intel.png" alt="个股深度尽调玻璃箱" />
+      <br /><sub>PE/PB/PS 历史分位带与隐含价、12 季财务与主营结构、PIT 筹码供给与机构暗线共振、结构化逻辑证伪红线备注与 QDC 免费 Parquet 富矿。</sub>
+    </td>
+  </tr>
+</table>
+
+### 第四幕 · 10 年 PIT 量化工作坊 × 外部参考 × 工程治理
+
+<table>
+  <tr>
+    <td width="50%">
+      <strong>量化工作坊 · 10 年回测实验室、IS | OOS 切割 &amp; 双轨客观体检</strong><br />
+      <img src="v2/docs/assets/screenshots/11-quant-backtest-regimes.png" alt="量化回测实验室与 IS/OOS 切割" />
+      <br /><sub>基于 10 年全 A 股 PIT 列式湖（<code>2017–2026</code>）的双引擎回测，支持 <code>IS | OOS</code> 竖线切割、不可删 DSR 试参账本、Brinson 行业归因与 A 股 10 年历史剧本档案馆。</sub>
+    </td>
+    <td width="50%">
+      <strong>量化工作坊 · CPCV / PBO &amp; Lite-Barra / Brinson 归因</strong><br />
+      <img src="v2/docs/assets/screenshots/12-quant-multipod-attribution.png" alt="防过拟合与归因分析" />
+      <br /><sub>组合净化交叉验证（CPCV）、回测过拟合概率（PBO）、Lite-Barra 8 风格 + 特质 Alpha 分解与申万一级行业 Brinson-Fachler 归因。</sub>
+    </td>
+  </tr>
+</table>
+
+<details>
+<summary><strong>点击展开第四幕细节：26 个 PIT 因子库、06 外部参考玻璃箱与 22 节点 DPAPI LLM 路由</strong></summary>
+<br />
+
+<table>
+  <tr>
+    <td width="50%">
+      <strong>26 个开箱 PIT 因子库 &amp; 四类角色分层</strong><br />
+      <img src="v2/docs/assets/screenshots/10-quant-factor-tournament.png" alt="26 PIT 因子库" />
+      <br /><sub>8 风格 + 6 独门 + 12 经典正向因子，附 0-LLM 固化体检档案、排座次 vs 排雷过滤分工、GP 符号回归、本地 GPU NLP 与 Paper-to-Factor 副驾。</sub>
+    </td>
+    <td width="50%">
+      <strong>06 外部参考 · 大宗/宏观玻璃箱观测</strong><br />
+      <img src="v2/docs/assets/screenshots/13a-global-ref-glassbox.png" alt="外部参考玻璃箱" />
+      <br /><sub>长周期 SVG 走势、0-LLM 规则解读、透明板块映射、本地新闻佐证与计算公式明细展开（<code>ADR-22</code>，零黑箱挂股）。</sub>
+    </td>
+  </tr>
+</table>
+
+![DPAPI 加密 LLM 凭证与 22 节点图谱式路由](v2/docs/assets/screenshots/13b-admin-llm-routing.png)
+<sub>系统管理中枢：3 核心运维 Tab 与 4-Tab 22 节点图谱式 LLM 主/备路由配置，命中 <code>402/429</code> 自动故障切换，严守零密钥明文暴露。</sub>
 
 </details>
 
 ---
 
-## 日常投研闭环（Daily Ritual）
+## 日常盘后投研闭环（Daily Ritual）
 
-Serendipity OS 围绕一条固定可复用的盘后闭环设计，避免每天打开终端不知从何下手：
+Serendipity OS 围绕一条固定、低摩擦、可复用的盘后闭环设计：
 
 ```mermaid
 flowchart LR
-    A["1. 盘后 5 步更新<br/>0 LLM · 同步事实与分桶"] --> B["2. 盘面总控驾驶舱<br/>30 秒定调市场与自选"]
-    B --> C["3. 产业图谱 & 新闻情报<br/>看链上热力 · 挑 1-5 篇轻导航"]
-    C --> D["4. 个股尽调 & 假设账本<br/>基本面核验 · 记一笔跟踪"]
-    C --> E["5. 量化工作坊 / 实验室<br/>PIT 因子检验 · 组合回测"]
-    D --> F["6. T+5/10/20 结算复盘<br/>复制 Obsidian 研究卡片"]
+    A["1. 盘后 5 步同步<br/>0 LLM · 事实与四桶新闻"] --> B["2. 30 秒盘面驾驶舱<br/>温度 · ERP · 自选 · 催化"]
+    B --> C["3. 产业图谱 & 新闻情报<br/>SVG 思维导图 · 勾选轻导航"]
+    C --> D["4. 个股验证<br/>多宫格K线 · 玻璃箱 · 投资检验"]
+    C --> E["5. 量化工作坊 / 实验室<br/>10年 PIT · 剧本 · Multi-Pod"]
+    D --> F["6. T+5/20/60 结算复盘<br/>复制 Obsidian 研究卡片"]
     E --> F
-    F -.->|定期一键冷备| G["个人数字资产保护<br/>SQLite WAL + SHA-256"]
+    F -.->|定期一键 WAL 冷备| G["个人数字资产冷备<br/>SQLite WAL + SHA-256"]
 ```
-
-1. **盘后同步事实（0 LLM）** — 在「工具与运维 → 系统管理」手动执行盘后 5 步更新，同步 9 大市场域、领域快照与四桶新闻。
-2. **30 秒把握全局** — 打开「今日驾驶舱」扫一眼情绪温度计、全市场涨跌宽度、9 宽基 / 8 风格与自选池异动。
-3. **产业与情报交叉印证** — 在「产业图谱」查看分层热力与纯度主线，在「新闻情报」扫完高信号桶后手动勾选 1–5 篇重磅新闻触发盘后轻导航。
-4. **验证、记录与沉淀** — 进入「个股验证」核对 K 线/财务/图谱暴露并记一笔研究假设（自动跟踪 `T+5 / T+10 / T+20` 表现），或在「量化工作坊」做严格 PIT 检验；有价值的结论一键复制为 Markdown 卡片沉淀到 Obsidian。
 
 ---
 
-## 系统架构与数据拓扑
+## 系统架构与五层数据拓扑
 
 ```mermaid
 flowchart TB
-    subgraph SRC["本地只读原始数据源"]
-        QDC["本地 QDC Parquet 分卷<br/>(平台全程严格只读)"]
-    end
+    L0["Layer 0 · 本地原始只读数据湖<br/>QDC Parquet 分卷（平台全程严格只读，零写入）"]
+    L1["Layer 1 · 统一市场事实库<br/>qdc_market.sqlite（21 表 · 9 核心域 · 元口径成交额 · ?mode=ro）"]
+    L2["Layer 2 · 盘面总控派生加速库<br/>market_cockpit.sqlite（6 表 · 宏观 ERP · 资金流 · ETF 穿透 · 天梯）"]
+    L3["Layer 3 · 精简业务与个人资产库<br/>serendipity_app.sqlite（89 核心表 · 图谱 rev=4+ · 账本 · 量化元数据）"]
+    L4["Layer 4 · 10 年 PIT 列式量化湖<br/>quant_lake/（DuckDB + Polars · 2017–2026 · 100 列 · 8 风格 · 微观结构）"]
+    L5["Layer 5 · 独立隔离存储<br/>.secrets/ DPAPI 凭证 · news_observation.sqlite3 · 无网 Docker 单 Agent"]
 
-    subgraph STORAGE["统一双 SQLite + PIT 列式量化湖"]
-        MDB["qdc_market.sqlite<br/>9 大市场核心域 · 元口径成交额<br/>(业务查询统一 ?mode=ro)"]
-        ADB["serendipity_app.sqlite<br/>领域图谱 rev=4 · 新闻冻结结论<br/>研究账本 · 量化元数据与自选池"]
-        LAKE["quant_lake/ (DuckDB + Polars)<br/>5 年 PIT 面板 · 8 风格 · ML 产物"]
-    end
+    API["FastAPI 后端服务（/api/v2 · 397 活跃路由 · 25 模块 · 封存多 Agent = 0）"]
+    UI["React + TypeScript + Vite + Tailwind v4<br/>6 大战区 · 浅色/暗夜双主题 · Lightweight-Charts v5 + ECharts 6 SVG · ErrorBoundary"]
 
-    subgraph API["FastAPI 后端服务 (/api/v2)"]
-        CORE["盘面总控与板块发现 · 领域与全局对象图谱<br/>新闻四桶与传导 · 个股尽调/假设/快检<br/>量化工作坊 · 盘后运维与 WAL 冷备"]
-    end
-
-    subgraph ISOLATED["独立受控运行环"]
-        LAB["单 Agent 研究实验室<br/>(.venv 受控桥接 -> 无网 Docker 容器)"]
-        LLM["多槽位 LLM 路由<br/>(显式付费确认门 · 脱敏槽位健康)"]
-        OBS["Obsidian 个人知识主库<br/>(前端纯剪贴板卡片 · 零后端写盘)"]
-    end
-
-    UI["React + TypeScript + Vite + Tailwind v4<br/>暗夜/浅色双主题 · 5 大战区 · Ctrl+K 命令直达"]
-
-    QDC -->|幂等增量同步| MDB
-    QDC -->|DuckDB/Polars 零拷贝直读| LAKE
-    MDB -->|"?mode=ro"| CORE
-    ADB <--> CORE
-    LAKE <--> CORE
-    CORE <--> UI
-    CORE <-->|人工审批后执行| LAB
-    CORE -.->|人工确认后调用| LLM
-    UI -.->|纯剪贴板 Markdown| OBS
+    L0 -->|幂等增量发布| L1
+    L0 -->|DuckDB 增量聚合| L2
+    L0 -->|零拷贝 ASOF PIT 连接| L4
+    L0 -.->|DuckDB / PyArrow 只读直连| API
+    L1 -->|"?mode=ro"| API
+    L2 -->|"?mode=ro"| API
+    L3 <-->|WAL 读写| API
+    L4 <-->|原子 Parquet I/O| API
+    L5 -.->|人工审批与脱敏隔离| API
+    API <--> UI
 ```
 
 ---
 
-## 快速启动
+## 工程规模与质量实态
+
+| 维度 | 当前已核验基线 |
+| --- | --- |
+| **后端 API 规模** | **`397`** 条活跃 `/api/v2` 路由（25 个活跃模块：`quant=102`、`scheduler=33`、`workspace=30`、`research=27`、`object-graph=26`、`domains=24`、`backtests=24`、`market-discovery=19`、`news-policy=19`、`stocks=18`、`text-research=13`、`single-agent=10` 等）；封存多 Agent 路由默认 **`0`** 加载 |
+| **数据库与列式湖** | **`89`** 张活跃核心表（`v2/db/schema_app_core.sql`）、`21` 张市场事实表（`qdc_market.sqlite`）、`6` 张盘面派生表（`market_cockpit.sqlite`）、`10 年`（`2017–2026`）PIT 列式 Parquet 湖（`100` 列），零破坏性 DDL |
+| **前端产线构建** | 首屏主包 **`406.22 kB < 500 KB`**（`QuantStudioView`、`pro-chart-kit`、`vendor-echarts`、`vendor-lightweight-charts`、`vendor-three` 均独立懒拆）、TypeScript **`0 ': any'`**、量化/图谱/简报/投资检验全量 **`0 <canvas>`**（纯 ECharts SVG + `ResizeObserver`）、双主题与 `prefers-reduced-motion` |
+| **稳定性与回归** | **`344/344`** 项全离线核心单测（`pytest -m core`，`0` LLM 调用、`0` 外网依赖）；App 根级 + 9 主视图 `<ErrorBoundary />` 防白屏隔离；全异步组件接入 `useLatestAsync` 防竞态 |
+| **工程文档体系** | **`37`** 份静动态严格分离的工程手册（内链全检 `broken = 0`），含完整[全库表字段字典](v2/docs/handbook/modules/10-data-layer-schema-dictionary.md)与[指标玻璃箱公式手册](v2/docs/handbook/modules/11-metrics-and-glassbox-handbook.md) |
+
+---
+
+## 快速启动与数据对接指南
 
 ### 环境要求
 
-- **操作系统**：Windows 10 / 11（主力支持环境）
-- **Python**：Python 3.11+（仓库默认宿主解释器：`C:\veighna_studio\python.exe`）
-- **Node.js**：Node.js 20+ 与 `npm`
-- **可选依赖**：Docker Desktop（仅在使用单 Agent 研究实验室离线计算容器时需要）
+- **操作系统**：Windows 10 / 11（主力实测环境；本地凭证加密复用 Windows 原生 DPAPI，核心前后端代码支持跨平台运行）
+- **Python**：Python `3.11+`
+- **Node.js**：Node.js `20+` 与 `npm`
+- **可选组件**：Docker Desktop（仅使用单 Agent 实验室无网计算容器时需要）、NVIDIA CUDA GPU（仅使用量化工作坊 DL / 本地 GPU NLP 因子工厂时需要）
 
-### 1. 准备环境变量
+### 模式 A · 无本地历史数据快速体验与跑单测（Clone 后立即可跑）
 
-在仓库根目录复制 [.env.example](.env.example) 为 `.env`，按本地实际目录填写数据库路径与可选大模型密钥：
+由于商用/本地 A 股多年历史原卷（`QDCData`、SQLite 市场库与 10 年 PIT Parquet）体量达数十 GB 且无法随 Git 分发，你可以在**无需任何历史市场库**的前提下直接跑通全量 344 项离线测试并拉起前后端应用壳：
 
 ```powershell
+# 1. 克隆仓库并从脱敏模板生成本地 .env
+git clone <your-github-repo-url>
+cd Serendipity
 Copy-Item .env.example .env
-```
 
-核心路径配置项：
-- `SERENDIPITY_MARKET_DB`：`qdc_market.sqlite` 市场事实只读库路径
-- `SERENDIPITY_APP_DB`：`serendipity_app.sqlite` 业务应用库路径
-- `SERENDIPITY_QUANT_LAKE_ROOT`：`quant_lake/` PIT 列式量化湖目录
-- 模型槽位、并发与路由策略统一维护在 [config/llm_routing.yaml](config/llm_routing.yaml)。
-
-### 2. 安装依赖
-
-```powershell
-# 安装后端依赖（仓库根目录）
+# 2. 安装前后端依赖
 pip install -r requirements.txt
-
-# 安装前端依赖
 cd v2/frontend
 npm ci
-```
+cd ../..
 
-### 3. 一键启动
+# 3. 运行 344 项全离线核心回归测试（0 外部库、0 LLM 费用）
+cd v2/backend
+python -m pytest -m core
+cd ../..
 
-运行根目录启动脚本（或直接双击 [start_serendipity.cmd](start_serendipity.cmd)）：
-
-```powershell
-# 同时拉起后端 (8703) 与前端 (5173)
+# 4. 启动本地前后端服务
 .\start_v2.ps1
-
-# 可选：仅做启动前环境自检，不拉起进程
-.\start_v2.ps1 -CheckOnly
 ```
 
 - **前端工作台**：`http://127.0.0.1:5173`
 - **后端健康检查**：`http://127.0.0.1:8703/api/v2/health`
 
-*（可选）* 如需单独启动单 Agent 研究实验室独立后台（`127.0.0.1:8704`），请参见 [v2/README.md](v2/README.md) 中的 `.venv` 部署说明并执行 `.\start_research_lab.ps1`。
+### 模式 B · 对接完整本地市场库与 10 年 PIT 量化湖
+
+若需解锁完整行情看盘、东财 1,094 板块轮动、个股深度玻璃箱与 10 年量化回测，在 `.env` 中配置以下本地路径（完整表结构与列契约详见[模块 10 全库表字段字典](v2/docs/handbook/modules/10-data-layer-schema-dictionary.md)）：
+
+| 环境变量 | 用途说明 | 契约文档 |
+| --- | --- | --- |
+| `SERENDIPITY_MARKET_DB` | `qdc_market.sqlite` 市场事实库路径（业务读路径强制 `?mode=ro`） | [数据字典 §2](v2/docs/handbook/modules/10-data-layer-schema-dictionary.md) |
+| `SERENDIPITY_APP_DB` | `serendipity_app.sqlite` 业务应用库路径（自动按 `v2/db/schema_app_core.sql` 初始化） | [数据字典 §4](v2/docs/handbook/modules/10-data-layer-schema-dictionary.md) |
+| `SERENDIPITY_COCKPIT_DB` | `market_cockpit.sqlite` 盘面派生加速库路径（6 张宏观/资金宽表） | [数据字典 §3](v2/docs/handbook/modules/10-data-layer-schema-dictionary.md) |
+| `SERENDIPITY_QDC_ROOT` | 本地只读 Parquet 原卷根目录（供个股富矿、1m 分时与外部参考零拷贝直读） | [数据字典 §6](v2/docs/handbook/modules/10-data-layer-schema-dictionary.md) |
+| `SERENDIPITY_QUANT_LAKE_ROOT` | 量化工作坊派生 `quant_lake/` 列式湖目录 | [数据字典 §5](v2/docs/handbook/modules/10-data-layer-schema-dictionary.md) |
+
+- **大模型凭证配置（可选）**：推荐直接在前端 **「系统管理 → 任务路由与槽位体检」**（`?view=admin&admin_page=routes`）内添加凭证，密钥由本机 Windows DPAPI 加密独立存放在 `.secrets/`（不入 Git、不入业务库、不入冷备）。
 
 ---
 
-## 仓库目录结构
-
-```text
-Serendipity/
-├── v2/
-│   ├── backend/          # FastAPI 后端、QDC 只读查询门面、图谱/新闻/个股/量化引擎与测试集
-│   ├── frontend/         # React + TypeScript + Vite + Tailwind v4 单页应用（5 大战区 + 懒加载重型图表）
-│   ├── db/               # 核心表结构 schema_app_core.sql 与按需兼容 schema_legacy_compat.sql
-│   ├── docs/
-│   │   ├── handbook/     # 权威 35 篇工程手册（静动分离：长期设计 + 唯一动态台账）
-│   │   ├── assets/       # 产品界面截图资源
-│   │   └── audits/       # 历史不可变验收回执归档
-│   ├── scripts/          # 数据同步、历史回填、PIT 数据湖与质量审计脚本
-│   └── README.md         # 开发者与运维速查手册
-├── config/               # LLM 路由配置与领域/图谱配置
-├── scripts/              # 独立个人知识库辅助脚本（obsidian_market/）
-├── start_v2.ps1          # 主系统一键启动脚本（后端 8703 + 前端 5173）
-├── start_serendipity.cmd # Windows 双击快捷入口（自动调用 start_v2.ps1）
-├── start_research_lab.ps1# 独立 .venv 单 Agent 研究实验室入口（8704）
-└── AGENTS.md             # 仓库工程规范与安全红线
-```
-
----
-
-## 开发测试与构建
+## 测试与验证
 
 ```powershell
-# 后端核心快速回归
+# 后端快速离线核心回归（344 项，0 LLM 调用）
 cd v2/backend
 python -m pytest -m core
 
-# 前端类型检查与生产构建
-cd ..\frontend
+# 前端严格 TypeScript 校验与产线构建
+cd ../frontend
+npx tsc -b
 npm run build
 ```
 
 ---
 
-## 安全边界与治理原则
+## 安全边界与治理红线
 
-- **密钥隔离**：`.env` 永不纳入版本控制，遥测接口仅输出脱敏状态与布尔值，严禁暴露密钥或前缀。
-- **市场源严格只读**：原始 QDC 数据目录与 `qdc_market.sqlite` 在业务侧强制以 `?mode=ro` 只读访问。
-- **零自动偷跑**：后台自动定时调度默认关闭；所有付费 LLM 端点受显式确认参数（`confirm_paid_llm=true`）保护。
-- **封存多 Agent 隔离**：历史多 Agent 源码保留在仓库中但默认零挂载，仅当显式开启 `SERENDIPITY_ENABLE_SEALED_MULTI_AGENT=1` 时懒加载。
+- **零密钥入库与零透出**：`.env` 与 `.secrets/` 全程 Git 忽略；`GET /api/v2/text-research/slot-health` 与凭证管理接口永不返回任何密钥明文、前缀或密文。
+- **市场库绝对只读**：原始 Parquet 与 `qdc_market.sqlite` 在全站业务查询链路一律强制 `?mode=ro` + `PRAGMA query_only=ON`。
+- **无静默后台任务与意外消费**：自动调度默认 `enabled=False`；全部付费 LLM 接口强制 `confirm_paid_llm=true`（否则 `HTTP 403`）；全站动作总线仅**预填**提示词，绝不自动提交。
+- **单 Agent 审批与计算隔离**：开发容器绝不挂载真实数据，仅在人工明确审阅并批准 `submit_plan`（`approved=true & start=true`）后拉起一次性无网 Docker 容器执行。
+- **封存多 Agent 零干扰隔离（`ADR-15`）**：旧多 Agent 模块默认不导入也不挂载，仅在显式配置 `SERENDIPITY_ENABLE_SEALED_MULTI_AGENT=1` 时启用。
+- **Obsidian 纯剪贴板零写盘（`ADR-10`）**：前端所有 Obsidian 卡片导出均为纯前端剪贴板复制，绝不通过后端向个人知识库写入文件。
 
 ---
 
-## 文档导航
+## 工程手册与文档导航
 
-深度架构设计、接口契约、已拍板决策与最新实现状态，统一维护在严格执行“静动分离”的 **Engineering Handbook** 中：
-
-| 文档 | 核心职责 |
+| 文档 | 内容定位 |
 | --- | --- |
-| [v2/docs/handbook/00-README.md](v2/docs/handbook/00-README.md) | 手册总索引、推荐阅读顺序与九大业务模块说明书（`M1–M9`） |
-| [v2/docs/handbook/01-project-overview.md](v2/docs/handbook/01-project-overview.md) | 项目设计初衷、架构分层与九大模块全景 |
-| [v2/docs/handbook/02-data-layer-and-apis.md](v2/docs/handbook/02-data-layer-and-apis.md) | 双库 Schema、5 年 PIT 列式湖契约与全量 `/api/v2` 接口清册 |
-| [v2/docs/handbook/03-end-to-end-flows.md](v2/docs/handbook/03-end-to-end-flows.md) | 六条跨模块端到端核心业务链路与边界 |
-| [v2/docs/handbook/04-decisions-and-glossary.md](v2/docs/handbook/04-decisions-and-glossary.md) | 已拍板架构决议录（`ADR-01` – `ADR-20`）与核心术语表 |
-| [v2/docs/handbook/05-status-and-gaps.md](v2/docs/handbook/05-status-and-gaps.md) | **唯一动态台账**（模块真实成熟度、里程碑索引与已知缺口） |
-| [v2/docs/handbook/06-operations-and-guardrails.md](v2/docs/handbook/06-operations-and-guardrails.md) | 运行环境拓扑、环境变量、运维脚本与人工授权关口 |
-| [v2/README.md](v2/README.md) | 精简版开发者与日常运维命令速查表 |
+| [v2/docs/handbook/00-README.md](v2/docs/handbook/00-README.md) | 37 份工程手册总目录与推荐阅读顺序 |
+| [v2/docs/handbook/01-project-overview.md](v2/docs/handbook/01-project-overview.md) | 系统定位、六大战区全景与模块地图 |
+| [v2/docs/handbook/02-data-layer-and-apis.md](v2/docs/handbook/02-data-layer-and-apis.md) | 双库 + 10 年 PIT 湖契约与全部 `397` 条 `/api/v2` 路由清册 |
+| [v2/docs/handbook/03-end-to-end-flows.md](v2/docs/handbook/03-end-to-end-flows.md) | 跨模块核心业务链路与边界约束 |
+| [v2/docs/handbook/04-decisions-and-glossary.md](v2/docs/handbook/04-decisions-and-glossary.md) | 架构决议录（`ADR-01` – `ADR-22`）与术语表 |
+| [v2/docs/handbook/05-status-and-gaps.md](v2/docs/handbook/05-status-and-gaps.md) | **全站唯一动态总台账**（实现度、指标与已知缺口） |
+| [v2/docs/handbook/06-operations-and-guardrails.md](v2/docs/handbook/06-operations-and-guardrails.md) | 运行拓扑、环境变量、运维脚本与审批红线 |
+| [v2/docs/handbook/modules/10-data-layer-schema-dictionary.md](v2/docs/handbook/modules/10-data-layer-schema-dictionary.md) | 全库 SQLite 与 Parquet 完整表字段字典 |
+| [v2/docs/handbook/modules/11-metrics-and-glassbox-handbook.md](v2/docs/handbook/modules/11-metrics-and-glassbox-handbook.md) | 全模块加工指标数学公式、算例与防误读红线 |
+| [v2/README.md](v2/README.md) | 开发者与运维速查手册 |
 
 ---
 
-## 许可证
+## 开源协议（License）
 
-仓库目前尚未添加正式开源 `LICENSE` 文件。在明确发布许可证之前，默认保留所有权利，不视为允许公开再分发。
+本项目采用 **GNU Affero General Public License v3.0（AGPL-3.0）** 开源协议发布，详见 [LICENSE](LICENSE)。
+
+你可以自由学习、运行和修改本系统用于个人研究；如果你分发修改后的版本，或基于修改后的代码对外提供网络服务（SaaS），则必须依照 AGPL-3.0 协议完整公开对应的修改后源代码。

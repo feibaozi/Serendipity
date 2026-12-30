@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend-core-tests:
+    name: Backend Core Tests (Offline, 0-LLM)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: v2/backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install --extra-index-url https://download.pytorch.org/whl/cpu -r ../../requirements.txt
+          pip install pytest
+      - name: Run fast offline core test suite
+        env:
+          SERENDIPITY_ENABLE_SEALED_MULTI_AGENT: "0"
+        run: python -m pytest -m core
+
+  frontend-build:
+    name: Frontend TypeCheck & Production Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: v2/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: v2/frontend/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: TypeScript check & Vite build
+        run: |
+          npx tsc -b
+          npm run build

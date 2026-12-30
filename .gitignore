@@ -21,6 +21,20 @@ website/dist/
 .env
 .env.*
 !.env.example
+.secrets/
+*.dpapi
+*.dpapi.json
+
+# 本地个人领域配置、商业技能文档与一次性临时脚本
+.agents/skills/react-bits-pro/
+config/chains/data_cyber_security.json
+config/chains/humanoid_robot.json
+config/domains/data_cyber_security.yaml
+config/domains/humanoid_robot.yaml
+_build*.py
+_check*.py
+_star*.py
+tmp_*.txt
 
 # 本地数据库、运行态与大体积数据目录
 data/
