@@ -352,6 +352,7 @@ export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null, enabl
   function applyScenarioPreset(preset: {
     symbols: string[];
     entryDate?: string;
+    endDate?: string;
     weights?: Record<string, number> | null;
     weightMode?: BacktestWeightMode;
     stockNames?: Record<string, string>;
@@ -361,6 +362,9 @@ export function useBacktestWorkspaceState(pipelineRun: PipelineRun | null, enabl
     }
     if (preset.entryDate) {
       setBacktestEntryDate(preset.entryDate);
+    }
+    if (preset.endDate) {
+      setBacktestEndDate(preset.endDate);
     }
     if (preset.stockNames) {
       setBacktestStockNames((prev) => ({ ...prev, ...preset.stockNames }));

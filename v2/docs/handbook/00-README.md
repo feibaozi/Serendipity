@@ -1,7 +1,7 @@
 # Serendipity V2 系统设计与接手手册（Handbook）
 
 > **状态**：当前权威基线（静动分离版）  
-> **建立与核对日期**：2026-12-09 建立 · **2026-12-30 同步至 `v3.0-serendipity-os` 及盘面总控 M1-P1~P4 / 全站导航历史与保活 `N0–N4` / QDC 深度玻璃箱与外部参考 `E0–E7` + `EG1` / 前端空间排版 `L0–L6` / 研究所级终端 `R1–R6` / 通用多标的对比 `C1–C6` / 专业金融图表体系 `V1–V8` / 多日连续分时与分时多标的叠加 `M1–M4` / 量化工作坊全栈增强 `QU1–QU4` · `QD1–QD4` · `QR1–QR6` · `QF1–QF6` · `AE1–AE5` · `QH1–QH4` / 全站看盘自由度升级与多标的 K 线对比体系 `CK1–CK5` 基线**  
+> **建立与核对日期**：2026-12-09 建立 · **2026-12-30 同步至 `v3.0-serendipity-os` 及盘面总控 M1-P1~P4 / 全站导航历史与保活 `N0–N4` / QDC 深度玻璃箱与外部参考 `E0–E7` + `EG1` / 前端空间排版 `L0–L6` / 研究所级终端 `R1–R6` / 通用多标的对比 `C1–C6` / 专业金融图表体系 `V1–V8` / 多日连续分时与分时多标的叠加 `M1–M4` / 量化工作坊全栈增强 `QU1–QU4` · `QD1–QD4` · `QR1–QR6` · `QF1–QF6` · `AE1–AE5` · `QH1–QH4` / 全站看盘自由度升级与多标的 K 线对比体系 `CK1–CK5` / 全站界面减负与 `04 个股验证 · 投资检验` 升级 `UD1–UD2` · `SV1–SV3` 基线**  
 > **核对方式**：全仓源码静态审计（`v2/backend/`、`v2/frontend/`、`v2/db/schema_app_core.sql`、`scripts/obsidian_market/`、`config/`）+ 既有权威设计/SOP/合同/进度页交叉核验；**未读取 `.env` 密钥、未修改业务代码/数据库、未发起外部请求或模型调用**。  
 > **适用边界**：本套文档是面向后续接手开发与架构演进的**单一事实清晰视图**；不替代用户的具体授权审批，也不改写 `v2/docs/audits/` 与 `v2/docs/evidence/` 中的原始审计证据。
 
@@ -43,7 +43,7 @@
 |---|---|---|---|
 | 00 | [00-README.md](00-README.md) | 总导航、阅读路径与维护约定 | 仅结构变动时 |
 | 01 | [01-project-overview.md](01-project-overview.md) | 项目设计初衷、解决的问题、预期效果、总架构、数据层总览与九大模块全景 | 架构演进时 |
-| 02 | [02-data-layer-and-apis.md](02-data-layer-and-apis.md) | 数据层架构（D 盘统一双库 `qdc_market.sqlite` 9 域 + `serendipity_app.sqlite` `89` 核心表/`74` 兼容表 + `market_cockpit.sqlite` `6` 表 + `quant_lake/` 10 年 `2017–2026` PIT 列式湖/ETF 被动流/微观结构/`regime_archive_user.json`）、铺设标准、默认 `396` 活跃 API 清单与异常处理标准 | Schema/合同/接口变更时 |
+| 02 | [02-data-layer-and-apis.md](02-data-layer-and-apis.md) | 数据层架构（D 盘统一双库 `qdc_market.sqlite` 9 域 + `serendipity_app.sqlite` `89` 核心表/`74` 兼容表 + `market_cockpit.sqlite` `6` 表 + `quant_lake/` 10 年 `2017–2026` PIT 列式湖/ETF 被动流/微观结构/`regime_archive_user.json`）、铺设标准、默认 `397` 活跃 API 清单与异常处理标准 | Schema/合同/接口变更时 |
 | 03 | [03-end-to-end-flows.md](03-end-to-end-flows.md) | 7 条跨模块核心端到端业务链路时序/流程图（含 ADR-22 `06 外部参考` 与 4 类主体人工气泡闭环），明确标出当前真实边界 | 链路打通或改道时 |
 | 04 | [04-decisions-and-glossary.md](04-decisions-and-glossary.md) | 已拍板架构决议录（ADR-01~ADR-22）与核心术语表（三时间、局部缺失、评分、权限、统一 LLM 凭证、量化与玻璃箱/外部参考解耦口径） | 新拍板口径时 |
 | 05 | [05-status-and-gaps.md](05-status-and-gaps.md) | **唯一动态台账（精简版）**：全模块实现度矩阵、正式启用边界、真实缺口清单、旧文档冲突修正与黄金里程碑索引 | **每次施工后更新** |
@@ -56,7 +56,7 @@
 | M1 | [modules/01-market-tracking.md](modules/01-market-tracking.md) | 盘面总控 4 子视图与板块发现雷达（驾驶舱宏观 ERP 锚、30 秒摘要卡、未来 30 天催化日历与每日复盘一页纸；行情深度共用 `<ProMarketChart />` 无上限副图引擎——K 线 7 副图与分时/五日 5 副图均可自由多选同屏开启、主图锁高动态增高，叠加态全面接入 `<ProMultiKlineCompare />` 支持同屏智能归一化叠加 K 线 / 4·9 宫格十字准星联动 K 线 / 经典折线、不限数量任意股指基自由搜索与一键带入 `04`；情绪生态含跨视角印证条；板块发现含 Treemap / 多周期矩阵 / 动态轮动 RRG·日历·节奏 / 个股暗线排雷 4 子 Tab 与东财同行对比） | 模块设计/缺口变动时 |
 | M2 | [modules/02-domain-and-graph.md](modules/02-domain-and-graph.md) | 领域配置、正向/反向统一创建、交互式 SVG 产业链思维导图（折叠/缩放/全屏）↔ QDC 热力卡片、节点同行横向对比表与全局标准对象图谱 | 模块设计/缺口变动时 |
 | M3 | [modules/03-news-and-events.md](modules/03-news-and-events.md) | 新闻采集、时间守卫、多通道筛选、轻导航/按需精读与宏观共享解释 | 模块设计/缺口变动时 |
-| M4 | [modules/04-stock-research-backtest.md](modules/04-stock-research-backtest.md) | 个股验证 4 Tab（个股尽调：共用 `<ProMarketChart />` 支持 8 周期宽历史蜡烛 K 线/无上限多副图 + 日 K 双击钻取当日分时 + `1–60` 日连续分时含无上限 5 项分时副图/双口径 VWAP/内置不限数量多标的叠加 + 移动筹码峰 + 投研叠层 + 3–5 年估值分位带 + 8–12 季财务与主营结构 + 0-LLM 异常背离标签 + 筹码/ETF/转债玻璃箱 + 结构化逻辑证伪红线与一页纸研报；**通用多标的自由对比**：主图升级为 `<ProMultiKlineCompare />` 默认同屏叠加 K 线并支持 4/9 宫格联动与经典折线、全 8 周期与前复权 `qfq` 默认对齐 `ProMarketChart`、7 大按需指标池下方自由指标采用等宽 2 列网格（`<1100px` 自动降 1 列）、智能转置排序表与 `user_compare_preset_v1` 个人方案；假设账本；题材快检） | 模块设计/缺口变动时 |
+| M4 | [modules/04-stock-research-backtest.md](modules/04-stock-research-backtest.md) | 个股验证 4 Tab（个股尽调：共用 `<ProMarketChart />` 支持 8 周期宽历史蜡烛 K 线/无上限多副图 + 日 K 双击钻取当日分时 + `1–60` 日连续分时含无上限 5 项分时副图/双口径 VWAP/内置不限数量多标的叠加 + 移动筹码峰 + 投研叠层 + 3–5 年估值分位带 + 8–12 季财务与主营结构 + 0-LLM 异常背离标签 + 筹码/ETF/转债玻璃箱 + 结构化逻辑证伪红线与一页纸研报；**通用多标的自由对比**：主图升级为 `<ProMultiKlineCompare />` 默认同屏叠加 K 线并支持 4/9 宫格联动与经典折线、全 8 周期与前复权 `qfq` 默认对齐 `ProMarketChart`、7 大按需指标池下方自由指标采用等宽 2 列网格（`<1100px` 自动降 1 列）、智能转置排序表与 `user_compare_preset_v1` 个人方案；假设账本；**投资检验**：双子模式——主观组合情景验算含自选/假设/主题三源一键导入 + 等权/市值/自定义权重 + ECharts SVG 净值与单票贡献/回撤拆解 + 假设账本 `T+5/20/60` 兑现复盘） | 模块设计/缺口变动时 |
 | M5 | [modules/05-research-lab.md](modules/05-research-lab.md) | 单 Agent 量化研究实验室（Docker 隔离与审批计算主链；多 Agent 封存边界） | 模块设计/缺口变动时 |
 | M6 | [modules/06-obsidian-knowledge.md](modules/06-obsidian-knowledge.md) | Obsidian 个人知识主库、动态/固定图表、手动剪藏与前端纯剪贴板卡片（含 4 类主体个人备注与气泡富集） | 模块设计/缺口变动时 |
 | M7 | [modules/07-visual-and-admin.md](modules/07-visual-and-admin.md) | 可视化工作台（3D/2D 图谱与实时流水线）、全站导航历史/Keep-Alive/后台任务中心与系统管理/DPAPI 统一 LLM 凭证 | 模块设计/缺口变动时 |

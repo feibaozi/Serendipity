@@ -51,6 +51,7 @@ export interface BacktestBasketFormProps {
   onApplyScenarioPreset?: (preset: {
     symbols: string[];
     entryDate?: string;
+    endDate?: string;
     weights?: Record<string, number> | null;
     weightMode?: BacktestWeightMode;
     stockNames?: Record<string, string>;
@@ -126,6 +127,7 @@ export function BacktestBasketForm({
   const [watchlistGroups, setWatchlistGroups] = useState<string[]>([]);
   const [selectedWatchlistGroup, setSelectedWatchlistGroup] = useState<string>('全部');
   const [hypotheses, setHypotheses] = useState<HypothesisReviewItem[]>([]);
+  const [latestTradeDay, setLatestTradeDay] = useState<string>('');
   const [selectedEventId, setSelectedEventId] = useState<string>('');
   const [basketDomainId, setBasketDomainId] = useState(
     () => initialQuery?.get('domain_id')?.trim() || 'ai_server',
@@ -155,6 +157,13 @@ export function BacktestBasketForm({
         setHypotheses(items);
         if (items.length > 0) {
           setSelectedEventId((prev) => prev || items[0].research_event_id);
+        }
+        const latestDay = res.data.latest_trade_day || '';
+        if (latestDay) {
+          setLatestTradeDay(latestDay);
+          if (!initialQuery?.get('end_date') && endDate > latestDay) {
+            onEndDateChange(latestDay);
+          }
         }
       })
       .catch(() => undefined);
@@ -239,7 +248,7 @@ export function BacktestBasketForm({
         const resp = await resolveBacktestBasket({
           source_type: 'watchlist_group',
           watchlist_group: selectedWatchlistGroup === '全部' ? null : selectedWatchlistGroup,
-          entry_date: entryDate || undefined,
+          entry_date: latestTradeDay || undefined,
           max_symbols: basketMaxSymbols,
         });
         if (!resp.ok || !resp.data) throw new Error(resp.error || '导入自选池分组失败');
@@ -256,6 +265,7 @@ export function BacktestBasketForm({
           onApplyScenarioPreset({
             symbols: resp.data.symbols,
             entryDate: resp.data.suggested_entry_date || undefined,
+            endDate: latestTradeDay || (resp.data.entry_date && resp.data.entry_date < endDate ? resp.data.entry_date : undefined),
             weightMode: 'equal',
             stockNames: names,
           });

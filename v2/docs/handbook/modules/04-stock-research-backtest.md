@@ -1,7 +1,7 @@
-# 模块 04 · 个股深度尽调、研究假设账本、对象报告与题材快检（原回测复盘）
+# 模块 04 · 个股深度尽调、多标的对比、假设账本与投资检验（原题材快检）
 
-> **前端入口**：`04 个股验证`（`/?view=stock`，6 大主战区第 4 入口，顶部 **4 Tab** 统一收口「个股尽调」↔「多标的对比」↔「假设账本」↔「题材快检」，100% 兼容旧 `?view=research`、`?view=backtest`、`?view=stock&compare=...` 直达；支持 `<ProMarketChart />` 全 8 周期宽历史蜡烛 K 线与自选范围、日 K 双击钻取当日分时、`1–60` 日多日连续分时含 `五日` 入口/双口径 VWAP/内置不限数量多标的叠加与移动筹码峰、`StockFundamentalsDeepPanel` 估值分位带与 8–12 季财务、`PeerCompsTable`、**`StockCompareWorkbench` 通用无上限多标的自由对比工作台（A股/指数/ETF 混排、全周期、7 大按需指标池联动副图栈、智能转置排序表与 `user_compare_preset_v1` 个人方案）**、0-LLM 异常背离信号标签、`E2–E4` 三大默认展开玻璃箱面板、`R4` 结构化逻辑证伪红线与个股催化条、以及 `R6` A4/Markdown 个股一页纸 `TearSheetModal`）  
-> **核对日期**：2026-12-30（完成 `R1–R6` 券商研究所级投研终端升级、`C1–C6` 通用多标的自由对比引擎、`V1–V8` 全站专业金融图表体系重构、`M1–M4` 多日连续分时与分时多标的叠加及 `CK1–CK5` 全站看盘自由度升级与多标的 K 线对比体系；`/api/v2/stocks/*` 共 **`18`** 路由）  
+> **前端入口**：`04 个股验证`（`/?view=stock`，6 大主战区第 4 入口，顶部 **4 Tab** 统一收口「个股尽调」↔「多股对比」↔「假设账本」↔「**投资检验**」，100% 兼容旧 `?view=research`、`?view=backtest`、`?view=stock&compare=...` 直达；支持 `<ProMarketChart />` 全 8 周期宽历史蜡烛 K 线与自选范围、日 K 双击钻取当日分时、`1–60` 日多日连续分时含 `五日` 入口/双口径 VWAP/内置不限数量多标的叠加与移动筹码峰、`StockFundamentalsDeepPanel` 估值分位带与 8–12 季财务、`PeerCompsTable`、**`StockCompareWorkbench` 通用无上限多标的自由对比工作台**、0-LLM 异常背离信号标签、`E2–E4` 三大默认展开玻璃箱面板、`R4` 结构化逻辑证伪红线与个股催化条、`R6` 一页纸研报 `TearSheetModal`，以及 **双子模式「投资检验」（主观组合情景验算 + 假设账本 `T+5/20/60` 兑现复盘）**）  
+> **核对日期**：2026-12-30（完成 `R1–R6`、`C1–C6`、`V1–V8`、`M1–M4`、`CK1–CK5` 及 **`UD1` 个股页冗余切除 + `SV1–SV3`「投资检验」前后端完整升级**；`/api/v2/stocks/*` 共 **`18`** 路由、`/api/v2/backtests/*` 共 **`24`** 路由）  
 > **动态进度参考**：[../05-status-and-gaps.md](../05-status-and-gaps.md)
 
 ---
@@ -31,8 +31,8 @@
     - `POST /api/v2/stocks/peer-comps`（`PeerCompsTable.tsx`）：支持 `symbols`、`domain_id+node_id`（透传 M2 纯度）与 `board_code` 三种模式批量返回估值/3Y 分位/一致预期 PE/成长/盈利/涨跌/资金/90D 调研/背离标签及同行中位数；
     - `POST /api/v2/stocks/compare` + `GET /compare/catalog` + `POST /compare/resolve-group` + `GET/POST/PUT/DELETE /compare/presets*`（`universal_compare.py` + `compare_presets.py` + `StockCompareWorkbench.tsx` 与 `compare/` 6 子组件）：`04 个股验证` 第 2 Tab，支持 **无上限 A股/指数/ETF 混排**（4 Tab 批量导入指数包/自选分组/产业链节点/东财板块）、**全 8 周期（`分时/五日/5m/15m/30m/60m/1d/1w/1M`，`15m/30m/60m` 由批量 `5m` 内存重采样）+ 6 档预设窗口（`6m/1y/3y/5y/all/ytd`）+ 多日分时（`1–20` 日）+ 默认前复权 `qfq`**；顶部主图接入共享 `<ProMultiKlineCompare />`（默认同屏叠加 K 线，一键切 2×2/3×3 同步十字准星多宫格 K 线或经典 5 口径折线，并与下方共享 `COMPARE_SYNC_GROUP` 联动）；**7 大模块按需零扫描 0-LLM 指标池**（下方自由指标图升级为 **等宽 2 列网格**，`<1100px` 自动降为 1 列，支持一键全屏/叠入右轴；相关性热力矩阵与智能转置排序宽表保持通栏）及 `user_compare_preset_v1` 个人方案持久化；
     - 顶栏集成「生成一页纸（`TearSheetModal.tsx`）」，一键预览/打印 A4 研报或复制结构化 Markdown；
-  - **顶部动作条**：支持「加入/移出个人自选池（`/api/v2/workspace/watchlist`）」、「记一笔研究假设（`POST /api/v2/research/events/quick-create`）」、「一键拉起所属产业链快检（跳 `/?view=backtest`）」、「生成一页纸」及 `<ResearchActionBar />`（仅预填单 Agent / 纯剪贴板 Obsidian 卡片）；
-  - **历史规则兼容参考**：`compute_stock_alpha_score`（`stock_alpha_rule_v1`，`research_fit`）与 L5 交易可执行性及冗长明细统一收纳至 `<Accordion type="multiple" persistKey="serendipity.stock.accordions.v1">`。
+  - **顶部动作条**：支持「加入/移出个人自选池（`/api/v2/workspace/watchlist`）」、「记一笔研究假设（`POST /api/v2/research/events/quick-create`）」、「一键拉起投资检验（跳 `/?view=backtest`）」、「生成一页纸」及 `<ResearchActionBar />`（仅预填单 Agent / 纯剪贴板 Obsidian 卡片）；
+  - **界面减负（`UD1`）**：已彻底移除 `!qdcDomains` 旧 `<FactEvidencePanel />` 兜底块与底部 `id="legacy-rules-reference"` 3 套重复旧评分卡（事实融合评分因子明细 / 评分解释保存证据链 / L4 研究适配分），保留 K 线、财务深度、筹码机构、ETF 被动流、QDC 4 维情报、热词可转债、交易可执行性（`section === 'signals'`）与 Obsidian 卡片主盘清爽聚焦。
 - **QDC 4 座免费深度情报（`GET /api/v2/stocks/{symbol}/qdc-intel`，0 LLM）**：使用 PyArrow predicate filter 按 6 位代码毫秒级直读本地只读 QDC Parquet（缺文件优雅降级返空列表），显式返回 `formal_score_impact: False`、`llm_calls: 0`：
   1. `revenue_segments`（`cn_revenue_segment/full/*.parquet`）：最新报告期分产品/分行业主营构成（纯 SVG 水平占比条 + 毛利率）；
   2. `announcements`（`imai_events/disclosure_rt/full/*.parquet`）：近 20 条实时公告（带 PDF 外链）；
@@ -61,12 +61,17 @@
 - **研究事件 AI 复盘报告（`research_event_ai_report_v3`）**：严格基于持久化 `explanation` 与 `event` 事实生成，按 `input_signature`（SHA-256）缓存落库，强校验 5 个固定二级标题且 ≥80 字，禁止编造价格/新闻/买卖建议，不反改评分或事件状态。
 - **标准对象研究视图**：`GET /api/v2/object-graph/objects/{id}/research?as_of=...` 为纯只读定义与截止 `as_of` 的不可变导航影响视图（**无独立“对象 AI 报告生成”端点**）；深入提问统一走[模块 03](03-news-and-events.md) 的 `/api/v2/text-research/ask`。
 
-### 2.4 QDC 原生题材快检（纯度过滤选篮 + 定期再平衡 + 推研究事件）
+### 2.4 QDC 原生「投资检验」（双子模式：主观组合情景验算 + 假设账本 `T+5/20/60` 兑现复盘）
 - **核心源码**：
-  - 后端：`v2/backend/app/backtests/{readiness,basket_resolver,static_executor,analytics,industry_attribution,industry_curve}.py`
-  - 前端：`v2/frontend/src/components/BacktestPanel.tsx`（已由 `1,028` 行拆解为 `238` 行薄编排层）+ `v2/frontend/src/components/backtest/{BacktestTypes,BacktestBasketForm,BacktestResultSummary,BacktestOrdersTable}.tsx`
-- **M2 纯度联动选篮（`POST /api/v2/backtests/resolve-basket`）**：支持直接输入代码，或按 **东财板块 / 领域题材 + 可选 `min_exposure_weight`（全部 / 兼营 ≥0.5 / 仅核心 ≥0.8）M2 `stock_weights` 纯度过滤 + QDC 规则过滤（`pe_ttm_max`、`roe_min`、`main_net_ratio_min`、`exclude_st`）** 只读解析截至 `entry_date` 的标的清单，并返回 `exposure_weight` 与 `exposure_tier` 徽标。
-- **复权、基准与定期再平衡（`a_share_fact_check_v2`）**：默认 `pricing_mode="hfq"`（可切 `raw`）、默认基准 `000300.XSHG`（可切 `000001.XSHG` / `399006.XSHE`）、成本支持 `zero` / `simple_bps_v1`（≤1000 bps）；支持 `buy_and_hold` / `weekly` / `monthly` 定期等权再平衡与真实涨跌停/ST/停牌订单拦截（0 未来数据）；结果顶栏新增「一键推送为研究事件」（调用 `quick-create` 记入 `/?view=research`），并保留「一键导入量化工作坊自定义股票池」。
+  - 后端：`v2/backend/app/backtests/{readiness,basket_resolver,static_executor,hypothesis_review,analytics,industry_attribution,industry_curve}.py`
+  - 前端：`v2/frontend/src/components/BacktestPanel.tsx` + `v2/frontend/src/components/backtest/{BacktestTypes,BacktestBasketForm,BacktestResultSummary,ScenarioEquitySvgChart,StockContributionChart}.tsx` + `v2/frontend/src/features/backtest/HypothesisReviewTab.tsx`
+- **子模式 ①：主观组合情景验算（与 `05 量化工作坊` 全市场因子系统彻底区隔）**：
+  - **三源一键导入（`POST /api/v2/backtests/resolve-basket`）**：支持一键从 **自选池分组（`watchlist_group`）**、**历史假设账本（`research_event`，连同原建仓日与权重一起带入）**、**产业链主题龙头（`domain_theme` 含 `min_exposure_weight` M2 纯度门槛）** 或东财板块只读填入标的，也支持手动增删代码；
+  - **仓位权重编辑器（`weight_mode: equal | market_cap | custom`）**：支持一键切换 `等权` / `流通市值加权`（只读建仓日 `circulating_market_cap`，缺数按 ADR-02 回退等权并在 `provenance` 标注） / `自定义权重`（逐票百分比输入 + 一键归一化 + 合计 100% 校验提示）；
+  - **单票归因与全 SVG 直观结果区**：顶部 4 张核心 KPI 卡（组合总收益 vs 基准超额 / 最大回撤 / 个股胜率 / 最大功臣 vs 最大拖累）、净值对比 ECharts SVG 曲线图（`ScenarioEquitySvgChart`）、**单票收益贡献水平柱状图（`StockContributionChart`，ECharts `renderer: 'svg'` + `<ProChartFrame />`，0 `<canvas>`）**与单票贡献/相对基准超额/单票最大回撤明细表（点击股票名直达 `04 个股尽调`）；底部仅留 1 个默认折叠的「口径与 A 股涨跌停撮合说明」，彻底清除裸露工程诊断条；支持「记入假设账本」与「送入量化股票池」。
+- **子模式 ②：假设账本兑现复盘（`GET /api/v2/backtests/hypothesis-review`，0 LLM / `writes_performed=False`）**：
+  - 只读聚合 `research_event_v2` + `research_basket_v2` + `qdc_market.sqlite` 后复权日线与基准 `000300.XSHG`，按真实交易日偏移结算全部历史假设的 **`T+5 / T+20 / T+60`** 收益、基准超额、区间最大回撤与错题标记（未满期按 ADR-02 优雅返回 `None` + `待满期`，绝不补 0）；
+  - 顶部按窗口聚合胜率、跑赢基准比例、平均超额与盈亏比（缺盈/亏任一侧样本按 ADR-02 返回 `—`），明细表支持 `全部 / 已兑现盈利 / 跑赢基准 / 错题复盘 / 待到期` 胶囊筛选及一键 **`带入情景验算 →`**（自动切回模式 ① 填好标的、建仓日与权重）和 **`看个股 K 线 →`**。
 - **点时历史回放**（`signals/historical_{replay,linkage_replay,materialized_replay}.py`）：仅读已物化的 `trade_signal_snapshot_v2`，单次联动回放上限 `MAX_REPLAY_DATES = 120`。
 
 ---
@@ -77,7 +82,7 @@
 |---|---|---|
 | 个股评价 v3 + QDC 4 座免费富矿（`qdc-intel`）+ M2 纯度/`rev=4` 传导（`graph-exposure`）+ 自选/快捷假设/产业链快检 | `代码已实现` + `隔离双库双主题浏览器已验` + `离线单测全绿` | 实库冷启 `688256` `586.3 ms`、热启 `600519` `98.3 ms`；隔离浏览器 `688256` 全 5 富矿子区 + 纯度/`rev=4` 10 邻边 + 自选切换 + `quick-create` 全通，`0 <canvas>` |
 | 研究假设快捷建档（`quick-create`）+ 清爽台账 + T+5/10/20 `hfq` 结算 + `ResearchEventDrawer`（403 门禁/`slot_health`）+ 懒加载折叠深度统计 | `代码已实现` + `隔离双库双主题浏览器已验` + `离线单测全绿` | `ResearchTrackingPanels.tsx` 由 `2,656L` 瘦身至 `233L`；隔离浏览器验证建档、一键结算算出 T+5/10/20 收益与超额、抽屉 SVG 曲线/归因、未勾选禁用生成与 4 手风琴默认折叠 |
-| 题材快检（`min_exposure_weight` 纯度选篮 + `weekly/monthly` 再平衡 + 推研究事件）与 M4 全模块 `qdc_native_all_a` 脱钩 | `代码已实现` + `隔离双库双主题浏览器已验` + `离线单测全绿` | `BacktestPanel.tsx` 由 `1,028L` 瘦身至 `238L`；隔离浏览器 `ai_server` 纯度门槛切换、`monthly` + `hfq` 回测与一键推送研究事件全通，空旧宇宙表 `0 scope_missing` |
+| 投资检验双子模式（自选/假设/主题三源导入 + 等权/市值/自定义权重 + ECharts SVG 净值与单票贡献柱图 + 假设账本 `T+5/20/60` 复盘）与 M4 全模块 `qdc_native_all_a` 脱钩 | `代码已实现` + `隔离双库双主题浏览器已验` + `离线单测全绿` | 新增 `test_stock_investment_validation_sv1.py` 5 项单测；隔离浏览器验证 9 只自选导入、自定义权重归一化、SVG 净值/贡献图（`0 <canvas>`）、2 条真实假设复盘与一键带入联动全通 |
 
 ---
 
@@ -93,7 +98,7 @@
 
 - **QDC 只读市场库（`qdc_market.sqlite`）与 Parquet 原卷（`D:\数据\QDCData`）**：`stock_daily`、`stock_adj_factor`、`stock_st_status`、`stock_suspension`、`index_daily`、`limit_status`、`valuation_mainflow`、`financial_current`、`board_member`；只读 Parquet：`cn_revenue_segment`、`imai_events/{disclosure_rt,forecast_value,fulfillment,revision}`、`imai_research`、`imai_infolayer/panel_news_symbol_daily`。
 - **应用库（`serendipity_app.sqlite`）**：`stock_score_snapshot_v2`、`trade_signal_snapshot_v2`、`research_event_v2`、`research_basket_v2`、`research_basket_return_v2`、`research_event_ai_report{_feedback}_v2`、`backtest_{run,position,order_fact,equity_curve,analytics}_v2`、`user_watchlist_item_v1`、`user_compare_preset_v1`、`user_research_note_v1`、`user_external_signal_link_v1`、`data_exception_case_v2`。
-- **核心 API**：`/api/v2/stocks/*`（**18**，含 `/{symbol}/{qdc-intel,graph-exposure,chip-inst-intel,etf-passive-flow,heat-and-cb,fundamentals-deep,chart-overlays}`、`POST /{peer-comps,compare}` 及 `C2` 新增 `/compare/{catalog,resolve-group,presets*}` 6 条路由）、`/api/v2/research-notes/*`（**4**，兼容 `note_markdown` + `thesis`）、`/api/v2/scores/*`（6）、`/api/v2/signals/*`（6）、`/api/v2/research/*`（**27**，含 `POST /events/quick-create` 与 `ai-report`/`daily-brief-comment` 403 门禁）、`/api/v2/backtests/*`（23，`POST /resolve-basket` 支持 `min_exposure_weight`）。
+- **核心 API**：`/api/v2/stocks/*`（**18**，含 `/{symbol}/{qdc-intel,graph-exposure,chip-inst-intel,etf-passive-flow,heat-and-cb,fundamentals-deep,chart-overlays}`、`POST /{peer-comps,compare}` 及 `C2` 新增 `/compare/{catalog,resolve-group,presets*}` 6 条路由）、`/api/v2/research-notes/*`（**4**，兼容 `note_markdown` + `thesis`）、`/api/v2/scores/*`（6）、`/api/v2/signals/*`（6）、`/api/v2/research/*`（**27**，含 `POST /events/quick-create` 与 `ai-report`/`daily-brief-comment` 403 门禁）、`/api/v2/backtests/*`（**24**，含 `GET /hypothesis-review`、`POST /resolve-basket` 4 源与 `POST /static` `weight_mode`/`custom_weights`/单票归因）。
 
 ---
 

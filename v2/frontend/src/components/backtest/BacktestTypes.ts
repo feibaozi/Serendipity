@@ -75,6 +75,7 @@ export interface BacktestPanelProps {
   onApplyScenarioPreset?: (preset: {
     symbols: string[];
     entryDate?: string;
+    endDate?: string;
     weights?: Record<string, number> | null;
     weightMode?: BacktestWeightMode;
     stockNames?: Record<string, string>;

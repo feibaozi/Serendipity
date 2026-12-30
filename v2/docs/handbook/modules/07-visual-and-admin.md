@@ -1,7 +1,7 @@
 # 模块 07 · 可视化工作台与系统管理 / 调度编排
 
 > **前端入口**：顶栏「工具与运维」下拉菜单统一收口（100% 保留全部独立 URL 直达）：`图谱工作台`（`/?tool=visual-workbench`）、`单 Agent 研究实验室`（`/?tool=research-lab`）、`系统管理`（`/?view=admin&admin_page=...`：QDC 9 域与 `quant_lake` 10 年 PIT 水位 + 盘后 5 步总控 + 个人数字资产一键冷备 `PersonalBackupCard` + **DPAPI 加密统一 LLM 凭证池 & 4-Tab 图谱式节点路由** + 简化 2-Tab 脱敏槽位体检 + 真·双库只读数据浏览器）；全站应用壳另配备顶栏 **`←/→/历史下拉` 导航栈（`Alt+←/→`）、9 大主视图 + 4 处二级子 Tab `<KeepAlivePane>` 两级保活与 `<BackgroundTaskTray />` 后台任务中心（`N0–N4`）**  
-> **核对日期**：2026-12-30（同步全站导航历史/Keep-Alive/后台任务中心 `N0–N4`、空间排版 `L0–L6`、`<DataAuditBadge />` / `TearSheetModal`、通用多标的对比 `C1–C6`、全站专业金融图表体系重构 `V1–V8`、多日连续分时与分时多标的叠加 `M1–M4`、量化工作坊全栈增强 `QU1–QU4` / `QD1–QD4` / `QR1–QR6` / `QF1–QF6` / `AE1–AE5` / `QH1–QH4`、全站看盘自由度与多标的 K 线对比 `CK1–CK5`、全站 **`396`** 活跃路由及 `EG1`/`R4`/`C1` 正式库幂等补表闭环）  
+> **核对日期**：2026-12-30（同步全站导航历史/Keep-Alive/后台任务中心 `N0–N4`、空间排版 `L0–L6`、`<DataAuditBadge />` / `TearSheetModal`、通用多标的对比 `C1–C6`、全站专业金融图表体系重构 `V1–V8`、多日连续分时与分时多标的叠加 `M1–M4`、量化工作坊全栈增强 `QU1–QU4` / `QD1–QD4` / `QR1–QR6` / `QF1–QF6` / `AE1–AE5` / `QH1–QH4`、全站看盘自由度与多标的 K 线对比 `CK1–CK5`、**全站界面减负与 `04 投资检验` 升级 `UD1–UD2` / `SV1–SV3`**、全站 **`397`** 活跃路由及 `EG1`/`R4`/`C1` 正式库幂等补表闭环）  
 > **动态进度参考**：[../05-status-and-gaps.md](../05-status-and-gaps.md)
 
 ---
@@ -36,6 +36,7 @@
   - **运行与盘后 5 步总控**：QDC 9 域只读水位 + `quant_lake_status`（PIT 列式湖分区/年份/容量/风格与 NLP 因子数只读卡片）+ 显式 `qdc_platform_sync` + **「今日盘后一键更新」（`qdc_eod_update` 0-LLM 工作台：9 域同步 → 五维市场环境快照持久化 → `imai_news` 四桶清洗 → 领域快照刷新 → 简报只读校验 → 量化 PIT 面板刷新（默认关、勾选时自动联动刷新 Lite-Barra 8 风格缓存）→ 盘面派生库同步）**；
   - **统一 LLM 凭证中心与任务路由（ADR-21）**：`ResearchRoutesPanel.tsx` 提供 DPAPI 加密凭证 CRUD、连通性实测（403 门禁）及 **4-Tab 图谱式 22 节点主/备凭证绑定**（402/429 自动故障切换 + `💡 推荐` 提示）；`LlmSlotHealthCard` 收敛为简洁 2-Tab 脱敏健康体检（总览与节点路由门禁一览，严守零密钥泄露）；
   - **真·双库只读数据浏览器（`DataBrowserPanel`）**：强制 `?mode=ro` + `PRAGMA query_only=ON` 白名单只读浏览，支持 **「行情参考库 (`qdc_market`)」↔「业务应用库 (`serendipity_app`)」** 胶囊切换，覆盖 `qdc_market.sqlite` 9 域 14 张真实表（`stock_daily`、`stock_valuation_daily`、`stock_mainflow_daily`、`stock_financial_current`、`index_daily`、`board_daily`/`board_member`、`stock_limit_status`、`stock_st`/`stock_suspend` 等）与 `serendipity_app.sqlite` 最新活跃核心表（`matching_network_snapshot_v2`、`standard_object_v2`、`user_watchlist_item_v1`、`quant_*` 等，旧空表折叠归入「历史兼容表」），暗/亮双主题全适配；
+  - **运维导航减负收敛（`UD1`）**：`AdminWorkspaceNav.tsx` 与 `DataSourcesPanel.tsx` 已下线原 `optionalDiagnosticItems` 4 项历史/可选诊断入口（「旧证据入口（兼容）」「全市场板块（Choice）」「口径对照」「海外事实」）及顶部冗余 `<DailyWorkflowLinks />`，左侧仅保留 **3 个核心运维 Tab**（`operations` 运行与闭环 / `routes` 任务路由与槽位体检 / `browser` 数据只读浏览）+「前往新闻情报中心 →」外链；`useAdminNavigation.ts` 对旧 URL 参数（如 `?admin_page=evidence|sectors|crosswalk|overseas`）自动优雅回落至 `operations`（不删旧后端 API，确保 100% 契约向后兼容）；
   - 消除空旧宇宙表引起的 `scope_missing` 诊断噪点（默认 `qdc_native_all_a`）；自动调度维持 `enabled=False`。
 
 ---
@@ -47,7 +48,7 @@
 | 图谱工作台（`rev=4` 边角色着色/筛选、M2 纯度、3D/2D/子图、可拖拽三栏、模块化拆解） | `代码已实现` + `隔离双库双主题真浏览器已验` + `离线单测全绿` | `VisualWorkbench.tsx` 由 `1,067L` 瘦身至 `430L`；隔离浏览器验通 `rev=4`（90 对象 / 196 边）、着色切换、`demand_pull` 过滤（118 边）、`寒武纪` 纯度 `核心 Core · 100%` 与 `rev=4` 边角色/时滞徽章 |
 | 系统管理盘后 5 步总控 + `quant_lake` 水位 + 脱敏槽位/任务门禁总览 | `代码已实现` + `隔离双库双主题真浏览器已验` + `离线单测全绿` | 进入管理页严格 `non-GET=0`；9/9 域（`6,806,471` 行）+ `quant_lake` `2026 年 (222.09 MB)` 正常渲染；`include_quant_pit_refresh` 默认未勾选；8 项核心任务门禁一览零密钥泄露 |
 | 真·双库只读数据浏览器（`qdc_market` ↔ `serendipity_app`） | `代码已实现` + `隔离双库双主题真浏览器已验` + `离线单测全绿` | `qdc_market` `14/14` 表（`stock_daily` `1,298,445` 行含 `amount_yuan`）与 `serendipity_app` `55/55` 表（`matching_network_snapshot_v2` `4` 行含 `rev=4`）切换预览全通，SQLi 白名单拒收，暗夜/浅色双主题样式已对齐 |
-| 前端单体守线、空间排版原语与懒加载 | `已完成（D2–E7+ / L0–L6 / R1–R6 / C1–C6 / V1–V8 / M1–M4 / QU–QH / CK1–CK5）` | `VisualWorkbench.tsx` **`430L < 450L`**、`client.ts`/`styles.css` 薄出口；完成全站 6 战区与系统管理 `L0–L6` 空间排版重构、`R1–R6`/`C1–C6` 重面板懒拆、**共享专业图表内核 `pro-chart-kit`（`138.80 kB`，集齐无上限副图 `<ProMarketChart />`、多标的同屏叠加/4·9 宫格同步 K 线 `<ProMultiKlineCompare />` 与全站 `<ProChartFrame />`，100% ECharts SVG + `ResizeObserver`）**及 **`QU/QD/QR/QF/AE/QH` 全部懒加载归入 `QuantStudioView` 分块（`472.98 kB`）**，主包 `index-*.js = 421.35 kB < 500 KB`，`0 ': any'` |
+| 前端单体守线、空间排版原语与懒加载 | `已完成（D2–E7+ / L0–L6 / R1–R6 / C1–C6 / V1–V8 / M1–M4 / QU–QH / CK1–CK5 / UD1–UD2 / SV2）` | `VisualWorkbench.tsx` **`430L < 450L`**、`client.ts`/`styles.css` 薄出口；完成全站 6 战区与系统管理 `L0–L6` 空间排版重构、`UD1–UD2` 全站减负（含 `NewsIntelligencePage` 懒拆 `StandardProcessingRecords`）、`SV2` 投资检验全 SVG 图表懒拆、**共享专业图表内核 `pro-chart-kit`（`140.19 kB`）**及 **`QuantStudioView` 分块（`473.06 kB`）**，主包 `index-*.js = 406.24 kB < 500 KB`，`0 ': any'` |
 | 实时光点并发活动与大规模图谱 GPU 压测 | `空闲与隔离已验` · **真实高并发未实测** | 空闲状态确认通过，真实高并发排队与上千对象图谱性能待按需实测 |
 
 ---
@@ -65,7 +66,7 @@
 - **双库只读透视**：`workbench.py` 与 `data_browser.py` 强制 `?mode=ro` + `PRAGMA query_only=ON` 读取 `qdc_market.sqlite`（9 域 14 白名单表）与 `serendipity_app.sqlite`（活跃核心表 + 历史兼容表）。
 - **主库运维表**：`scheduler_runtime_v2`、`pipeline_run_v2`、`data_source_{audit_run,audit_item,audit_job,baseline}_v2`、`data_exception_case_v2`、`llm_task_run_v2` 及异步作业表。
 - **独立库与列式湖**：`news_observation.sqlite3`（可视化 `/workbench/live` 只读）；`D:\数据\SerendipityDATAbase\quant_lake\`（`get_quant_lake_status` 只读文件系统扫描）。
-- **核心 API（全站 `396` 条活跃路由）**：
+- **核心 API（全站 `397` 条活跃路由）**：
   - `/api/v2/workbench/{live,articles,graph,trace}`（4 端点，全只读）；
   - `/api/v2/scheduler/*`（**33** 端点：含 `GET /qdc-watermarks` 附带 `quant_lake_status`、`qdc_platform_sync`、`qdc_eod_update` 5 步总控及 `GET /personal-backups` / `POST /personal-backups/create` 个人冷备）；
   - `/api/v2/data-browser/{catalog,records}`（2 端点，支持 `db_target=app|market`）、`/api/v2/history/*`（7）、`/api/v2/universe/*`（8）、`/api/v2/text-research/*`（**13** 端点：含 `slot-health` 及 7 条 DPAPI LLM 凭证与节点路由端点）。
