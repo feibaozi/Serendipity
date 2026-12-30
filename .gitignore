@@ -37,7 +37,7 @@ _star*.py
 tmp_*.txt
 
 # 本地数据库、运行态与大体积数据目录
-data/
+/data/
 data_cache/
 archives/
 v2/output/

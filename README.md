@@ -4,8 +4,9 @@
 
 **An Institutional-Grade, Glass-Box Personal Investment Research & Point-in-Time Quantitative Operating System for China A-Shares**
 
-[简体中文](README.zh-CN.md) · [Developer Quick Reference](v2/README.md) · [37-Doc Engineering Handbook](v2/docs/handbook/00-README.md) · [Schema Dictionary](v2/docs/handbook/modules/10-data-layer-schema-dictionary.md) · [Glass-Box Formulas](v2/docs/handbook/modules/11-metrics-and-glassbox-handbook.md)
+[**Live Website & Interactive Lab**](https://feibaozi.github.io/Serendipity/) · [简体中文](README.zh-CN.md) · [Developer Quick Reference](v2/README.md) · [37-Doc Engineering Handbook](v2/docs/handbook/00-README.md) · [Schema Dictionary](v2/docs/handbook/modules/10-data-layer-schema-dictionary.md) · [Glass-Box Formulas](v2/docs/handbook/modules/11-metrics-and-glassbox-handbook.md)
 
+[![Website](https://img.shields.io/badge/Website-Live%20Interactive%20Lab-0d7a72)](https://feibaozi.github.io/Serendipity/)
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](LICENSE)
 [![Frontend](https://img.shields.io/badge/Frontend-React%20%2B%20TypeScript%20%2B%20Vite%20%2B%20Tailwind%20v4-0ea5e9)](#system-architecture--5-layer-data-topology)
 [![Backend](https://img.shields.io/badge/Backend-FastAPI%20(397%20APIs)%20%2B%20DuckDB%2FPolars-10b981)](#system-architecture--5-layer-data-topology)

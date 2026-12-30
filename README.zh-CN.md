@@ -4,8 +4,9 @@
 
 **面向 A 股的机构级、玻璃箱透明个人投研与点时（PIT）量化操作系统**
 
-[English](README.md) · [开发者速查手册](v2/README.md) · [37 份工程设计手册 (Handbook)](v2/docs/handbook/00-README.md) · [全库表字段字典](v2/docs/handbook/modules/10-data-layer-schema-dictionary.md) · [全模块指标与玻璃箱公式手册](v2/docs/handbook/modules/11-metrics-and-glassbox-handbook.md)
+[**在线官网与交互实验室**](https://feibaozi.github.io/Serendipity/) · [English](README.md) · [开发者速查手册](v2/README.md) · [37 份工程设计手册 (Handbook)](v2/docs/handbook/00-README.md) · [全库表字段字典](v2/docs/handbook/modules/10-data-layer-schema-dictionary.md) · [全模块指标与玻璃箱公式手册](v2/docs/handbook/modules/11-metrics-and-glassbox-handbook.md)
 
+[![在线官网](https://img.shields.io/badge/在线官网-交互实验室-0d7a72)](https://feibaozi.github.io/Serendipity/)
 [![开源协议: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](LICENSE)
 [![前端栈](https://img.shields.io/badge/Frontend-React%20%2B%20TypeScript%20%2B%20Vite%20%2B%20Tailwind%20v4-0ea5e9)](#系统架构与五层数据拓扑)
 [![后端栈](https://img.shields.io/badge/Backend-FastAPI%20(397%20APIs)%20%2B%20DuckDB%2FPolars-10b981)](#系统架构与五层数据拓扑)

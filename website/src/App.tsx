@@ -1,64 +1,51 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import CursorWave, { type CursorWaveColor } from '@/components/cursor-wave';
-import type { Lang, Theme } from '@/data/content';
-import { Navbar } from '@/sections/Navbar';
-import { HeroSection } from '@/sections/HeroSection';
-import { ComparisonAndZones } from '@/sections/ComparisonAndZones';
-import { InteractiveSandboxSection } from '@/sections/InteractiveSandboxSection';
-import { EngineeringAndQuickStart } from '@/sections/EngineeringAndQuickStart';
+import React, { useCallback, useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { Footer } from '@/components/Footer';
+import { Navbar } from '@/components/Navbar';
+import { ScreenshotLightbox } from '@/components/ScreenshotLightbox';
+import { ALL_SCREENSHOTS, type Lang, type PageId, type Theme } from '@/data/siteData';
+import { ArchitecturePage } from '@/pages/ArchitecturePage';
+import { InteractiveLabPage } from '@/pages/InteractiveLabPage';
+import { OverviewPage } from '@/pages/OverviewPage';
+import { ZonesPage } from '@/pages/ZonesPage';
 
-const LIGHT_WAVE_COLORS: CursorWaveColor[] = [
-  '#14b8a6',
-  '#0ea5e9',
-  '#38bdf8',
-  '#6366f1',
-  '#8b5cf6',
-  '#f59e0b',
-  { stops: ['#0d9488', '#0284c7'] },
-  { stops: ['#0ea5e9', '#6366f1'] },
-  { stops: ['#8b5cf6', '#14b8a6'] },
-  { stops: ['#34d399', '#3b82f6'] },
-];
+const VALID_PAGES: PageId[] = ['overview', 'zones', 'lab', 'architecture'];
 
-const DARK_WAVE_COLORS: CursorWaveColor[] = [
-  '#2dd4bf',
-  '#38bdf8',
-  '#818cf8',
-  '#a78bfa',
-  '#34d399',
-  { stops: ['#14b8a6', '#38bdf8'] },
-  { stops: ['#6366f1', '#2dd4bf'] },
-  { stops: ['#8b5cf6', '#38bdf8'] },
-];
+function readInitialPage(): PageId {
+  try {
+    const raw = window.location.hash.replace(/^#\/?/, '').trim() as PageId;
+    if (VALID_PAGES.includes(raw)) return raw;
+  } catch {
+    // ignore
+  }
+  return 'overview';
+}
 
 function readInitialLang(): Lang {
   try {
     const saved = window.localStorage.getItem('serendipity.website.lang');
     if (saved === 'en' || saved === 'zh') return saved;
   } catch {
-    // ignore storage failures
+    // ignore
   }
-  return 'zh';
+  return 'en';
 }
 
 function readInitialTheme(): Theme {
   try {
     const saved = window.localStorage.getItem('serendipity.website.theme');
-    if (saved === 'dark' || saved === 'light') return saved;
+    if (saved === 'light' || saved === 'dark') return saved;
   } catch {
-    // ignore storage failures
+    // ignore
   }
   return 'light';
 }
 
 export default function App() {
+  const [page, setPage] = useState<PageId>(readInitialPage);
   const [lang, setLang] = useState<Lang>(readInitialLang);
   const [theme, setTheme] = useState<Theme>(readInitialTheme);
-  const isLight = theme === 'light';
-  const waveColors = useMemo(
-    () => (isLight ? LIGHT_WAVE_COLORS : DARK_WAVE_COLORS),
-    [isLight],
-  );
+  const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -78,53 +65,71 @@ export default function App() {
     }
   }, [lang]);
 
-  const toggleLang = () => setLang((prev) => (prev === 'zh' ? 'en' : 'zh'));
-  const toggleTheme = () => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
+  useEffect(() => {
+    const onHash = () => setPage(readInitialPage());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
+  const navigate = useCallback((next: PageId) => {
+    setPage(next);
+    try {
+      window.history.replaceState(null, '', `#${next}`);
+    } catch {
+      // ignore
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const openLightboxById = useCallback((id: string) => {
+    const idx = ALL_SCREENSHOTS.findIndex((s) => s.id === id);
+    setLightboxIdx(idx >= 0 ? idx : 0);
+  }, []);
 
   return (
-    <div className="relative isolate min-h-screen" style={{ color: 'var(--fg-primary)' }}>
-      {/* Whole-site fixed CursorWave background (never blocks clicks or scrolling) */}
-      <div
-        aria-hidden="true"
-        data-testid="website-cursor-wave-bg"
-        className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
-      >
-        <CursorWave
-          width="100%"
-          height="100%"
-          backgroundColor={isLight ? '#f5f8fc' : '#060b13'}
-          colors={waveColors}
-          cellSize={44}
-          influenceRadiusVmin={24}
-          idleScale={0.085}
-          minPeakScale={0.85}
-          maxPeakScale={2.1}
-          attackTime={0.42}
-          releaseTime={0.68}
-          burstSpeed={1300}
-          burstThickness={170}
-          opacity={isLight ? 0.54 : 0.46}
-          dpr={1.5}
-          globalPointer
-          clickBurst
-        />
-      </div>
+    <div className="min-h-screen transition-colors" style={{ background: 'var(--bg-page)', color: 'var(--fg-primary)' }}>
+      <Navbar
+        activePage={page}
+        lang={lang}
+        theme={theme}
+        onNavigate={navigate}
+        onToggleLang={() => setLang((p) => (p === 'en' ? 'zh' : 'en'))}
+        onToggleTheme={() => setTheme((p) => (p === 'light' ? 'dark' : 'light'))}
+      />
 
-      {/* Foreground content layer */}
-      <div className="relative z-10">
-        <Navbar lang={lang} theme={theme} onToggleLang={toggleLang} onToggleTheme={toggleTheme} />
-        <main>
-          <HeroSection lang={lang} theme={theme} />
-          <ComparisonAndZones lang={lang} />
-          <InteractiveSandboxSection lang={lang} />
-          <EngineeringAndQuickStart
-            lang={lang}
-            theme={theme}
-            onToggleLang={toggleLang}
-            onToggleTheme={toggleTheme}
-          />
-        </main>
-      </div>
+      <main>
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={page}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.24 }}
+          >
+            {page === 'overview' && (
+              <OverviewPage
+                lang={lang}
+                theme={theme}
+                onNavigate={navigate}
+                onOpenLightbox={openLightboxById}
+              />
+            )}
+            {page === 'zones' && <ZonesPage lang={lang} onOpenLightbox={openLightboxById} />}
+            {page === 'lab' && <InteractiveLabPage lang={lang} />}
+            {page === 'architecture' && <ArchitecturePage lang={lang} theme={theme} />}
+          </motion.div>
+        </AnimatePresence>
+      </main>
+
+      <Footer lang={lang} onNavigate={navigate} />
+
+      <ScreenshotLightbox
+        items={ALL_SCREENSHOTS}
+        activeIndex={lightboxIdx}
+        lang={lang}
+        onClose={() => setLightboxIdx(null)}
+        onChangeIndex={setLightboxIdx}
+      />
     </div>
   );
 }

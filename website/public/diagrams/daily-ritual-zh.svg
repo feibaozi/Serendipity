@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 370" width="1200" height="370" role="img" aria-label="Serendipity OS 日常盘后投研闭环">
+  <defs>
+    <linearGradient id="bgZh" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#f1f5f9"/>
+    </linearGradient>
+    <linearGradient id="accentTealZh" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0d9488"/>
+      <stop offset="100%" stop-color="#0284c7"/>
+    </linearGradient>
+    <filter id="shadowZh" x="-4%" y="-6%" width="108%" height="116%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f172a" flood-opacity="0.06"/>
+    </filter>
+    <marker id="arrowZh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+    </marker>
+    <marker id="arrowTealZh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488"/>
+    </marker>
+  </defs>
+
+  <style>
+    .title { font: 700 18px "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+    .subtitle { font: 400 12.5px "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #475569; }
+    .step-badge { font: 700 11px "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #ffffff; }
+    .card-title { font: 700 14px "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+    .card-sub { font: 400 11.5px "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #475569; }
+    .pill { font: 600 11px "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    .edge-label { font: 600 11.5px "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f766e; }
+  </style>
+
+  <!-- Outer Frame -->
+  <rect x="2" y="2" width="1196" height="366" rx="16" fill="url(#bgZh)" stroke="#cbd5e1" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <rect x="24" y="20" width="6" height="24" rx="3" fill="url(#accentTealZh)"/>
+  <text x="40" y="37" class="title">日常盘后投研闭环（Daily Ritual）</text>
+  <text x="40" y="56" class="subtitle">固定、低摩擦、证据可回溯的盘后复盘动线 — 默认 0 付费 LLM、严格三时间 PIT 隔离、全程人类在环确认</text>
+
+  <!-- Step 1 -->
+  <g filter="url(#shadowZh)">
+    <rect x="28" y="128" width="172" height="104" rx="12" fill="#ffffff" stroke="#0d9488" stroke-width="1.5"/>
+    <rect x="40" y="140" width="54" height="20" rx="10" fill="#0d9488"/>
+    <text x="67" y="154" text-anchor="middle" class="step-badge">第 1 步</text>
+    <text x="40" y="180" class="card-title">盘后 5 步同步</text>
+    <text x="40" y="198" class="card-sub">QDC 9 域水位与快照</text>
+    <text x="40" y="215" class="card-sub">四桶新闻清洗 · 0 LLM</text>
+  </g>
+
+  <line x1="200" y1="180" x2="228" y2="180" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrowZh)"/>
+
+  <!-- Step 2 -->
+  <g filter="url(#shadowZh)">
+    <rect x="232" y="128" width="178" height="104" rx="12" fill="#ffffff" stroke="#0284c7" stroke-width="1.5"/>
+    <rect x="244" y="140" width="54" height="20" rx="10" fill="#0284c7"/>
+    <text x="271" y="154" text-anchor="middle" class="step-badge">第 2 步</text>
+    <text x="244" y="180" class="card-title">30 秒盘面驾驶舱</text>
+    <text x="244" y="198" class="card-sub">温度 × HMM · 宏观 ERP</text>
+    <text x="244" y="215" class="card-sub">自选异动 · 30 天催化日历</text>
+  </g>
+
+  <line x1="410" y1="180" x2="438" y2="180" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrowZh)"/>
+
+  <!-- Step 3 -->
+  <g filter="url(#shadowZh)">
+    <rect x="442" y="128" width="184" height="104" rx="12" fill="#ffffff" stroke="#d97706" stroke-width="1.5"/>
+    <rect x="454" y="140" width="54" height="20" rx="10" fill="#d97706"/>
+    <text x="481" y="154" text-anchor="middle" class="step-badge">第 3 步</text>
+    <text x="454" y="180" class="card-title">产业图谱与新闻</text>
+    <text x="454" y="198" class="card-sub">SVG 思维导图 · 纯度热力</text>
+    <text x="454" y="215" class="card-sub">手动勾选 1–50 篇轻导航</text>
+  </g>
+
+  <path d="M 626 164 C 652 164, 650 124, 678 124" fill="none" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrowZh)"/>
+  <path d="M 626 196 C 652 196, 650 236, 678 236" fill="none" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrowZh)"/>
+
+  <!-- Step 4A -->
+  <g filter="url(#shadowZh)">
+    <rect x="682" y="76" width="218" height="96" rx="12" fill="#ffffff" stroke="#4f46e5" stroke-width="1.5"/>
+    <rect x="694" y="88" width="60" height="20" rx="10" fill="#4f46e5"/>
+    <text x="724" y="102" text-anchor="middle" class="step-badge">4A 主观</text>
+    <text x="762" y="102" class="pill" fill="#4f46e5">基本面与假设闭环</text>
+    <text x="694" y="128" class="card-title">个股尽调与投资检验</text>
+    <text x="694" y="146" class="card-sub">多宫格 K 线 · 筹码/ETF 玻璃箱</text>
+    <text x="694" y="162" class="card-sub">主观组合验算 · 假设账本建档</text>
+  </g>
+
+  <!-- Step 4B -->
+  <g filter="url(#shadowZh)">
+    <rect x="682" y="188" width="218" height="96" rx="12" fill="#ffffff" stroke="#7c3aed" stroke-width="1.5"/>
+    <rect x="694" y="200" width="60" height="20" rx="10" fill="#7c3aed"/>
+    <text x="724" y="214" text-anchor="middle" class="step-badge">4B 量化</text>
+    <text x="762" y="214" class="pill" fill="#7c3aed">10 年 PIT 统计验证</text>
+    <text x="694" y="240" class="card-title">量化工作坊与实验室</text>
+    <text x="694" y="258" class="card-sub">26 因子赛马 · 10 年剧本档案馆</text>
+    <text x="694" y="274" class="card-sub">Multi-Pod 合舱 · 无网 Docker 实验</text>
+  </g>
+
+  <path d="M 900 124 C 928 124, 926 164, 954 164" fill="none" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrowZh)"/>
+  <path d="M 900 236 C 928 236, 926 196, 954 196" fill="none" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrowZh)"/>
+
+  <!-- Step 5 -->
+  <g filter="url(#shadowZh)">
+    <rect x="958" y="124" width="214" height="112" rx="12" fill="#ffffff" stroke="#059669" stroke-width="1.6"/>
+    <rect x="970" y="136" width="54" height="20" rx="10" fill="#059669"/>
+    <text x="997" y="150" text-anchor="middle" class="step-badge">第 5 步</text>
+    <text x="970" y="176" class="card-title">结算复盘与沉淀</text>
+    <text x="970" y="194" class="card-sub">T+5 / T+20 / T+60 兑现复盘</text>
+    <text x="970" y="210" class="card-sub">盘后模拟盘 · TWAP/VWAP 提示</text>
+    <text x="970" y="226" class="card-sub">纯剪贴板复制 Obsidian 卡片</text>
+  </g>
+
+  <!-- Bottom Asset Protection Bar -->
+  <path d="M 1065 236 L 1065 322 L 856 322" fill="none" stroke="#0d9488" stroke-width="1.6" stroke-dasharray="6,4" marker-end="url(#arrowTealZh)"/>
+  <g filter="url(#shadowZh)">
+    <rect x="360" y="298" width="492" height="48" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="1.3"/>
+    <text x="606" y="319" text-anchor="middle" class="card-title" fill="#065f46">个人数字资产保护 · 一键 SQLite WAL 在线冷备</text>
+    <text x="606" y="336" text-anchor="middle" class="card-sub" fill="#047857">SHA-256 校验归档（serendipity_app + 领域/路由配置 + manifest · 严禁含 .env 与 .secrets · 自动轮转保留 10 份）</text>
+  </g>
+  <text x="958" y="314" text-anchor="middle" class="edge-label">定期一键冷备</text>
+</svg>
