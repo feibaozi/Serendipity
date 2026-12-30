@@ -191,7 +191,9 @@ def test_navigation_edge_roles_passthrough_and_legacy_compat(isolated_env: Path)
 # N0.2: /text-research/ask 403 gate, default qwen route & slot_health
 # ---------------------------------------------------------------------------
 
-def test_text_research_ask_403_gate_default_qwen_and_slot_health(isolated_env: Path) -> None:
+def test_text_research_ask_403_gate_default_qwen_and_slot_health(isolated_env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-test-placeholder-deepseek")
+    monkeypatch.setenv("DASHSCOPE_API_KEY", "sk-test-placeholder-dashscope")
     conn = get_conn()
     try:
         assert research_routes.default_route(conn) == "qwen"
