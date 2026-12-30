@@ -2,8 +2,11 @@
 from contextlib import contextmanager
 import errno
 from functools import wraps
-import msvcrt
 import os
+if os.name == 'nt':
+    import msvcrt
+else:
+    import fcntl
 from pathlib import Path
 import re
 import threading
@@ -40,10 +43,13 @@ def zone_lock(root, name='zone'):
             while True:
                 stream.seek(0)
                 try:
-                    msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+                    if os.name == 'nt':
+                        msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+                    else:
+                        fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
                     break
                 except OSError as error:
-                    if error.errno not in (errno.EACCES, errno.EAGAIN, errno.EDEADLK) and getattr(error, 'winerror', None) not in (33, 36):
+                    if error.errno not in (errno.EACCES, errno.EAGAIN, errno.EDEADLK, getattr(errno, 'EWOULDBLOCK', errno.EAGAIN)) and getattr(error, 'winerror', None) not in (33, 36):
                         raise
                     time.sleep(.01)
             local.depth = 1
@@ -52,7 +58,10 @@ def zone_lock(root, name='zone'):
             finally:
                 local.depth = 0
                 stream.seek(0)
-                msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
+                if os.name == 'nt':
+                    msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
+                else:
+                    fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
 
 
 def serialized(function):
