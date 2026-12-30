@@ -28,6 +28,7 @@
 - [Product Panorama — Six Cognitive Zones & Three Independent Tools](#product-panorama--six-cognitive-zones--three-independent-tools)
 - [Visual Walkthrough (Four Narrative Acts · 14 Screenshots)](#visual-walkthrough-four-narrative-acts--14-screenshots)
 - [Daily End-of-Day Investment Research Ritual](#daily-end-of-day-investment-research-ritual)
+- [Obsidian Personal Knowledge Companion](#obsidian-personal-knowledge-companion)
 - [System Architecture & 5-Layer Data Topology](#system-architecture--5-layer-data-topology)
 - [Engineering Quality & Scale Snapshot](#engineering-quality--scale-snapshot)
 - [Quick Start & Data Onboarding](#quick-start--data-onboarding)
@@ -193,6 +194,27 @@ All screenshots below are real Light-theme captures (`1440×900`) rendered from 
 Serendipity OS is designed around a repeatable, low-friction post-close workflow rather than passive chart watching:
 
 ![Daily End-of-Day Investment Research Ritual](v2/docs/assets/diagrams/daily-ritual-en.svg)
+
+---
+
+## Obsidian Personal Knowledge Companion
+
+Serendipity OS treats your personal [Obsidian](https://obsidian.md/) vault as the **long-term source of truth for human synthesis**, while keeping the research terminal strictly decoupled as a **unidirectional, read-safe upstream contributor (`ADR-10`)**:
+
+- **One-Click Structured Markdown Cards Across All 6 Research Surfaces (`Zero Disk Writes`)**:
+  - Built directly into the frontend (`v2/frontend/src/utils/obsidianCard.ts` & `quantObsidianCard.ts`) as **pure clipboard export**—never writing behind your back to your personal vault.
+  - Supports exporting clean YAML-frontmatter Markdown cards from:
+    1. **Today Cockpit** — full EOD daily brief (market regime, breadth, turnover, Macro ERP, watchlist & key catalysts);
+    2. **Industry Graph** — domain chain heatmaps, leading sub-chains & company purity exposures;
+    3. **News Intelligence** — frozen post-close propagation mechanisms, conditions & exact source citations;
+    4. **Stock Verification** — 5-dimension evaluation, glass-box metrics, your structured thesis/kill-criteria notes, and manually attached External Signal Bubbles;
+    5. **Hypothesis Ledger & Investment Validation** — recorded thesis baskets & `T+5/20/60` realization summaries;
+    6. **Quant Studio** — factor dossiers, backtest rigor KPIs, attribution snapshots & monthly paper-trading reviews.
+- **Optional Local Dynamic Chart Sidecar (`scripts/obsidian_market/`)**:
+  - Includes a standalone, manually started local ECharts service (`scripts/obsidian_market/live_chart.py`, strictly read-only against `qdc_market.sqlite`) so Obsidian notes can embed live, interactive `1Y / 5Y / All` market and asset charts on demand without bloating Markdown folders with static snapshots.
+- **Strict Personal Vault Guardrails**:
+  - Legacy backend vault patchers were permanently retired; the web backend never touches any personal Obsidian directory.
+  - Standalone helper scripts enforce explicit opt-in paths, keep private folders strictly off-limits, and require human review before updating curated core notes.
 
 ---
 
