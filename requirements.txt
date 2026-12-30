@@ -1,7 +1,7 @@
 # Serendipity 依赖
 # 核心
 streamlit>=1.32.0
-fastapi>=0.115.0
+fastapi>=0.115.0,<0.116.0
 uvicorn>=0.29.0
 apscheduler>=3.10.4
 pandas>=2.2.3
