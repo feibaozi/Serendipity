@@ -94,14 +94,12 @@ All screenshots below are real Light-theme captures (`1440×900`) rendered from 
   </tr>
 </table>
 
-<details>
-<summary><strong>Expand Act I Deep Dive: Eastmoney 1,094-Board Dynamic RRG Rotation</strong></summary>
-<br />
-
-![Eastmoney Sector Dynamic RRG Rotation](v2/docs/assets/screenshots/04-sector-rrg-rotation.png)
-<sub>JdK-style 4-quadrant Relative Rotation Graph (Improving → Leading → Weakening → Lagging), multi-day calendar heat matrix, and full-universe Spearman rotation speed vs crowding curves (`0` LLM, strictly ADR-02 honest denominators).</sub>
-
-</details>
+> [!NOTE]
+> **Act I Deep Dive — Eastmoney 1,094-Board Dynamic RRG Rotation**
+>
+> ![Eastmoney Sector Dynamic RRG Rotation](v2/docs/assets/screenshots/04-sector-rrg-rotation.png)
+>
+> <sub>JdK-style 4-quadrant Relative Rotation Graph (Improving → Leading → Weakening → Lagging), multi-day calendar heat matrix, and full-universe Spearman rotation speed vs crowding curves (`0` LLM, strictly ADR-02 honest denominators).</sub>
 
 ### Act II · Industry-Chain Graph × Post-Close News Propagation
 
@@ -120,16 +118,17 @@ All screenshots below are real Light-theme captures (`1440×900`) rendered from 
   </tr>
 </table>
 
-<details>
-<summary><strong>Expand Act II Deep Dive: 3D Force-Directed Global Knowledge Graph Workbench</strong></summary>
-<br />
-
-![3D Force-Directed Knowledge Graph Workbench](v2/docs/assets/screenshots/07-graph-workbench-3d.png)
-<sub>Read-only global standard-object graph (210 objects, 416 typed directional business edges) colored by propagation role &amp; polarity (<code>demand_pull/+1</code>, <code>cost_input/-1</code>, <code>substitute/-1</code>, <code>bottleneck/+1</code>, <code>company_exposure</code>).</sub>
-
-</details>
+> [!TIP]
+> **Act II Deep Dive — 3D Force-Directed Global Knowledge Graph Workbench**
+>
+> ![3D Force-Directed Knowledge Graph Workbench](v2/docs/assets/screenshots/07-graph-workbench-3d.png)
+>
+> <sub>Read-only global standard-object graph (210 objects, 416 typed directional business edges) colored by propagation role &amp; polarity (`demand_pull/+1`, `cost_input/-1`, `substitute/-1`, `bottleneck/+1`, `company_exposure`).</sub>
 
 ### Act III · Stock Glass-Box Due Diligence × Subjective Investment Validation
+
+> [!IMPORTANT]
+> **Subjective Verification vs. Quant Studio**: Zone 04 focuses on transparent fundamental due diligence, peer comparison, and validating *your own recorded stock ideas & custom weights* — intentionally separated from full-market systematic factor research in Zone 05.
 
 <table>
   <tr>
@@ -163,9 +162,10 @@ All screenshots below are real Light-theme captures (`1440×900`) rendered from 
   </tr>
 </table>
 
-<details>
-<summary><strong>Expand Act IV Deep Dive: 26 PIT Factor Library, 06 External Reference Glass-Box &amp; 22-Node DPAPI LLM Routing</strong></summary>
-<br />
+> [!IMPORTANT]
+> **Act IV Deep Dive — 26 PIT Factor Library & 06 External Reference Glass-Box**
+>
+> Factor stratification (Ranking vs. Risk-Gate) and cross-border commodity/macro glass-box indicators (`ADR-22`, zero black-box auto-binding).
 
 <table>
   <tr>
@@ -182,10 +182,12 @@ All screenshots below are real Light-theme captures (`1440×900`) rendered from 
   </tr>
 </table>
 
-![DPAPI LLM Credential Vault and 22-Node Visual Routing Graph](v2/docs/assets/screenshots/13b-admin-llm-routing.png)
-<sub>System Admin: 3 clean core ops tabs and 4-Tab visual 22-node primary/backup LLM routing graph with automatic <code>402/429</code> failover and zero plaintext key exposure.</sub>
-
-</details>
+> [!WARNING]
+> **Platform Security & Governance — DPAPI Encrypted LLM Vault & 22-Node Visual Failover Routing**
+>
+> ![DPAPI LLM Credential Vault and 22-Node Visual Routing Graph](v2/docs/assets/screenshots/13b-admin-llm-routing.png)
+>
+> <sub>System Admin: 3 clean core ops tabs and 4-Tab visual 22-node primary/backup LLM routing graph with automatic `402/429` failover, explicit `HTTP 403` paid-call confirmation gates, and zero plaintext key exposure.</sub>
 
 ---
 

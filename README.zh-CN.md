@@ -94,14 +94,12 @@ Serendipity OS 将全栈投研能力收敛为 **6 大认知主战区** 与 **3 �
   </tr>
 </table>
 
-<details>
-<summary><strong>点击展开第一幕细节：东财 1,094 板块动态轮动（RRG 四象限旋转轨迹）</strong></summary>
-<br />
-
-![东财板块动态 RRG 相对旋转图](v2/docs/assets/screenshots/04-sector-rrg-rotation.png)
-<sub>JdK 风格四象限相对旋转图（改善 → 领涨 → 转弱 → 落后），配套多日排位日历热力矩阵与全池轮动速度/拥挤度双曲线（0 LLM、严守 ADR-02 诚实分母）。</sub>
-
-</details>
+> [!NOTE]
+> **第一幕深度延伸 · 东财 1,094 板块动态轮动（RRG 四象限旋转轨迹）**
+>
+> ![东财板块动态 RRG 相对旋转图](v2/docs/assets/screenshots/04-sector-rrg-rotation.png)
+>
+> <sub>JdK 风格四象限相对旋转图（改善 → 领涨 → 转弱 → 落后），配套多日排位日历热力矩阵与全池轮动速度/拥挤度双曲线（`0` LLM、严守 ADR-02 诚实分母）。</sub>
 
 ### 第二幕 · 产业链图谱 × 盘后新闻传导闭环
 
@@ -120,16 +118,17 @@ Serendipity OS 将全栈投研能力收敛为 **6 大认知主战区** 与 **3 �
   </tr>
 </table>
 
-<details>
-<summary><strong>点击展开第二幕细节：3D 力导向全局知识图谱工作台</strong></summary>
-<br />
-
-![3D 力导向全局知识图谱工作台](v2/docs/assets/screenshots/07-graph-workbench-3d.png)
-<sub>全只读全局标准对象图谱（210 对象、416 条有向业务边），支持按 <code>rev=4</code> 传导角色与正负极性着色过滤（需求拉动 / 成本挤压 / 技术替代 / 供应瓶颈 / 公司暴露）。</sub>
-
-</details>
+> [!TIP]
+> **第二幕深度延伸 · 3D 力导向全局知识图谱工作台**
+>
+> ![3D 力导向全局知识图谱工作台](v2/docs/assets/screenshots/07-graph-workbench-3d.png)
+>
+> <sub>全只读全局标准对象图谱（210 对象、416 条有向业务边），支持按 `rev=4` 传导角色与正负极性着色过滤（需求拉动 / 成本挤压 / 技术替代 / 供应瓶颈 / 公司暴露）。</sub>
 
 ### 第三幕 · 个股玻璃箱尽调 × 主观投资检验
+
+> [!IMPORTANT]
+> **主观投资检验 vs. 量化工作坊的分工定位**：04 战区聚焦个股基本面玻璃箱尽调、同行对比与*用户自有主观组合/假设账本*的客观验算，与 05 战区全市场系统化因子研究清晰解耦、互不混杂。
 
 <table>
   <tr>
@@ -163,9 +162,10 @@ Serendipity OS 将全栈投研能力收敛为 **6 大认知主战区** 与 **3 �
   </tr>
 </table>
 
-<details>
-<summary><strong>点击展开第四幕细节：26 个 PIT 因子库、06 外部参考玻璃箱与 22 节点 DPAPI LLM 路由</strong></summary>
-<br />
+> [!IMPORTANT]
+> **第四幕深度延伸 · 26 个开箱 PIT 因子库 & `06 外部参考` 玻璃箱观测**
+>
+> 四类因子角色分层（排座次 vs. 排雷闸门）与大宗商品/宏观跨境信号玻璃箱透明拆解（`ADR-22`，绝不黑箱挂股）。
 
 <table>
   <tr>
@@ -182,10 +182,12 @@ Serendipity OS 将全栈投研能力收敛为 **6 大认知主战区** 与 **3 �
   </tr>
 </table>
 
-![DPAPI 加密 LLM 凭证与 22 节点图谱式路由](v2/docs/assets/screenshots/13b-admin-llm-routing.png)
-<sub>系统管理中枢：3 核心运维 Tab 与 4-Tab 22 节点图谱式 LLM 主/备路由配置，命中 <code>402/429</code> 自动故障切换，严守零密钥明文暴露。</sub>
-
-</details>
+> [!WARNING]
+> **平台安全与工程治理 · DPAPI 加密统一 LLM 凭证池 & 22 节点图谱式容灾路由**
+>
+> ![DPAPI 加密 LLM 凭证与 22 节点图谱式路由](v2/docs/assets/screenshots/13b-admin-llm-routing.png)
+>
+> <sub>系统管理中枢：3 核心运维 Tab 与 4-Tab 22 节点图谱式 LLM 主/备路由配置，命中 `402/429` 自动故障切换，全量付费端点强制 `HTTP 403` 确认门禁，严守零密钥明文暴露。</sub>
 
 ---
 
