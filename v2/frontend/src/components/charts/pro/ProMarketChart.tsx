@@ -105,7 +105,9 @@ export interface ProMarketChartProps {
   autoFetchOverlays?: boolean;
   /** Default sub-panes (unlimited) */
   defaultSubPanes?: ProSubPaneId[];
+  macroOverlayKey?: string;
   macroOverlayLabel?: string;
+  onIntradaySubModesChange?: (modes: IntradaySubMode[]) => void;
   /** Normal (non-fullscreen) chart height in px */
   height?: number;
   headerLeft?: ReactNode;
@@ -162,7 +164,9 @@ export default function ProMarketChart({
   overlays: externalOverlays,
   autoFetchOverlays = true,
   defaultSubPanes,
+  macroOverlayKey,
   macroOverlayLabel,
+  onIntradaySubModesChange,
   height = 520,
   headerLeft,
   headerExtra,
@@ -326,6 +330,25 @@ export default function ProMarketChart({
       setIntradayFlowNotice(null);
     }
   }, [intradayData?.days_count]);
+
+  // Notify parent when real intraday sub-panes change (e.g. to show tick-level flow summary strip)
+  const onIntradaySubModesChangeRef = useRef(onIntradaySubModesChange);
+  onIntradaySubModesChangeRef.current = onIntradaySubModesChange;
+  useEffect(() => {
+    onIntradaySubModesChangeRef.current?.(intradaySubModes);
+  }, [intradaySubModes]);
+
+  // Sync external macro overlay selection into K-line subPanes (auto-show/hide `macro_anchor`)
+  const prevMacroKeyRef = useRef<string | undefined>(macroOverlayKey);
+  useEffect(() => {
+    if (macroOverlayKey === prevMacroKeyRef.current) return;
+    prevMacroKeyRef.current = macroOverlayKey;
+    if (macroOverlayKey) {
+      setSubPanes((prev) => (prev.includes('macro_anchor') ? prev : [...prev, 'macro_anchor']));
+    } else if (macroOverlayKey === '') {
+      setSubPanes((prev) => prev.filter((x) => x !== 'macro_anchor'));
+    }
+  }, [macroOverlayKey]);
 
   const handleAdjustChange = useCallback(
     (m: PriceAdjustMode) => {

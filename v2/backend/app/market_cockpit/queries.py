@@ -56,6 +56,7 @@ ETF_SYMBOL_SET = {item["symbol"] for item in FEATURED_ETFS}
 NAME_BY_SYMBOL = {item["symbol"]: item["name"] for item in (*CORE_INDICES, *FEATURED_ETFS)}
 
 ALLOWED_OVERLAY_FIELDS: dict[str, dict[str, str]] = {
+    "total_amount_yuan": {"label": "全市场成交额(元)", "unit": "yuan"},
     "avg_winner_rate": {"label": "全市场筹码获利盘(%)", "unit": "%"},
     "above_ma20_pct": {"label": "站上MA20个股占比(%)", "unit": "%"},
     "above_ma60_pct": {"label": "站上MA60个股占比(%)", "unit": "%"},

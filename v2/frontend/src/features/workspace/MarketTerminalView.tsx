@@ -76,10 +76,6 @@ export interface MarketTerminalViewProps {
 }
 
 type ChartMode = '1d' | '1w' | '1M' | '1m' | '5m' | '15m' | '30m' | '60m';
-type MainOverlay = 'ma' | 'boll' | 'none';
-type TechPane = 'vol' | 'macd' | 'kdj' | 'rsi';
-type IntradayMainOverlay = 'vwap' | 'boll' | 'ma';
-type IntradaySubPane = 'vol' | 'macd' | 'kdj' | 'rsi' | 'flow';
 
 function fmtYuan(val: number | null | undefined): string {
   if (val == null || !Number.isFinite(val)) return '--';
@@ -123,12 +119,8 @@ export default function MarketTerminalView({
   const [rangeKey, setRangeKey] = useState<ProChartRangeKey>(() => getDefaultRangeKey('1d'));
   const [customRange, setCustomRange] = useState<ProCustomDateRange | null>(null);
   const [fitRangeOnLoad, setFitRangeOnLoad] = useState<boolean>(false);
-  const [mainOverlay, setMainOverlay] = useState<MainOverlay>('ma');
-  const [showChipPeak, setShowChipPeak] = useState<boolean>(true);
-  const [techPane, setTechPane] = useState<TechPane>('macd');
-  const [intradayMainOverlay, setIntradayMainOverlay] = useState<IntradayMainOverlay>('vwap');
-  const [intradaySubPane, setIntradaySubPane] = useState<IntradaySubPane>('macd');
   const [macroOverlay, setMacroOverlay] = useState<string>('avg_winner_rate');
+  const [intradayFlowActive, setIntradayFlowActive] = useState<boolean>(false);
   const [replayDate, setReplayDate] = useState<string>(tradeDate || '');
   const [intradayDate, setIntradayDate] = useState<string>(tradeDate || '');
   const [drilledFromDaily, setDrilledFromDaily] = useState<boolean>(false);
@@ -329,7 +321,6 @@ export default function MarketTerminalView({
     intradayCustomRange,
     intradayOverlaySymbols,
     macroOverlay,
-    intradaySubPane,
   ]);
 
   const isIntraday = mode === '1m';
@@ -871,7 +862,9 @@ export default function MarketTerminalView({
                       ? ['volume', 'macd', 'macro_anchor']
                       : ['volume', 'macd']
                 }
+                macroOverlayKey={macroOverlay}
                 macroOverlayLabel={barsData?.overlay?.label || '市场底盘'}
+                onIntradaySubModesChange={(modes) => setIntradayFlowActive(modes.includes('intraday_flow'))}
                 height={540}
                 testId="market-terminal-pro-chart"
               />
@@ -899,7 +892,7 @@ export default function MarketTerminalView({
             )}
 
             {/* Intraday Tick-Level Flow Summary Strip */}
-            {isIntraday && intradaySubPane === 'flow' && intradayData?.intraday_flow?.ready && intradayData.intraday_flow.summary && (
+            {isIntraday && intradayFlowActive && intradayData?.intraday_flow?.ready && intradayData.intraday_flow.summary && (
               <div
                 className="rounded-xl border p-3 space-y-2 text-xs"
                 style={{ background: 'var(--surface-2)', borderColor: 'var(--border-subtle)' }}
@@ -1079,149 +1072,55 @@ export default function MarketTerminalView({
             </div>
           </MagicCard>
 
-          {/* 2. Indicator & Macro Overlay Controls */}
-          <MagicCard className="p-3.5 space-y-2.5">
+          {/* 2. Full-Market Macro Overlay Controls (synced directly to ProMarketChart macro_anchor sub-pane) */}
+          <MagicCard className="p-3.5 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-bold" style={{ color: 'var(--fg-primary)' }}>
                 <Layers size={13} style={{ color: 'var(--accent)' }} />
-                {isIntraday ? '分时指标与主动资金' : '主图指标与底盘叠加'}
+                市场底盘副图叠加（含 ERP）
               </span>
               <span className="text-[10px]" style={{ color: 'var(--fg-muted)' }}>
-                {isIntraday ? (intradaySubPane === 'flow' ? '0 写入分笔' : '65 根预热') : 'SVG 联动'}
+                {isIntraday ? '切日K生效' : macroOverlay ? '已叠加' : '未叠加'}
               </span>
             </div>
 
-            {isIntraday ? (
-              <div className="space-y-2 text-xs">
-                <div className="space-y-1">
-                  <div className="text-[10.5px]" style={{ color: 'var(--fg-muted)' }}>分时主图叠加</div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(['vwap', 'boll', 'ma'] as IntradayMainOverlay[]).map((ov) => (
-                      <button
-                        key={ov}
-                        type="button"
-                        onClick={() => setIntradayMainOverlay(ov)}
-                        className="px-2 py-0.5 rounded-md border text-[11px] font-semibold cursor-pointer"
-                        style={{
-                          background: intradayMainOverlay === ov ? 'var(--accent-soft)' : 'transparent',
-                          color: intradayMainOverlay === ov ? 'var(--accent)' : 'var(--fg-secondary)',
-                          borderColor: intradayMainOverlay === ov ? 'var(--accent)' : 'var(--border-subtle)',
-                        }}
-                      >
-                        {ov === 'vwap' ? '均价 VWAP' : ov === 'boll' ? 'BOLL 布林' : 'MA 均线'}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="space-y-1">
-                  <div className="text-[10.5px]" style={{ color: 'var(--fg-muted)' }}>分时副图</div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(['vol', 'macd', 'kdj', 'rsi', 'flow'] as IntradaySubPane[]).map((sp) => (
-                      <button
-                        key={sp}
-                        type="button"
-                        onClick={() => setIntradaySubPane(sp)}
-                        className="px-2 py-0.5 rounded-md border text-[11px] font-semibold cursor-pointer"
-                        style={{
-                          background: intradaySubPane === sp ? 'var(--accent-soft)' : 'transparent',
-                          color: intradaySubPane === sp ? 'var(--accent)' : 'var(--fg-secondary)',
-                          borderColor: intradaySubPane === sp ? 'var(--accent)' : 'var(--border-subtle)',
-                        }}
-                      >
-                        {sp === 'vol'
-                          ? '成交额'
-                          : sp === 'flow'
-                            ? '分时资金流'
-                            : `分时 ${sp.toUpperCase()}`}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-2.5 text-xs">
-                <div className="space-y-1">
-                  <div className="text-[10.5px]" style={{ color: 'var(--fg-muted)' }}>主图指标</div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(['ma', 'boll', 'none'] as MainOverlay[]).map((ov) => (
-                      <button
-                        key={ov}
-                        type="button"
-                        onClick={() => setMainOverlay(ov)}
-                        className="px-2 py-0.5 rounded-md border text-[11px] font-semibold cursor-pointer"
-                        style={{
-                          background: mainOverlay === ov ? 'var(--accent-soft)' : 'transparent',
-                          color: mainOverlay === ov ? 'var(--accent)' : 'var(--fg-secondary)',
-                          borderColor: mainOverlay === ov ? 'var(--accent)' : 'var(--border-subtle)',
-                        }}
-                      >
-                        {ov === 'ma' ? 'MA 均线' : ov === 'boll' ? 'BOLL 布林' : '裸K'}
-                      </button>
-                    ))}
-                    <button
-                      type="button"
-                      onClick={() => setShowChipPeak((v) => !v)}
-                      className="px-2 py-0.5 rounded-md border text-[11px] font-semibold cursor-pointer"
-                      style={{
-                        background: showChipPeak ? 'var(--accent-soft)' : 'transparent',
-                        color: showChipPeak ? 'var(--accent)' : 'var(--fg-secondary)',
-                        borderColor: showChipPeak ? 'var(--accent)' : 'var(--border-subtle)',
-                      }}
-                      data-testid="terminal-chip-peak-toggle"
-                      title="开启/关闭右侧移动筹码峰（CYQ）"
-                    >
-                      筹码峰 {showChipPeak ? '开' : '关'}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="space-y-1">
-                  <div className="text-[10.5px]" style={{ color: 'var(--fg-muted)' }}>技术副图</div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(['vol', 'macd', 'kdj', 'rsi'] as TechPane[]).map((tp) => (
-                      <button
-                        key={tp}
-                        type="button"
-                        onClick={() => setTechPane(tp)}
-                        className="px-2 py-0.5 rounded-md border text-[11px] font-semibold cursor-pointer"
-                        style={{
-                          background: techPane === tp ? 'var(--accent-soft)' : 'transparent',
-                          color: techPane === tp ? 'var(--accent)' : 'var(--fg-secondary)',
-                          borderColor: techPane === tp ? 'var(--accent)' : 'var(--border-subtle)',
-                        }}
-                      >
-                        {tp === 'vol' ? '成交额' : tp.toUpperCase()}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <label className="flex flex-col gap-1">
-                  <span className="text-[10.5px]" style={{ color: 'var(--fg-muted)' }}>叠加市场底盘副图（含 ERP）</span>
-                  <select
-                    aria-label="叠加全市场底盘指标"
-                    value={macroOverlay}
-                    onChange={(e) => setMacroOverlay(e.target.value)}
-                    className="w-full px-2 py-1 rounded-md border text-xs"
-                    style={{
-                      background: 'var(--surface-2)',
-                      borderColor: 'var(--border-strong)',
-                      color: 'var(--fg-primary)',
-                    }}
-                  >
-                    <option value="">不叠加</option>
-                    {(catalog?.overlay_options ?? statusData?.overlay_options ?? []).map((opt) => (
-                      <option key={opt.id} value={opt.id}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-            )}
+            <label className="flex flex-col gap-1">
+              <select
+                aria-label="叠加全市场底盘指标"
+                value={macroOverlay}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setMacroOverlay(next);
+                  if (next && isIntraday) {
+                    setMode('1d');
+                    setDrilledFromDaily(false);
+                  }
+                  if (next && isOverlayActive) {
+                    setOverlaySymbols([]);
+                  }
+                }}
+                className="w-full px-2 py-1.5 rounded-md border text-xs"
+                style={{
+                  background: 'var(--surface-2)',
+                  borderColor: 'var(--border-strong)',
+                  color: 'var(--fg-primary)',
+                }}
+                data-testid="terminal-macro-overlay-select"
+              >
+                <option value="">不叠加市场底盘副图</option>
+                {(catalog?.overlay_options ?? statusData?.overlay_options ?? []).map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="text-[10.5px] leading-snug" style={{ color: 'var(--fg-muted)' }}>
+              主图指标（均线 / 布林 / 筹码峰）与多选副图请在左侧图表顶部工具栏直接切换；点击下方任意底盘读数卡也可一键叠加对应日 K 底盘副图。
+            </div>
           </MagicCard>
 
-          {/* 3. Selected Replay Day Macro Readouts */}
+          {/* 3. Selected Replay Day Macro Readouts (clickable -> toggle corresponding macro overlay sub-pane) */}
           {macroLatest && (
             <MagicCard className="p-3.5 space-y-2" data-panel="market-terminal-macro-strip">
               <div className="flex items-center justify-between gap-2">
@@ -1229,76 +1128,116 @@ export default function MarketTerminalView({
                   底盘读数（{macroLatest.trade_day}）
                 </h3>
                 <span className="text-[10px]" style={{ color: 'var(--fg-muted)' }}>
-                  0 LLM · ADR-02
+                  点卡叠加日K副图
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-2">
-                <div className="surface-2-card rounded-lg p-2">
-                  <div className="text-[10px]" style={{ color: 'var(--fg-muted)' }}>全市场成交额</div>
-                  <div className="text-xs font-extrabold tabular mt-0.5" style={{ color: 'var(--fg-primary)' }}>
-                    {fmtAmountPlain(macroLatest.total_amount_yuan)}
-                  </div>
-                  <div className="text-[10px] tabular" style={{ color: 'var(--fg-secondary)' }}>
-                    涨 {macroLatest.up_count ?? '--'} / 跌 {macroLatest.down_count ?? '--'}
-                  </div>
-                </div>
-                <div className="surface-2-card rounded-lg p-2">
-                  <div className="text-[10px]" style={{ color: 'var(--fg-muted)' }}>主力净流入</div>
-                  <div
-                    className="text-xs font-extrabold tabular mt-0.5"
-                    style={{ color: (macroLatest.main_net_inflow ?? 0) >= 0 ? 'var(--up)' : 'var(--down)' }}
-                  >
-                    {fmtYuan(macroLatest.main_net_inflow)}
-                  </div>
-                  <div className="text-[10px] tabular" style={{ color: 'var(--fg-secondary)' }}>
-                    超大 {fmtYuan(macroLatest.mega_net_inflow)}
-                  </div>
-                </div>
-                <div className="surface-2-card rounded-lg p-2">
-                  <div className="text-[10px]" style={{ color: 'var(--fg-muted)' }}>
-                    两融余额
-                    {latestMarginDay && latestMarginDay.trade_day !== macroLatest.trade_day ? ` (${latestMarginDay.trade_day.slice(5)})` : ''}
-                  </div>
-                  <div className="text-xs font-extrabold tabular mt-0.5" style={{ color: 'var(--fg-primary)' }}>
-                    {fmtAmountPlain(latestMarginDay?.margin_balance)}
-                  </div>
-                  <div
-                    className="text-[10px] tabular"
-                    style={{ color: (latestMarginDay?.margin_net_buy ?? 0) >= 0 ? 'var(--up)' : 'var(--down)' }}
-                  >
-                    净买 {fmtYuan(latestMarginDay?.margin_net_buy)}
-                  </div>
-                </div>
-                <div className="surface-2-card rounded-lg p-2">
-                  <div className="text-[10px]" style={{ color: 'var(--fg-muted)' }}>
-                    筹码获利盘
-                    {latestChipsDay && latestChipsDay.trade_day !== macroLatest.trade_day ? ` (${latestChipsDay.trade_day.slice(5)})` : ''}
-                  </div>
-                  <div className="text-xs font-extrabold tabular mt-0.5" style={{ color: 'var(--fg-primary)' }}>
-                    {latestChipsDay?.avg_winner_rate != null ? `${latestChipsDay.avg_winner_rate.toFixed(1)}%` : '--'}
-                  </div>
-                  <div className="text-[10px] tabular" style={{ color: 'var(--fg-secondary)' }}>
-                    冰点 {latestChipsDay?.chips_low_pct != null ? `${latestChipsDay.chips_low_pct.toFixed(1)}%` : '--'}
-                  </div>
-                </div>
-                <div className="surface-2-card rounded-lg p-2">
-                  <div className="text-[10px]" style={{ color: 'var(--fg-muted)' }}>MA20 / MA60 广度</div>
-                  <div className="text-xs font-extrabold tabular mt-0.5" style={{ color: 'var(--fg-primary)' }}>
-                    {macroLatest.above_ma20_pct != null ? `${macroLatest.above_ma20_pct.toFixed(1)}%` : '--'}
-                  </div>
-                  <div className="text-[10px] tabular" style={{ color: 'var(--fg-secondary)' }}>
-                    MA60 {macroLatest.above_ma60_pct != null ? `${macroLatest.above_ma60_pct.toFixed(1)}%` : '--'}
-                  </div>
-                </div>
-                <div className="surface-2-card rounded-lg p-2">
-                  <div className="text-[10px]" style={{ color: 'var(--fg-muted)' }}>打板高度 / 炸板率</div>
-                  <div className="text-xs font-extrabold tabular mt-0.5" style={{ color: 'var(--up)' }}>
-                    {macroLatest.max_streak != null ? `${macroLatest.max_streak} 连板` : '--'}
-                  </div>
-                  <div className="text-[10px] tabular" style={{ color: 'var(--fg-secondary)' }}>
-                    涨停 {macroLatest.limit_up_count ?? '--'} · 炸 {macroLatest.broken_board_rate != null ? `${macroLatest.broken_board_rate.toFixed(0)}%` : '--'}
-                  </div>
-                </div>
+                {(
+                  [
+                    {
+                      overlayId: 'total_amount_yuan',
+                      title: '全市场成交额',
+                      main: fmtAmountPlain(macroLatest.total_amount_yuan),
+                      mainColor: 'var(--fg-primary)',
+                      sub: `涨 ${macroLatest.up_count ?? '--'} / 跌 ${macroLatest.down_count ?? '--'}`,
+                      subColor: 'var(--fg-secondary)',
+                    },
+                    {
+                      overlayId: 'main_net_inflow',
+                      title: '主力净流入',
+                      main: fmtYuan(macroLatest.main_net_inflow),
+                      mainColor: (macroLatest.main_net_inflow ?? 0) >= 0 ? 'var(--up)' : 'var(--down)',
+                      sub: `超大 ${fmtYuan(macroLatest.mega_net_inflow)}`,
+                      subColor: 'var(--fg-secondary)',
+                    },
+                    {
+                      overlayId: 'margin_balance',
+                      title: `两融余额${latestMarginDay && latestMarginDay.trade_day !== macroLatest.trade_day ? ` (${latestMarginDay.trade_day.slice(5)})` : ''}`,
+                      main: fmtAmountPlain(latestMarginDay?.margin_balance),
+                      mainColor: 'var(--fg-primary)',
+                      sub: `净买 ${fmtYuan(latestMarginDay?.margin_net_buy)}`,
+                      subColor: (latestMarginDay?.margin_net_buy ?? 0) >= 0 ? 'var(--up)' : 'var(--down)',
+                    },
+                    {
+                      overlayId: 'avg_winner_rate',
+                      title: `筹码获利盘${latestChipsDay && latestChipsDay.trade_day !== macroLatest.trade_day ? ` (${latestChipsDay.trade_day.slice(5)})` : ''}`,
+                      main: latestChipsDay?.avg_winner_rate != null ? `${latestChipsDay.avg_winner_rate.toFixed(1)}%` : '--',
+                      mainColor: 'var(--fg-primary)',
+                      sub: `冰点 ${latestChipsDay?.chips_low_pct != null ? `${latestChipsDay.chips_low_pct.toFixed(1)}%` : '--'}`,
+                      subColor: 'var(--fg-secondary)',
+                    },
+                    {
+                      overlayId: 'above_ma20_pct',
+                      title: 'MA20 / MA60 广度',
+                      main: macroLatest.above_ma20_pct != null ? `${macroLatest.above_ma20_pct.toFixed(1)}%` : '--',
+                      mainColor: 'var(--fg-primary)',
+                      sub: `MA60 ${macroLatest.above_ma60_pct != null ? `${macroLatest.above_ma60_pct.toFixed(1)}%` : '--'}`,
+                      subColor: 'var(--fg-secondary)',
+                    },
+                    {
+                      overlayId: 'max_streak',
+                      title: '打板高度 / 炸板率',
+                      main: macroLatest.max_streak != null ? `${macroLatest.max_streak} 连板` : '--',
+                      mainColor: 'var(--up)',
+                      sub: `涨停 ${macroLatest.limit_up_count ?? '--'} · 炸 ${macroLatest.broken_board_rate != null ? `${macroLatest.broken_board_rate.toFixed(0)}%` : '--'}`,
+                      subColor: 'var(--fg-secondary)',
+                    },
+                  ] as const
+                ).map((card) => {
+                  const active = !isIntraday && !isOverlayActive && macroOverlay === card.overlayId;
+                  return (
+                    <button
+                      key={card.overlayId}
+                      type="button"
+                      onClick={() => {
+                        if (active) {
+                          setMacroOverlay('');
+                        } else {
+                          setMacroOverlay(card.overlayId);
+                          if (isIntraday) {
+                            setMode('1d');
+                            setDrilledFromDaily(false);
+                          }
+                          if (isOverlayActive) {
+                            setOverlaySymbols([]);
+                          }
+                        }
+                      }}
+                      title={
+                        active
+                          ? `点击取消叠加「${card.title}」`
+                          : `点击在左侧日K图叠加「${card.title}」历史底盘副图`
+                      }
+                      className="surface-2-card rounded-lg p-2 text-left cursor-pointer transition-all hover:opacity-95"
+                      style={{
+                        borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
+                        boxShadow: active ? '0 0 0 1px var(--accent)' : undefined,
+                        background: active ? 'var(--accent-soft)' : undefined,
+                      }}
+                      data-testid={`macro-readout-card-${card.overlayId}`}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[10px] truncate" style={{ color: 'var(--fg-muted)' }}>
+                          {card.title}
+                        </span>
+                        {active && (
+                          <span
+                            className="text-[9px] font-bold px-1 rounded shrink-0"
+                            style={{ background: 'var(--accent)', color: '#fff' }}
+                          >
+                            叠加中
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs font-extrabold tabular mt-0.5" style={{ color: card.mainColor }}>
+                        {card.main}
+                      </div>
+                      <div className="text-[10px] tabular" style={{ color: card.subColor }}>
+                        {card.sub}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </MagicCard>
           )}
