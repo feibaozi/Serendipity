@@ -678,62 +678,6 @@ export function StockPanel({ nodeOptions, chainNodeId, onChainNodeChange, symbol
                 </div>
               </article>
             )}
-            {qdcDomains && (
-              <article className="panel stock-qdc-five-domains-panel" aria-label="QDC 5 域原生事实">
-                <div className="panel-title split">
-                  <span>
-                    <Database size={18} />
-                    <h2>QDC 5 域原生事实</h2>
-                  </span>
-                  <span className="panel-title-note flex items-center gap-2">
-                    <DataAuditBadge
-                      label="口径说明"
-                      source={`qdc_market.sqlite (${factScore?.score.score_version ?? 'stock_fact_rule_v3'})`}
-                      timeMode={`估值/主力/财务均为当前修订版 (${textValue(factScore?.score.time_mode, 'current_revision')})`}
-                      missingPolicy="ADR-02 局部缺失重归一化不补零；新文本影响不改量化总分"
-                    />
-                  </span>
-                </div>
-                <div className="scope-inline-meta">
-                  <strong>行情交易日</strong>
-                  <span>{textValue(factScore?.score.trade_date ?? quote.trade_date, '-')}</span>
-                  <strong>平台更新水位</strong>
-                  <span>{textValue(factScore?.score.platform_updated_at, '-')}</span>
-                  {factScore?.score.weights_renormalized && (
-                    <span>ADR-02 局部缺失已重归一化（{factScore.score.available_dimension_count ?? '-'}/{factScore.score.total_dimension_count ?? 4} 维，不填 0）</span>
-                  )}
-                  <small>估值/主力/财务均为当前修订版（current_revision），非历史公告时点版；新文本影响不改量化总分。</small>
-                </div>
-                <div className="metric-grid four">
-                  <Metric label="收盘价 / 复权因子" value={`${numberValue(qdcPrice?.close, 2)} / ${numberValue(qdcPrice?.hfq_factor, 4)}`} />
-                  <Metric label="当日成交额（元）" value={formatCnyYuan(qdcPrice?.amount_yuan)} />
-                  <Metric label="5日/20日/60日(后复权)" value={`${numberValue(qdcPrice?.return_5d_hfq_pct, 2)}% / ${numberValue(qdcPrice?.return_20d_hfq_pct, 2)}% / ${numberValue(qdcPrice?.return_60d_hfq_pct, 2)}%`} />
-                  <Metric label="20日年化波动率" value={`${numberValue(qdcPrice?.volatility_20d_pct, 2)}%`} />
-                </div>
-                <div className="metric-grid four">
-                  <Metric label="PE_TTM / PB（current_revision）" value={`${numberValue(qdcValuation?.pe_ttm, 2)} / ${numberValue(qdcValuation?.pb, 2)}`} />
-                  <Metric label="流通市值" value={formatCnyYuan(qdcValuation?.circulating_market_cap)} />
-                  <Metric label="自算流通换手率" value={`${numberValue(qdcValuation?.circulating_turnover_pct, 2)}%`} />
-                  <Metric label="主力净流入（超大+大单）" value={`${formatCnyYuan(qdcMainflow?.main_net_amount)} (${numberValue(qdcMainflow?.main_net_ratio, 2)}%)`} />
-                </div>
-                <div className="metric-grid four">
-                  <Metric label="近5日主力净流入" value={`${formatCnyYuan(qdcMainflow?.main_net_amount_5d_sum)} (均 ${numberValue(qdcMainflow?.main_net_ratio_5d_avg, 2)}%)`} />
-                  <Metric label="财务报告期 / 公告日" value={`${textValue(qdcFinancial?.report_period, '-')} / ${textValue(qdcFinancial?.notice_date, '-')}`} />
-                  <Metric label="加权ROE / 毛利率 / 净利率" value={`${numberValue(qdcFinancial?.weighted_roe_pct, 2)}% / ${numberValue(qdcFinancial?.sales_gross_margin_pct, 2)}% / ${numberValue(qdcFinancial?.sales_net_margin_pct, 2)}%`} />
-                  <Metric label="营收同比 / 归母净利同比 / 负债率" value={`${numberValue(qdcFinancial?.total_operating_revenue_yoy_pct, 2)}% / ${numberValue(qdcFinancial?.parent_netprofit_yoy_pct, 2)}% / ${numberValue(qdcFinancial?.debt_to_assets_pct, 2)}%`} />
-                </div>
-                <div className="scope-inline-meta">
-                  <strong>交易约束与风险状态</strong>
-                  <span>{qdcRiskLabel(qdcRisk?.risk_status)}</span>
-                  <span>ST：{qdcRisk?.is_st ? '是' : '否'}</span>
-                  <span>停牌：{qdcRisk?.is_suspended ? '是' : '否'}</span>
-                  <span>涨停/跌停：{qdcRisk?.close_limit_up ? '涨停' : qdcRisk?.close_limit_down ? '跌停' : '否'}</span>
-                  {Array.isArray(qdcRisk?.risk_flags) && qdcRisk.risk_flags.length > 0 && (
-                    <small>风险标记：{(qdcRisk.risk_flags as string[]).join('、')}</small>
-                  )}
-                </div>
-              </article>
-            )}
             {!qdcDomains && (
               <FactEvidencePanel
                 stockCode={textValue(profile?.symbol, symbol)}
