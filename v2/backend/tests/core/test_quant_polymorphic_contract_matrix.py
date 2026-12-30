@@ -699,12 +699,12 @@ def test_ast_anti_silent_catch_and_architecture_invariants() -> None:
     ]
     assert hardcoded_2026 == [], f"Found hardcoded 2026*.parquet in: {hardcoded_2026}"
 
-    # Active /api/v2 routes = 396 (quant_studio = 102, sealed = 0)
+    # Active /api/v2 routes = 397 (quant_studio = 102, sealed = 0)
     app = create_app()
     v2_routes = [r for r in app.routes if getattr(r, "path", "").startswith("/api/v2")]
     qs_routes = [r for r in v2_routes if getattr(r, "path", "").startswith("/api/v2/quant")]
     sealed_routes = [r for r in v2_routes if "research-lab" in getattr(r, "path", "")]
-    assert len(v2_routes) == 396
+    assert len(v2_routes) == 397
     assert len(qs_routes) == 102
     assert len(sealed_routes) == 0
 

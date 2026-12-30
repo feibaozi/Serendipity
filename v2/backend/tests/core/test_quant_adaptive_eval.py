@@ -14,7 +14,7 @@ Covers:
 6. Curated portfolio complementarity radar (high_diversifier vs redundant_overlap, 20% blend deltas).
 7. Reverse strategy leaderboard (rank_strategies_on_regime) sorting & deduplication.
 8. Legacy backtest detail read-only enrichment (ensure_adaptive_eval_on_detail) & strategy_role/study_note.
-9. Route & schema guards: quant_studio = 102, active /api/v2 = 396, sealed = 0, core tables = 89, llm_calls = 0.
+9. Route & schema guards: quant_studio = 102, active /api/v2 = 397, sealed = 0, core tables = 89, llm_calls = 0.
 """
 from __future__ import annotations
 
@@ -488,7 +488,7 @@ def test_ae2_route_count_and_zero_ddl_guards() -> None:
     v2_routes = [r.path for r in app.routes if hasattr(r, "path") and r.path.startswith("/api/v2")]
     sealed = [p for p in v2_routes if "/research-lab/" in p or "/research-team/" in p]
     assert len(quant_api.router.routes) == 102
-    assert len(v2_routes) == 396
+    assert len(v2_routes) == 397
     assert len(sealed) == 0
 
     schema_path = Path(__file__).resolve().parents[3] / "db" / "schema_app_core.sql"

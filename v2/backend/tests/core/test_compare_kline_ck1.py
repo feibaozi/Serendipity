@@ -392,5 +392,5 @@ def test_ck1_catalog_request_defaults_and_route_conservation(monkeypatch: pytest
     app = create_app()
     v2_routes = [r for r in app.routes if getattr(r, "path", "").startswith("/api/v2")]
     sealed = [getattr(r, "path", "") for r in v2_routes if "/research-lab/" in getattr(r, "path", "") or "/research-team/" in getattr(r, "path", "")]
-    assert len(v2_routes) == 396
+    assert len(v2_routes) == 397
     assert len(sealed) == 0

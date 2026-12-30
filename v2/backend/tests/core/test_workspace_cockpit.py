@@ -331,7 +331,7 @@ def test_schema_table_count_and_routes_and_sealed_isolation(tmp_path: Path, monk
         if getattr(r, "path", "").startswith("/api/v2")
     }
     api_route_count = sum(1 for r in app.routes if getattr(r, "path", "").startswith("/api/v2"))
-    assert api_route_count == 396
+    assert api_route_count == 397
     expected_workspace = {
         ("/api/v2/workspace/command-strip", ("GET",)),
         ("/api/v2/workspace/market-pulse", ("GET",)),

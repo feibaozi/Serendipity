@@ -448,4 +448,4 @@ def test_qr1_active_routes_conserved_at_384() -> None:
     v2_routes = [
         r for r in app.routes if hasattr(r, "path") and str(r.path).startswith("/api/v2")
     ]
-    assert len(v2_routes) == 396
+    assert len(v2_routes) == 397

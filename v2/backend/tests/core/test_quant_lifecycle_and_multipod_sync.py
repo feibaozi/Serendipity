@@ -361,7 +361,7 @@ def test_lifecycle_routes_and_schema_conservation() -> None:
     v2_routes = [r for r in app.routes if getattr(r, "path", "").startswith("/api/v2")]
     sealed = [r for r in v2_routes if "research-lab" in getattr(r, "path", "")]
     assert len(quant_api.router.routes) == 102
-    assert len(v2_routes) == 396
+    assert len(v2_routes) == 397
     assert len(sealed) == 0
 
     schema_path = Path(__file__).resolve().parents[3] / "db" / "schema_app_core.sql"

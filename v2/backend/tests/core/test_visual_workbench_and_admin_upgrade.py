@@ -288,7 +288,7 @@ def test_a0_invariants_323_routes_84_tables_and_sealed_zero() -> None:
     app = create_app()
     v2_routes = [r.path for r in app.routes if hasattr(r, "path") and r.path.startswith("/api/v2")]
     sealed = [p for p in v2_routes if "/research-lab/" in p or "/research-team/" in p]
-    assert len(v2_routes) == 396
+    assert len(v2_routes) == 397
     assert len(sealed) == 0
 
     repo_root = Path(__file__).resolve().parents[4]

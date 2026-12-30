@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import hashlib
+import math
+import re
 import uuid
 from datetime import datetime, timezone
 from typing import Any
@@ -59,6 +61,288 @@ SUPPORTED_EXECUTION_CONSTRAINT_MODELS = {
 }
 REBALANCE_FREQUENCY_DEFAULT = "buy_and_hold"
 SUPPORTED_REBALANCE_FREQUENCIES = {"buy_and_hold", "weekly", "monthly"}
+WEIGHT_MODE_DEFAULT = "equal"
+SUPPORTED_WEIGHT_MODES = {"equal", "custom", "market_cap"}
+_CODE6_RE = re.compile(r"(\d{6})")
+
+
+def _extract_code6(raw: Any) -> str:
+    text = str(raw or "").strip().upper()
+    m = _CODE6_RE.search(text)
+    return m.group(1) if m else text
+
+
+def _resolve_member_weights(
+    members: list[dict[str, Any]],
+    *,
+    weight_mode: str,
+    custom_weights: dict[str, float] | None,
+    entry_date: str,
+    use_qdc: bool,
+) -> tuple[dict[str, float], dict[str, Any]]:
+    """Resolve normalized target weights summing to 1.0 under equal / custom / market_cap modes.
+
+    Follows ADR-02: if circulating_market_cap is missing for any member under
+    ``market_cap`` mode (or market DB is unavailable), falls back to equal weight
+    and explicitly records the fallback in metadata/provenance.
+    """
+    codes = [str(m["stock_code"]) for m in members]
+    if not codes:
+        return {}, {
+            "requested_weight_mode": weight_mode,
+            "effective_weight_mode": "equal",
+            "fallback_to_equal": False,
+            "fallback_reason": None,
+            "missing_market_cap_symbols": [],
+        }
+
+    equal_w = 1.0 / len(codes)
+    equal_map = {c: equal_w for c in codes}
+
+    if weight_mode == "equal":
+        return equal_map, {
+            "requested_weight_mode": "equal",
+            "effective_weight_mode": "equal",
+            "fallback_to_equal": False,
+            "fallback_reason": None,
+            "missing_market_cap_symbols": [],
+        }
+
+    if weight_mode == "custom":
+        raw_map = custom_weights or {}
+        lookup: dict[str, float] = {}
+        for k, v in raw_map.items():
+            try:
+                fv = float(v)
+            except (TypeError, ValueError):
+                continue
+            if not math.isfinite(fv) or fv <= 0.0:
+                continue
+            lookup[str(k).strip().upper()] = fv
+            lookup[_extract_code6(k)] = fv
+
+        matched: dict[str, float] = {}
+        for c in codes:
+            val = lookup.get(c.strip().upper())
+            if val is None:
+                val = lookup.get(_extract_code6(c))
+            if val is not None and val > 0.0:
+                matched[c] = val
+
+        total_w = sum(matched.values())
+        if total_w <= 0.0:
+            return equal_map, {
+                "requested_weight_mode": "custom",
+                "effective_weight_mode": "equal",
+                "fallback_to_equal": True,
+                "fallback_reason": "no_positive_custom_weights_matched",
+                "missing_market_cap_symbols": [],
+            }
+        normalized = {c: (matched.get(c, 0.0) / total_w) for c in codes}
+        return normalized, {
+            "requested_weight_mode": "custom",
+            "effective_weight_mode": "custom",
+            "fallback_to_equal": False,
+            "fallback_reason": None,
+            "matched_symbol_count": len(matched),
+            "zero_weight_symbols": [c for c in codes if normalized[c] <= 0.0],
+            "missing_market_cap_symbols": [],
+        }
+
+    # weight_mode == "market_cap"
+    market_db = get_market_db_path(configured_only=True) if use_qdc else None
+    if market_db is None or not market_db.is_file():
+        return equal_map, {
+            "requested_weight_mode": "market_cap",
+            "effective_weight_mode": "equal",
+            "fallback_to_equal": True,
+            "fallback_reason": "qdc_market_store_unavailable_adr02",
+            "missing_market_cap_symbols": list(codes),
+        }
+
+    from app.platform_data.market_store import connect_ro
+
+    codes6 = [_extract_code6(c) for c in codes]
+    unique_c6 = sorted(set(codes6))
+    cap_by_code6: dict[str, float] = {}
+    conn = connect_ro(market_db)
+    try:
+        ph = ",".join("?" for _ in unique_c6)
+        id_rows = conn.execute(
+            f"""
+            SELECT instrument_id, code6
+            FROM instrument_identity
+            WHERE code6 IN ({ph}) AND is_a_share = 1
+            ORDER BY publication_id DESC
+            """,
+            unique_c6,
+        ).fetchall()
+        c6_to_iid: dict[str, str] = {}
+        for r in id_rows:
+            c6 = str(r["code6"])
+            if c6 not in c6_to_iid:
+                c6_to_iid[c6] = str(r["instrument_id"])
+        iids = list(c6_to_iid.values())
+        if iids:
+            iph = ",".join("?" for _ in iids)
+            val_rows = conn.execute(
+                f"""
+                SELECT v.instrument_id, v.circulating_market_cap
+                FROM stock_valuation_daily v
+                INNER JOIN (
+                    SELECT instrument_id, MAX(trade_day) AS max_day
+                    FROM stock_valuation_daily
+                    WHERE instrument_id IN ({iph})
+                      AND trade_day <= ?
+                      AND circulating_market_cap IS NOT NULL
+                      AND circulating_market_cap > 0
+                    GROUP BY instrument_id
+                ) latest ON v.instrument_id = latest.instrument_id AND v.trade_day = latest.max_day
+                ORDER BY v.publication_id DESC
+                """,
+                [*iids, entry_date[:10]],
+            ).fetchall()
+            iid_to_cap: dict[str, float] = {}
+            for r in val_rows:
+                iid = str(r["instrument_id"])
+                if iid not in iid_to_cap and r["circulating_market_cap"] is not None:
+                    cap_val = float(r["circulating_market_cap"])
+                    if math.isfinite(cap_val) and cap_val > 0.0:
+                        iid_to_cap[iid] = cap_val
+            for c6, iid in c6_to_iid.items():
+                if iid in iid_to_cap:
+                    cap_by_code6[c6] = iid_to_cap[iid]
+    finally:
+        conn.close()
+
+    missing = [c for c in codes if _extract_code6(c) not in cap_by_code6]
+    if missing:
+        return equal_map, {
+            "requested_weight_mode": "market_cap",
+            "effective_weight_mode": "equal",
+            "fallback_to_equal": True,
+            "fallback_reason": "missing_circulating_market_cap_adr02",
+            "missing_market_cap_symbols": missing,
+        }
+
+    total_cap = sum(cap_by_code6[_extract_code6(c)] for c in codes)
+    if total_cap <= 0.0:
+        return equal_map, {
+            "requested_weight_mode": "market_cap",
+            "effective_weight_mode": "equal",
+            "fallback_to_equal": True,
+            "fallback_reason": "non_positive_total_market_cap_adr02",
+            "missing_market_cap_symbols": list(codes),
+        }
+
+    normalized = {c: cap_by_code6[_extract_code6(c)] / total_cap for c in codes}
+    return normalized, {
+        "requested_weight_mode": "market_cap",
+        "effective_weight_mode": "market_cap",
+        "fallback_to_equal": False,
+        "fallback_reason": None,
+        "missing_market_cap_symbols": [],
+        "as_of_entry_date": entry_date[:10],
+        "source": "qdc_market.sqlite:stock_valuation_daily.circulating_market_cap",
+    }
+
+
+def _compute_stock_max_drawdown_pct(
+    stock_code: str,
+    entry_date: str | None,
+    entry_price: float | None,
+    open_dates: list[str],
+    prices: dict[tuple[str, str], dict[str, Any]],
+) -> float | None:
+    """Compute a single stock's peak-to-trough max drawdown % (<= 0.0) over its holding window."""
+    if not entry_date or entry_price is None or entry_price <= 0.0 or not open_dates:
+        return None
+    peak = float(entry_price)
+    last_close = float(entry_price)
+    min_dd = 0.0
+    for td in open_dates:
+        if td < entry_date:
+            continue
+        row = prices.get((stock_code, td))
+        close_val = row.get("close") if row else None
+        if close_val is not None:
+            try:
+                cv = float(close_val)
+                if math.isfinite(cv) and cv > 0.0:
+                    last_close = cv
+            except (TypeError, ValueError):
+                pass
+        if last_close > peak:
+            peak = last_close
+        if peak > 0.0:
+            dd = (last_close / peak - 1.0) * 100.0
+            if dd < min_dd:
+                min_dd = dd
+    return round(min_dd, 4)
+
+
+def _enrich_positions_and_summary_contributions(
+    positions: list[dict[str, Any]],
+    summary: dict[str, Any],
+    *,
+    open_dates: list[str],
+    prices: dict[tuple[str, str], dict[str, Any]],
+    benchmark_return_pct: float | None,
+    weight_mode: str,
+    weight_resolution: dict[str, Any],
+) -> None:
+    """Attach per-stock contribution_pct, stock_max_drawdown_pct, excess_vs_benchmark_pct to positions & summary."""
+    contributions: list[dict[str, Any]] = []
+    for pos in positions:
+        code = str(pos.get("stock_code") or "")
+        weight = float(pos.get("weight") or 0.0)
+        ret_pct = float(pos.get("return_pct") or 0.0)
+        contrib_pct = round(weight * ret_pct, 4)
+        stock_mdd = _compute_stock_max_drawdown_pct(
+            code,
+            str(pos.get("actual_entry_date") or "") or None,
+            float(pos["entry_price"]) if pos.get("entry_price") is not None else None,
+            open_dates,
+            prices,
+        )
+        excess_pct = (
+            round(ret_pct - float(benchmark_return_pct), 4)
+            if benchmark_return_pct is not None and math.isfinite(float(benchmark_return_pct))
+            else None
+        )
+        pos["contribution_pct"] = contrib_pct
+        pos["stock_max_drawdown_pct"] = stock_mdd
+        pos["excess_vs_benchmark_pct"] = excess_pct
+        contributions.append(
+            {
+                "stock_code": code,
+                "canonical_name": pos.get("canonical_name"),
+                "weight": round(weight, 6),
+                "return_pct": round(ret_pct, 4),
+                "contribution_pct": contrib_pct,
+                "stock_max_drawdown_pct": stock_mdd,
+                "excess_vs_benchmark_pct": excess_pct,
+                "actual_entry_date": pos.get("actual_entry_date"),
+                "actual_exit_date": pos.get("actual_exit_date"),
+                "is_stale_mark": int(pos.get("is_stale_mark") or 0),
+            }
+        )
+
+    contributions.sort(key=lambda item: float(item["contribution_pct"]), reverse=True)
+    positive_count = sum(1 for item in contributions if float(item["return_pct"]) > 0.0)
+    total_count = len(contributions)
+
+    summary["weight_mode"] = weight_mode
+    summary["effective_weight_mode"] = weight_resolution.get("effective_weight_mode", "equal")
+    summary["weight_resolution"] = weight_resolution
+    summary["stock_contributions"] = contributions
+    summary["top_contributor"] = contributions[0] if contributions else None
+    summary["worst_detractor"] = contributions[-1] if contributions else None
+    summary["positive_stock_count"] = positive_count
+    summary["total_stock_count"] = total_count
+    summary["stock_win_rate_pct"] = (
+        round(positive_count / total_count * 100.0, 2) if total_count > 0 else None
+    )
 
 
 def _now() -> str:
@@ -516,16 +800,18 @@ def _build_zero_valuation(
     members: list[dict[str, Any]],
     open_dates: list[str],
     prices: dict[tuple[str, str], dict[str, Any]],
+    *,
+    member_weights: dict[str, float] | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
     """Build V1 delayed-entry positions and a daily carry-forward curve."""
 
     if not members or not open_dates:
         return [], [], {"initial_capital": 1.0, "final_portfolio_value": 1.0}
-    target_weight = 1.0 / len(members)
+    default_weight = 1.0 / len(members)
     state: dict[str, dict[str, Any]] = {
         str(member["stock_code"]): {
             "member": member,
-            "target_weight": target_weight,
+            "target_weight": float(member_weights.get(str(member["stock_code"]), default_weight)) if member_weights else default_weight,
             "actual_entry_date": None,
             "entry_close": None,
             "entry_source_id": None,
@@ -675,6 +961,7 @@ def _build_simple_bps_valuation(
     buy_cost_bps: float,
     sell_cost_bps: float,
     slippage_bps: float,
+    member_weights: dict[str, float] | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
     """Build a transparent normalized basket with configurable BPS frictions.
 
@@ -696,11 +983,11 @@ def _build_simple_bps_valuation(
     buy_rate = float(buy_cost_bps) / 10000.0
     sell_rate = float(sell_cost_bps) / 10000.0
     slippage_rate = float(slippage_bps) / 10000.0
-    target_weight = 1.0 / len(members)
+    default_weight = 1.0 / len(members)
     state: dict[str, dict[str, Any]] = {
         str(member["stock_code"]): {
             "member": member,
-            "target_weight": target_weight,
+            "target_weight": float(member_weights.get(str(member["stock_code"]), default_weight)) if member_weights else default_weight,
             "actual_entry_date": None,
             "raw_entry_price": None,
             "execution_entry_price": None,
@@ -816,7 +1103,11 @@ def _build_simple_bps_valuation(
             net_exit_value = gross_exit_value - exit_slippage_value - exit_fee_value
         raw_entry_price = float(item["raw_entry_price"])
         gross_return_pct = (raw_exit_price / raw_entry_price - 1.0) * 100.0
-        net_return_pct = (net_exit_value / item["target_weight"] - 1.0) * 100.0
+        net_return_pct = (
+            (net_exit_value / item["target_weight"] - 1.0) * 100.0
+            if item["target_weight"] > 1e-12
+            else gross_return_pct
+        )
         gross_final_value += item["target_weight"] * raw_exit_price / raw_entry_price
         net_final_value += net_exit_value
         exit_fee_total += exit_fee_value
@@ -927,8 +1218,9 @@ def _build_rebalanced_valuation(
     enforce_v2_constraints: bool = False,
     qdc_limit_status: dict[tuple[str, str], dict[str, Any]] | None = None,
     qdc_suspensions: dict[tuple[str, str], bool] | None = None,
+    member_weights: dict[str, float] | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
-    """Equal-weight periodic rebalancing valuation with real A-share limit/suspension blocking."""
+    """Target-weight periodic rebalancing valuation with real A-share limit/suspension blocking."""
     limit_map = qdc_limit_status or {}
     susp_map = qdc_suspensions or {}
     rebalance_dates = _select_rebalance_dates(open_dates, rebalance_frequency)
@@ -936,11 +1228,11 @@ def _build_rebalanced_valuation(
     sell_rate = float(sell_cost_bps) / 10000.0 if cost_model == SIMPLE_BPS_COST_MODEL else 0.0
     slip_rate = float(slippage_bps) / 10000.0 if cost_model == SIMPLE_BPS_COST_MODEL else 0.0
 
-    weight = 1.0 / len(members)
+    default_weight = 1.0 / len(members)
     state: dict[str, dict[str, Any]] = {
         str(m["stock_code"]): {
             "member": m,
-            "target_weight": weight,
+            "target_weight": float(member_weights.get(str(m["stock_code"]), default_weight)) if member_weights else default_weight,
             "units": 0.0,
             "actual_entry_date": None,
             "raw_entry_price": None,
@@ -984,7 +1276,7 @@ def _build_rebalanced_valuation(
                         "reason": "suspended" if is_susp else "limit_up",
                     })
                     continue
-            alloc = min(cash, weight)
+            alloc = min(cash, float(item["target_weight"]))
             if alloc <= 1e-12:
                 continue
             raw_open = float(row["open"])
@@ -1017,12 +1309,20 @@ def _build_rebalanced_valuation(
                     )
                     open_marks[c] = float(px) if px is not None else float(state[c]["raw_entry_price"] or 1.0)
                 total_nav_open = cash + sum(state[c]["units"] * open_marks[c] for c in active_codes)
-                target_val = total_nav_open / len(active_codes)
+                active_weight_sum = sum(float(state[c]["target_weight"]) for c in active_codes)
+                target_vals: dict[str, float] = {
+                    c: (
+                        total_nav_open * float(state[c]["target_weight"]) / active_weight_sum
+                        if active_weight_sum > 1e-12
+                        else total_nav_open / len(active_codes)
+                    )
+                    for c in active_codes
+                }
 
                 # Pass A: Sells first to free cash
                 for c in active_codes:
                     cur_val = state[c]["units"] * open_marks[c]
-                    diff = cur_val - target_val
+                    diff = cur_val - target_vals[c]
                     if diff <= 1e-6:
                         continue
                     row = prices.get((c, trade_date))
@@ -1057,7 +1357,7 @@ def _build_rebalanced_valuation(
                 buy_needs: list[tuple[str, float]] = []
                 for c in active_codes:
                     cur_val = state[c]["units"] * open_marks[c]
-                    need = target_val - cur_val
+                    need = target_vals[c] - cur_val
                     if need > 1e-6:
                         buy_needs.append((c, need))
                 total_need = sum(n for _, n in buy_needs)
@@ -1252,11 +1552,12 @@ def _build_v1_valuation(
     buy_cost_bps: float = 0.0,
     sell_cost_bps: float = 0.0,
     slippage_bps: float = 0.0,
+    member_weights: dict[str, float] | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
     if cost_model == COST_MODEL:
         if any(float(value) != 0.0 for value in (buy_cost_bps, sell_cost_bps, slippage_bps)):
             raise ValueError("zero cost model requires all BPS parameters to be 0")
-        return _build_zero_valuation(members, open_dates, prices)
+        return _build_zero_valuation(members, open_dates, prices, member_weights=member_weights)
     if cost_model == SIMPLE_BPS_COST_MODEL:
         return _build_simple_bps_valuation(
             members,
@@ -1265,6 +1566,7 @@ def _build_v1_valuation(
             buy_cost_bps=buy_cost_bps,
             sell_cost_bps=sell_cost_bps,
             slippage_bps=slippage_bps,
+            member_weights=member_weights,
         )
     raise ValueError(f"Unsupported cost_model: {cost_model}")
 
@@ -1285,6 +1587,8 @@ def execute_static_backtest(
     benchmark_code: str | None = None,
     symbols: list[str] | None = None,
     rebalance_frequency: str = REBALANCE_FREQUENCY_DEFAULT,
+    weight_mode: str = WEIGHT_MODE_DEFAULT,
+    custom_weights: dict[str, float] | None = None,
 ) -> dict[str, Any]:
     """Run one V1 static basket and persist an auditable result.
 
@@ -1340,6 +1644,13 @@ def execute_static_backtest(
             "ok": False,
             "data": None,
             "error": f"Unsupported rebalance_frequency: {effective_rebalance}",
+        }
+    effective_weight_mode = (weight_mode or WEIGHT_MODE_DEFAULT).strip().lower()
+    if effective_weight_mode not in SUPPORTED_WEIGHT_MODES:
+        return {
+            "ok": False,
+            "data": None,
+            "error": f"Unsupported weight_mode: {effective_weight_mode}",
         }
     readiness = get_backtest_readiness(
         universe_snapshot_id,
@@ -1408,6 +1719,14 @@ def execute_static_backtest(
     if not members:
         return {"ok": False, "data": None, "error": "Executable basket is empty"}
 
+    member_weights, weight_resolution = _resolve_member_weights(
+        members,
+        weight_mode=effective_weight_mode,
+        custom_weights=custom_weights,
+        entry_date=start,
+        use_qdc=use_qdc,
+    )
+
     if effective_rebalance == REBALANCE_FREQUENCY_DEFAULT:
         positions, curve, summary = _build_v1_valuation(
             members,
@@ -1417,6 +1736,7 @@ def execute_static_backtest(
             buy_cost_bps=buy_cost_bps,
             sell_cost_bps=sell_cost_bps,
             slippage_bps=slippage_bps,
+            member_weights=member_weights,
         )
         summary["rebalance_frequency"] = REBALANCE_FREQUENCY_DEFAULT
     else:
@@ -1432,6 +1752,13 @@ def execute_static_backtest(
             enforce_v2_constraints=(effective_constraint_model == A_SHARE_FACT_CHECK_V2_CONSTRAINT_MODEL),
             qdc_limit_status=qdc_limit_status,
             qdc_suspensions=qdc_suspensions,
+            member_weights=member_weights,
+        )
+    if weight_resolution.get("effective_weight_mode") != "equal":
+        summary["weighting"] = (
+            f"{weight_resolution['effective_weight_mode']}_weight_fixed_target"
+            if effective_rebalance == REBALANCE_FREQUENCY_DEFAULT
+            else f"{weight_resolution['effective_weight_mode']}_weight_{effective_rebalance}"
         )
     positions, curve, constraint_summary = _apply_execution_constraints(
         positions,
@@ -1494,6 +1821,30 @@ def execute_static_backtest(
         benchmark_curve=benchmark_records,
         benchmark_metadata=benchmark_coverage,
     )
+    bm_ret_metric = (analytics.get("metrics") or {}).get("benchmark", {}).get("benchmark_cumulative_return_pct")
+    bm_return_val = (
+        float(bm_ret_metric["value"])
+        if isinstance(bm_ret_metric, dict) and bm_ret_metric.get("value") is not None
+        else None
+    )
+    _enrich_positions_and_summary_contributions(
+        positions,
+        summary,
+        open_dates=open_dates,
+        prices=prices,
+        benchmark_return_pct=bm_return_val,
+        weight_mode=effective_weight_mode,
+        weight_resolution=weight_resolution,
+    )
+    mdd_metric = (analytics.get("metrics") or {}).get("risk", {}).get("max_drawdown_pct")
+    if isinstance(mdd_metric, dict) and mdd_metric.get("value") is not None:
+        summary["max_drawdown_pct"] = float(mdd_metric["value"])
+    if bm_return_val is not None:
+        summary["benchmark_return_pct"] = round(bm_return_val, 4)
+        summary["excess_return_pct"] = round(
+            float(summary.get("net_return_pct", summary.get("gross_return_pct", 0.0))) - bm_return_val,
+            4,
+        )
     equity_hash = hashlib.sha256(
         json.dumps(curve, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
     ).hexdigest()
@@ -1510,6 +1861,8 @@ def execute_static_backtest(
         "symbols": list(symbols) if symbols else None,
         "entry_policy": ENTRY_POLICY,
         "weight_policy": WEIGHT_POLICY,
+        "weight_mode": effective_weight_mode,
+        "weight_resolution": weight_resolution,
         "valuation_policy": valuation_policy,
         "resume_execution_policy": RESUME_EXECUTION_POLICY,
         "end_date_policy": END_DATE_POLICY,
@@ -1579,6 +1932,8 @@ def execute_static_backtest(
                     "pricing_mode": effective_pricing_mode,
                     "benchmark_code": benchmark_coverage.get("benchmark_code") or effective_benchmark,
                     "symbols": list(symbols) if symbols else None,
+                    "weight_mode": effective_weight_mode,
+                    "custom_weights": custom_weights,
                     "cost_model": cost_model,
                     "cost_parameters": provenance["cost_parameters"],
                     "execution_constraint_model": effective_constraint_model,
@@ -1721,10 +2076,24 @@ def get_static_backtest(run_id: str) -> dict[str, Any] | None:
     result = dict(run)
     for field, target in (("input_json", "input"), ("summary_json", "summary"), ("provenance_json", "provenance")):
         result[target] = json.loads(result.pop(field) or "{}")
+    contrib_by_code = {
+        str(c.get("stock_code") or ""): c
+        for c in (result.get("summary") or {}).get("stock_contributions") or []
+        if isinstance(c, dict)
+    }
     result["positions"] = [
         {
             **dict(row),
             "source_ids": json.loads(row["source_ids_json"] or "[]"),
+            **(
+                {
+                    "contribution_pct": contrib_by_code[str(row["stock_code"])].get("contribution_pct"),
+                    "stock_max_drawdown_pct": contrib_by_code[str(row["stock_code"])].get("stock_max_drawdown_pct"),
+                    "excess_vs_benchmark_pct": contrib_by_code[str(row["stock_code"])].get("excess_vs_benchmark_pct"),
+                }
+                if str(row["stock_code"]) in contrib_by_code
+                else {}
+            ),
         }
         for row in positions
     ]

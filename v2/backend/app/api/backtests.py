@@ -6,6 +6,7 @@ from fastapi import APIRouter, BackgroundTasks, Query
 from pydantic import BaseModel, Field
 
 from app.backtests.basket_resolver import resolve_backtest_basket
+from app.backtests.hypothesis_review import get_hypothesis_review
 from app.backtests.readiness import get_backtest_readiness
 from app.backtests.benchmark import (
     DEFAULT_BENCHMARK_CODE,
@@ -83,14 +84,18 @@ class StaticBacktestRequest(BaseModel):
     benchmark_code: str | None = Field(default=None, max_length=40)
     symbols: list[str] | None = Field(default=None)
     rebalance_frequency: Literal["buy_and_hold", "weekly", "monthly"] = "buy_and_hold"
+    weight_mode: Literal["equal", "custom", "market_cap"] = "equal"
+    custom_weights: dict[str, float] | None = Field(default=None)
 
 
 class ResolveBasketRequest(BaseModel):
-    source_type: Literal["eastmoney_board", "domain_theme"]
+    source_type: Literal["eastmoney_board", "domain_theme", "watchlist_group", "research_event"]
     entry_date: str | None = Field(default=None, max_length=20)
     board_code: str | None = Field(default=None, max_length=40)
     domain_id: str | None = Field(default=None, max_length=80)
     theme_id: str | None = Field(default=None, max_length=120)
+    watchlist_group: str | None = Field(default=None, max_length=80)
+    research_event_id: str | None = Field(default=None, max_length=120)
     exclude_st: bool = True
     pe_ttm_max: float | None = Field(default=None, gt=0)
     roe_min: float | None = None
@@ -340,9 +345,27 @@ def backtest_daily_bulk_backfill_retry(
     return BacktestResponse(ok=True, data=job, error=None)
 
 
+@router.get("/hypothesis-review", response_model=BacktestResponse)
+def backtest_hypothesis_review(
+    benchmark_code: str = Query(default=DEFAULT_BENCHMARK_CODE, max_length=40),
+    limit: int = Query(default=100, ge=1, le=500),
+    domain_id: str | None = Query(default=None, max_length=80),
+) -> BacktestResponse:
+    """Strictly read-only T+5 / T+20 / T+60 realization review for historical research hypotheses."""
+    try:
+        data = get_hypothesis_review(
+            benchmark_code=benchmark_code,
+            limit=limit,
+            domain_id=domain_id,
+        )
+    except ValueError as exc:
+        return BacktestResponse(ok=False, data=None, error=str(exc))
+    return BacktestResponse(ok=True, data=data, error=None)
+
+
 @router.post("/resolve-basket", response_model=BacktestResponse)
 def backtest_resolve_basket(request: ResolveBasketRequest) -> BacktestResponse:
-    """Read-only basket resolver from Eastmoney board or domain theme with optional QDC rule filters."""
+    """Read-only basket resolver from Eastmoney board, domain theme, watchlist group, or research event."""
     try:
         data = resolve_backtest_basket(**request.model_dump())
     except (FileNotFoundError, ValueError) as exc:

@@ -5,10 +5,11 @@ zero future data leakage (all queries bounded by <= entry_date).
 """
 from __future__ import annotations
 
+import json
 import re
 from typing import Any, Literal
 
-from app.db.connection import get_market_db_path
+from app.db.connection import get_conn, get_market_db_path
 from app.domains.catalog import load_domain_config
 from app.platform_data.market_store import connect_ro
 
@@ -163,13 +164,32 @@ def _collect_domain_stock_exposures(
     return codes, exposures
 
 
+def _resolve_suggested_entry_date(conn: Any, effective_date: str, lookback_trade_days: int = 20) -> str:
+    """Pick an open trade day ~N trading days prior to effective_date for quick scenario runs."""
+    rows = conn.execute(
+        """
+        SELECT DISTINCT trade_day
+        FROM trade_calendar
+        WHERE exchange = 'SSE' AND is_open = 1 AND trade_day <= ?
+        ORDER BY trade_day DESC
+        LIMIT ?
+        """,
+        (effective_date, max(1, int(lookback_trade_days) + 1)),
+    ).fetchall()
+    if rows:
+        return str(rows[-1]["trade_day"])
+    return effective_date
+
+
 def resolve_backtest_basket(
     *,
-    source_type: Literal["eastmoney_board", "domain_theme"],
+    source_type: Literal["eastmoney_board", "domain_theme", "watchlist_group", "research_event"],
     entry_date: str | None = None,
     board_code: str | None = None,
     domain_id: str | None = None,
     theme_id: str | None = None,
+    watchlist_group: str | None = None,
+    research_event_id: str | None = None,
     exclude_st: bool = True,
     pe_ttm_max: float | None = None,
     roe_min: float | None = None,
@@ -177,7 +197,7 @@ def resolve_backtest_basket(
     min_exposure_weight: float | None = None,
     max_symbols: int = 30,
 ) -> dict[str, Any]:
-    """Resolve an auditable A-share backtest basket strictly from qdc_market.sqlite as of <= entry_date."""
+    """Resolve an auditable A-share backtest basket strictly read-only as of <= entry_date."""
     if min_exposure_weight is not None:
         threshold_val = float(min_exposure_weight)
         if threshold_val < 0.0 or threshold_val > 1.0:
@@ -189,20 +209,158 @@ def resolve_backtest_basket(
     if market_db is None or not market_db.is_file():
         raise ValueError("qdc_market.sqlite is not configured or unavailable")
 
+    watchlist_meta_by_code: dict[str, dict[str, Any]] = {}
+    event_meta_by_code: dict[str, dict[str, Any]] = {}
+    event_weights_by_code: dict[str, float] = {}
+    event_title: str | None = None
+    event_user_note: str | None = None
+    event_entry_date: str | None = None
+
+    candidate_codes6: list[str] = []
+    exposure_map: dict[str, dict[str, Any]] = {}
+    source_meta: dict[str, Any] = {}
+
+    if source_type == "watchlist_group":
+        app_conn = get_conn()
+        try:
+            group_filter = (watchlist_group or "").strip()
+            if group_filter and group_filter.lower() not in {"all", "全部"}:
+                w_rows = app_conn.execute(
+                    """
+                    SELECT item_id, group_name, stock_code, stock_name, note, pinned, sort_order
+                    FROM user_watchlist_item_v1
+                    WHERE group_name = ?
+                    ORDER BY pinned DESC, sort_order ASC, updated_at DESC
+                    """,
+                    (group_filter,),
+                ).fetchall()
+            else:
+                w_rows = app_conn.execute(
+                    """
+                    SELECT item_id, group_name, stock_code, stock_name, note, pinned, sort_order
+                    FROM user_watchlist_item_v1
+                    ORDER BY pinned DESC, sort_order ASC, updated_at DESC
+                    """
+                ).fetchall()
+        finally:
+            app_conn.close()
+        for r in w_rows:
+            c6 = _extract_code6(str(r["stock_code"] or ""))
+            if not c6 or c6 in watchlist_meta_by_code:
+                continue
+            candidate_codes6.append(c6)
+            watchlist_meta_by_code[c6] = {
+                "stock_code": c6,
+                "stock_name": str(r["stock_name"] or c6),
+                "group_name": str(r["group_name"] or "默认分组"),
+                "note": str(r["note"] or ""),
+            }
+        source_meta = {
+            "watchlist_group": group_filter or "全部",
+            "item_count": len(candidate_codes6),
+        }
+    elif source_type == "research_event":
+        eid = str(research_event_id or "").strip()
+        if not eid:
+            raise ValueError("research_event_id is required when source_type='research_event'")
+        app_conn = get_conn()
+        try:
+            ev = app_conn.execute(
+                """
+                SELECT research_event_id, event_time, event_type, domain_id, theme_id,
+                       user_note, status, metadata_json
+                FROM research_event_v2
+                WHERE research_event_id = ?
+                """,
+                (eid,),
+            ).fetchone()
+            if ev is None:
+                raise ValueError(f"Research event not found: {eid}")
+            b_rows = app_conn.execute(
+                """
+                SELECT stock_code, stock_name, weight, entry_trade_date, entry_price
+                FROM research_basket_v2
+                WHERE research_event_id = ?
+                ORDER BY weight DESC, stock_code ASC
+                """,
+                (eid,),
+            ).fetchall()
+        finally:
+            app_conn.close()
+
+        meta_obj: dict[str, Any] = {}
+        try:
+            parsed = json.loads(ev["metadata_json"] or "{}")
+            if isinstance(parsed, dict):
+                meta_obj = parsed
+        except (TypeError, ValueError):
+            meta_obj = {}
+
+        event_title = str(
+            meta_obj.get("title")
+            or meta_obj.get("theme_name")
+            or ev["theme_id"]
+            or ev["event_type"]
+            or eid
+        )
+        event_user_note = str(ev["user_note"] or "")
+        raw_weights: dict[str, float] = {}
+        for r in b_rows:
+            c6 = _extract_code6(str(r["stock_code"] or ""))
+            if not c6 or c6 in event_meta_by_code:
+                continue
+            candidate_codes6.append(c6)
+            etd = str(r["entry_trade_date"] or "").strip()[:10]
+            if etd and not event_entry_date:
+                event_entry_date = etd
+            w_val = float(r["weight"]) if r["weight"] is not None else 0.0
+            if w_val > 0.0:
+                raw_weights[c6] = w_val
+            event_meta_by_code[c6] = {
+                "stock_code": c6,
+                "stock_name": str(r["stock_name"] or c6),
+                "weight": w_val,
+                "entry_trade_date": etd or None,
+                "entry_price": float(r["entry_price"]) if r["entry_price"] is not None else None,
+            }
+        if not event_entry_date:
+            event_entry_date = str(ev["event_time"] or "").strip()[:10] or None
+
+        total_w = sum(raw_weights.values())
+        if total_w > 0.0:
+            event_weights_by_code = {c6: round(w / total_w, 6) for c6, w in raw_weights.items()}
+        elif candidate_codes6:
+            eq = round(1.0 / len(candidate_codes6), 6)
+            event_weights_by_code = {c6: eq for c6 in candidate_codes6}
+
+        source_meta = {
+            "research_event_id": eid,
+            "title": event_title,
+            "user_note": event_user_note,
+            "domain_id": ev["domain_id"],
+            "theme_id": ev["theme_id"],
+            "event_type": ev["event_type"],
+            "event_entry_date": event_entry_date,
+        }
+
     conn = connect_ro(market_db)
     try:
         # Resolve effective entry_date if omitted
-        if not entry_date:
+        if entry_date:
+            effective_date = str(entry_date).strip()[:10]
+        elif event_entry_date:
+            effective_date = event_entry_date
+        else:
             row = conn.execute("SELECT MAX(trade_day) FROM stock_daily").fetchone()
             effective_date = str(row[0]) if row and row[0] else ""
-        else:
-            effective_date = str(entry_date).strip()[:10]
         if not effective_date:
             raise ValueError("Unable to determine effective entry_date from qdc_market.sqlite")
 
-        candidate_codes6: list[str] = []
-        exposure_map: dict[str, dict[str, Any]] = {}
-        source_meta: dict[str, Any] = {}
+        suggested_entry_date = (
+            event_entry_date
+            if source_type == "research_event" and event_entry_date
+            else _resolve_suggested_entry_date(conn, effective_date, lookback_trade_days=20)
+        )
 
         if source_type == "eastmoney_board":
             norm_board = _normalize_board_code(board_code or "")
@@ -254,15 +412,20 @@ def resolve_backtest_basket(
                 "theme_id": theme_id,
                 "min_exposure_weight": threshold_val,
             }
-        else:
+        elif source_type not in {"watchlist_group", "research_event"}:
             raise ValueError(f"Unsupported source_type: {source_type}")
 
         if not candidate_codes6:
             return {
                 "source_type": source_type,
                 "entry_date": effective_date,
+                "suggested_entry_date": suggested_entry_date,
                 "source_meta": source_meta,
                 "symbols": [],
+                "weights": event_weights_by_code or None,
+                "title": event_title,
+                "user_note": event_user_note,
+                "items": [],
                 "selected_count": 0,
                 "candidate_count": 0,
                 "excluded_count": 0,
@@ -443,10 +606,11 @@ def resolve_backtest_basket(
         if source_type == "domain_theme" and threshold_val is not None:
             if exp_weight is None or float(exp_weight) < threshold_val:
                 reasons.append("exposure_weight_filtered")
-        if exclude_st and is_st:
-            reasons.append("st_excluded")
-        if daily.get("close") is None:
-            reasons.append("no_daily_price")
+        if source_type in {"eastmoney_board", "domain_theme"}:
+            if exclude_st and is_st:
+                reasons.append("st_excluded")
+            if daily.get("close") is None:
+                reasons.append("no_daily_price")
         if pe_ttm_max is not None:
             pe = val.get("pe_ttm")
             if pe is None or pe <= 0 or pe > float(pe_ttm_max):
@@ -460,8 +624,11 @@ def resolve_backtest_basket(
             if mnr is None or mnr < float(main_net_ratio_min):
                 reasons.append("mainflow_filtered")
 
+        wl_meta = watchlist_meta_by_code.get(c6)
+        ev_meta = event_meta_by_code.get(c6)
         record = {
             "stock_code": c6,
+            "stock_name": (wl_meta or ev_meta or {}).get("stock_name") or name,
             "instrument_id": iid,
             "name": name,
             "is_st": is_st,
@@ -473,25 +640,45 @@ def resolve_backtest_basket(
             "main_net_ratio": mf.get("main_net_ratio"),
             "exposure_weight": exp_weight,
             "exposure_tier": exp_tier,
+            "group_name": wl_meta.get("group_name") if wl_meta else None,
+            "note": wl_meta.get("note") if wl_meta else None,
+            "weight": event_weights_by_code.get(c6) if source_type == "research_event" else None,
         }
         if reasons:
             excluded_items.append({**record, "reasons": reasons})
         else:
             selected_items.append(record)
 
-    # Sort selected items by latest amount_yuan descending for liquidity relevance, then cap at max_symbols
-    selected_items.sort(key=lambda item: float(item.get("amount_yuan") or 0.0), reverse=True)
+    # Sort selected items by latest amount_yuan descending for board/theme sources; preserve user order for watchlist/event
+    if source_type in {"eastmoney_board", "domain_theme"}:
+        selected_items.sort(key=lambda item: float(item.get("amount_yuan") or 0.0), reverse=True)
     if len(selected_items) > max_symbols:
         overflow = selected_items[max_symbols:]
         selected_items = selected_items[:max_symbols]
         for item in overflow:
             excluded_items.append({**item, "reasons": ["capped_by_max_symbols"]})
 
+    selected_codes = [item["stock_code"] for item in selected_items]
+    final_weights: dict[str, float] | None = None
+    if source_type == "research_event" and selected_codes:
+        raw_sel = {c: float(event_weights_by_code.get(c, 0.0)) for c in selected_codes}
+        w_sum = sum(raw_sel.values())
+        if w_sum > 0.0:
+            final_weights = {c: round(v / w_sum, 6) for c, v in raw_sel.items()}
+        else:
+            eq = round(1.0 / len(selected_codes), 6)
+            final_weights = {c: eq for c in selected_codes}
+
     return {
         "source_type": source_type,
         "entry_date": effective_date,
+        "suggested_entry_date": suggested_entry_date,
         "source_meta": source_meta,
-        "symbols": [item["stock_code"] for item in selected_items],
+        "symbols": selected_codes,
+        "weights": final_weights,
+        "title": event_title,
+        "user_note": event_user_note,
+        "items": selected_items,
         "selected_count": len(selected_items),
         "candidate_count": len(candidate_codes6),
         "excluded_count": len(excluded_items),
