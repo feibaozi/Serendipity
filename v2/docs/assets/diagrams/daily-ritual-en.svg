@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 370" width="1200" height="370" role="img" aria-label="Serendipity OS Daily End-of-Day Investment Research Ritual">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#f1f5f9"/>
+    </linearGradient>
+    <linearGradient id="accentTeal" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0d9488"/>
+      <stop offset="100%" stop-color="#0284c7"/>
+    </linearGradient>
+    <filter id="shadow" x="-4%" y="-6%" width="108%" height="116%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f172a" flood-opacity="0.06"/>
+    </filter>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+    </marker>
+    <marker id="arrowTeal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488"/>
+    </marker>
+  </defs>
+
+  <style>
+    .title { font: 700 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #0f172a; }
+    .subtitle { font: 400 12.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #475569; }
+    .step-badge { font: 700 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #ffffff; }
+    .card-title { font: 700 13.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #0f172a; }
+    .card-sub { font: 400 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #475569; }
+    .pill { font: 600 10.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .edge-label { font: 600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #0f766e; }
+  </style>
+
+  <!-- Outer Frame -->
+  <rect x="2" y="2" width="1196" height="366" rx="16" fill="url(#bg)" stroke="#cbd5e1" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <rect x="24" y="20" width="6" height="24" rx="3" fill="url(#accentTeal)"/>
+  <text x="40" y="37" class="title">Daily End-of-Day Investment Research Ritual</text>
+  <text x="40" y="56" class="subtitle">Repeatable post-close closed loop — Zero default LLM spend, strict point-in-time separation, human-in-the-loop approval</text>
+
+  <!-- Step 1 -->
+  <g filter="url(#shadow)">
+    <rect x="28" y="128" width="172" height="104" rx="12" fill="#ffffff" stroke="#0d9488" stroke-width="1.5"/>
+    <rect x="40" y="140" width="54" height="20" rx="10" fill="#0d9488"/>
+    <text x="67" y="154" text-anchor="middle" class="step-badge">STEP 1</text>
+    <text x="40" y="180" class="card-title">EOD 5-Step Sync</text>
+    <text x="40" y="198" class="card-sub">9 QDC domains &amp; watermarks</text>
+    <text x="40" y="214" class="card-sub">4-bucket news clean · 0 LLM</text>
+  </g>
+
+  <!-- Arrow 1 -> 2 -->
+  <line x1="200" y1="180" x2="228" y2="180" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+  <!-- Step 2 -->
+  <g filter="url(#shadow)">
+    <rect x="232" y="128" width="178" height="104" rx="12" fill="#ffffff" stroke="#0284c7" stroke-width="1.5"/>
+    <rect x="244" y="140" width="54" height="20" rx="10" fill="#0284c7"/>
+    <text x="271" y="154" text-anchor="middle" class="step-badge">STEP 2</text>
+    <text x="244" y="180" class="card-title">30-Sec Cockpit</text>
+    <text x="244" y="198" class="card-sub">Sentiment × HMM · Macro ERP</text>
+    <text x="244" y="214" class="card-sub">Watchlist · 30d Catalyst Cal.</text>
+  </g>
+
+  <!-- Arrow 2 -> 3 -->
+  <line x1="410" y1="180" x2="438" y2="180" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+  <!-- Step 3 -->
+  <g filter="url(#shadow)">
+    <rect x="442" y="128" width="184" height="104" rx="12" fill="#ffffff" stroke="#d97706" stroke-width="1.5"/>
+    <rect x="454" y="140" width="54" height="20" rx="10" fill="#d97706"/>
+    <text x="481" y="154" text-anchor="middle" class="step-badge">STEP 3</text>
+    <text x="454" y="180" class="card-title">Graph &amp; News Intel</text>
+    <text x="454" y="198" class="card-sub">SVG Mindmap · Purity Heatmap</text>
+    <text x="454" y="214" class="card-sub">1–50 Article EOD Navigation</text>
+  </g>
+
+  <!-- Split Arrows 3 -> 4A & 4B -->
+  <path d="M 626 164 C 652 164, 650 124, 678 124" fill="none" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <path d="M 626 196 C 652 196, 650 236, 678 236" fill="none" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+  <!-- Step 4A (Subjective Track) -->
+  <g filter="url(#shadow)">
+    <rect x="682" y="76" width="218" height="96" rx="12" fill="#ffffff" stroke="#4f46e5" stroke-width="1.5"/>
+    <rect x="694" y="88" width="66" height="20" rx="10" fill="#4f46e5"/>
+    <text x="727" y="102" text-anchor="middle" class="step-badge">STEP 4A</text>
+    <text x="768" y="102" class="pill" fill="#4f46e5">Subjective Track</text>
+    <text x="694" y="128" class="card-title">Stock Verification</text>
+    <text x="694" y="146" class="card-sub">Multi-Grid K-Line · Glass-Box</text>
+    <text x="694" y="161" class="card-sub">Investment Validation &amp; Ledger</text>
+  </g>
+
+  <!-- Step 4B (Quantitative Track) -->
+  <g filter="url(#shadow)">
+    <rect x="682" y="188" width="218" height="96" rx="12" fill="#ffffff" stroke="#7c3aed" stroke-width="1.5"/>
+    <rect x="694" y="200" width="66" height="20" rx="10" fill="#7c3aed"/>
+    <text x="727" y="214" text-anchor="middle" class="step-badge">STEP 4B</text>
+    <text x="768" y="214" class="pill" fill="#7c3aed">Quantitative Track</text>
+    <text x="694" y="240" class="card-title">Quant Studio &amp; Lab</text>
+    <text x="694" y="258" class="card-sub">10Y PIT Lake · 26 Factors · Regimes</text>
+    <text x="694" y="273" class="card-sub">Multi-Pod · Offline Docker Lab</text>
+  </g>
+
+  <!-- Merge Arrows 4A/4B -> 5 -->
+  <path d="M 900 124 C 928 124, 926 164, 954 164" fill="none" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <path d="M 900 236 C 928 236, 926 196, 954 196" fill="none" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+  <!-- Step 5 -->
+  <g filter="url(#shadow)">
+    <rect x="958" y="124" width="214" height="112" rx="12" fill="#ffffff" stroke="#059669" stroke-width="1.6"/>
+    <rect x="970" y="136" width="54" height="20" rx="10" fill="#059669"/>
+    <text x="997" y="150" text-anchor="middle" class="step-badge">STEP 5</text>
+    <text x="970" y="176" class="card-title">Settle &amp; Archive</text>
+    <text x="970" y="194" class="card-sub">T+5 / T+20 / T+60 Review</text>
+    <text x="970" y="210" class="card-sub">EOD Paper Trading &amp; TWAP/VWAP</text>
+    <text x="970" y="226" class="card-sub">Clipboard Obsidian Card (0 write)</text>
+  </g>
+
+  <!-- Bottom Asset Protection Bar -->
+  <path d="M 1065 236 L 1065 322 L 856 322" fill="none" stroke="#0d9488" stroke-width="1.6" stroke-dasharray="6,4" marker-end="url(#arrowTeal)"/>
+  <g filter="url(#shadow)">
+    <rect x="360" y="298" width="492" height="48" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="1.3"/>
+    <text x="606" y="319" text-anchor="middle" class="card-title" fill="#065f46">Personal Asset Protection · One-Click SQLite WAL Cold Backup</text>
+    <text x="606" y="336" text-anchor="middle" class="card-sub" fill="#047857">SHA-256 verified archive (serendipity_app + configs + manifest · excludes .env &amp; .secrets · 10-slot rotation)</text>
+  </g>
+  <text x="958" y="314" text-anchor="middle" class="edge-label">Periodic Cold Backup</text>
+</svg>

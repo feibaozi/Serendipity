@@ -192,44 +192,13 @@ All screenshots below are real Light-theme captures (`1440×900`) rendered from 
 
 Serendipity OS is designed around a repeatable, low-friction post-close workflow rather than passive chart watching:
 
-```mermaid
-flowchart LR
-    A["1. EOD 5-Step Sync<br/>0 LLM · Facts & 4-Bucket News"] --> B["2. 30-Sec Market Cockpit<br/>Regime · ERP · Watchlist · Catalysts"]
-    B --> C["3. Industry Graph & News<br/>SVG Mindmap · 1–50 Article Navigation"]
-    C --> D["4. Stock Verification<br/>Multi-Grid K-Line · Glass-Box · Investment Validation"]
-    C --> E["5. Quant Studio / Docker Lab<br/>10Y PIT Factors · Regimes · Multi-Pod"]
-    D --> F["6. T+5/20/60 Settlement<br/>& Clipboard Obsidian Card"]
-    E --> F
-    F -.->|One-Click WAL Cold Backup| G["Personal Asset Backup<br/>SQLite WAL + SHA-256"]
-```
+![Daily End-of-Day Investment Research Ritual](v2/docs/assets/diagrams/daily-ritual-en.svg)
 
 ---
 
 ## System Architecture & 5-Layer Data Topology
 
-```mermaid
-flowchart TB
-    L0["Layer 0 · Read-Only Raw Data Lake<br/>Local QDC Parquet Volumes (Strictly Read-Only, Zero Writes)"]
-    L1["Layer 1 · Unified Market Facts DB<br/>qdc_market.sqlite (21 Tables · 9 Core Domains · amount_yuan · ?mode=ro)"]
-    L2["Layer 2 · Market Cockpit Derived DB<br/>market_cockpit.sqlite (6 Tables · Macro ERP · Capital · ETF Flows · Ladder)"]
-    L3["Layer 3 · Core Application & User Assets DB<br/>serendipity_app.sqlite (89 Active Core Tables · Graph rev=4+ · Ledger · Quant Meta)"]
-    L4["Layer 4 · 10-Year PIT Columnar Quant Lake<br/>quant_lake/ (DuckDB + Polars · 2017–2026 · 100 Cols · 8 Styles · Microstructure · Runs)"]
-    L5["Layer 5 · Isolated Local Sidecars<br/>.secrets/ DPAPI LLM Vault · news_observation.sqlite3 · Offline Docker Single-Agent Lab"]
-
-    API["FastAPI Backend (/api/v2 · 397 Active Routes · 25 Modules · Sealed Multi-Agent = 0)"]
-    UI["React + TypeScript + Vite + Tailwind v4<br/>6 Cognitive Zones · Light/Dark Dual Theme · Lightweight-Charts v5 + ECharts 6 SVG · ErrorBoundary"]
-
-    L0 -->|Idempotent Sync| L1
-    L0 -->|DuckDB Aggregation| L2
-    L0 -->|Zero-Copy ASOF PIT Join| L4
-    L0 -.->|DuckDB / PyArrow Direct Read| API
-    L1 -->|"?mode=ro"| API
-    L2 -->|"?mode=ro"| API
-    L3 <-->|WAL Read/Write| API
-    L4 <-->|Atomic Parquet I/O| API
-    L5 -.->|Human-Approved & Sanitized| API
-    API <--> UI
-```
+![System Architecture & 5-Layer Local Data Topology](v2/docs/assets/diagrams/architecture-topology-en.svg)
 
 ---
 

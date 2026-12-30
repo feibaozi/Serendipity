@@ -192,44 +192,13 @@ Serendipity OS 将全栈投研能力收敛为 **6 大认知主战区** 与 **3 �
 
 Serendipity OS 围绕一条固定、低摩擦、可复用的盘后闭环设计：
 
-```mermaid
-flowchart LR
-    A["1. 盘后 5 步同步<br/>0 LLM · 事实与四桶新闻"] --> B["2. 30 秒盘面驾驶舱<br/>温度 · ERP · 自选 · 催化"]
-    B --> C["3. 产业图谱 & 新闻情报<br/>SVG 思维导图 · 勾选轻导航"]
-    C --> D["4. 个股验证<br/>多宫格K线 · 玻璃箱 · 投资检验"]
-    C --> E["5. 量化工作坊 / 实验室<br/>10年 PIT · 剧本 · Multi-Pod"]
-    D --> F["6. T+5/20/60 结算复盘<br/>复制 Obsidian 研究卡片"]
-    E --> F
-    F -.->|定期一键 WAL 冷备| G["个人数字资产冷备<br/>SQLite WAL + SHA-256"]
-```
+![日常盘后投研闭环（Daily Ritual）](v2/docs/assets/diagrams/daily-ritual-zh.svg)
 
 ---
 
 ## 系统架构与五层数据拓扑
 
-```mermaid
-flowchart TB
-    L0["Layer 0 · 本地原始只读数据湖<br/>QDC Parquet 分卷（平台全程严格只读，零写入）"]
-    L1["Layer 1 · 统一市场事实库<br/>qdc_market.sqlite（21 表 · 9 核心域 · 元口径成交额 · ?mode=ro）"]
-    L2["Layer 2 · 盘面总控派生加速库<br/>market_cockpit.sqlite（6 表 · 宏观 ERP · 资金流 · ETF 穿透 · 天梯）"]
-    L3["Layer 3 · 精简业务与个人资产库<br/>serendipity_app.sqlite（89 核心表 · 图谱 rev=4+ · 账本 · 量化元数据）"]
-    L4["Layer 4 · 10 年 PIT 列式量化湖<br/>quant_lake/（DuckDB + Polars · 2017–2026 · 100 列 · 8 风格 · 微观结构）"]
-    L5["Layer 5 · 独立隔离存储<br/>.secrets/ DPAPI 凭证 · news_observation.sqlite3 · 无网 Docker 单 Agent"]
-
-    API["FastAPI 后端服务（/api/v2 · 397 活跃路由 · 25 模块 · 封存多 Agent = 0）"]
-    UI["React + TypeScript + Vite + Tailwind v4<br/>6 大战区 · 浅色/暗夜双主题 · Lightweight-Charts v5 + ECharts 6 SVG · ErrorBoundary"]
-
-    L0 -->|幂等增量发布| L1
-    L0 -->|DuckDB 增量聚合| L2
-    L0 -->|零拷贝 ASOF PIT 连接| L4
-    L0 -.->|DuckDB / PyArrow 只读直连| API
-    L1 -->|"?mode=ro"| API
-    L2 -->|"?mode=ro"| API
-    L3 <-->|WAL 读写| API
-    L4 <-->|原子 Parquet I/O| API
-    L5 -.->|人工审批与脱敏隔离| API
-    API <--> UI
-```
+![系统架构与五层本地数据拓扑](v2/docs/assets/diagrams/architecture-topology-zh.svg)
 
 ---
 

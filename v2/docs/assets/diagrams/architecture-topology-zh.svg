@@ -1,0 +1,157 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" width="1200" height="660" role="img" aria-label="Serendipity OS 系统架构与五层本地数据拓扑">
+  <defs>
+    <linearGradient id="bgArchZh" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#f1f5f9"/>
+    </linearGradient>
+    <linearGradient id="uiGradZh" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#e0f2fe"/>
+      <stop offset="100%" stop-color="#eef2ff"/>
+    </linearGradient>
+    <linearGradient id="apiGradZh" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ecfdf5"/>
+      <stop offset="100%" stop-color="#f0fdfa"/>
+    </linearGradient>
+    <linearGradient id="l0GradZh" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#f1f5f9"/>
+      <stop offset="100%" stop-color="#e2e8f0"/>
+    </linearGradient>
+    <filter id="cardShadowZh" x="-3%" y="-6%" width="106%" height="116%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f172a" flood-opacity="0.06"/>
+    </filter>
+    <marker id="arrDarkZh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arrTealZh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488"/>
+    </marker>
+  </defs>
+
+  <style>
+    .h1 { font: 700 18px "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+    .hsub { font: 400 12.5px "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #475569; }
+    .layer-tag { font: 700 10.5px "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #ffffff; }
+    .box-title { font: 700 14px "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+    .box-body { font: 400 11.5px "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #334155; }
+    .chip { font: 600 10.5px "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    .edge { font: 600 10.5px "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #475569; }
+  </style>
+
+  <!-- Outer Frame -->
+  <rect x="2" y="2" width="1196" height="656" rx="16" fill="url(#bgArchZh)" stroke="#cbd5e1" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <rect x="24" y="18" width="6" height="24" rx="3" fill="#0284c7"/>
+  <text x="40" y="35" class="h1">系统架构与五层本地数据拓扑</text>
+  <text x="40" y="54" class="hsub">零外部行情抓取 · 原始湖与市场库业务路径严格只读（?mode=ro）· 凭证 DPAPI 加密与无网 Docker 计算隔离</text>
+
+  <!-- BAND 1: PRESENTATION LAYER -->
+  <g filter="url(#cardShadowZh)">
+    <rect x="28" y="72" width="1144" height="84" rx="12" fill="url(#uiGradZh)" stroke="#38bdf8" stroke-width="1.5"/>
+    <rect x="44" y="84" width="114" height="20" rx="10" fill="#0284c7"/>
+    <text x="101" y="98" text-anchor="middle" class="layer-tag">前端交互工作台</text>
+    <text x="172" y="99" class="box-title">React + TypeScript + Vite + Tailwind v4（主包 406.22 kB &lt; 500 KB · 0 ': any'）</text>
+    <text x="44" y="124" class="box-body">6 大认知战区（盘面总控 · 产业图谱 · 新闻情报 · 个股验证 · 量化工作坊 · 外部参考）+ 3 大按需独立工具与运维中枢</text>
+    <text x="44" y="143" class="box-body">Lightweight-Charts v5 + ECharts 6 SVG（量化/图谱/简报/投资检验 0 &lt;canvas&gt;）· 浅色/暗夜双主题 · KeepAlivePane · 双层 ErrorBoundary</text>
+  </g>
+
+  <!-- Arrow UI <-> API -->
+  <line x1="600" y1="158" x2="600" y2="188" stroke="#475569" stroke-width="2" marker-start="url(#arrDarkZh)" marker-end="url(#arrDarkZh)"/>
+  <text x="614" y="177" class="edge">强类型 REST JSON（/api/v2）· Vite 代理 · 零密钥回传</text>
+
+  <!-- BAND 2: FASTAPI BACKEND -->
+  <g filter="url(#cardShadowZh)">
+    <rect x="28" y="192" width="1144" height="86" rx="12" fill="url(#apiGradZh)" stroke="#10b981" stroke-width="1.5"/>
+    <rect x="44" y="204" width="132" height="20" rx="10" fill="#059669"/>
+    <text x="110" y="218" text-anchor="middle" class="layer-tag">FastAPI /api/v2</text>
+    <text x="190" y="219" class="box-title">397 条活跃路由 · 25 个活跃模块 · 封存多 Agent 默认 0 加载 · 0 默认付费 LLM</text>
+    <text x="44" y="244" class="box-body">workspace (30) · market-discovery (19) · domains (24) · object-graph (26) · news-policy (19) · text-research (13) · stocks (18) · backtests (24)</text>
+    <text x="44" y="263" class="box-body">research (27) · quant_studio (102) · global-ref (4) · research-notes (4) · single-agent (10) · scheduler (33) · workbench (4) · data-browser (2)</text>
+  </g>
+
+  <!-- Connectors API <-> L1..L4 -->
+  <line x1="162" y1="280" x2="162" y2="318" stroke="#0d9488" stroke-width="1.8" marker-end="url(#arrTealZh)"/>
+  <text x="170" y="303" class="edge" fill="#0f766e">?mode=ro 只读</text>
+
+  <line x1="452" y1="280" x2="452" y2="318" stroke="#0d9488" stroke-width="1.8" marker-end="url(#arrTealZh)"/>
+  <text x="460" y="303" class="edge" fill="#0f766e">?mode=ro 只读</text>
+
+  <line x1="744" y1="280" x2="744" y2="318" stroke="#475569" stroke-width="1.8" marker-start="url(#arrDarkZh)" marker-end="url(#arrDarkZh)"/>
+  <text x="752" y="303" class="edge">WAL 读写</text>
+
+  <line x1="1036" y1="280" x2="1036" y2="318" stroke="#475569" stroke-width="1.8" marker-start="url(#arrDarkZh)" marker-end="url(#arrDarkZh)"/>
+  <text x="1044" y="303" class="edge">原子 Parquet 读写</text>
+
+  <!-- BAND 3: CORE STORAGE (L1..L4) -->
+  <!-- L1 -->
+  <g filter="url(#cardShadowZh)">
+    <rect x="28" y="322" width="268" height="114" rx="12" fill="#ffffff" stroke="#0d9488" stroke-width="1.5"/>
+    <rect x="40" y="334" width="66" height="20" rx="10" fill="#0d9488"/>
+    <text x="73" y="348" text-anchor="middle" class="layer-tag">Layer 1</text>
+    <text x="114" y="348" class="chip" fill="#0f766e">业务查询绝对只读</text>
+    <text x="40" y="374" class="box-title">qdc_market.sqlite</text>
+    <text x="40" y="393" class="box-body">21 张表 · 9 大市场核心域</text>
+    <text x="40" y="410" class="box-body">统一元口径 amount_yuan 与股数</text>
+    <text x="40" y="426" class="box-body">单写者幂等发布 · PRAGMA query_only</text>
+  </g>
+
+  <!-- L2 -->
+  <g filter="url(#cardShadowZh)">
+    <rect x="318" y="322" width="268" height="114" rx="12" fill="#ffffff" stroke="#0284c7" stroke-width="1.5"/>
+    <rect x="330" y="334" width="66" height="20" rx="10" fill="#0284c7"/>
+    <text x="363" y="348" text-anchor="middle" class="layer-tag">Layer 2</text>
+    <text x="404" y="348" class="chip" fill="#0369a1">盘面派生加速库</text>
+    <text x="330" y="374" class="box-title">market_cockpit.sqlite</text>
+    <text x="330" y="393" class="box-body">6 张盘面派生业务宽表</text>
+    <text x="330" y="410" class="box-body">宏观股债 ERP 定价锚（2016–2026）</text>
+    <text x="330" y="426" class="box-body">6 路资金流 · ETF PCF · 连板天梯</text>
+  </g>
+
+  <!-- L3 -->
+  <g filter="url(#cardShadowZh)">
+    <rect x="610" y="322" width="268" height="114" rx="12" fill="#ffffff" stroke="#4f46e5" stroke-width="1.5"/>
+    <rect x="622" y="334" width="66" height="20" rx="10" fill="#4f46e5"/>
+    <text x="655" y="348" text-anchor="middle" class="layer-tag">Layer 3</text>
+    <text x="696" y="348" class="chip" fill="#4338ca">业务状态与个人资产</text>
+    <text x="622" y="374" class="box-title">serendipity_app.sqlite</text>
+    <text x="622" y="393" class="box-body">89 张活跃核心表（零 DROP TABLE）</text>
+    <text x="622" y="410" class="box-body">全局图谱 rev=4+ · 冻结新闻 · 假设账本</text>
+    <text x="622" y="426" class="box-body">20 张量化元数据表 · 不可删 DSR 账本</text>
+  </g>
+
+  <!-- L4 -->
+  <g filter="url(#cardShadowZh)">
+    <rect x="902" y="322" width="270" height="114" rx="12" fill="#ffffff" stroke="#7c3aed" stroke-width="1.5"/>
+    <rect x="914" y="334" width="66" height="20" rx="10" fill="#7c3aed"/>
+    <text x="947" y="348" text-anchor="middle" class="layer-tag">Layer 4</text>
+    <text x="988" y="348" class="chip" fill="#6d28d9">DuckDB + Polars</text>
+    <text x="914" y="374" class="box-title">quant_lake/（列式量化湖）</text>
+    <text x="914" y="393" class="box-body">10 年全 A 股 PIT 面板（2017–2026 · 100 列）</text>
+    <text x="914" y="410" class="box-body">Lite-Barra 8 风格 · 26 开箱因子 · NLP</text>
+    <text x="914" y="426" class="box-body">回测逐笔流水 · 历史剧本档案馆 JSON</text>
+  </g>
+
+  <!-- BAND 4: L5 ISOLATED SIDECARS -->
+  <g filter="url(#cardShadowZh)">
+    <rect x="28" y="458" width="1144" height="72" rx="12" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.4"/>
+    <rect x="44" y="470" width="136" height="20" rx="10" fill="#d97706"/>
+    <text x="112" y="484" text-anchor="middle" class="layer-tag">Layer 5 · 隔离边车</text>
+    <text x="194" y="485" class="box-title">严格安全与计算隔离（永不混入行情库或 Git 仓库）</text>
+    <text x="44" y="512" class="box-body">• .secrets/ DPAPI 加密凭证池（22 节点 402/429 容灾 · 403 确认门）   • news_observation.sqlite3（实时光点）   • 无网 Docker 单 Agent   • Obsidian（纯剪贴板零写盘）</text>
+  </g>
+
+  <!-- Connectors L0 -> L1, L2, L4 -->
+  <line x1="162" y1="556" x2="162" y2="440" stroke="#0d9488" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#arrTealZh)"/>
+  <line x1="452" y1="556" x2="452" y2="440" stroke="#0d9488" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#arrTealZh)"/>
+  <line x1="1036" y1="556" x2="1036" y2="440" stroke="#0d9488" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#arrTealZh)"/>
+
+  <!-- BAND 5: L0 RAW DATA LAKE -->
+  <g filter="url(#cardShadowZh)">
+    <rect x="28" y="556" width="1144" height="80" rx="12" fill="url(#l0GradZh)" stroke="#64748b" stroke-width="1.5"/>
+    <rect x="44" y="568" width="152" height="20" rx="10" fill="#334155"/>
+    <text x="120" y="582" text-anchor="middle" class="layer-tag">Layer 0 · 原始原卷湖</text>
+    <text x="210" y="583" class="box-title">本地 QDC Parquet 原始数据湖（全站永久严格只读 · 零写入）</text>
+    <text x="44" y="608" class="box-body">幂等增量同步 → L1（qdc_market）   |   DuckDB 增量聚合 → L2（market_cockpit）   |   零拷贝 ASOF PIT 连接 → L4（quant_lake）</text>
+    <text x="44" y="625" class="box-body">DuckDB / PyArrow 毫秒级直读 → 1m/5m 分时、ETF PCF 穿透、筹码与机构供给、主营构成、业绩预告兑现与 06 外部参考原卷</text>
+  </g>
+</svg>
