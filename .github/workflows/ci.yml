@@ -17,16 +17,20 @@ on:
 
 jobs:
   backend-core-tests:
-    name: Backend Core Tests (Offline, 0-LLM)
-    runs-on: ubuntu-latest
+    name: Backend Core Tests (Windows · Offline · 0-LLM)
+    runs-on: windows-latest
     defaults:
       run:
+        shell: pwsh
         working-directory: v2/backend
     steps:
+      - name: Enable Git long paths on Windows
+        working-directory: ${{ github.workspace }}
+        run: git config --global core.longpaths true
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.13"
           cache: pip
       - name: Install Python dependencies
         run: |
@@ -35,9 +39,10 @@ jobs:
           pip install pytest
       - name: Run fast offline core test suite
         env:
-          PYTHONPATH: .
+          PYTHONPATH: "."
           SERENDIPITY_ENABLE_SEALED_MULTI_AGENT: "0"
-        run: python -m pytest -m core --tb=short
+        run: |
+          python -m pytest -m core --basetemp ../../_tmp/pytest-ci --tb=short
 
   frontend-build:
     name: Frontend TypeCheck & Production Build

@@ -1,6 +1,6 @@
 # Serendipity 依赖
 # 核心
-streamlit==1.32.0
+streamlit>=1.32.0
 fastapi>=0.115.0
 uvicorn>=0.29.0
 apscheduler>=3.10.4
@@ -27,7 +27,7 @@ sentence-transformers==6.1.0
 jieba==0.42.1
 
 # 可视化
-plotly==5.18.0
+plotly>=5.18.0
 pyecharts==2.0.5
 
 # 工具
