@@ -260,7 +260,7 @@ flowchart TB
 
 ```powershell
 # 1. 克隆仓库并从脱敏模板生成本地 .env
-git clone <your-github-repo-url>
+git clone https://github.com/feibaozi/Serendipity.git
 cd Serendipity
 Copy-Item .env.example .env
 

@@ -260,7 +260,7 @@ Because raw commercial A-share historical datasets (`QDCData`, SQLite market dat
 
 ```powershell
 # 1. Clone and create your local .env from the sanitized template
-git clone <your-github-repo-url>
+git clone https://github.com/feibaozi/Serendipity.git
 cd Serendipity
 Copy-Item .env.example .env
 
