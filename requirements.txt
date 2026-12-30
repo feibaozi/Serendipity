@@ -1,14 +1,14 @@
 # Serendipity 依赖
 # 核心
 streamlit==1.32.0
-fastapi==0.110.0
-uvicorn==0.29.0
-apscheduler==3.10.4
-pandas==2.2.0
-duckdb>=1.0.0  # Quant Studio Q1A verified with 2.0.1 in host C:\veighna_studio\python.exe
-polars>=1.0.0  # Quant Studio Q1A verified with 2.2.0 in host C:\veighna_studio\python.exe
-pyarrow==15.0.0
-pyyaml==6.0.1
+fastapi>=0.115.0
+uvicorn>=0.29.0
+apscheduler>=3.10.4
+pandas>=2.2.3
+duckdb>=1.0.0
+polars>=1.0.0
+pyarrow>=17.0.0
+pyyaml>=6.0.1
 
 # 数据源
 akshare>=1.14.0

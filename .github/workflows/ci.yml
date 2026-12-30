@@ -37,7 +37,7 @@ jobs:
         env:
           PYTHONPATH: .
           SERENDIPITY_ENABLE_SEALED_MULTI_AGENT: "0"
-        run: python -m pytest -m core
+        run: python -m pytest -m core --tb=short
 
   frontend-build:
     name: Frontend TypeCheck & Production Build
