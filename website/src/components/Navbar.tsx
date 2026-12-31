@@ -59,7 +59,7 @@ export function Navbar({
               Serendipity OS
             </span>
             <span className="font-mono-tech hidden whitespace-nowrap text-[10px] font-medium uppercase tracking-widest sm:inline" style={{ color: 'var(--fg-muted)' }}>
-              AGPL-3.0 · PIT QUANT OS
+              AGPL-3.0 · RESEARCH OS
             </span>
           </span>
         </button>

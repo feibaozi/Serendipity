@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
-import { Activity, Calculator, GitBranch, Lock, ShieldCheck, Sliders, TrendingUp } from 'lucide-react';
+import { Calculator, GitBranch, Lock, ShieldCheck, Sliders, TrendingUp } from 'lucide-react';
 import { SpotlightCard } from '@/components/SpotlightCard';
 import type { Lang } from '@/data/siteData';
 
@@ -11,12 +11,12 @@ interface InteractiveLabPageProps {
 type LabTab = 'graph' | 'regime' | 'glassbox';
 
 /* ============================================================================
- * SANDBOX 1 DATA: rev=4 Industry-Chain Propagation & ADR-05 Proof
+ * SANDBOX 1: Industry-Chain Causal Propagation (Objective Score Decoupled)
  * ============================================================================ */
 interface ChainCatalyst {
   id: string;
   headline: Record<Lang, string>;
-  source: string;
+  contextNote: Record<Lang, string>;
   activeEdges: string[];
   impacts: Record<string, { polarity: 1 | -1 | 0; note: Record<Lang, string> }>;
 }
@@ -25,18 +25,18 @@ const CHAIN_NODES = [
   { id: 'cloud', x: 115, y: 150, kind: 'L0', label: { en: 'Hyperscale AI Capex', zh: '海外云厂商算力开支' } },
   { id: 'opt', x: 345, y: 80, kind: 'L1', label: { en: '800G / 1.6T Optical', zh: '800G / 1.6T 光模块' } },
   { id: 'hbm', x: 345, y: 220, kind: 'L1', label: { en: 'HBM3e Memory Stack', zh: 'HBM 高带宽内存' } },
-  { id: 'co_a', x: 595, y: 58, kind: 'A-Share', purity: 0.88, baseScore: 79.4, label: { en: 'Optical Leader A', zh: '光模块龙头 A' } },
-  { id: 'co_b', x: 595, y: 150, kind: 'A-Share', purity: 0.62, baseScore: 72.1, label: { en: 'Server OEM B', zh: '整机组装厂 B' } },
-  { id: 'co_c', x: 595, y: 242, kind: 'A-Share', purity: 0.91, baseScore: 76.8, label: { en: 'Packaging Equip C', zh: '先进封装设备 C' } },
+  { id: 'co_a', x: 595, y: 58, kind: 'Company', purity: 0.88, baseScore: 79.4, label: { en: 'Optical Leader A', zh: '光模块龙头 A' } },
+  { id: 'co_b', x: 595, y: 150, kind: 'Company', purity: 0.62, baseScore: 72.1, label: { en: 'Server OEM B', zh: '整机组装厂 B' } },
+  { id: 'co_c', x: 595, y: 242, kind: 'Company', purity: 0.91, baseScore: 76.8, label: { en: 'Packaging Equip C', zh: '先进封装设备 C' } },
 ];
 
 const CHAIN_EDGES = [
-  { id: 'e1', from: 'cloud', to: 'opt', role: 'demand_pull', polarity: 1 as const, label: { en: 'demand_pull +1', zh: '需求拉动 +1' } },
-  { id: 'e2', from: 'cloud', to: 'hbm', role: 'bottleneck', polarity: 1 as const, label: { en: 'bottleneck +1', zh: '供应瓶颈 +1' } },
-  { id: 'e3', from: 'opt', to: 'co_a', role: 'company_exposure', polarity: 1 as const, label: { en: 'purity 88%', zh: '纯度 88%' } },
-  { id: 'e4', from: 'opt', to: 'co_b', role: 'cost_input', polarity: -1 as const, label: { en: 'cost_input -1', zh: '成本挤压 -1' } },
-  { id: 'e5', from: 'hbm', to: 'co_c', role: 'demand_pull', polarity: 1 as const, label: { en: 'demand_pull +1', zh: '需求拉动 +1' } },
-  { id: 'e6', from: 'hbm', to: 'co_b', role: 'cost_input', polarity: -1 as const, label: { en: 'cost_input -1', zh: '成本挤压 -1' } },
+  { id: 'e1', from: 'cloud', to: 'opt', polarity: 1 as const, label: { en: 'Demand Pull +', zh: '需求拉动 +' } },
+  { id: 'e2', from: 'cloud', to: 'hbm', polarity: 1 as const, label: { en: 'Bottleneck +', zh: '供应瓶颈 +' } },
+  { id: 'e3', from: 'opt', to: 'co_a', polarity: 1 as const, label: { en: 'Purity 88%', zh: '业务纯度 88%' } },
+  { id: 'e4', from: 'opt', to: 'co_b', polarity: -1 as const, label: { en: 'Cost Squeeze -', zh: '成本挤压 -' } },
+  { id: 'e5', from: 'hbm', to: 'co_c', polarity: 1 as const, label: { en: 'Demand Pull +', zh: '需求拉动 +' } },
+  { id: 'e6', from: 'hbm', to: 'co_b', polarity: -1 as const, label: { en: 'Cost Squeeze -', zh: '成本挤压 -' } },
 ];
 
 const CATALYSTS: ChainCatalyst[] = [
@@ -46,20 +46,23 @@ const CATALYSTS: ChainCatalyst[] = [
       en: 'Top-4 US Cloud Vendors Raise 2026 AI Server & 800G Optical Capex Guidance by +28%',
       zh: '北美四大云厂商上修 2026 年 AI 服务器与 800G 光模块资本开支指引 +28%',
     },
-    source: 'EOD Frozen Navigation · rev=4 · intraday_usable=False',
+    contextNote: {
+      en: 'Post-close causal propagation · Read-only insight alongside objective scores',
+      zh: '盘后因果传导推演 · 与客观量化评分物理隔离，仅供研究参考',
+    },
     activeEdges: ['e1', 'e3', 'e2', 'e5'],
     impacts: {
       co_a: {
         polarity: 1,
-        note: { en: 'Direct +1 demand pull via 800G Optical (88% purity); high order elasticity.', zh: '经 800G 光模块一跳正向需求拉动（业务纯度 88%），订单弹性显著。' },
+        note: { en: 'Direct positive demand pull via 800G Optical (88% business purity); high order elasticity.', zh: '经 800G 光模块一跳正向需求拉动（业务纯度 88%），订单弹性显著。' },
       },
       co_b: {
         polarity: 0,
-        note: { en: 'Volume tailwind offset by upstream optical/HBM component pricing.', zh: '出货放量与上游关键器件涨价部分对冲，呈中性观察。' },
+        note: { en: 'Volume tailwind offset by upstream optical/HBM component pricing — neutral watch.', zh: '出货放量与上游关键器件涨价部分对冲，呈中性观察。' },
       },
       co_c: {
         polarity: 1,
-        note: { en: 'Secondary +1 bottleneck pull via HBM stacking capacity expansion (91% purity).', zh: '经 HBM 封装瓶颈传导至先进封装设备需求拉动（纯度 91%）。' },
+        note: { en: 'Secondary bottleneck pull via HBM stacking capacity expansion (91% purity).', zh: '经 HBM 封装瓶颈传导至先进封装设备需求拉动（纯度 91%）。' },
       },
     },
   },
@@ -69,7 +72,10 @@ const CATALYSTS: ChainCatalyst[] = [
       en: 'HBM3e CoWoS Packaging Tightens; Spot Module Quotes Jump +18% QoQ',
       zh: 'HBM3e 先进封装产能持续紧缺，模组现货报价环比跳涨 +18%',
     },
-    source: 'EOD Frozen Navigation · rev=4 · intraday_usable=False',
+    contextNote: {
+      en: 'Post-close causal propagation · Read-only insight alongside objective scores',
+      zh: '盘后因果传导推演 · 与客观量化评分物理隔离，仅供研究参考',
+    },
     activeEdges: ['e2', 'e5', 'e6'],
     impacts: {
       co_a: {
@@ -78,18 +84,18 @@ const CATALYSTS: ChainCatalyst[] = [
       },
       co_b: {
         polarity: -1,
-        note: { en: 'Direct -1 cost_input squeeze on server OEM gross margins unless passed through.', zh: '命中 cost_input/-1 成本挤压边：若无法顺价，整机毛利率短期承压。' },
+        note: { en: 'Direct cost squeeze on server OEM gross margins unless passed through to buyers.', zh: '命中上游成本挤压路径：若无法向下游顺价，整机毛利率短期承压。' },
       },
       co_c: {
         polarity: 1,
-        note: { en: 'Strong +1 bottleneck beneficiary — wafer/packaging equipment CapEx accelerates.', zh: '核心供应瓶颈受益环节（纯度 91%），封测设备扩产订单加速兑现。' },
+        note: { en: 'Strong bottleneck beneficiary — wafer/packaging equipment CapEx accelerates.', zh: '核心供应瓶颈受益环节（纯度 91%），封测设备扩产订单加速兑现。' },
       },
     },
   },
 ];
 
 /* ============================================================================
- * SANDBOX 2 DATA: 10-Year A-Share Regime Archive & Adaptive Verdict v2
+ * SANDBOX 2: Historical Market Regime Slicing & Adaptive Evaluation
  * ============================================================================ */
 interface RegimeScenario {
   id: string;
@@ -104,14 +110,13 @@ interface RegimeScenario {
   maxDd: number;
   dsr: number;
   pbo: number;
-  oosDecay: number;
 }
 
 const REGIME_SCENARIOS: RegimeScenario[] = [
   {
-    id: 'full10y',
-    label: { en: 'Full 10Y (2017–2026)', zh: '全周期 10 年 (2017–2026)' },
-    span: '2017-01 → 2026-12',
+    id: 'full_cycle',
+    label: { en: 'Full Multi-Year Sample', zh: '全周期多轮牛熊样例' },
+    span: 'Full Connected Window',
     days: 2424,
     navCurve: [1.0, 1.08, 0.94, 1.15, 1.42, 1.58, 1.39, 1.48, 1.72, 1.96, 2.18],
     benchCurve: [1.0, 1.06, 0.78, 0.98, 1.24, 1.29, 1.02, 0.95, 1.08, 1.18, 1.22],
@@ -121,7 +126,6 @@ const REGIME_SCENARIOS: RegimeScenario[] = [
     maxDd: -17.1,
     dsr: 86.4,
     pbo: 18.2,
-    oosDecay: 0.84,
   },
   {
     id: 'bear2018',
@@ -136,7 +140,6 @@ const REGIME_SCENARIOS: RegimeScenario[] = [
     maxDd: -18.2,
     dsr: 79.1,
     pbo: 22.0,
-    oosDecay: 0.78,
   },
   {
     id: 'unwind2021',
@@ -151,7 +154,6 @@ const REGIME_SCENARIOS: RegimeScenario[] = [
     maxDd: -11.4,
     dsr: 88.2,
     pbo: 15.5,
-    oosDecay: 0.89,
   },
   {
     id: 'rev924',
@@ -166,7 +168,6 @@ const REGIME_SCENARIOS: RegimeScenario[] = [
     maxDd: -6.8,
     dsr: 82.0,
     pbo: 21.0,
-    oosDecay: 0.91,
   },
 ];
 
@@ -181,7 +182,7 @@ export function InteractiveLabPage({ lang }: InteractiveLabPageProps) {
   const nodeMap = useMemo(() => Object.fromEntries(CHAIN_NODES.map((n) => [n.id, n])), []);
 
   // Sandbox 2 state
-  const [regimeId, setRegimeId] = useState<string>('full10y');
+  const [regimeId, setRegimeId] = useState<string>('full_cycle');
   const [profile, setProfile] = useState<'index_enhancement' | 'absolute_return'>('index_enhancement');
   const [showOos, setShowOos] = useState<boolean>(true);
   const regime = useMemo(() => REGIME_SCENARIOS.find((r) => r.id === regimeId) ?? REGIME_SCENARIOS[0], [regimeId]);
@@ -189,19 +190,17 @@ export function InteractiveLabPage({ lang }: InteractiveLabPageProps) {
   const verdict = useMemo(() => {
     if (regime.days < 250) {
       return {
-        level: 'watch',
         color: '#b45309',
-        title: lang === 'en' ? 'ADR-19 Short-Sample Cap (<250d · Watch)' : 'ADR-19 短样本黄牌封顶（<250 交易日 · 观察）',
+        title: lang === 'en' ? 'Short-Sample Watch Cap (<250 Trading Days)' : '短样本观察封顶（<250 交易日）',
         reason:
           lang === 'en'
-            ? `Sample has ${regime.days} trading days (<250). Even strong returns cannot be promoted to cross-cycle PASS.`
-            : `当前切片仅 ${regime.days} 个交易日（<250），即便收益亮眼也严格封顶观察，严禁拿短窗宣称跨牛熊显著。`,
+            ? `This slice covers ${regime.days} trading days (<250). Strong short-window gains are tagged for regime insight but never promoted to cross-cycle approval.`
+            : `当前切片仅 ${regime.days} 个交易日（不足一年）。即便短期表现亮眼，也仅记录为该场景适配特征，绝不拿短窗宣称跨牛熊显著。`,
       };
     }
     if (profile === 'index_enhancement') {
       const pass = regime.annExcess >= 4 && regime.sharpeRf - regime.benchSharpe >= 0.35 && regime.pbo <= 25;
       return {
-        level: pass ? 'pass' : 'watch',
         color: pass ? '#0d7a72' : '#b45309',
         title: pass
           ? lang === 'en'
@@ -212,92 +211,80 @@ export function InteractiveLabPage({ lang }: InteractiveLabPageProps) {
             : '观察 · 指数增强型标尺',
         reason:
           lang === 'en'
-            ? `Evaluated on Excess (+${regime.annExcess.toFixed(1)}%) & Relative Sharpe Lift (+${(regime.sharpeRf - regime.benchSharpe).toFixed(2)} vs benchmark) — avoiding false bear-market rejection.`
-            : `按年化超额（+${regime.annExcess.toFixed(1)}%）与相对基准夏普增量（+${(regime.sharpeRf - regime.benchSharpe).toFixed(2)}）评测，避免熊市被绝对夏普错杀。`,
+            ? `Evaluated on Annual Excess (+${regime.annExcess.toFixed(1)}%) & Relative Sharpe Lift (+${(regime.sharpeRf - regime.benchSharpe).toFixed(2)} vs benchmark) — avoiding false bear-market rejection.`
+            : `按年化超额（+${regime.annExcess.toFixed(1)}%）与相对基准夏普增量（+${(regime.sharpeRf - regime.benchSharpe).toFixed(2)}）评测，避免在熊市被绝对收益门槛错杀。`,
       };
     }
     const passAbs = regime.sharpeRf >= 0.6 && regime.maxDd >= -20 && regime.pbo <= 25;
     return {
-      level: passAbs ? 'pass' : 'fail',
       color: passAbs ? '#0d7a72' : '#dc2626',
       title: passAbs
         ? lang === 'en'
           ? 'PASS · Absolute Return Ruler'
           : '达标 · 绝对收益型标尺'
         : lang === 'en'
-          ? 'WATCH / BLOCK · Bear Absolute Sharpe Negative'
-          : '谨慎/拦截 · 绝对收益口径下夏普未达标',
+          ? 'CAUTION · Absolute Return Drawdown / Sharpe Unmet'
+          : '谨慎 · 绝对收益口径下风险收益比未达标',
       reason:
         lang === 'en'
-          ? `Absolute Return ruler requires standalone Sharpe (rf=2%) ≥ 0.60 and MaxDD ≥ -20%; current Sharpe is ${regime.sharpeRf.toFixed(2)}.`
-          : `绝对收益标尺要求独立扣无风险利率夏普 ≥ 0.60 且最大回撤 ≥ -20%（当前夏普 ${regime.sharpeRf.toFixed(2)}）。`,
+          ? `Absolute Return requires positive risk-adjusted returns (Sharpe ${regime.sharpeRf.toFixed(2)} vs ≥0.60) and tight drawdown control (${regime.maxDd.toFixed(1)}%).`
+          : `绝对收益定位要求严格控制绝对回撤与正夏普（当前夏普 ${regime.sharpeRf.toFixed(2)}，最大回撤 ${regime.maxDd.toFixed(1)}%）。`,
     };
-  }, [regime, profile, lang]);
+  }, [lang, profile, regime]);
 
-  // Sandbox 3 state (Glass-Box Calculator)
-  const [peTtm, setPeTtm] = useState<number>(12.8);
-  const [yield10y, setYield10y] = useState<number>(1.85);
-  const [netSharesM, setNetSharesM] = useState<number>(90);
-  const [cuSizeM, setCuSizeM] = useState<number>(0.9);
-  const [stockQtyPerCu, setStockQtyPerCu] = useState<number>(200);
-  const [stockClose, setStockClose] = useState<number>(1500);
-  const [dims, setDims] = useState([
-    { key: 'liq', label: { en: 'Liquidity (0.30)', zh: '量价流动 (0.30)' }, w: 0.3, score: 82, missing: false },
-    { key: 'val', label: { en: 'Valuation (0.25)', zh: '估值水位 (0.25)' }, w: 0.25, score: 68, missing: false },
-    { key: 'flow', label: { en: 'Mainflow (0.20)', zh: '主力资金 (0.20)' }, w: 0.2, score: 74, missing: false },
-    { key: 'fin', label: { en: 'Financials (0.25)', zh: '财务质量 (0.25)' }, w: 0.25, score: 60, missing: true },
-  ]);
+  // Sandbox 3 state
+  const [peTtm, setPeTtm] = useState<number>(13.2);
+  const [cgb10y, setCgb10y] = useState<number>(1.85);
+  const [etfSharesBn, setEtfSharesBn] = useState<number>(12.5);
+  const [stockFloatBn, setStockFloatBn] = useState<number>(180);
+  const [missingDims, setMissingDims] = useState<{ chip: boolean; liquidity: boolean }>({
+    chip: true,
+    liquidity: false,
+  });
 
-  const erpPct = useMemo(() => (100 / Math.max(peTtm, 1)) - yield10y, [peTtm, yield10y]);
-  const deltaCu = useMemo(() => netSharesM / Math.max(cuSizeM, 0.1), [netSharesM, cuSizeM]);
-  const passiveFlowM = useMemo(() => (deltaCu * stockQtyPerCu * stockClose) / 1_000_000, [deltaCu, stockQtyPerCu, stockClose]);
-  const adr02Result = useMemo(() => {
-    const active = dims.filter((d) => !d.missing);
-    const wEff = active.reduce((acc, d) => acc + d.w, 0);
-    if (wEff <= 0) return { score: null as number | null, wEff: 0, naiveZeroFill: 0 };
-    const score = active.reduce((acc, d) => acc + (d.w / wEff) * d.score, 0);
-    const naiveZeroFill = active.reduce((acc, d) => acc + d.w * d.score, 0);
-    return { score, wEff, naiveZeroFill };
-  }, [dims]);
+  const erp = useMemo(() => (100 / peTtm) - cgb10y, [peTtm, cgb10y]);
+  const etfPenetration = useMemo(() => ((etfSharesBn * 0.085) / stockFloatBn) * 100, [etfSharesBn, stockFloatBn]);
 
-  // SVG chart polyline helper for Sandbox 2
-  const chartSvg = useMemo(() => {
-    const W = 620;
-    const H = 220;
-    const padX = 36;
-    const padY = 22;
-    const allVals = [...regime.navCurve, ...regime.benchCurve];
-    const minV = Math.min(...allVals) * 0.96;
-    const maxV = Math.max(...allVals) * 1.03;
-    const toPts = (arr: number[]) =>
-      arr
-        .map((v, i) => {
-          const x = padX + (i / (arr.length - 1)) * (W - padX * 2);
-          const y = H - padY - ((v - minV) / Math.max(maxV - minV, 0.01)) * (H - padY * 2);
-          return `${x.toFixed(1)},${y.toFixed(1)}`;
-        })
-        .join(' ');
-    const oosX = padX + 0.72 * (W - padX * 2);
-    return { W, H, padX, padY, minV, maxV, navPts: toPts(regime.navCurve), benchPts: toPts(regime.benchCurve), oosX };
-  }, [regime]);
+  const missingEval = useMemo(() => {
+    const dims = [
+      { key: 'momentum', label: lang === 'en' ? 'Trend & Momentum' : '趋势动量', weight: 0.3, score: 82, missing: false },
+      { key: 'valuation', label: lang === 'en' ? 'Valuation Percentile' : '估值分位', weight: 0.25, score: 74, missing: false },
+      { key: 'liquidity', label: lang === 'en' ? 'Capital & Liquidity' : '资金流动性', weight: 0.2, score: 68, missing: missingDims.liquidity },
+      { key: 'chip', label: lang === 'en' ? 'Chip Concentration' : '筹码集中度', weight: 0.25, score: 78, missing: missingDims.chip },
+    ];
+    const validWeight = dims.reduce((acc, d) => acc + (d.missing ? 0 : d.weight), 0);
+    const honestScore = validWeight > 0 ? dims.reduce((acc, d) => acc + (d.missing ? 0 : d.score * d.weight), 0) / validWeight : 0;
+    const naiveZeroFill = dims.reduce((acc, d) => acc + (d.missing ? 0 : d.score * d.weight), 0);
+    return { dims, validWeight, honestScore, naiveZeroFill };
+  }, [lang, missingDims]);
+
+  const curvePoints = (vals: number[]) => {
+    const min = Math.min(...regime.navCurve, ...regime.benchCurve) * 0.96;
+    const max = Math.max(...regime.navCurve, ...regime.benchCurve) * 1.04;
+    const span = Math.max(0.01, max - min);
+    return vals
+      .map((v, i) => {
+        const x = 36 + (i / (vals.length - 1)) * 548;
+        const y = 200 - ((v - min) / span) * 170;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      })
+      .join(' ');
+  };
 
   return (
-    <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8">
-      {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-6 border-b pb-8" style={{ borderColor: 'var(--border-hairline)' }}>
+    <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8 sm:py-16">
+      <div className="flex flex-wrap items-end justify-between gap-6">
         <div className="max-w-3xl">
           <div className="font-mono-tech text-xs font-bold uppercase tracking-widest" style={{ color: 'var(--accent)' }}>
-            {lang === 'en' ? 'INTERACTIVE LAB · ZERO-BACKEND SANDBOXES' : '交互实验室 · 三大零后端可把玩沙箱'}
+            {lang === 'en' ? 'INTERACTIVE RESEARCH SANDBOXES' : '浏览器端实时交互沙盒'}
           </div>
           <h1 className="font-editorial mt-2 text-4xl sm:text-5xl" style={{ color: 'var(--fg-primary)' }}>
-            {lang === 'en'
-              ? 'Feel the engineering rigor before cloning a single line.'
-              : '无需部署，亲手把玩系统的三项核心底层引擎。'}
+            {lang === 'en' ? 'Experience glass-box logic firsthand.' : '亲手验算 Serendipity 的核心投研逻辑。'}
           </h1>
-          <p className="mt-3 text-sm leading-relaxed sm:text-base" style={{ color: 'var(--fg-secondary)' }}>
+          <p className="mt-3 text-base leading-relaxed" style={{ color: 'var(--fg-secondary)' }}>
             {lang === 'en'
-              ? 'Every simulator below executes deterministic browser-side math mirroring Serendipity OS production contracts (ADR-02, ADR-05, ADR-19, ADR-22).'
-              : '以下三个沙箱在浏览器端实时运行与 Serendipity OS 生产契约一致的确定性算法（ADR-02 / 05 / 19 / 22），零外部接口、零模型费用。'}
+              ? 'These three interactive sandboxes demonstrate how Serendipity maps industry catalysts, evaluates strategies across market regimes, and preserves mathematical honesty — running 100% locally in your browser.'
+              : '无需部署后端，直接在浏览器中体验三个核心投研机制：产业链因果传导、多市场剧本策略评估、以及玻璃箱透明公式验算。'}
           </p>
         </div>
 
@@ -308,9 +295,9 @@ export function InteractiveLabPage({ lang }: InteractiveLabPageProps) {
         >
           {(
             [
-              { id: 'graph', icon: GitBranch, label: { en: '1. rev=4 Graph × ADR-05', zh: '1. rev=4 图谱传导' } },
-              { id: 'regime', icon: TrendingUp, label: { en: '2. 10Y Regime × Verdict', zh: '2. 10 年剧本与体检' } },
-              { id: 'glassbox', icon: Calculator, label: { en: '3. ADR-22 Glass-Box Math', zh: '3. ADR-22 玻璃箱验算' } },
+              { id: 'graph', icon: GitBranch, label: { en: '1. Industry Propagation', zh: '1. 产业链因果传导' } },
+              { id: 'regime', icon: TrendingUp, label: { en: '2. Multi-Regime Evaluator', zh: '2. 多剧本策略体检' } },
+              { id: 'glassbox', icon: Calculator, label: { en: '3. Glass-Box Formula Lab', zh: '3. 玻璃箱公式验算' } },
             ] as const
           ).map((t) => {
             const Icon = t.icon;
@@ -340,7 +327,7 @@ export function InteractiveLabPage({ lang }: InteractiveLabPageProps) {
       </div>
 
       {/* ===================================================================== */}
-      {/* SANDBOX 1: rev=4 Graph Propagation × ADR-05 Proof                     */}
+      {/* SANDBOX 1: INDUSTRY-CHAIN CAUSAL PROPAGATION                          */}
       {/* ===================================================================== */}
       {activeLab === 'graph' && (
         <div className="mt-10 grid gap-6 lg:grid-cols-12">
@@ -348,10 +335,10 @@ export function InteractiveLabPage({ lang }: InteractiveLabPageProps) {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="font-mono-tech text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
-                  {lang === 'en' ? 'SELECT POST-CLOSE NEWS CATALYST' : '切换盘后新闻催化事件'}
+                  {lang === 'en' ? 'SELECT POST-CLOSE CATALYST' : '切换盘后新闻催化事件'}
                 </div>
                 <p className="mt-1 text-xs" style={{ color: 'var(--fg-muted)' }}>
-                  {catalyst.source}
+                  {catalyst.contextNote[lang]}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -386,18 +373,13 @@ export function InteractiveLabPage({ lang }: InteractiveLabPageProps) {
               “{catalyst.headline[lang]}”
             </div>
 
-            {/* Interactive SVG Directed Graph */}
             <div className="mt-5 overflow-hidden rounded-xl border p-2" style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-page)' }}>
-              <svg viewBox="0 0 720 300" className="block h-auto w-full" role="img" aria-label="rev=4 Graph Propagation">
+              <svg viewBox="0 0 720 300" className="block h-auto w-full" role="img" aria-label="Industry Chain Causal Propagation">
                 {CHAIN_EDGES.map((edge) => {
                   const s = nodeMap[edge.from];
                   const t = nodeMap[edge.to];
                   const isActive = catalyst.activeEdges.includes(edge.id);
-                  const strokeCol = !isActive
-                    ? 'rgba(100,116,139,0.22)'
-                    : edge.polarity > 0
-                      ? '#0d7a72'
-                      : '#dc2626';
+                  const strokeCol = !isActive ? 'rgba(100,116,139,0.22)' : edge.polarity > 0 ? '#0d7a72' : '#dc2626';
                   const midX = (s.x + t.x) / 2;
                   const midY = (s.y + t.y) / 2;
                   return (
@@ -412,24 +394,8 @@ export function InteractiveLabPage({ lang }: InteractiveLabPageProps) {
                         strokeDasharray={isActive ? '8 6' : undefined}
                         className={isActive ? 'animate-signal-beam' : undefined}
                       />
-                      <rect
-                        x={midX - 42}
-                        y={midY - 10}
-                        width={84}
-                        height={20}
-                        rx={6}
-                        fill="var(--bg-paper)"
-                        stroke={strokeCol}
-                        strokeWidth={1}
-                      />
-                      <text
-                        x={midX}
-                        y={midY + 3.5}
-                        textAnchor="middle"
-                        fontSize="9.5"
-                        fontWeight="700"
-                        fill={isActive ? strokeCol : '#64748b'}
-                      >
+                      <rect x={midX - 44} y={midY - 10} width={88} height={20} rx={6} fill="var(--bg-paper)" stroke={strokeCol} strokeWidth={1} />
+                      <text x={midX} y={midY + 3.5} textAnchor="middle" fontSize="9.5" fontWeight="700" fill={isActive ? strokeCol : '#64748b'}>
                         {edge.label[lang]}
                       </text>
                     </g>
@@ -437,7 +403,7 @@ export function InteractiveLabPage({ lang }: InteractiveLabPageProps) {
                 })}
 
                 {CHAIN_NODES.map((node) => {
-                  const isCompany = node.kind === 'A-Share';
+                  const isCompany = node.kind === 'Company';
                   const isSelected = node.id === selectedCoId;
                   const imp = catalyst.impacts[node.id];
                   const borderCol = isSelected
@@ -448,551 +414,434 @@ export function InteractiveLabPage({ lang }: InteractiveLabPageProps) {
                         ? '#dc2626'
                         : '#64748b';
                   return (
-                    <g
-                      key={node.id}
-                      onClick={() => isCompany && setSelectedCoId(node.id)}
-                      style={{ cursor: isCompany ? 'pointer' : 'default' }}
-                    >
+                    <g key={node.id} onClick={() => isCompany && setSelectedCoId(node.id)} style={{ cursor: isCompany ? 'pointer' : 'default' }}>
                       <rect
                         x={node.x - 66}
                         y={node.y - 24}
                         width={132}
                         height={48}
-                        rx={10}
+                        rx={12}
                         fill="var(--bg-paper)"
                         stroke={borderCol}
-                        strokeWidth={isSelected ? 2.6 : 1.4}
+                        strokeWidth={isSelected ? 2.5 : 1.4}
                       />
-                      <text
-                        x={node.x}
-                        y={node.y - 5}
-                        textAnchor="middle"
-                        fontSize="9.5"
-                        fontWeight="700"
-                        fill={borderCol}
-                      >
-                        {node.kind}
-                        {'purity' in node && node.purity ? ` · ${Math.round(node.purity * 100)}%` : ''}
-                      </text>
-                      <text
-                        x={node.x}
-                        y={node.y + 12}
-                        textAnchor="middle"
-                        fontSize="11"
-                        fontWeight="700"
-                        fill="var(--fg-primary)"
-                      >
+                      <text x={node.x} y={node.y - 4} textAnchor="middle" fontSize="10.5" fontWeight="700" fill="var(--fg-primary)">
                         {node.label[lang]}
+                      </text>
+                      <text x={node.x} y={node.y + 13} textAnchor="middle" fontSize="9.5" fill="var(--fg-muted)">
+                        {isCompany
+                          ? lang === 'en'
+                            ? `Click · Purity ${Math.round((node.purity ?? 0) * 100)}%`
+                            : `点击核验 · 纯度 ${Math.round((node.purity ?? 0) * 100)}%`
+                          : node.kind}
                       </text>
                     </g>
                   );
                 })}
               </svg>
             </div>
-            <p className="mt-2.5 text-xs" style={{ color: 'var(--fg-muted)' }}>
-              {lang === 'en'
-                ? 'Click any right-hand A-Share node to inspect its propagation note and verify ADR-05 score isolation.'
-                : '点击右侧任意 A 股终点节点，查看该股传导依据并验证 ADR-05 客观评分零污染锁。'}
-            </p>
           </div>
 
-          {/* Right Inspector Panel */}
-          <SpotlightCard className="flex flex-col justify-between p-6 lg:col-span-4" hoverLift={false}>
+          <SpotlightCard className="flex min-w-0 flex-col justify-between p-6 lg:col-span-4">
             <div>
-              <div className="flex items-center justify-between">
-                <span className="font-mono-tech text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
-                  {lang === 'en' ? 'NODE INSPECTOR' : '终点个股检视'}
-                </span>
-                <span
-                  className="font-mono-tech inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold"
-                  style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
-                >
-                  <Lock size={10} /> ADR-05 LOCKED
-                </span>
+              <div className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
+                <Lock size={12} />
+                <span>{lang === 'en' ? 'Facts ≠ Narrative Guard' : '事实与叙事物理隔离'}</span>
               </div>
-
               <h3 className="mt-3 text-xl font-bold" style={{ color: 'var(--fg-primary)' }}>
                 {selectedCo.label[lang]}
               </h3>
+              <p className="mt-1 text-xs" style={{ color: 'var(--fg-muted)' }}>
+                {lang === 'en' ? 'Click any company node on the right to inspect.' : '点击图谱右侧任意公司节点切换核验。'}
+              </p>
 
-              <div className="mt-4 grid grid-cols-2 gap-3">
-                <div className="rounded-xl border p-3" style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-subtle)' }}>
-                  <div className="text-[11px]" style={{ color: 'var(--fg-muted)' }}>
-                    {lang === 'en' ? 'Objective Fact Score' : '客观五维事实分'}
+              <div className="mt-5 space-y-3">
+                <div className="rounded-xl border p-3.5" style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-subtle)' }}>
+                  <div className="text-[11px] font-semibold" style={{ color: 'var(--fg-muted)' }}>
+                    {lang === 'en' ? 'Objective Fact Score (Unchanged)' : '客观量化事实分（零变动）'}
                   </div>
-                  <div className="font-mono-tech mt-1 text-2xl font-extrabold" style={{ color: 'var(--fg-primary)' }}>
-                    {'baseScore' in selectedCo ? selectedCo.baseScore : 75.0}
-                  </div>
-                  <div className="font-mono-tech text-[10px] font-semibold text-emerald-600">
-                    {lang === 'en' ? '+0.00 LLM mutation' : '文本加减分 +0.00'}
-                  </div>
-                </div>
-                <div className="rounded-xl border p-3" style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-subtle)' }}>
-                  <div className="text-[11px]" style={{ color: 'var(--fg-muted)' }}>
-                    {lang === 'en' ? 'Revenue Purity' : 'M2 业务纯度'}
-                  </div>
-                  <div className="font-mono-tech mt-1 text-2xl font-extrabold" style={{ color: 'var(--accent)' }}>
-                    {'purity' in selectedCo && selectedCo.purity ? `${Math.round(selectedCo.purity * 100)}%` : '—'}
-                  </div>
-                  <div className="font-mono-tech text-[10px]" style={{ color: 'var(--fg-muted)' }}>
-                    stock_weights
+                  <div className="mt-1 flex items-baseline gap-2">
+                    <span className="font-mono-tech text-2xl font-bold" style={{ color: 'var(--fg-primary)' }}>
+                      {selectedCo.baseScore?.toFixed(1)}
+                    </span>
+                    <span className="font-mono-tech text-xs font-semibold text-emerald-600">
+                      {lang === 'en' ? '+0.00 AI mutation' : '+0.00 AI 篡改'}
+                    </span>
                   </div>
                 </div>
-              </div>
 
-              <div className="mt-4 rounded-xl border p-4" style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-page)' }}>
-                <div className="font-mono-tech text-[11px] font-bold" style={{ color: 'var(--fg-muted)' }}>
-                  {lang === 'en' ? 'FROZEN PROPAGATION READOUT (SEPARATE CHANNEL)' : '冻结传导解读（独立并列通道）'}
+                <div className="rounded-xl border p-3.5" style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-subtle)' }}>
+                  <div className="text-[11px] font-semibold" style={{ color: 'var(--fg-muted)' }}>
+                    {lang === 'en' ? 'Business Purity Weight' : '产业链业务纯度权重'}
+                  </div>
+                  <div className="font-mono-tech mt-1 text-lg font-bold" style={{ color: 'var(--accent)' }}>
+                    {Math.round((selectedCo.purity ?? 0) * 100)}%
+                  </div>
                 </div>
-                <p className="mt-2 text-xs leading-relaxed sm:text-sm" style={{ color: 'var(--fg-secondary)' }}>
-                  {catalyst.impacts[selectedCo.id]?.note[lang]}
-                </p>
+
+                <div className="rounded-xl border p-3.5" style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-paper)' }}>
+                  <div className="text-[11px] font-semibold" style={{ color: 'var(--fg-muted)' }}>
+                    {lang === 'en' ? 'Causal Mechanism Readout' : '只读因果机制解读'}
+                  </div>
+                  <p className="mt-1.5 text-xs leading-relaxed" style={{ color: 'var(--fg-secondary)' }}>
+                    {catalyst.impacts[selectedCo.id]?.note[lang]}
+                  </p>
+                </div>
               </div>
             </div>
 
-            <div
-              className="mt-5 flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium"
-              style={{ borderColor: 'var(--border-hairline)', background: 'var(--accent-soft)', color: 'var(--accent)' }}
-            >
-              <ShieldCheck size={15} className="shrink-0" />
-              <span>
-                {lang === 'en'
-                  ? 'formal_score_impact = False · Narrative never corrupts quantitative rankings.'
-                  : 'formal_score_impact = False · 新闻解读永不暗箱改写客观量化总分。'}
-              </span>
+            <div className="mt-5 rounded-xl border px-3.5 py-2.5 text-xs font-medium" style={{ borderColor: 'var(--border-strong)', color: 'var(--accent)' }}>
+              {lang === 'en'
+                ? '✓ News analysis stays strictly read-only beside objective scores.'
+                : '✓ 新闻传导结论与客观量化分并列呈现，绝不自动加减分数。'}
             </div>
           </SpotlightCard>
         </div>
       )}
 
       {/* ===================================================================== */}
-      {/* SANDBOX 2: 10-Year A-Share Regime Archive × Adaptive Verdict v2       */}
+      {/* SANDBOX 2: MULTI-REGIME STRATEGY EVALUATOR                            */}
       {/* ===================================================================== */}
       {activeLab === 'regime' && (
         <div className="mt-10 grid gap-6 lg:grid-cols-12">
-          <div className="paper-card rounded-2xl p-6 lg:col-span-8">
+          <div className="paper-card min-w-0 rounded-2xl p-6 lg:col-span-8">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="font-mono-tech text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
-                  {lang === 'en' ? 'A-SHARE 10-YEAR REGIME ARCHIVE' : 'A 股 10 年历史剧本档案馆切片'}
+                  {lang === 'en' ? 'HISTORICAL MARKET REGIME SLICES' : '切换历史市场剧本切片'}
                 </div>
-                <div className="font-mono-tech mt-0.5 text-xs" style={{ color: 'var(--fg-muted)' }}>
-                  {regime.span} · {regime.days} {lang === 'en' ? 'trading days' : '个交易日'}
-                </div>
-              </div>
-
-              <div className="flex flex-wrap gap-1.5">
-                {REGIME_SCENARIOS.map((r) => (
-                  <button
-                    key={r.id}
-                    type="button"
-                    onClick={() => setRegimeId(r.id)}
-                    className="rounded-full border px-3 py-1 text-xs font-semibold transition"
-                    style={{
-                      background: regime.id === r.id ? 'var(--ink-badge)' : 'var(--bg-subtle)',
-                      color: regime.id === r.id ? 'var(--ink-badge-fg)' : 'var(--fg-secondary)',
-                      borderColor: 'var(--border-strong)',
-                    }}
-                  >
-                    {r.label[lang]}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Strategy Profile Ruler & IS/OOS Toggle */}
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-2.5" style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-subtle)' }}>
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="font-bold" style={{ color: 'var(--fg-primary)' }}>
-                  {lang === 'en' ? 'Strategy Ruler:' : '策略定位标尺：'}
-                </span>
-                {(
-                  [
-                    { id: 'index_enhancement', label: { en: 'Index Enhancement', zh: '指数增强型' } },
-                    { id: 'absolute_return', label: { en: 'Absolute Return', zh: '绝对收益型' } },
-                  ] as const
-                ).map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => setProfile(p.id)}
-                    className="rounded-lg px-2.5 py-1 text-xs font-semibold transition"
-                    style={{
-                      background: profile === p.id ? 'var(--accent)' : 'var(--bg-paper)',
-                      color: profile === p.id ? '#ffffff' : 'var(--fg-secondary)',
-                    }}
-                  >
-                    {p.label[lang]}
-                  </button>
-                ))}
-              </div>
-
-              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold" style={{ color: 'var(--fg-secondary)' }}>
-                <input
-                  type="checkbox"
-                  checked={showOos}
-                  onChange={(e) => setShowOos(e.target.checked)}
-                  className="accent-teal-700"
-                />
-                <span>{lang === 'en' ? 'Show IS | OOS Split' : '显示 IS | OOS 切割线'}</span>
-              </label>
-            </div>
-
-            {/* Pure SVG Equity vs Benchmark Chart */}
-            <div className="mt-5 rounded-xl border p-3" style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-page)' }}>
-              <svg viewBox={`0 0 ${chartSvg.W} ${chartSvg.H}`} className="w-full" role="img" aria-label="Regime NAV Curve">
-                {[0.25, 0.5, 0.75].map((ratio) => {
-                  const y = chartSvg.padY + ratio * (chartSvg.H - chartSvg.padY * 2);
-                  return (
-                    <line
-                      key={ratio}
-                      x1={chartSvg.padX}
-                      y1={y}
-                      x2={chartSvg.W - chartSvg.padX}
-                      y2={y}
-                      stroke="var(--border-hairline)"
-                      strokeDasharray="3 4"
-                    />
-                  );
-                })}
-
-                {showOos && (
-                  <g>
-                    <line
-                      x1={chartSvg.oosX}
-                      y1={chartSvg.padY}
-                      x2={chartSvg.oosX}
-                      y2={chartSvg.H - chartSvg.padY}
-                      stroke="#b45309"
-                      strokeWidth="1.6"
-                      strokeDasharray="5 4"
-                    />
-                    <text x={chartSvg.oosX + 6} y={chartSvg.padY + 12} fontSize="10" fontWeight="700" fill="#b45309">
-                      IS | OOS
-                    </text>
-                  </g>
-                )}
-
-                <polyline
-                  fill="none"
-                  stroke="#94a3b8"
-                  strokeWidth="2"
-                  strokeDasharray="5 4"
-                  points={chartSvg.benchPts}
-                />
-                <motion.polyline
-                  key={`${regime.id}-nav`}
-                  initial={{ pathLength: 0.2, opacity: 0.4 }}
-                  animate={{ pathLength: 1, opacity: 1 }}
-                  transition={{ duration: 0.55 }}
-                  fill="none"
-                  stroke="#0d7a72"
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  points={chartSvg.navPts}
-                />
-              </svg>
-
-              <div className="mt-2 flex items-center justify-center gap-6 text-xs font-semibold">
-                <span className="inline-flex items-center gap-1.5" style={{ color: 'var(--accent)' }}>
-                  <span className="h-0.5 w-4 bg-teal-700" />
-                  {lang === 'en' ? 'Strategy NAV (After Friction)' : '策略净值（含真实摩擦）'}
-                </span>
-                <span className="inline-flex items-center gap-1.5" style={{ color: 'var(--fg-muted)' }}>
-                  <span className="h-0.5 w-4 border-t-2 border-dashed border-slate-400" />
-                  {lang === 'en' ? 'CSI 500 Benchmark' : '中证 500 基准'}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Right Verdict & Rigor KPIs */}
-          <SpotlightCard className="flex flex-col justify-between p-6 lg:col-span-4" hoverLift={false}>
-            <div>
-              <div className="font-mono-tech text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
-                ADAPTIVE VERDICT v2 · 0 LLM
-              </div>
-
-              <div
-                className="mt-3 rounded-xl border-l-4 p-4"
-                style={{
-                  borderColor: verdict.color,
-                  background: `${verdict.color}12`,
-                }}
-              >
-                <div className="text-sm font-extrabold" style={{ color: verdict.color }}>
-                  {verdict.title}
-                </div>
-                <p className="mt-1.5 text-xs leading-relaxed" style={{ color: 'var(--fg-secondary)' }}>
-                  {verdict.reason}
+                <p className="mt-1 text-xs" style={{ color: 'var(--fg-muted)' }}>
+                  {lang === 'en'
+                    ? 'Illustrative multi-regime test — actual span scales with your connected local history'
+                    : '多剧本切片演示 — 实际可测时间区间随你本地接入的历史数据自动扩展'}
                 </p>
               </div>
 
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setProfile(profile === 'index_enhancement' ? 'absolute_return' : 'index_enhancement')}
+                  className="rounded-full border px-3.5 py-1.5 text-xs font-semibold transition"
+                  style={{ borderColor: 'var(--border-strong)', background: 'var(--bg-subtle)', color: 'var(--fg-primary)' }}
+                >
+                  {lang === 'en' ? 'Ruler: ' : '评测标尺：'}
+                  <span style={{ color: 'var(--accent)' }}>
+                    {profile === 'index_enhancement'
+                      ? lang === 'en'
+                        ? 'Index Enhancement'
+                        : '指数增强型'
+                      : lang === 'en'
+                        ? 'Absolute Return'
+                        : '绝对收益型'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowOos((v) => !v)}
+                  className="rounded-full border px-3 py-1.5 text-xs font-semibold transition"
+                  style={{
+                    borderColor: 'var(--border-strong)',
+                    background: showOos ? 'var(--ink-badge)' : 'var(--bg-paper)',
+                    color: showOos ? 'var(--ink-badge-fg)' : 'var(--fg-secondary)',
+                  }}
+                >
+                  {showOos ? (lang === 'en' ? 'IS | OOS Split' : '样本内外切分') : lang === 'en' ? 'Full Curve' : '完整曲线'}
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              {REGIME_SCENARIOS.map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  onClick={() => setRegimeId(r.id)}
+                  className="rounded-full border px-3.5 py-1.5 text-xs font-semibold transition"
+                  style={{
+                    background: regime.id === r.id ? 'var(--ink-badge)' : 'var(--bg-paper)',
+                    color: regime.id === r.id ? 'var(--ink-badge-fg)' : 'var(--fg-secondary)',
+                    borderColor: 'var(--border-strong)',
+                  }}
+                >
+                  {r.label[lang]}
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-5 rounded-xl border p-3" style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-page)' }}>
+              <svg viewBox="0 0 620 225" className="block h-auto w-full" role="img" aria-label="Strategy vs Benchmark Curve">
+                {[40, 90, 140, 190].map((y) => (
+                  <line key={y} x1="36" y1={y} x2="584" y2={y} stroke="rgba(100,116,139,0.16)" strokeDasharray="3 4" />
+                ))}
+                {showOos && (
+                  <>
+                    <rect x="420" y="20" width="164" height="186" fill="rgba(13,122,114,0.08)" />
+                    <line x1="420" y1="20" x2="420" y2="206" stroke="#0d7a72" strokeDasharray="5 4" strokeWidth="1.3" />
+                    <text x="502" y="34" textAnchor="middle" fontSize="10" fontWeight="700" fill="#0d7a72">
+                      {lang === 'en' ? 'Out-of-Sample (OOS)' : '样本外验证区 (OOS)'}
+                    </text>
+                  </>
+                )}
+                <polyline fill="none" stroke="#94a3b8" strokeWidth="2" strokeDasharray="5 4" points={curvePoints(regime.benchCurve)} />
+                <polyline fill="none" stroke="#0d7a72" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" points={curvePoints(regime.navCurve)} />
+                <text x="42" y="216" fontSize="10" fill="var(--fg-muted)">
+                  {regime.span} · {regime.days} {lang === 'en' ? 'trading days' : '交易日'}
+                </text>
+                <text x="580" y="216" textAnchor="end" fontSize="10" fontWeight="700" fill="#0d7a72">
+                  {lang === 'en' ? 'Strategy (Teal) vs Benchmark (Dashed)' : '策略净值（青绿）vs 基准（灰虚线）'}
+                </text>
+              </svg>
+            </div>
+          </div>
+
+          <SpotlightCard className="flex min-w-0 flex-col justify-between p-6 lg:col-span-4">
+            <div>
+              <div className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold text-white" style={{ background: verdict.color }}>
+                <ShieldCheck size={13} />
+                <span>{verdict.title}</span>
+              </div>
+              <p className="mt-3 text-xs leading-relaxed" style={{ color: 'var(--fg-secondary)' }}>
+                {verdict.reason}
+              </p>
+
               <div className="mt-5 grid grid-cols-2 gap-3">
                 {[
-                  { label: lang === 'en' ? 'Ann. Excess' : '年化超额', val: `+${regime.annExcess.toFixed(1)}%` },
-                  { label: lang === 'en' ? 'Sharpe (rf=2%)' : '扣无风险夏普', val: regime.sharpeRf.toFixed(2) },
-                  { label: lang === 'en' ? 'Max Drawdown' : '最大回撤', val: `${regime.maxDd.toFixed(1)}%` },
-                  { label: lang === 'en' ? 'OOS Decay Ratio' : 'OOS 夏普保留', val: `${Math.round(regime.oosDecay * 100)}%` },
-                  { label: lang === 'en' ? 'Immutable DSR' : '不可删 DSR', val: `${regime.dsr.toFixed(1)}%` },
-                  { label: lang === 'en' ? 'CPCV PBO' : '过拟合概率 PBO', val: `${regime.pbo.toFixed(1)}%` },
-                ].map((k) => (
-                  <div
-                    key={k.label}
-                    className="rounded-xl border p-3"
-                    style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-subtle)' }}
-                  >
+                  { k: lang === 'en' ? 'Ann. Excess' : '年化超额', v: `+${regime.annExcess.toFixed(1)}%` },
+                  { k: lang === 'en' ? 'Sharpe Ratio' : '夏普比率', v: regime.sharpeRf.toFixed(2) },
+                  { k: lang === 'en' ? 'Max Drawdown' : '最大回撤', v: `${regime.maxDd.toFixed(1)}%` },
+                  { k: lang === 'en' ? 'Overfit Prob.' : '过拟合概率', v: `${regime.pbo.toFixed(1)}%` },
+                ].map((m) => (
+                  <div key={m.k} className="rounded-xl border p-3" style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-subtle)' }}>
                     <div className="text-[11px]" style={{ color: 'var(--fg-muted)' }}>
-                      {k.label}
+                      {m.k}
                     </div>
-                    <div className="font-mono-tech mt-0.5 text-lg font-extrabold" style={{ color: 'var(--fg-primary)' }}>
-                      {k.val}
+                    <div className="font-mono-tech mt-1 text-lg font-bold" style={{ color: 'var(--fg-primary)' }}>
+                      {m.v}
                     </div>
                   </div>
                 ))}
               </div>
             </div>
 
-            <div className="font-mono-tech mt-5 text-[11px]" style={{ color: 'var(--fg-muted)' }}>
+            <div className="mt-5 rounded-xl border px-3.5 py-2.5 text-xs" style={{ borderColor: 'var(--border-hairline)', color: 'var(--fg-muted)' }}>
               {lang === 'en'
-                ? 'Try switching 2018 Bear between Index Enhancement vs Absolute Return.'
-                : '试试在「2018 去杠杆熊市」下切换「指数增强」与「绝对收益」标尺，感受防错杀设计。'}
+                ? 'Switch between "2018 Bear" & "924 Reversal" to see how regime slicing prevents both false rejections and short-sample hype.'
+                : '试着切换「2018 熊市」与「924 急拉窗」，体验如何既不错杀熊市超额策略、又不被短窗暴涨误导。'}
             </div>
           </SpotlightCard>
         </div>
       )}
 
       {/* ===================================================================== */}
-      {/* SANDBOX 3: ADR-22 Glass-Box Live Formula Calculator                   */}
+      {/* SANDBOX 3: GLASS-BOX FORMULA LAB                                      */}
       {/* ===================================================================== */}
       {activeLab === 'glassbox' && (
         <div className="mt-10 grid gap-6 lg:grid-cols-3">
-          {/* Card 1: Macro Equity-Bond ERP */}
-          <SpotlightCard className="p-6" hoverLift={false}>
+          {/* Card 1: Macro ERP */}
+          <SpotlightCard className="p-6">
             <div className="flex items-center justify-between">
               <span className="font-mono-tech text-xs font-bold" style={{ color: 'var(--accent)' }}>
-                E1 · MACRO ERP ANCHOR
+                01 · {lang === 'en' ? 'MACRO VALUATION ANCHOR' : '宏观股债定价锚'}
               </span>
-              <Sliders size={15} style={{ color: 'var(--accent)' }} />
+              <Sliders size={14} style={{ color: 'var(--fg-muted)' }} />
             </div>
             <h3 className="mt-2 text-lg font-bold" style={{ color: 'var(--fg-primary)' }}>
-              {lang === 'en' ? 'CSI 300 Equity-Bond ERP' : '沪深 300 宏观股债 ERP 定价锚'}
+              {lang === 'en' ? 'Equity Risk Premium (ERP)' : '股债风险溢价透明公式'}
             </h3>
-            <div className="font-mono-tech mt-2 rounded-lg px-3 py-2 text-xs" style={{ background: 'var(--bg-subtle)', color: 'var(--fg-secondary)' }}>
-              ERP = (1 / PE_TTM) − Yield_10Y
-            </div>
+            <p className="font-mono-tech mt-1 text-[11px]" style={{ color: 'var(--fg-muted)' }}>
+              ERP = (1 / PE_TTM) × 100% − 10Y Bond Yield
+            </p>
 
-            <div className="mt-4 space-y-3 text-xs">
+            <div className="mt-5 space-y-4">
               <div>
-                <div className="flex justify-between font-semibold">
-                  <span>CSI 300 PE-TTM</span>
+                <div className="flex justify-between text-xs font-semibold">
+                  <span>{lang === 'en' ? 'Index PE-TTM' : '宽基指数 PE-TTM'}</span>
                   <span className="font-mono-tech">{peTtm.toFixed(1)}x</span>
                 </div>
                 <input
                   type="range"
-                  min={8}
+                  min={9}
                   max={22}
                   step={0.2}
                   value={peTtm}
                   onChange={(e) => setPeTtm(Number(e.target.value))}
-                  className="mt-1 w-full accent-teal-700"
+                  className="mt-1.5 w-full accent-[#0d7a72]"
                 />
               </div>
               <div>
-                <div className="flex justify-between font-semibold">
-                  <span>{lang === 'en' ? 'China 10Y Treasury Yield' : '中债 10Y 国债收益率'}</span>
-                  <span className="font-mono-tech">{yield10y.toFixed(2)}%</span>
+                <div className="flex justify-between text-xs font-semibold">
+                  <span>{lang === 'en' ? '10Y Gov Bond Yield' : '10 年期国债收益率'}</span>
+                  <span className="font-mono-tech">{cgb10y.toFixed(2)}%</span>
                 </div>
                 <input
                   type="range"
                   min={1.2}
-                  max={3.8}
+                  max={4.0}
                   step={0.05}
-                  value={yield10y}
-                  onChange={(e) => setYield10y(Number(e.target.value))}
-                  className="mt-1 w-full accent-teal-700"
+                  value={cgb10y}
+                  onChange={(e) => setCgb10y(Number(e.target.value))}
+                  className="mt-1.5 w-full accent-[#0d7a72]"
                 />
               </div>
             </div>
 
-            <div className="mt-5 rounded-xl border p-4 text-center" style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-page)' }}>
-              <div className="text-[11px]" style={{ color: 'var(--fg-muted)' }}>
-                (100 / {peTtm.toFixed(1)})% − {yield10y.toFixed(2)}% =
+            <div className="mt-6 rounded-xl border p-4 text-center" style={{ borderColor: 'var(--border-strong)', background: 'var(--bg-subtle)' }}>
+              <div className="text-[11px] font-semibold" style={{ color: 'var(--fg-muted)' }}>
+                {lang === 'en' ? 'Live Equity Risk Premium' : '实时股债风险溢价'}
               </div>
-              <div className="font-mono-tech mt-1 text-3xl font-extrabold" style={{ color: erpPct >= 5.5 ? '#0d7a72' : '#b45309' }}>
-                {erpPct.toFixed(2)}%
-              </div>
-              <div className="mt-1 text-xs font-semibold" style={{ color: 'var(--fg-secondary)' }}>
-                {erpPct >= 5.5
-                  ? lang === 'en'
-                    ? 'High Equity Odds Zone (Historically Attractive)'
-                    : '高权益赔率区间（股债性价比占优）'
-                  : lang === 'en'
-                    ? 'Neutral / Balanced Equity-Bond Valuation'
-                    : '中性均衡区间（需精选结构 Alpha）'}
-              </div>
-            </div>
-          </SpotlightCard>
-
-          {/* Card 2: ETF PCF Passive Flow Penetration */}
-          <SpotlightCard className="p-6" hoverLift={false}>
-            <div className="flex items-center justify-between">
-              <span className="font-mono-tech text-xs font-bold" style={{ color: '#0284c7' }}>
-                E3 · ETF PCF PASSIVE FLOW
-              </span>
-              <Activity size={15} style={{ color: '#0284c7' }} />
-            </div>
-            <h3 className="mt-2 text-lg font-bold" style={{ color: 'var(--fg-primary)' }}>
-              {lang === 'en' ? 'ETF Creation-Unit Penetration' : 'ETF 每日 PCF 被动买盘穿透'}
-            </h3>
-            <div className="font-mono-tech mt-2 rounded-lg px-3 py-2 text-xs" style={{ background: 'var(--bg-subtle)', color: 'var(--fg-secondary)' }}>
-              Flow = (ΔShares / CU) × Qty_i × Close_i
-            </div>
-
-            <div className="mt-4 space-y-3 text-xs">
-              <div>
-                <div className="flex justify-between font-semibold">
-                  <span>{lang === 'en' ? 'Net ETF Share Change (M)' : 'ETF 当日净申购份额（百万份）'}</span>
-                  <span className="font-mono-tech">+{netSharesM}M</span>
-                </div>
-                <input
-                  type="range"
-                  min={10}
-                  max={300}
-                  step={10}
-                  value={netSharesM}
-                  onChange={(e) => setNetSharesM(Number(e.target.value))}
-                  className="mt-1 w-full accent-sky-600"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <label className="block">
-                  <span className="text-[11px]" style={{ color: 'var(--fg-muted)' }}>
-                    {lang === 'en' ? 'CU Size (M)' : '最小篮子(百万)'}
-                  </span>
-                  <input
-                    type="number"
-                    step={0.1}
-                    min={0.1}
-                    value={cuSizeM}
-                    onChange={(e) => setCuSizeM(Math.max(0.1, Number(e.target.value) || 0.9))}
-                    className="font-mono-tech mt-1 w-full rounded-lg border px-2 py-1 text-xs"
-                    style={{ borderColor: 'var(--border-strong)', background: 'var(--bg-page)', color: 'var(--fg-primary)' }}
-                  />
-                </label>
-                <label className="block">
-                  <span className="text-[11px]" style={{ color: 'var(--fg-muted)' }}>
-                    {lang === 'en' ? 'Qty / Basket' : '单篮子股数'}
-                  </span>
-                  <input
-                    type="number"
-                    step={50}
-                    min={10}
-                    value={stockQtyPerCu}
-                    onChange={(e) => setStockQtyPerCu(Math.max(10, Number(e.target.value) || 200))}
-                    className="font-mono-tech mt-1 w-full rounded-lg border px-2 py-1 text-xs"
-                    style={{ borderColor: 'var(--border-strong)', background: 'var(--bg-page)', color: 'var(--fg-primary)' }}
-                  />
-                </label>
-              </div>
-              <div>
-                <div className="flex justify-between font-semibold">
-                  <span>{lang === 'en' ? 'Stock Close Price (RMB)' : '成分股收盘价（元）'}</span>
-                  <span className="font-mono-tech">¥{stockClose}</span>
-                </div>
-                <input
-                  type="range"
-                  min={20}
-                  max={2000}
-                  step={20}
-                  value={stockClose}
-                  onChange={(e) => setStockClose(Number(e.target.value))}
-                  className="mt-1 w-full accent-sky-600"
-                />
-              </div>
-            </div>
-
-            <div className="mt-4 rounded-xl border p-4 text-center" style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-page)' }}>
-              <div className="font-mono-tech text-[11px]" style={{ color: 'var(--fg-muted)' }}>
-                ΔCU = +{deltaCu.toFixed(0)} baskets
-              </div>
-              <div className="font-mono-tech mt-1 text-3xl font-extrabold" style={{ color: '#0284c7' }}>
-                +¥{passiveFlowM.toFixed(1)}M
+              <div className="font-mono-tech mt-1 text-3xl font-bold" style={{ color: erp >= 5.5 ? '#0d7a72' : '#b45309' }}>
+                {erp.toFixed(2)}%
               </div>
               <div className="mt-1 text-xs" style={{ color: 'var(--fg-secondary)' }}>
-                {lang === 'en' ? 'Implied single-ETF passive inflow (excl. split days)' : '单只 ETF 隐含被动买盘（已剔除拆分与现金替代）'}
+                {erp >= 5.5
+                  ? lang === 'en'
+                    ? 'Historically attractive equity risk-reward zone'
+                    : '权益资产处于历史高赔率区间'
+                  : lang === 'en'
+                    ? 'Balanced valuation zone — be selective'
+                    : '股债性价比趋于均衡，重结构精选'}
               </div>
             </div>
           </SpotlightCard>
 
-          {/* Card 3: ADR-02 Partial-Missing Weight Renormalization */}
-          <SpotlightCard className="p-6" hoverLift={false}>
+          {/* Card 2: ETF Passive Flow Penetration */}
+          <SpotlightCard className="p-6">
             <div className="flex items-center justify-between">
-              <span className="font-mono-tech text-xs font-bold" style={{ color: '#b45309' }}>
-                ADR-02 · ZERO FAKE ZEROS
+              <span className="font-mono-tech text-xs font-bold" style={{ color: 'var(--accent)' }}>
+                02 · {lang === 'en' ? 'PASSIVE FLOW LOOK-THROUGH' : '被动资金穿透'}
               </span>
-              <ShieldCheck size={15} style={{ color: '#b45309' }} />
+              <Sliders size={14} style={{ color: 'var(--fg-muted)' }} />
             </div>
             <h3 className="mt-2 text-lg font-bold" style={{ color: 'var(--fg-primary)' }}>
-              {lang === 'en' ? 'Honest Partial Renormalization' : '局部缺值权重重归一化'}
+              {lang === 'en' ? 'ETF Creation/Redemption Impact' : 'ETF 申赎篮子个股渗透率'}
             </h3>
-            <p className="mt-1 text-xs" style={{ color: 'var(--fg-muted)' }}>
-              {lang === 'en'
-                ? 'Toggle any dimension to NULL (missing) and compare ADR-02 vs naive zero-fill:'
-                : '勾选任意维度为 NULL（缺数），对比 ADR-02 重归一化与错误填零的分数偏差：'}
+            <p className="font-mono-tech mt-1 text-[11px]" style={{ color: 'var(--fg-muted)' }}>
+              Impact = (ETF Net Flow × Basket Weight) / Free Float
             </p>
 
-            <div className="mt-3 space-y-2">
-              {dims.map((d, idx) => (
-                <div
-                  key={d.key}
-                  className="flex items-center justify-between rounded-lg border px-3 py-2 text-xs"
-                  style={{
-                    borderColor: 'var(--border-hairline)',
-                    background: d.missing ? 'var(--amber-soft)' : 'var(--bg-subtle)',
-                  }}
-                >
-                  <div>
-                    <span className="font-semibold" style={{ color: 'var(--fg-primary)' }}>
-                      {d.label[lang]}
-                    </span>
-                    <span className="font-mono-tech ml-2" style={{ color: 'var(--fg-muted)' }}>
-                      {d.missing ? 'NULL' : `${d.score} pts`}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setDims((prev) => prev.map((item, i) => (i === idx ? { ...item, missing: !item.missing } : item)))
-                    }
-                    className="font-mono-tech rounded px-2 py-0.5 text-[10px] font-bold"
-                    style={{
-                      background: d.missing ? '#b45309' : 'var(--bg-paper)',
-                      color: d.missing ? '#ffffff' : 'var(--fg-secondary)',
-                    }}
-                  >
-                    {d.missing ? 'NULL' : 'OK'}
-                  </button>
+            <div className="mt-5 space-y-4">
+              <div>
+                <div className="flex justify-between text-xs font-semibold">
+                  <span>{lang === 'en' ? 'ETF Net Creation (Bn CNY)' : '相关 ETF 净申购额（亿元）'}</span>
+                  <span className="font-mono-tech">{etfSharesBn.toFixed(1)}</span>
                 </div>
-              ))}
+                <input
+                  type="range"
+                  min={1}
+                  max={40}
+                  step={0.5}
+                  value={etfSharesBn}
+                  onChange={(e) => setEtfSharesBn(Number(e.target.value))}
+                  className="mt-1.5 w-full accent-[#0d7a72]"
+                />
+              </div>
+              <div>
+                <div className="flex justify-between text-xs font-semibold">
+                  <span>{lang === 'en' ? 'Stock Free Float (Bn CNY)' : '个股自由流通市值（亿元）'}</span>
+                  <span className="font-mono-tech">{stockFloatBn}</span>
+                </div>
+                <input
+                  type="range"
+                  min={30}
+                  max={500}
+                  step={10}
+                  value={stockFloatBn}
+                  onChange={(e) => setStockFloatBn(Number(e.target.value))}
+                  className="mt-1.5 w-full accent-[#0d7a72]"
+                />
+              </div>
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-3">
-              <div className="rounded-xl border p-3 text-center" style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-page)' }}>
+            <div className="mt-6 rounded-xl border p-4 text-center" style={{ borderColor: 'var(--border-strong)', background: 'var(--bg-subtle)' }}>
+              <div className="text-[11px] font-semibold" style={{ color: 'var(--fg-muted)' }}>
+                {lang === 'en' ? 'Estimated Passive Float Impact' : '被动资金单日自由流通冲击'}
+              </div>
+              <div className="font-mono-tech mt-1 text-3xl font-bold" style={{ color: 'var(--accent)' }}>
+                {etfPenetration.toFixed(2)}%
+              </div>
+              <div className="mt-1 text-xs" style={{ color: 'var(--fg-secondary)' }}>
+                {lang === 'en'
+                  ? 'Traces ETF basket flows directly down to individual stocks'
+                  : '把宽基与行业 ETF 资金流精准穿透至单只成分股'}
+              </div>
+            </div>
+          </SpotlightCard>
+
+          {/* Card 3: Honest Missing-Data Renormalization */}
+          <SpotlightCard className="p-6">
+            <div className="flex items-center justify-between">
+              <span className="font-mono-tech text-xs font-bold" style={{ color: 'var(--accent)' }}>
+                03 · {lang === 'en' ? 'HONEST MISSING-DATA MATH' : '缺失留空不补零'}
+              </span>
+              <ShieldCheck size={14} style={{ color: 'var(--accent)' }} />
+            </div>
+            <h3 className="mt-2 text-lg font-bold" style={{ color: 'var(--fg-primary)' }}>
+              {lang === 'en' ? 'Weight Renormalization vs. Zero-Fill' : '有效权重重归一 vs 朴素补零失真'}
+            </h3>
+            <p className="mt-1 text-xs" style={{ color: 'var(--fg-muted)' }}>
+              {lang === 'en' ? 'Toggle missing dimensions to compare honest vs distorted scores.' : '点击切换某维度缺失，对比两种口径的分差：'}
+            </p>
+
+            <div className="mt-4 space-y-2">
+              {missingEval.dims.map((d) => {
+                const toggleable = d.key === 'chip' || d.key === 'liquidity';
+                return (
+                  <div
+                    key={d.key}
+                    className="flex items-center justify-between rounded-xl border px-3 py-2 text-xs"
+                    style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-subtle)' }}
+                  >
+                    <span className="font-semibold" style={{ color: d.missing ? 'var(--fg-muted)' : 'var(--fg-primary)' }}>
+                      {d.label} ({Math.round(d.weight * 100)}%)
+                    </span>
+                    {toggleable ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setMissingDims((prev) => ({
+                            ...prev,
+                            [d.key]: !prev[d.key as 'chip' | 'liquidity'],
+                          }))
+                        }
+                        className="font-mono-tech rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+                        style={{
+                          background: d.missing ? 'rgba(220,38,38,0.12)' : 'var(--accent-soft)',
+                          color: d.missing ? '#dc2626' : 'var(--accent)',
+                        }}
+                      >
+                        {d.missing ? (lang === 'en' ? 'MISSING' : '缺失留空') : `${d.score} · OK`}
+                      </button>
+                    ) : (
+                      <span className="font-mono-tech font-bold" style={{ color: 'var(--accent)' }}>
+                        {d.score}
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="mt-5 grid grid-cols-2 gap-3">
+              <div className="rounded-xl border p-3 text-center" style={{ borderColor: 'var(--accent)', background: 'var(--accent-soft)' }}>
                 <div className="text-[10px] font-bold" style={{ color: 'var(--accent)' }}>
-                  ADR-02 (W={adr02Result.wEff.toFixed(2)})
+                  {lang === 'en' ? 'Honest Renorm' : '诚实重归一'}
                 </div>
-                <div className="font-mono-tech mt-1 text-2xl font-extrabold" style={{ color: 'var(--accent)' }}>
-                  {adr02Result.score === null ? 'NULL' : adr02Result.score.toFixed(1)}
+                <div className="font-mono-tech mt-1 text-2xl font-bold" style={{ color: 'var(--fg-primary)' }}>
+                  {missingEval.honestScore.toFixed(1)}
+                </div>
+                <div className="font-mono-tech text-[10px]" style={{ color: 'var(--fg-muted)' }}>
+                  {lang === 'en' ? `Cov ${Math.round(missingEval.validWeight * 100)}%` : `覆盖率 ${Math.round(missingEval.validWeight * 100)}%`}
                 </div>
               </div>
-              <div className="rounded-xl border p-3 text-center" style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-page)' }}>
+              <div className="rounded-xl border p-3 text-center" style={{ borderColor: 'rgba(220,38,38,0.3)', background: 'rgba(220,38,38,0.06)' }}>
                 <div className="text-[10px] font-bold text-rose-600">
-                  {lang === 'en' ? 'Naive Zero-Fill' : '错误补零（冤枉扣分）'}
+                  {lang === 'en' ? 'Naive Zero-Fill' : '朴素补零（失真）'}
                 </div>
-                <div className="font-mono-tech mt-1 text-2xl font-extrabold text-rose-600">
-                  {adr02Result.naiveZeroFill.toFixed(1)}
+                <div className="font-mono-tech mt-1 text-2xl font-bold text-rose-600">
+                  {missingEval.naiveZeroFill.toFixed(1)}
+                </div>
+                <div className="font-mono-tech text-[10px] text-rose-500">
+                  {lang === 'en' ? 'Artificially penalized' : '人为拉低评分'}
                 </div>
               </div>
             </div>

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" width="1200" height="660" role="img" aria-label="Serendipity OS 系统架构与五层本地数据拓扑">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" width="1200" height="640" role="img" aria-label="Serendipity OS 系统架构与可插拔五层本地数据拓扑">
   <defs>
     <linearGradient id="bgArchZh" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="#f8fafc"/>
@@ -23,135 +23,126 @@
       <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
     </marker>
     <marker id="arrTealZh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488"/>
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0d7a72"/>
     </marker>
   </defs>
 
   <style>
-    .h1 { font: 700 18px "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+    .h1 { font: 700 18px "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0d1b2a; }
     .hsub { font: 400 12.5px "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #475569; }
     .layer-tag { font: 700 10.5px "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #ffffff; }
-    .box-title { font: 700 14px "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+    .box-title { font: 700 14px "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0d1b2a; }
     .box-body { font: 400 11.5px "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #334155; }
     .chip { font: 600 10.5px "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
     .edge { font: 600 10.5px "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #475569; }
   </style>
 
-  <!-- Outer Frame -->
-  <rect x="2" y="2" width="1196" height="656" rx="16" fill="url(#bgArchZh)" stroke="#cbd5e1" stroke-width="1.5"/>
+  <rect x="2" y="2" width="1196" height="636" rx="16" fill="url(#bgArchZh)" stroke="#cbd5e1" stroke-width="1.5"/>
 
-  <!-- Header -->
   <rect x="24" y="18" width="6" height="24" rx="3" fill="#0284c7"/>
-  <text x="40" y="35" class="h1">系统架构与五层本地数据拓扑</text>
-  <text x="40" y="54" class="hsub">零外部行情抓取 · 原始湖与市场库业务路径严格只读（?mode=ro）· 凭证 DPAPI 加密与无网 Docker 计算隔离</text>
+  <text x="40" y="35" class="h1">系统架构与可插拔五层本地数据拓扑</text>
+  <text x="40" y="54" class="hsub">预留标准只读数据接口由用户自主接入本地行情与基本面数据 · 业务查询严格只读 · 凭证加密与无网容器计算隔离</text>
 
-  <!-- BAND 1: PRESENTATION LAYER -->
+  <!-- BAND 1: UI -->
   <g filter="url(#cardShadowZh)">
-    <rect x="28" y="72" width="1144" height="84" rx="12" fill="url(#uiGradZh)" stroke="#38bdf8" stroke-width="1.5"/>
+    <rect x="28" y="72" width="1144" height="82" rx="12" fill="url(#uiGradZh)" stroke="#38bdf8" stroke-width="1.5"/>
     <rect x="44" y="84" width="114" height="20" rx="10" fill="#0284c7"/>
     <text x="101" y="98" text-anchor="middle" class="layer-tag">前端交互工作台</text>
-    <text x="172" y="99" class="box-title">React + TypeScript + Vite + Tailwind v4（主包 406.22 kB &lt; 500 KB · 0 ': any'）</text>
-    <text x="44" y="124" class="box-body">6 大认知战区（盘面总控 · 产业图谱 · 新闻情报 · 个股验证 · 量化工作坊 · 外部参考）+ 3 大按需独立工具与运维中枢</text>
-    <text x="44" y="143" class="box-body">Lightweight-Charts v5 + ECharts 6 SVG（量化/图谱/简报/投资检验 0 &lt;canvas&gt;）· 浅色/暗夜双主题 · KeepAlivePane · 双层 ErrorBoundary</text>
+    <text x="172" y="99" class="box-title">React + TypeScript + Vite + Tailwind v4（浅色/暗夜双主题 · 多图表懒加载拆分）</text>
+    <text x="44" y="123" class="box-body">6 大认知战区（盘面总控 · 产业图谱 · 新闻情报 · 个股验证 · 量化工作坊 · 外部参考）+ 单 Agent 实验室与可视化图谱工作台</text>
+    <text x="44" y="142" class="box-body">多宫格联动 K 线（Lightweight-Charts v5）· ECharts SVG 透明量化图表 · 全站研究动作总线（仅预填、绝不代提交）</text>
   </g>
 
-  <!-- Arrow UI <-> API -->
-  <line x1="600" y1="158" x2="600" y2="188" stroke="#475569" stroke-width="2" marker-start="url(#arrDarkZh)" marker-end="url(#arrDarkZh)"/>
-  <text x="614" y="177" class="edge">强类型 REST JSON（/api/v2）· Vite 代理 · 零密钥回传</text>
+  <line x1="600" y1="156" x2="600" y2="186" stroke="#475569" stroke-width="2" marker-start="url(#arrDarkZh)" marker-end="url(#arrDarkZh)"/>
+  <text x="614" y="175" class="edge">强类型 REST JSON（/api/v2）· 零密钥回传</text>
 
-  <!-- BAND 2: FASTAPI BACKEND -->
+  <!-- BAND 2: API -->
   <g filter="url(#cardShadowZh)">
-    <rect x="28" y="192" width="1144" height="86" rx="12" fill="url(#apiGradZh)" stroke="#10b981" stroke-width="1.5"/>
-    <rect x="44" y="204" width="132" height="20" rx="10" fill="#059669"/>
-    <text x="110" y="218" text-anchor="middle" class="layer-tag">FastAPI /api/v2</text>
-    <text x="190" y="219" class="box-title">397 条活跃路由 · 25 个活跃模块 · 封存多 Agent 默认 0 加载 · 0 默认付费 LLM</text>
-    <text x="44" y="244" class="box-body">workspace (30) · market-discovery (19) · domains (24) · object-graph (26) · news-policy (19) · text-research (13) · stocks (18) · backtests (24)</text>
-    <text x="44" y="263" class="box-body">research (27) · quant_studio (102) · global-ref (4) · research-notes (4) · single-agent (10) · scheduler (33) · workbench (4) · data-browser (2)</text>
+    <rect x="28" y="190" width="1144" height="82" rx="12" fill="url(#apiGradZh)" stroke="#10b981" stroke-width="1.5"/>
+    <rect x="44" y="202" width="132" height="20" rx="10" fill="#059669"/>
+    <text x="110" y="216" text-anchor="middle" class="layer-tag">FastAPI /api/v2</text>
+    <text x="190" y="217" class="box-title">模块化投研服务层（统一只读数据查询门面 · 显式付费 LLM 确认门禁）</text>
+    <text x="44" y="241" class="box-body">盘面驾驶舱与板块轮动 · 双图谱与标准对象服务 · 四桶新闻筛选与传导 · 个股玻璃箱与投资检验</text>
+    <text x="44" y="260" class="box-body">量化因子与历史剧本引擎 · 多策略合舱与模拟盘 · 单 Agent Harness 桥接 · 加密凭证路由与健康体检</text>
   </g>
 
-  <!-- Connectors API <-> L1..L4 -->
-  <line x1="162" y1="280" x2="162" y2="318" stroke="#0d9488" stroke-width="1.8" marker-end="url(#arrTealZh)"/>
-  <text x="170" y="303" class="edge" fill="#0f766e">?mode=ro 只读</text>
+  <line x1="162" y1="274" x2="162" y2="310" stroke="#0d7a72" stroke-width="1.8" marker-end="url(#arrTealZh)"/>
+  <text x="170" y="297" class="edge" fill="#0d7a72">只读门面</text>
 
-  <line x1="452" y1="280" x2="452" y2="318" stroke="#0d9488" stroke-width="1.8" marker-end="url(#arrTealZh)"/>
-  <text x="460" y="303" class="edge" fill="#0f766e">?mode=ro 只读</text>
+  <line x1="452" y1="274" x2="452" y2="310" stroke="#0d7a72" stroke-width="1.8" marker-end="url(#arrTealZh)"/>
+  <text x="460" y="297" class="edge" fill="#0d7a72">只读门面</text>
 
-  <line x1="744" y1="280" x2="744" y2="318" stroke="#475569" stroke-width="1.8" marker-start="url(#arrDarkZh)" marker-end="url(#arrDarkZh)"/>
-  <text x="752" y="303" class="edge">WAL 读写</text>
+  <line x1="744" y1="274" x2="744" y2="310" stroke="#475569" stroke-width="1.8" marker-start="url(#arrDarkZh)" marker-end="url(#arrDarkZh)"/>
+  <text x="752" y="297" class="edge">WAL 读写</text>
 
-  <line x1="1036" y1="280" x2="1036" y2="318" stroke="#475569" stroke-width="1.8" marker-start="url(#arrDarkZh)" marker-end="url(#arrDarkZh)"/>
-  <text x="1044" y="303" class="edge">原子 Parquet 读写</text>
+  <line x1="1036" y1="274" x2="1036" y2="310" stroke="#475569" stroke-width="1.8" marker-start="url(#arrDarkZh)" marker-end="url(#arrDarkZh)"/>
+  <text x="1044" y="297" class="edge">列式计算</text>
 
-  <!-- BAND 3: CORE STORAGE (L1..L4) -->
-  <!-- L1 -->
+  <!-- BAND 3: STORAGE L1..L4 -->
   <g filter="url(#cardShadowZh)">
-    <rect x="28" y="322" width="268" height="114" rx="12" fill="#ffffff" stroke="#0d9488" stroke-width="1.5"/>
-    <rect x="40" y="334" width="66" height="20" rx="10" fill="#0d9488"/>
-    <text x="73" y="348" text-anchor="middle" class="layer-tag">Layer 1</text>
-    <text x="114" y="348" class="chip" fill="#0f766e">业务查询绝对只读</text>
-    <text x="40" y="374" class="box-title">qdc_market.sqlite</text>
-    <text x="40" y="393" class="box-body">21 张表 · 9 大市场核心域</text>
-    <text x="40" y="410" class="box-body">统一元口径 amount_yuan 与股数</text>
-    <text x="40" y="426" class="box-body">单写者幂等发布 · PRAGMA query_only</text>
+    <rect x="28" y="314" width="268" height="112" rx="12" fill="#ffffff" stroke="#0d7a72" stroke-width="1.5"/>
+    <rect x="40" y="326" width="66" height="20" rx="10" fill="#0d7a72"/>
+    <text x="73" y="340" text-anchor="middle" class="layer-tag">Layer 1</text>
+    <text x="114" y="340" class="chip" fill="#0d7a72">标准化只读事实库</text>
+    <text x="40" y="366" class="box-title">统一市场事实库 (SQLite)</text>
+    <text x="40" y="385" class="box-body">标准化日线、财务、资金、板块域</text>
+    <text x="40" y="402" class="box-body">统一成交额元口径与复权对齐</text>
+    <text x="40" y="418" class="box-body">业务查询严格只读 (?mode=ro)</text>
   </g>
 
-  <!-- L2 -->
   <g filter="url(#cardShadowZh)">
-    <rect x="318" y="322" width="268" height="114" rx="12" fill="#ffffff" stroke="#0284c7" stroke-width="1.5"/>
-    <rect x="330" y="334" width="66" height="20" rx="10" fill="#0284c7"/>
-    <text x="363" y="348" text-anchor="middle" class="layer-tag">Layer 2</text>
-    <text x="404" y="348" class="chip" fill="#0369a1">盘面派生加速库</text>
-    <text x="330" y="374" class="box-title">market_cockpit.sqlite</text>
-    <text x="330" y="393" class="box-body">6 张盘面派生业务宽表</text>
-    <text x="330" y="410" class="box-body">宏观股债 ERP 定价锚（2016–2026）</text>
-    <text x="330" y="426" class="box-body">6 路资金流 · ETF PCF · 连板天梯</text>
+    <rect x="318" y="314" width="268" height="112" rx="12" fill="#ffffff" stroke="#0284c7" stroke-width="1.5"/>
+    <rect x="330" y="326" width="66" height="20" rx="10" fill="#0284c7"/>
+    <text x="363" y="340" text-anchor="middle" class="layer-tag">Layer 2</text>
+    <text x="404" y="340" class="chip" fill="#0369a1">盘面派生加速库</text>
+    <text x="330" y="366" class="box-title">盘面宽表库 (SQLite)</text>
+    <text x="330" y="385" class="box-body">宏观股债风险溢价（ERP）</text>
+    <text x="330" y="402" class="box-body">多路资金结构 · ETF 申赎穿透</text>
+    <text x="330" y="418" class="box-body">市场温度、情绪广度与连板天梯</text>
   </g>
 
-  <!-- L3 -->
   <g filter="url(#cardShadowZh)">
-    <rect x="610" y="322" width="268" height="114" rx="12" fill="#ffffff" stroke="#4f46e5" stroke-width="1.5"/>
-    <rect x="622" y="334" width="66" height="20" rx="10" fill="#4f46e5"/>
-    <text x="655" y="348" text-anchor="middle" class="layer-tag">Layer 3</text>
-    <text x="696" y="348" class="chip" fill="#4338ca">业务状态与个人资产</text>
-    <text x="622" y="374" class="box-title">serendipity_app.sqlite</text>
-    <text x="622" y="393" class="box-body">89 张活跃核心表（零 DROP TABLE）</text>
-    <text x="622" y="410" class="box-body">全局图谱 rev=4+ · 冻结新闻 · 假设账本</text>
-    <text x="622" y="426" class="box-body">20 张量化元数据表 · 不可删 DSR 账本</text>
+    <rect x="610" y="314" width="268" height="112" rx="12" fill="#ffffff" stroke="#4f46e5" stroke-width="1.5"/>
+    <rect x="622" y="326" width="66" height="20" rx="10" fill="#4f46e5"/>
+    <text x="655" y="340" text-anchor="middle" class="layer-tag">Layer 3</text>
+    <text x="696" y="340" class="chip" fill="#4338ca">个人投研资产库</text>
+    <text x="622" y="366" class="box-title">应用与个人资产库 (SQLite)</text>
+    <text x="622" y="385" class="box-body">无限扩展产业链 · 全局标准对象</text>
+    <text x="622" y="402" class="box-body">版本化母画像 · 冻结新闻导航</text>
+    <text x="622" y="418" class="box-body">假设账本 · 量化试验与模拟盘</text>
   </g>
 
-  <!-- L4 -->
   <g filter="url(#cardShadowZh)">
-    <rect x="902" y="322" width="270" height="114" rx="12" fill="#ffffff" stroke="#7c3aed" stroke-width="1.5"/>
-    <rect x="914" y="334" width="66" height="20" rx="10" fill="#7c3aed"/>
-    <text x="947" y="348" text-anchor="middle" class="layer-tag">Layer 4</text>
-    <text x="988" y="348" class="chip" fill="#6d28d9">DuckDB + Polars</text>
-    <text x="914" y="374" class="box-title">quant_lake/（列式量化湖）</text>
-    <text x="914" y="393" class="box-body">10 年全 A 股 PIT 面板（2017–2026 · 100 列）</text>
-    <text x="914" y="410" class="box-body">Lite-Barra 8 风格 · 26 开箱因子 · NLP</text>
-    <text x="914" y="426" class="box-body">回测逐笔流水 · 历史剧本档案馆 JSON</text>
+    <rect x="902" y="314" width="270" height="112" rx="12" fill="#ffffff" stroke="#7c3aed" stroke-width="1.5"/>
+    <rect x="914" y="326" width="66" height="20" rx="10" fill="#7c3aed"/>
+    <text x="947" y="340" text-anchor="middle" class="layer-tag">Layer 4</text>
+    <text x="988" y="340" class="chip" fill="#6d28d9">DuckDB + Polars</text>
+    <text x="914" y="366" class="box-title">列式点时量化湖 (Parquet)</text>
+    <text x="914" y="385" class="box-body">随用户数据区间自适应构建 PIT 面板</text>
+    <text x="914" y="402" class="box-body">风险风格暴露 · 内置与自定义因子</text>
+    <text x="914" y="418" class="box-body">回测逐笔流水 · 历史剧本档案馆</text>
   </g>
 
-  <!-- BAND 4: L5 ISOLATED SIDECARS -->
+  <!-- BAND 4: L5 SIDECARS -->
   <g filter="url(#cardShadowZh)">
-    <rect x="28" y="458" width="1144" height="72" rx="12" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.4"/>
-    <rect x="44" y="470" width="136" height="20" rx="10" fill="#d97706"/>
-    <text x="112" y="484" text-anchor="middle" class="layer-tag">Layer 5 · 隔离边车</text>
-    <text x="194" y="485" class="box-title">严格安全与计算隔离（永不混入行情库或 Git 仓库）</text>
-    <text x="44" y="512" class="box-body">• .secrets/ DPAPI 加密凭证池（22 节点 402/429 容灾 · 403 确认门）   • news_observation.sqlite3（实时光点）   • 无网 Docker 单 Agent   • Obsidian（纯剪贴板零写盘）</text>
+    <rect x="28" y="446" width="1144" height="70" rx="12" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.4"/>
+    <rect x="44" y="458" width="136" height="20" rx="10" fill="#d97706"/>
+    <text x="112" y="472" text-anchor="middle" class="layer-tag">Layer 5 · 隔离边车</text>
+    <text x="194" y="473" class="box-title">安全边界与计算隔离（永不混入业务库或代码仓库）</text>
+    <text x="44" y="499" class="box-body">• 本地 DPAPI 加密模型凭证池与主备容灾   • 独立新闻观察日志库   • 无网三层 Docker 单 Agent 沙箱   • Obsidian 纯剪贴板零写盘协同</text>
   </g>
 
-  <!-- Connectors L0 -> L1, L2, L4 -->
-  <line x1="162" y1="556" x2="162" y2="440" stroke="#0d9488" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#arrTealZh)"/>
-  <line x1="452" y1="556" x2="452" y2="440" stroke="#0d9488" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#arrTealZh)"/>
-  <line x1="1036" y1="556" x2="1036" y2="440" stroke="#0d9488" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#arrTealZh)"/>
+  <line x1="162" y1="538" x2="162" y2="430" stroke="#0d7a72" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#arrTealZh)"/>
+  <line x1="452" y1="538" x2="452" y2="430" stroke="#0d7a72" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#arrTealZh)"/>
+  <line x1="1036" y1="538" x2="1036" y2="430" stroke="#0d7a72" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#arrTealZh)"/>
 
-  <!-- BAND 5: L0 RAW DATA LAKE -->
+  <!-- BAND 5: L0 USER DATA LAKE -->
   <g filter="url(#cardShadowZh)">
-    <rect x="28" y="556" width="1144" height="80" rx="12" fill="url(#l0GradZh)" stroke="#64748b" stroke-width="1.5"/>
-    <rect x="44" y="568" width="152" height="20" rx="10" fill="#334155"/>
-    <text x="120" y="582" text-anchor="middle" class="layer-tag">Layer 0 · 原始原卷湖</text>
-    <text x="210" y="583" class="box-title">本地 QDC Parquet 原始数据湖（全站永久严格只读 · 零写入）</text>
-    <text x="44" y="608" class="box-body">幂等增量同步 → L1（qdc_market）   |   DuckDB 增量聚合 → L2（market_cockpit）   |   零拷贝 ASOF PIT 连接 → L4（quant_lake）</text>
-    <text x="44" y="625" class="box-body">DuckDB / PyArrow 毫秒级直读 → 1m/5m 分时、ETF PCF 穿透、筹码与机构供给、主营构成、业绩预告兑现与 06 外部参考原卷</text>
+    <rect x="28" y="538" width="1144" height="80" rx="12" fill="url(#l0GradZh)" stroke="#64748b" stroke-width="1.5"/>
+    <rect x="44" y="550" width="174" height="20" rx="10" fill="#334155"/>
+    <text x="131" y="564" text-anchor="middle" class="layer-tag">Layer 0 · 用户本地原卷</text>
+    <text x="232" y="565" class="box-title">用户自主接入的本地历史数据湖（永久只读 · 例如本地 QDC Parquet 或自定义源）</text>
+    <text x="44" y="590" class="box-body">标准同步适配器 → L1 市场事实库   |   DuckDB 增量聚合 → L2 盘面宽表   |   零拷贝 ASOF 点时对齐 → L4 列式量化湖</text>
+    <text x="44" y="607" class="box-body">时间跨度与覆盖深度完全随用户本地接入的数据自由伸缩；支持零数据演示模式快速启动体验完整界面</text>
   </g>
 </svg>

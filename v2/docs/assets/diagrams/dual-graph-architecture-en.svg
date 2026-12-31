@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 500" width="1200" height="500" role="img" aria-label="Serendipity OS Dual-Graph Architecture, Standard Objects and 4-Bucket News Triage">
+  <defs>
+    <linearGradient id="dgBgEn" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#f1f5f9"/>
+    </linearGradient>
+    <filter id="dgShadowEn" x="-4%" y="-6%" width="108%" height="116%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f172a" flood-opacity="0.06"/>
+    </filter>
+    <marker id="dgArrTealEn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0d7a72"/>
+    </marker>
+    <marker id="dgArrAmberEn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#b45309"/>
+    </marker>
+  </defs>
+
+  <style>
+    .h1 { font: 700 18px "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0d1b2a; }
+    .hsub { font: 400 12.5px "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #475569; }
+    .badge { font: 700 10px "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #ffffff; }
+    .ctitle { font: 700 13.5px "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0d1b2a; }
+    .cbody { font: 400 11px "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #475569; }
+    .step-t { font: 700 11.5px "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0d1b2a; }
+    .step-s { font: 400 10.5px "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #475569; }
+    .note { font: 600 11.5px "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #065f46; }
+  </style>
+
+  <rect x="2" y="2" width="1196" height="496" rx="16" fill="url(#dgBgEn)" stroke="#cbd5e1" stroke-width="1.5"/>
+
+  <rect x="24" y="20" width="6" height="24" rx="3" fill="#0d7a72"/>
+  <text x="40" y="37" class="h1">Dual-Graph Architecture · Standard Objects &amp; Profiles · 4-Bucket News Triage</text>
+  <text x="40" y="56" class="hsub">Decoupling your subjective industry lens from an objective entity backbone so news propagates cleanly without noise or drift</text>
+
+  <!-- COLUMN 1 -->
+  <g filter="url(#dgShadowEn)">
+    <rect x="28" y="80" width="332" height="328" rx="14" fill="#ffffff" stroke="#0284c7" stroke-width="1.6"/>
+    <rect x="44" y="96" width="150" height="22" rx="11" fill="#0284c7"/>
+    <text x="119" y="111" text-anchor="middle" class="badge">GRAPH 1 · RESEARCH LENS</text>
+    <text x="44" y="142" class="ctitle">Custom Industry Chain Graphs</text>
+    <text x="44" y="162" class="cbody">Register unlimited domains tailored to your thesis</text>
+
+    <rect x="44" y="180" width="300" height="58" rx="10" fill="#f0f9ff" stroke="#bae6fd" stroke-width="1"/>
+    <text x="58" y="201" class="step-t">1. AI Wizard or Market Discovery</text>
+    <text x="58" y="220" class="step-s">Draft chains via dialogue or promote active sectors</text>
+
+    <rect x="44" y="250" width="300" height="58" rx="10" fill="#f0f9ff" stroke="#bae6fd" stroke-width="1"/>
+    <text x="58" y="271" class="step-t">2. Hierarchy &amp; Purity Weights</text>
+    <text x="58" y="290" class="step-s">Map upstream/downstream nodes &amp; core revenue purity</text>
+
+    <rect x="44" y="320" width="300" height="68" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+    <text x="58" y="341" class="step-t">Role in Your Workflow</text>
+    <text x="58" y="360" class="step-s">Powers panoramic mindmaps, heatmaps &amp; peer comps.</text>
+    <text x="58" y="376" class="step-s">One stock can carry distinct weights across chains.</text>
+  </g>
+
+  <line x1="360" y1="244" x2="404" y2="244" stroke="#0d7a72" stroke-width="2" marker-end="url(#dgArrTealEn)"/>
+  <text x="382" y="232" text-anchor="middle" class="step-s" fill="#0d7a72">Bind</text>
+
+  <!-- COLUMN 2 -->
+  <g filter="url(#dgShadowEn)">
+    <rect x="408" y="80" width="384" height="328" rx="14" fill="#ffffff" stroke="#0d7a72" stroke-width="1.8"/>
+    <rect x="424" y="96" width="166" height="22" rx="11" fill="#0d7a72"/>
+    <text x="507" y="111" text-anchor="middle" class="badge">GRAPH 2 · ENTITY BACKBONE</text>
+    <text x="424" y="142" class="ctitle">Global Standard Objects &amp; Profiles</text>
+    <text x="424" y="162" class="cbody">Shared canonical identity across domains — zero drift</text>
+
+    <rect x="424" y="180" width="352" height="44" rx="9" fill="#f0fdfa" stroke="#99f6e4" stroke-width="1"/>
+    <text x="438" y="198" class="step-t">1. Identity Resolution &amp; Anchoring</text>
+    <text x="438" y="214" class="step-s">6 canonical object types; ambiguous entities route to human review</text>
+
+    <rect x="424" y="232" width="352" height="44" rx="9" fill="#f0fdfa" stroke="#99f6e4" stroke-width="1"/>
+    <text x="438" y="250" class="step-t">2. Versioned Immutable Profiles</text>
+    <text x="438" y="266" class="step-s">Captures business boundaries, provenance &amp; semantic vectors</text>
+
+    <rect x="424" y="284" width="352" height="44" rx="9" fill="#f0fdfa" stroke="#99f6e4" stroke-width="1"/>
+    <text x="438" y="302" class="step-t">3. Fact-Only Entity Cards</text>
+    <text x="438" y="318" class="step-s">Pure business scope &amp; supply role — no price predictions baked in</text>
+
+    <rect x="424" y="336" width="352" height="54" rx="9" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1"/>
+    <text x="438" y="355" class="step-t">4. Directed Business Relations</text>
+    <text x="438" y="372" class="step-s">Explicit demand pull (+1), bottleneck, cost squeeze (-1) &amp; substitutes</text>
+  </g>
+
+  <line x1="792" y1="244" x2="836" y2="244" stroke="#b45309" stroke-width="2" marker-end="url(#dgArrAmberEn)"/>
+  <text x="814" y="232" text-anchor="middle" class="step-s" fill="#b45309">Read</text>
+
+  <!-- COLUMN 3 -->
+  <g filter="url(#dgShadowEn)">
+    <rect x="840" y="80" width="332" height="328" rx="14" fill="#ffffff" stroke="#b45309" stroke-width="1.6"/>
+    <rect x="856" y="96" width="160" height="22" rx="11" fill="#b45309"/>
+    <text x="936" y="111" text-anchor="middle" class="badge">TRIAGE · PROPAGATION</text>
+    <text x="856" y="142" class="ctitle">4-Bucket News Triage &amp; Mapping</text>
+    <text x="856" y="162" class="cbody">Filter noise first so attention stays on real catalysts</text>
+
+    <rect x="856" y="180" width="144" height="48" rx="8" fill="#fef3c7" stroke="#fcd34d" stroke-width="1"/>
+    <text x="868" y="199" class="step-t">1 · Direct Watchlist</text>
+    <text x="868" y="216" class="step-s">Hits tracked equities</text>
+
+    <rect x="1012" y="180" width="144" height="48" rx="8" fill="#fef3c7" stroke="#fcd34d" stroke-width="1"/>
+    <text x="1024" y="199" class="step-t">2 · Graph-Linked</text>
+    <text x="1024" y="216" class="step-s">Hits mapped entities</text>
+
+    <rect x="856" y="238" width="144" height="48" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+    <text x="868" y="257" class="step-t">3 · Macro Context</text>
+    <text x="868" y="274" class="step-s">Shared market view</text>
+
+    <rect x="1012" y="238" width="144" height="48" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+    <text x="1024" y="257" class="step-t">4 · Background Noise</text>
+    <text x="1024" y="274" class="step-s">Archived out of sight</text>
+
+    <rect x="856" y="300" width="300" height="88" rx="10" fill="#fffbeb" stroke="#f59e0b" stroke-width="1"/>
+    <text x="870" y="321" class="step-t">Human Selection → Causal Readout</text>
+    <text x="870" y="340" class="step-s">• Deduplicated across all domains automatically</text>
+    <text x="870" y="357" class="step-s">• Unmapped hot terms surface as new chain clues</text>
+    <text x="870" y="374" class="step-s">• Read-only insights — never mutates quant scores</text>
+  </g>
+
+  <rect x="28" y="428" width="1144" height="48" rx="12" fill="#ecfdf5" stroke="#10b981" stroke-width="1.2"/>
+  <text x="600" y="457" text-anchor="middle" class="note">Core Boundary: News narratives and objective quantitative scores are strictly decoupled — AI maps causal mechanisms, never alters numeric scores</text>
+</svg>

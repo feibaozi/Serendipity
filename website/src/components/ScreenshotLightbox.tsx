@@ -6,7 +6,7 @@ import type { Lang } from '@/data/siteData';
 export interface LightboxItem {
   id: string;
   src: string;
-  zoneCode: string;
+  badge: string;
   title: Record<Lang, string>;
   caption: Record<Lang, string>;
 }
@@ -77,7 +77,7 @@ export function ScreenshotLightbox({
                   className="font-mono-tech shrink-0 rounded-md px-2 py-0.5 text-xs font-bold"
                   style={{ background: 'var(--ink-badge)', color: 'var(--ink-badge-fg)' }}
                 >
-                  {current.zoneCode}
+                  {current.badge}
                 </span>
                 <span className="truncate text-sm font-bold" style={{ color: 'var(--fg-primary)' }}>
                   {current.title[lang]}

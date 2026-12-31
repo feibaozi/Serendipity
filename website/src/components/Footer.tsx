@@ -40,15 +40,15 @@ export function Footer({ lang, onNavigate }: FooterProps) {
             </div>
             <p className="mt-3 max-w-xl text-sm leading-relaxed" style={{ color: 'var(--fg-secondary)' }}>
               {lang === 'en'
-                ? 'Open-source institutional-grade, glass-box personal investment research & 10-year point-in-time quantitative operating system for China A-shares. Research aid only — never an automated order-execution engine or investment advice.'
-                : '面向 A 股的开源机构级、玻璃箱透明个人投研与 10 年点时（PIT）量化操作系统。仅供投研辅助与历史复盘验证，非自动下单引擎，亦不构成任何投资建议。'}
+                ? 'Open-source, glass-box personal investment research & point-in-time quantitative operating system. Connect your own local market data; research aid only — never an automated order-execution engine or investment advice.'
+                : '开源、玻璃箱透明的个人投研与点时（PIT）量化操作系统。由用户自主接入本地数据，仅供投研辅助与历史复盘验证，非自动下单引擎，亦不构成任何投资建议。'}
             </p>
             <div className="mt-4 inline-flex items-center gap-2 text-xs font-medium" style={{ color: 'var(--fg-muted)' }}>
               <ShieldCheck size={14} style={{ color: 'var(--accent)' }} />
               <span>
                 {lang === 'en'
-                  ? '397 Active APIs · 89 Core Tables · 343 Offline Core Tests · 0 Default Paid LLM'
-                  : '397 活跃路由 · 89 核心表 · 343 离线核心单测 · 默认 0 付费 LLM 调用'}
+                  ? 'Dual-Graph Knowledge · 4-Bucket News Triage · Air-Gapped Single-Agent Lab · Local Sovereignty'
+                  : '双图谱知识架构 · 四桶新闻筛选 · 无网单 Agent 实验室 · 100% 本地数据主权'}
               </span>
             </div>
           </div>

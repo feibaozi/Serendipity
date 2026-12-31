@@ -1,316 +1,210 @@
 import React, { useMemo, useState } from 'react';
-import { motion } from 'motion/react';
-import {
-  ArrowUpRight,
-  BookOpen,
-  Check,
-  Copy,
-  Database,
-  FileCode2,
-  Shield,
-  Terminal as TerminalIcon,
-} from 'lucide-react';
+import { Bot, Check, Copy, Cpu, Database, FileText, ShieldCheck, Terminal } from 'lucide-react';
 import TerminalReplay from '@/components/terminal-replay';
 import { SpotlightCard } from '@/components/SpotlightCard';
-import {
-  GITHUB_REPO_URL,
-  KEY_ADRS,
-  ROUTE_BREAKDOWN,
-  type AdrEntry,
-  type Lang,
-  type Theme,
-} from '@/data/siteData';
+import { ENV_VARS_TABLE, KEY_ADRS, ZERO_DATA_COMMANDS, type Lang, type Theme } from '@/data/siteData';
 
 interface ArchitecturePageProps {
   lang: Lang;
   theme: Theme;
 }
 
-const ZERO_DATA_COMMANDS = `git clone https://github.com/feibaozi/Serendipity.git
-cd Serendipity
-Copy-Item .env.example .env
-pip install -r requirements.txt
-cd v2/frontend; npm ci; cd ../..
-cd v2/backend; python -m pytest -m core; cd ../..
-.\\start_v2.ps1`;
-
-const ENV_VARS_TABLE = [
-  {
-    key: 'SERENDIPITY_MARKET_DB',
-    role: { en: 'Unified market facts SQLite (opened ?mode=ro by all app services)', zh: '统一市场事实库 qdc_market.sqlite（业务查询强制 ?mode=ro 只读）' },
-  },
-  {
-    key: 'SERENDIPITY_APP_DB',
-    role: { en: 'Core business & user asset SQLite (auto-initialized from schema_app_core.sql, 89 tables)', zh: '业务应用与个人资产库 serendipity_app.sqlite（89 核心表自动建表）' },
-  },
-  {
-    key: 'SERENDIPITY_COCKPIT_DB',
-    role: { en: 'Derived market cockpit accelerator (6 tables: Macro ERP, Capital, ETF Flows, Ladder)', zh: '盘面总控派生加速库 market_cockpit.sqlite（6 张宏观/资金宽表）' },
-  },
-  {
-    key: 'SERENDIPITY_QDC_ROOT',
-    role: { en: 'Read-only raw Parquet volumes (1m/5m intraday, ETF PCF, chip supply, 06 external ref)', zh: '本地只读 Parquet 原卷目录（1m 分时、ETF PCF、筹码与 06 外部参考）' },
-  },
-  {
-    key: 'SERENDIPITY_QUANT_LAKE_ROOT',
-    role: { en: 'Derived 10-year PIT columnar Parquet lake (DuckDB + Polars, 2017–2026, 100 cols)', zh: '量化工作坊 10 年 PIT 列式湖目录（DuckDB + Polars，2017–2026 · 100 列）' },
-  },
-];
-
-export function ArchitecturePage({ lang, theme }: ArchitecturePageProps) {
-  const [adrFilter, setAdrFilter] = useState<'all' | AdrEntry['group']>('all');
+export function ArchitecturePage({ lang }: ArchitecturePageProps) {
+  const [adrFilter, setAdrFilter] = useState<'all' | 'data' | 'graph' | 'quant' | 'safety'>('all');
   const [copied, setCopied] = useState(false);
 
-  const visibleAdrs = useMemo(
-    () => (adrFilter === 'all' ? KEY_ADRS : KEY_ADRS.filter((a) => a.group === adrFilter)),
-    [adrFilter],
-  );
+  const visibleAdrs = useMemo(() => {
+    if (adrFilter === 'all') return KEY_ADRS;
+    return KEY_ADRS.filter((a) => a.category === adrFilter);
+  }, [adrFilter]);
 
-  const copyCommands = () => {
+  const handleCopy = async () => {
     try {
-      navigator.clipboard.writeText(ZERO_DATA_COMMANDS);
+      await navigator.clipboard.writeText(ZERO_DATA_COMMANDS);
       setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
+      window.setTimeout(() => setCopied(false), 1800);
     } catch {
-      // ignore clipboard restrictions
+      setCopied(false);
     }
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8">
+    <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8 sm:py-16">
       {/* Header */}
-      <div className="max-w-3xl border-b pb-8" style={{ borderColor: 'var(--border-hairline)' }}>
+      <div className="max-w-3xl">
         <div className="font-mono-tech text-xs font-bold uppercase tracking-widest" style={{ color: 'var(--accent)' }}>
-          {lang === 'en' ? 'SYSTEM ARCHITECTURE · ADRS · QUICK START' : '系统架构 · 工程宪法 · 双轨部署'}
+          {lang === 'en' ? 'SYSTEM ARCHITECTURE & DEVELOPER ONBOARDING' : '系统架构、底层 Harness 与本地接入'}
         </div>
         <h1 className="font-editorial mt-2 text-4xl sm:text-5xl" style={{ color: 'var(--fg-primary)' }}>
           {lang === 'en'
-            ? 'Five-layer local data sovereignty, engineered for zero surprises.'
-            : '五层本地数据主权架构，把每条红线写进代码与测试。'}
+            ? 'Pluggable local data sovereignty, engineered for auditability.'
+            : '可插拔的五层本地数据主权架构，把每条红线写进代码与契约。'}
         </h1>
-        <p className="mt-3 text-sm leading-relaxed sm:text-base" style={{ color: 'var(--fg-secondary)' }}>
+        <p className="mt-4 text-base leading-relaxed" style={{ color: 'var(--fg-secondary)' }}>
           {lang === 'en'
-            ? 'No cloud lock-in, no silent background spend, no destructive migrations. Every market read is strictly ?mode=ro, every paid LLM endpoint enforces HTTP 403 confirmation, and all 343 offline core tests run in GitHub Actions CI.'
-            : '无云端绑定、无静默后台扣费、零破坏性库迁移。所有行情读取严格 ?mode=ro，所有付费 LLM 端点强制 HTTP 403 确认门禁，343 项离线核心单测在 GitHub Actions 云端持续绿灯验证。'}
+            ? 'Serendipity OS separates the research engine from market data providers. Launch immediately in zero-data demo mode, or point standardized read-only interfaces at your own local historical datasets (such as QDC Parquet volumes or custom market feeds).'
+            : 'Serendipity OS 将投研系统本体与外部数据源彻底解耦：你可以零数据直接启动体验完整工作台，也可以通过标准化只读接口接入自己的本地历史行情与基本面数据（例如本地 QDC Parquet 原卷或任意自定义数据适配器）。'}
         </p>
       </div>
 
-      {/* 1. 5-LAYER DATA TOPOLOGY SVG */}
-      <section className="mt-12">
-        <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <div className="font-mono-tech text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
-              {lang === 'en' ? '01 · FIVE-LAYER LOCAL TOPOLOGY' : '01 · 五层本地数据拓扑'}
-            </div>
-            <h2 className="font-editorial mt-1 text-3xl" style={{ color: 'var(--fg-primary)' }}>
-              {lang === 'en' ? 'SQLite WAL + DuckDB/Polars PIT Lake + Isolated Sidecars' : '双 SQLite + DuckDB/Polars 列式湖 + 安全隔离边车'}
-            </h2>
+      {/* 5-Layer Pluggable Topology SVG */}
+      <div className="paper-card mt-10 overflow-hidden rounded-2xl p-3 sm:p-5">
+        <img
+          src={lang === 'en' ? './diagrams/architecture-topology-en.svg' : './diagrams/architecture-topology-zh.svg'}
+          alt={lang === 'en' ? 'Pluggable 5-Layer Local Data Topology' : '可插拔五层本地数据拓扑'}
+          className="block w-full h-auto rounded-xl"
+        />
+      </div>
+
+      {/* Single-Agent Harness & Obsidian Companion Cards */}
+      <div className="mt-8 grid gap-6 lg:grid-cols-12">
+        <SpotlightCard className="p-6 lg:col-span-7">
+          <div className="flex items-center gap-2">
+            <Bot size={16} style={{ color: '#4f46e5' }} />
+            <span className="font-mono-tech text-xs font-bold uppercase tracking-wider" style={{ color: '#4f46e5' }}>
+              {lang === 'en' ? 'SINGLE-AGENT HARNESS STACK' : '单 AGENT 底层 HARNESS 技术栈'}
+            </span>
           </div>
-          <a
-            href={`${GITHUB_REPO_URL}/blob/main/v2/docs/handbook/modules/10-data-layer-schema-dictionary.md`}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1.5 text-xs font-bold hover:underline"
-            style={{ color: 'var(--accent)' }}
-          >
-            <Database size={14} />
-            <span>{lang === 'en' ? 'Full Schema Dictionary (116 Active Tables)' : '查看完整全库表字段字典（116 活跃表）'}</span>
-            <ArrowUpRight size={13} />
-          </a>
-        </div>
-
-        <div className="device-frame overflow-hidden rounded-2xl p-3 sm:p-5">
-          <img
-            src={lang === 'en' ? './diagrams/architecture-topology-en.svg' : './diagrams/architecture-topology-zh.svg'}
-            alt={lang === 'en' ? 'System Architecture & 5-Layer Local Data Topology' : '系统架构与五层本地数据拓扑'}
-            className="w-full rounded-xl"
-          />
-        </div>
-      </section>
-
-      {/* 2. 397 ROUTE BREAKDOWN + OBSIDIAN COMPANION */}
-      <section className="mt-14 grid gap-6 lg:grid-cols-12">
-        <SpotlightCard className="p-6 lg:col-span-7" hoverLift={false}>
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <div className="font-mono-tech text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
-                {lang === 'en' ? '02 · FASTAPI /API/V2 SURFACE' : '02 · FASTAPI /API/V2 路由分布'}
-              </div>
-              <h3 className="mt-1 text-xl font-bold" style={{ color: 'var(--fg-primary)' }}>
-                {lang === 'en' ? '397 Active Routes · 25 Modules · Sealed = 0' : '397 条活跃路由 · 25 模块 · 封存多 Agent = 0'}
-              </h3>
-            </div>
-            <FileCode2 size={18} style={{ color: 'var(--accent)' }} />
-          </div>
-
-          <div className="mt-5 space-y-2.5">
-            {ROUTE_BREAKDOWN.map((r) => (
-              <div key={r.module} className="grid grid-cols-12 items-center gap-2 text-xs">
-                <span className="font-mono-tech col-span-5 truncate font-semibold sm:col-span-4" style={{ color: 'var(--fg-primary)' }}>
-                  {r.module}
-                </span>
-                <div className="col-span-5 h-2 overflow-hidden rounded-full sm:col-span-6" style={{ background: 'var(--bg-subtle)' }}>
-                  <motion.div
-                    initial={{ width: 0 }}
-                    whileInView={{ width: `${Math.max(8, (r.count / 102) * 100)}%` }}
-                    viewport={{ once: true }}
-                    transition={{ duration: 0.6, ease: 'easeOut' }}
-                    className="h-full rounded-full"
-                    style={{ background: r.accent }}
-                  />
-                </div>
-                <span className="font-mono-tech col-span-2 text-right font-bold" style={{ color: 'var(--fg-secondary)' }}>
-                  {r.count}
-                </span>
-              </div>
+          <h2 className="mt-2 text-xl font-bold" style={{ color: 'var(--fg-primary)' }}>
+            {lang === 'en' ? 'Why Single-Agent + 3-Tier Air-Gapped Docker?' : '为什么选择单 Agent + 三层无网 Docker 沙箱？'}
+          </h2>
+          <p className="mt-2 text-xs leading-relaxed" style={{ color: 'var(--fg-secondary)' }}>
+            {lang === 'en'
+              ? 'Multi-agent role-playing introduces handoff drift and state sync overhead. Serendipity uses a single end-to-end research agent orchestrated with deepagents + LangGraph + SQLite Checkpoints, equipped with 10 specialized read-only/approval tools and three physically isolated Docker containers (Dev/Chat with zero raw data → Synthetic Trial with zero host mounts → Approved One-Shot Private Execution with network_mode=none).'
+              : '多 Agent 角色分工极易出现传话失真与状态不同步。Serendipity 采用单个端到端研究 Agent（基于 deepagents + LangGraph + SQLite Checkpoint），配备 10 个专用只读/审批研究工具，并将运行环境物理拆分为三层无网 Docker 容器（开发对话无真实数据 → 合成试跑零宿主机挂载 → 人工批准后一次性断网私有实算）。'}
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {[
+              'deepagents + LangGraph',
+              'SQLite Checkpoint',
+              '10 Custom Research Tools',
+              'SHA-256 Plan Freeze',
+              'network_mode=none',
+              'DPAPI Encrypted Vault',
+            ].map((chip) => (
+              <span
+                key={chip}
+                className="font-mono-tech rounded-full border px-2.5 py-1 text-[11px] font-semibold"
+                style={{ borderColor: 'var(--border-strong)', background: 'var(--bg-subtle)', color: 'var(--fg-primary)' }}
+              >
+                {chip}
+              </span>
             ))}
           </div>
         </SpotlightCard>
 
-        <SpotlightCard className="flex flex-col justify-between p-6 lg:col-span-5" hoverLift={false}>
-          <div>
-            <div className="flex items-center justify-between">
-              <span className="font-mono-tech text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--amber)' }}>
-                {lang === 'en' ? 'OBSIDIAN COMPANION · ADR-10' : 'OBSIDIAN 单向知识协同 · ADR-10'}
-              </span>
-              <BookOpen size={18} style={{ color: 'var(--amber)' }} />
-            </div>
-            <h3 className="mt-2 text-xl font-bold" style={{ color: 'var(--fg-primary)' }}>
-              {lang === 'en' ? 'Clipboard-Only Knowledge Synthesis' : '纯剪贴板零写盘知识沉淀'}
-            </h3>
-            <p className="mt-2.5 text-sm leading-relaxed" style={{ color: 'var(--fg-secondary)' }}>
-              {lang === 'en'
-                ? 'Serendipity OS treats your personal Obsidian vault as the long-term source of truth for human synthesis, while remaining strictly decoupled as a read-safe upstream contributor.'
-                : '将个人 Obsidian 知识库视为长期投研认知的主阵地，本系统仅作单向上游证据贡献方，彻底杜绝后端误改个人笔记。'}
-            </p>
-            <ul className="mt-4 space-y-2 text-xs leading-relaxed" style={{ color: 'var(--fg-secondary)' }}>
-              <li>
-                •{' '}
-                {lang === 'en'
-                  ? 'One-click YAML-frontmatter Markdown cards across all 6 zones (Daily Brief, Industry Heatmap, News Citations, Stock Thesis + External Bubbles, Validation & Quant Reports).'
-                  : '全站 6 大业务面一键复制规范 YAML Frontmatter Markdown 卡片（含每日日报、产业热力、新闻溯源、个股逻辑与外部气泡、量化报告）。'}
-              </li>
-              <li>
-                •{' '}
-                {lang === 'en'
-                  ? 'Optional local read-only ECharts chart sidecar (scripts/obsidian_market/live_chart.py) embeds live 1Y / 5Y / All charts inside Obsidian.'
-                  : '可选本地只读动态图表伴侣服务（live_chart.py），支持在 Obsidian 内按需嵌入 1Y / 5Y / 全部交互行情曲线。'}
-              </li>
-              <li>
-                •{' '}
-                {lang === 'en'
-                  ? 'Legacy backend vault patchers permanently retired — zero backend disk writes to personal vaults.'
-                  : '旧后端写库器已物理下线，Web 后端永不触碰个人知识库目录。'}
-              </li>
-            </ul>
+        <SpotlightCard className="p-6 lg:col-span-5">
+          <div className="flex items-center gap-2">
+            <FileText size={16} style={{ color: 'var(--accent)' }} />
+            <span className="font-mono-tech text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
+              {lang === 'en' ? 'PERSONAL KNOWLEDGE BOUNDARY' : '个人知识库零侵入协同'}
+            </span>
           </div>
-
-          <div
-            className="font-mono-tech mt-5 rounded-xl border px-3.5 py-2.5 text-[11px]"
-            style={{ background: 'var(--bg-subtle)', borderColor: 'var(--border-hairline)', color: 'var(--fg-muted)' }}
-          >
-            obsidianCard.ts · quantObsidianCard.ts · writes_performed = False
+          <h2 className="mt-2 text-xl font-bold" style={{ color: 'var(--fg-primary)' }}>
+            {lang === 'en' ? 'Clipboard-Only Obsidian Companion' : 'Obsidian 纯剪贴板单向协同'}
+          </h2>
+          <p className="mt-2 text-xs leading-relaxed" style={{ color: 'var(--fg-secondary)' }}>
+            {lang === 'en'
+              ? 'Your personal vault stays sacred. Every stock card, daily brief, and thesis snapshot exports clean Markdown strictly to your system clipboard — the web backend never touches or mutates your personal Obsidian folders.'
+              : '系统尊重个人笔记主权：所有个股卡片、盘后简报与假设结论均通过前端纯剪贴板一键导出规范 Markdown，Web 后端绝不直写或篡改你的个人 Obsidian 知识库目录。'}
+          </p>
+          <div className="mt-4 flex items-center gap-2 text-xs font-semibold" style={{ color: 'var(--accent)' }}>
+            <Cpu size={14} />
+            <span>{lang === 'en' ? 'Zero disk writes · Zero secret exposure' : '纯剪贴板零写盘 · 绝不泄露本地密钥'}</span>
           </div>
         </SpotlightCard>
-      </section>
+      </div>
 
-      {/* 3. FILTERABLE ADR CONSTITUTION */}
+      {/* Filterable Engineering Standards (ADRs) */}
       <section className="mt-16">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <div className="font-mono-tech text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
-              {lang === 'en' ? '03 · ARCHITECTURE DECISION RECORDS' : '03 · 核心架构决议录（ADR 索引）'}
+            <div className="font-mono-tech text-xs font-bold uppercase tracking-widest" style={{ color: 'var(--accent)' }}>
+              {lang === 'en' ? 'ARCHITECTURAL DECISION RECORDS (ADR)' : '核心工程决策契约索引（ADR）'}
             </div>
-            <h2 className="font-editorial mt-1 text-3xl" style={{ color: 'var(--fg-primary)' }}>
-              {lang === 'en' ? 'Hard engineering guardrails, not optional guidelines.' : '刻入代码与测试的硬性工程红线。'}
+            <h2 className="font-editorial mt-1.5 text-3xl" style={{ color: 'var(--fg-primary)' }}>
+              {lang === 'en' ? 'Guardrails enforced by code & automated tests.' : '每一条投研红线，都有自动化单测兜底。'}
             </h2>
           </div>
 
-          <div
-            className="inline-flex flex-wrap items-center gap-1 rounded-full border p-1"
-            style={{ background: 'var(--bg-subtle)', borderColor: 'var(--border-hairline)' }}
-          >
+          <div className="flex flex-wrap gap-1.5">
             {(
               [
                 { id: 'all', label: { en: 'All', zh: '全部' } },
-                { id: 'data', label: { en: 'Data & PIT', zh: '数据与时间' } },
-                { id: 'quant', label: { en: 'Quant Rigor', zh: '量化严谨性' } },
-                { id: 'ai', label: { en: 'AI & Security', zh: 'AI 与安全' } },
-                { id: 'product', label: { en: 'Product', zh: '产品边界' } },
+                { id: 'data', label: { en: 'Data & PIT', zh: '数据与时点' } },
+                { id: 'graph', label: { en: 'Dual-Graph', zh: '双图谱' } },
+                { id: 'quant', label: { en: 'Quant Rigor', zh: '量化严谨度' } },
+                { id: 'safety', label: { en: 'Safety & Isolation', zh: '安全与隔离' } },
               ] as const
-            ).map((g) => {
-              const active = adrFilter === g.id;
-              return (
-                <button
-                  key={g.id}
-                  type="button"
-                  onClick={() => setAdrFilter(g.id)}
-                  className="rounded-full px-3 py-1 text-xs font-semibold transition"
-                  style={{
-                    background: active ? 'var(--ink-badge)' : 'transparent',
-                    color: active ? 'var(--ink-badge-fg)' : 'var(--fg-secondary)',
-                  }}
-                >
-                  {g.label[lang]}
-                </button>
-              );
-            })}
+            ).map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setAdrFilter(f.id)}
+                className="rounded-full border px-3 py-1 text-xs font-semibold transition"
+                style={{
+                  background: adrFilter === f.id ? 'var(--ink-badge)' : 'var(--bg-paper)',
+                  color: adrFilter === f.id ? 'var(--ink-badge-fg)' : 'var(--fg-secondary)',
+                  borderColor: 'var(--border-strong)',
+                }}
+              >
+                {f.label[lang]}
+              </button>
+            ))}
           </div>
         </div>
 
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           {visibleAdrs.map((adr) => (
-            <SpotlightCard key={adr.id} className="p-5">
+            <div
+              key={adr.code}
+              className="paper-card rounded-xl p-4"
+            >
               <div className="flex items-center justify-between">
-                <span
-                  className="font-mono-tech rounded px-2 py-0.5 text-[11px] font-bold"
-                  style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
-                >
-                  {adr.id}
+                <span className="font-mono-tech text-xs font-bold" style={{ color: 'var(--accent)' }}>
+                  {adr.code}
                 </span>
-                <Shield size={14} style={{ color: 'var(--fg-muted)' }} />
+                <ShieldCheck size={13} style={{ color: 'var(--fg-muted)' }} />
               </div>
-              <h3 className="mt-3 text-sm font-bold" style={{ color: 'var(--fg-primary)' }}>
+              <div className="mt-2 text-sm font-bold" style={{ color: 'var(--fg-primary)' }}>
                 {adr.title[lang]}
-              </h3>
+              </div>
               <p className="mt-1.5 text-xs leading-relaxed" style={{ color: 'var(--fg-secondary)' }}>
-                {adr.rule[lang]}
+                {adr.detail[lang]}
               </p>
-            </SpotlightCard>
+            </div>
           ))}
         </div>
       </section>
 
-      {/* 4. DUAL-MODE QUICK START + TERMINAL REPLAY */}
+      {/* Quick Start (Mode A & Mode B) */}
       <section className="mt-16 border-t pt-14" style={{ borderColor: 'var(--border-hairline)' }}>
         <div className="max-w-3xl">
-          <div className="font-mono-tech text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
-            {lang === 'en' ? '04 · DUAL-MODE QUICK START' : '04 · 双轨快速启动指南'}
+          <div className="font-mono-tech text-xs font-bold uppercase tracking-widest" style={{ color: 'var(--accent)' }}>
+            {lang === 'en' ? 'QUICK START & DATA ONBOARDING' : '快速启动与本地数据对接'}
           </div>
-          <h2 className="font-editorial mt-1 text-3xl sm:text-4xl" style={{ color: 'var(--fg-primary)' }}>
-            {lang === 'en'
-              ? 'Verify 343 offline tests right after clone — connect local data when ready.'
-              : '克隆后零数据立即可跑 343 项单测，随时按契约接入本地市场库。'}
+          <h2 className="font-editorial mt-1.5 text-3xl sm:text-4xl" style={{ color: 'var(--fg-primary)' }}>
+            {lang === 'en' ? 'Launch in 5 minutes — connect your own data when ready.' : '5 分钟零数据启动体验，随时对接你的本地数据源。'}
           </h2>
         </div>
 
         <div className="mt-8 grid gap-6 lg:grid-cols-12">
-          {/* Copyable CLI box */}
+          {/* Mode A CLI */}
           <div className="paper-card flex flex-col justify-between overflow-hidden rounded-2xl lg:col-span-6">
             <div>
               <div
-                className="flex items-center justify-between border-b px-5 py-3.5"
+                className="flex items-center justify-between border-b px-5 py-3"
                 style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-subtle)' }}
               >
                 <span className="inline-flex items-center gap-2 text-xs font-bold" style={{ color: 'var(--fg-primary)' }}>
-                  <TerminalIcon size={14} style={{ color: 'var(--accent)' }} />
-                  {lang === 'en' ? 'Mode A · Zero-Data Quick Try (PowerShell)' : '模式 A · 无本地历史库快速体验（PowerShell）'}
+                  <Terminal size={14} style={{ color: 'var(--accent)' }} />
+                  {lang === 'en' ? 'Mode A · Zero-Data Local Launch' : '模式 A · 零数据本地快速启动'}
                 </span>
                 <button
                   type="button"
-                  onClick={copyCommands}
-                  className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition hover:opacity-85"
-                  style={{ borderColor: 'var(--border-strong)', color: 'var(--fg-primary)', background: 'var(--bg-paper)' }}
+                  onClick={handleCopy}
+                  className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition"
+                  style={{ borderColor: 'var(--border-strong)', background: 'var(--bg-paper)', color: 'var(--fg-primary)' }}
                 >
                   {copied ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
                   <span>{copied ? (lang === 'en' ? 'Copied' : '已复制') : lang === 'en' ? 'Copy' : '复制'}</span>
@@ -325,15 +219,15 @@ export function ArchitecturePage({ lang, theme }: ArchitecturePageProps) {
             </div>
             <div className="border-t px-5 py-3 text-xs" style={{ borderColor: 'var(--border-hairline)', color: 'var(--fg-secondary)' }}>
               {lang === 'en'
-                ? 'Requires Python 3.11+ & Node.js 20+ (Windows 10/11 primary). Web Terminal opens at http://127.0.0.1:5173.'
-                : '需要 Python 3.11+ 与 Node.js 20+（主力支持 Windows 10/11）。启动后访问 http://127.0.0.1:5173。'}
+                ? 'Requires Python 3.11+ & Node.js 20+. Web Terminal opens at http://127.0.0.1:5173.'
+                : '需要 Python 3.11+ 与 Node.js 20+。启动后访问 http://127.0.0.1:5173。'}
             </div>
           </div>
 
           {/* Animated Terminal Replay */}
           <div className="lg:col-span-6">
             <TerminalReplay
-              title={lang === 'en' ? 'serendipity-os — preflight & core regression' : 'serendipity-os — 启动自检与离线核心回归'}
+              title={lang === 'en' ? 'serendipity-os — local verification & launch' : 'serendipity-os — 本地校验与启动'}
               directory="~/Serendipity"
               theme="dark"
               accentColor="#2dd4bf"
@@ -342,17 +236,17 @@ export function ArchitecturePage({ lang, theme }: ArchitecturePageProps) {
                 { type: 'command', text: 'python -m pytest -m core' },
                 {
                   type: 'spinner',
-                  text: 'Running 343 offline core tests (0 LLM, 0 external network)...',
-                  duration: 1200,
-                  done: '[success]✓ 343 passed[/] [muted]in 81.77s — 397 routes & 89 core tables verified[/]',
+                  text: 'Running offline core verification suite...',
+                  duration: 1100,
+                  done: '[success]✓ Core regression passed[/] [muted]— schema, PIT guards & isolation verified[/]',
                 },
                 { type: 'command', text: '.\\start_v2.ps1' },
                 {
                   type: 'output',
                   lines: [
-                    '[info][backend][/]  Uvicorn running on [bold]http://127.0.0.1:8703[/] [muted](sealed=0)[/]',
-                    '[success][frontend][/] Vite ready at [bold]http://127.0.0.1:5173[/] [muted](406.22 kB bundle)[/]',
-                    '[success]✓ Serendipity OS ready — 0 default paid LLM spend[/]',
+                    '[info][backend][/]  FastAPI running on [bold]http://127.0.0.1:8703[/]',
+                    '[success][frontend][/] Web Workbench ready at [bold]http://127.0.0.1:5173[/]',
+                    '[success]✓ Serendipity OS ready — local-first, pluggable data layer[/]',
                   ],
                 },
               ]}
@@ -360,15 +254,18 @@ export function ArchitecturePage({ lang, theme }: ArchitecturePageProps) {
           </div>
         </div>
 
-        {/* Mode B Env Var Table */}
+        {/* Mode B Pluggable Data Interface Table (QDC cited only as an optional reference example) */}
         <div className="paper-card mt-8 overflow-hidden rounded-2xl">
           <div
-            className="border-b px-5 py-3.5 text-xs font-bold"
+            className="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-3.5 text-xs font-bold"
             style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-subtle)', color: 'var(--fg-primary)' }}
           >
-            {lang === 'en'
-              ? 'Mode B · Connect Full Local Market Databases & 10-Year PIT Lake (.env)'
-              : '模式 B · 对接完整本地市场库与 10 年 PIT 列式湖（.env 配置契约）'}
+            <span className="inline-flex items-center gap-2">
+              <Database size={14} style={{ color: 'var(--accent)' }} />
+              {lang === 'en'
+                ? 'Mode B · Connect Your Own Local Market Data (.env Interfaces — e.g., QDC Parquet or Custom Feed)'
+                : '模式 B · 对接你自己的本地市场数据（.env 标准接口契约 · 如 QDC Parquet 或自定义数据源示例）'}
+            </span>
           </div>
           <div className="divide-y" style={{ borderColor: 'var(--border-hairline)' }}>
             {ENV_VARS_TABLE.map((row) => (

@@ -120,7 +120,9 @@ All screenshots below are real Light-theme captures (`1440×900`) rendered from 
 </table>
 
 > [!TIP]
-> **Act II Deep Dive — 3D Force-Directed Global Knowledge Graph Workbench**
+> **Dual-Graph Architecture & 4-Bucket News Triage**
+>
+> ![Dual-Graph Architecture & 4-Bucket News Triage](v2/docs/assets/diagrams/dual-graph-architecture-en.svg)
 >
 > ![3D Force-Directed Knowledge Graph Workbench](v2/docs/assets/screenshots/07-graph-workbench-3d.png)
 >
@@ -162,6 +164,13 @@ All screenshots below are real Light-theme captures (`1440×900`) rendered from 
     </td>
   </tr>
 </table>
+
+> [!IMPORTANT]
+> **Single-Agent Research Lab — Approval-Compute Isolation & Air-Gapped Docker Harness**
+>
+> ![Single-Agent Research Lab](v2/docs/assets/screenshots/14-single-agent-lab.png)
+>
+> ![Single-Agent Harness Architecture](v2/docs/assets/diagrams/single-agent-harness-en.svg)
 
 > [!IMPORTANT]
 > **Act IV Deep Dive — 26 PIT Factor Library & 06 External Reference Glass-Box**

@@ -120,7 +120,9 @@ Serendipity OS 将全栈投研能力收敛为 **6 大认知主战区** 与 **3 �
 </table>
 
 > [!TIP]
-> **第二幕深度延伸 · 3D 力导向全局知识图谱工作台**
+> **双图谱架构、标准对象母画像与四桶新闻筛选逻辑**
+>
+> ![双图谱架构与四桶新闻筛选](v2/docs/assets/diagrams/dual-graph-architecture-zh.svg)
 >
 > ![3D 力导向全局知识图谱工作台](v2/docs/assets/screenshots/07-graph-workbench-3d.png)
 >
@@ -162,6 +164,13 @@ Serendipity OS 将全栈投研能力收敛为 **6 大认知主战区** 与 **3 �
     </td>
   </tr>
 </table>
+
+> [!IMPORTANT]
+> **单 Agent 量化研究实验室 · 审批与计算物理隔离（无网 Docker Harness）**
+>
+> ![单 Agent 量化研究实验室](v2/docs/assets/screenshots/14-single-agent-lab.png)
+>
+> ![单 Agent 实验室 Harness 架构](v2/docs/assets/diagrams/single-agent-harness-zh.svg)
 
 > [!IMPORTANT]
 > **第四幕深度延伸 · 26 个开箱 PIT 因子库 & `06 外部参考` 玻璃箱观测**
